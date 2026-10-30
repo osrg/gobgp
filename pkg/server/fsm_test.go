@@ -2458,9 +2458,13 @@ func TestFSMHandlerOpensent_OutgoingOpenFirst(t *testing.T) {
 			}()
 
 			if tt.wantOutgoing {
-				requireCollisionCease(t, sentMessage(t, incoming, 0))
 				msg := sentMessage(t, outgoing, 0)
 				require.Equal(t, uint8(bgp.BGP_MSG_KEEPALIVE), msg.Header.Type)
+				// The incoming connection is closed only when the
+				// peer's OPEN arrives on it (RFC 4271 Section 6.8).
+				require.Empty(t, incoming.GetSentMessages())
+				go incoming.PushBgpMessage(open)
+				requireCollisionCease(t, sentMessage(t, incoming, 0))
 			} else {
 				requireCollisionCease(t, sentMessage(t, outgoing, 0))
 				// Still in OpenSent: the OPEN on the incoming
