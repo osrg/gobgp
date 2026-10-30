@@ -212,6 +212,9 @@ type peer struct {
 	grHelper       gr.Helper
 	grRestartTimer *time.Timer
 	grLLGRTimers   map[bgp.Family]*time.Timer
+	// borrTimers bounds how long the routes that a BoRR marked stale stay
+	// without an EoRR (RFC 7313 Section 4), per family.
+	borrTimers map[bgp.Family]*time.Timer // protected by fsm.lock
 	// Route Target Membership handler after import policy (for constrained VPN distribution).
 	rtmHandler *table.RouteTargetMembershipHandler
 	// Route refresh in progress, during an established session or route refresh, this need to be atomic to avoid out of order updates
@@ -512,6 +515,41 @@ func (peer *peer) getRtcEORWait() bool {
 func (peer *peer) setRtcEORWait(waiting bool) {
 	peer.fsm.rtcEORWait.Store(waiting)
 	debuglog.Log(peer.fsm.logger, "Set rtcEORWait", slog.Bool("Data", waiting))
+}
+
+// eorReceived reports whether a peer that sent the graceful restart
+// capability has sent End-of-RIB for rf. It is true for a peer that did not
+// send the capability, whatever our own graceful restart configuration is
+// (RFC 7313 Section 4).
+func (peer *peer) eorReceived(rf bgp.Family) bool {
+	peer.fsm.lock.Lock()
+	_, gr := peer.fsm.capMap[bgp.BGP_CAP_GRACEFUL_RESTART]
+	peer.fsm.lock.Unlock()
+	if !gr {
+		return true
+	}
+	for _, a := range peer.fsm.pConf.ReadOnly().AfiSafis {
+		if a.State.Family == rf {
+			return a.MpGracefulRestart.State.EndOfRibReceived
+		}
+	}
+	return true
+}
+
+// stopBorrTimers stops the BoRR timers of families, or all of them, and
+// reports whether one was running.
+func (peer *peer) stopBorrTimers(families ...bgp.Family) bool {
+	peer.fsm.lock.Lock()
+	defer peer.fsm.lock.Unlock()
+	stopped := false
+	for rf, t := range peer.borrTimers {
+		if len(families) == 0 || slices.Contains(families, rf) {
+			t.Stop()
+			delete(peer.borrTimers, rf)
+			stopped = true
+		}
+	}
+	return stopped
 }
 
 func (peer *peer) configuredRFlist() []bgp.Family {
