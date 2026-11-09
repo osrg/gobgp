@@ -34,6 +34,7 @@ import (
 	"time"
 
 	"github.com/eapache/channels"
+	"github.com/osrg/gobgp/v4/internal/pkg/debuglog"
 	"github.com/osrg/gobgp/v4/internal/pkg/gr"
 	"github.com/osrg/gobgp/v4/internal/pkg/netutils"
 	"github.com/osrg/gobgp/v4/internal/pkg/table"
@@ -2120,8 +2121,8 @@ func (h *fsmHandler) sendMessageloop(ctx context.Context, conn net.Conn, stateRe
 	ticker := keepaliveTicker(fsm)
 	send := func(m *bgp.BGPMessage) error {
 		if fsm.twoByteAsTrans && m.Header.Type == bgp.BGP_MSG_UPDATE {
-			fsm.logger.Debug("update for 2byte AS peer",
-				slog.String("State", fsm.state.String()),
+			debuglog.Log(fsm.logger, "update for 2byte AS peer",
+				slog.Any("State", debuglog.Lazy(fsm.state.Load())),
 				slog.Any("Data", m))
 			table.UpdatePathAttrs2ByteAs(m.Body.(*bgp.BGPUpdate))
 			table.UpdatePathAggregator2ByteAs(m.Body.(*bgp.BGPUpdate))
@@ -2175,8 +2176,8 @@ func (h *fsmHandler) sendMessageloop(ctx context.Context, conn net.Conn, stateRe
 		switch m.Header.Type {
 		case bgp.BGP_MSG_UPDATE:
 			update := m.Body.(*bgp.BGPUpdate)
-			fsm.logger.Debug("sent update",
-				slog.String("State", fsm.state.String()),
+			debuglog.Log(fsm.logger, "sent update",
+				slog.Any("State", debuglog.Lazy(fsm.state.Load())),
 				slog.Any("nlri", update.NLRI),
 				slog.Any("withdrawals", update.WithdrawnRoutes),
 				slog.Any("attributes", update.PathAttributes))

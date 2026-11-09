@@ -27,6 +27,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/osrg/gobgp/v4/internal/pkg/debuglog"
 	"github.com/osrg/gobgp/v4/internal/pkg/gr"
 	"github.com/osrg/gobgp/v4/internal/pkg/table"
 	"github.com/osrg/gobgp/v4/pkg/config/oc"
@@ -263,9 +264,16 @@ func (peer *peer) AS() uint32 {
 	return conf.State.PeerAs
 }
 
-func (peer *peer) ID() string {
+func (peer *peer) neighborAddress() netip.Addr {
 	conf := peer.fsm.pConf.ReadOnly()
-	return conf.State.NeighborAddress.String()
+	if conf.State.NeighborAddress.IsValid() {
+		return conf.State.NeighborAddress
+	}
+	return netip.Addr{}
+}
+
+func (peer *peer) ID() string {
+	return peer.neighborAddress().String()
 }
 
 func (peer *peer) routerID() netip.Addr {
@@ -692,10 +700,10 @@ func (peer *peer) filterPathFromSourcePeer(path *table.Path) *table.Path {
 		// with the specific RT to Route Reflector.
 		return path
 	}
-	peer.fsm.logger.Debug("From me, ignore",
+	debuglog.Log(peer.fsm.logger, "From me, ignore",
 		slog.String("Topic", "Peer"),
-		slog.String("Key", peer.ID()),
-		slog.String("Data", path.String()))
+		slog.Any("Key", debuglog.Lazy(peer.neighborAddress())),
+		slog.Any("Data", debuglog.Lazy(path)))
 	return nil
 }
 
@@ -824,9 +832,9 @@ func (peer *peer) detectsLoop(path *table.Path, g loopCheckGlobals) bool {
 	// A router that recognizes the ORIGINATOR_ID attribute SHOULD
 	// ignore a route received with its BGP Identifier as the ORIGINATOR_ID.
 	if path.GetOriginatorID() == g.routerID {
-		peer.fsm.logger.Debug("Originator ID is mine, ignore",
-			slog.String("OriginatorID", path.GetOriginatorID().String()),
-			slog.String("Data", path.String()))
+		debuglog.Log(peer.fsm.logger, "Originator ID is mine, ignore",
+			slog.Any("OriginatorID", debuglog.Lazy(path.GetOriginatorID())),
+			slog.Any("Data", debuglog.Lazy(path)))
 		return true
 	}
 
@@ -838,9 +846,9 @@ func (peer *peer) detectsLoop(path *table.Path, g loopCheckGlobals) bool {
 	// If the local CLUSTER_ID is found in the CLUSTER_LIST, the advertisement received SHOULD be ignored.
 	for _, clusterID := range path.GetClusterList() {
 		if _, found := g.clusterIDs[clusterID]; found {
-			peer.fsm.logger.Debug("cluster list path attribute has a local cluster id, ignore",
-				slog.String("ClusterID", clusterID.String()),
-				slog.String("Data", path.String()))
+			debuglog.Log(peer.fsm.logger, "cluster list path attribute has a local cluster id, ignore",
+				slog.Any("ClusterID", debuglog.Lazy(clusterID)),
+				slog.Any("Data", debuglog.Lazy(path)))
 			return true
 		}
 	}
@@ -883,9 +891,9 @@ func (peer *peer) hasOwnNexthop(path *table.Path, info *table.PeerInfo) bool {
 	if nexthop.Unmap().WithZone("") != local {
 		return false
 	}
-	peer.fsm.logger.Debug("next hop is our own address, ignore",
-		slog.String("Nexthop", nexthop.String()),
-		slog.String("Data", path.String()))
+	debuglog.Log(peer.fsm.logger, "next hop is our own address, ignore",
+		slog.Any("Nexthop", debuglog.Lazy(nexthop)),
+		slog.Any("Data", debuglog.Lazy(path)))
 	return true
 }
 
@@ -899,7 +907,7 @@ func (peer *peer) handleUpdate(e *fsmMsg, localClusterIDs map[netip.Addr]struct{
 
 	treatAsWithdraw := e.handling == bgp.ERROR_HANDLING_TREAT_AS_WITHDRAW
 
-	peer.fsm.logger.Debug("received update",
+	debuglog.Log(peer.fsm.logger, "received update",
 		slog.Any("nlri", update.NLRI),
 		slog.Any("withdrawals", update.WithdrawnRoutes),
 		slog.Any("path_attributes", update.PathAttributes))

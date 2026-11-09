@@ -38,6 +38,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/osrg/gobgp/v4/api"
+	"github.com/osrg/gobgp/v4/internal/pkg/debuglog"
 	"github.com/osrg/gobgp/v4/internal/pkg/gr"
 	"github.com/osrg/gobgp/v4/internal/pkg/netutils"
 	"github.com/osrg/gobgp/v4/internal/pkg/table"
@@ -676,7 +677,7 @@ func filterpath(peer *peer, path *table.Path) *table.Path {
 	// RFC4684 Constrained Route Distribution
 	if y := peer.IsFamilyEnabled(bgp.RF_RTC_UC); y && path.GetFamily() != bgp.RF_RTC_UC {
 		if !peer.interestedIn(path) {
-			peer.fsm.logger.Debug("Filtered by Route Target Constraint, ignore", slog.Any("Path", path))
+			debuglog.Log(peer.fsm.logger, "Filtered by Route Target Constraint, ignore", slog.Any("Path", path))
 			return nil
 		}
 	}
@@ -1988,7 +1989,7 @@ func (s *BgpServer) stopNeighbor(peer *peer, oldState bgp.FSMState, e *fsmMsg) {
 	peer.stopGRTimers()
 	// Guard against the TOCTOU window between the RUnlock and write-Lock in
 	// handleFSMMessage: only delete if the map still holds this exact peer
-	key := netip.MustParseAddr(peer.ID())
+	key := peer.neighborAddress()
 	ownsNeighbor := s.neighborMap[key] == peer
 	if ownsNeighbor {
 		delete(s.neighborMap, key)
@@ -2076,7 +2077,7 @@ func (s *BgpServer) runGRActions(peer *peer, a gr.Actions) {
 func (s *BgpServer) grTimerExpired(peer *peer, msg string, attrs []any, event func(*gr.Helper) gr.Actions) {
 	//nolint: errcheck // the server is stopping
 	s.mgmtOperation(func() error {
-		if s.neighborMap[netip.MustParseAddr(peer.ID())] != peer {
+		if s.neighborMap[peer.neighborAddress()] != peer {
 			return nil
 		}
 		peer.grMu.Lock()
