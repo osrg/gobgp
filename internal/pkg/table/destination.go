@@ -25,6 +25,7 @@ import (
 	"slices"
 	"sort"
 
+	"github.com/osrg/gobgp/v4/internal/pkg/debuglog"
 	"github.com/osrg/gobgp/v4/pkg/config/oc"
 	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
 )
@@ -364,16 +365,16 @@ func (dest *destination) Calculate(logger *slog.Logger, newPath *Path, selection
 // stopped by the same policies.
 // Returns the old path that was withdrawn.
 func (dest *destination) explicitWithdraw(logger *slog.Logger, withdraw *Path) *Path {
-	logger.Debug("Removing withdrawals",
+	debuglog.Log(logger, "Removing withdrawals",
 		slog.String("Topic", "Table"),
-		slog.String("Key", dest.GetNlri().String()))
+		slog.Any("Key", debuglog.Lazy(dest.GetNlri())))
 
 	// If we have some withdrawals and no know-paths, it means it is safe to
 	// delete these withdraws.
 	if len(dest.knownPathList) == 0 {
-		logger.Debug("Found withdrawals for path(s) that did not get installed",
+		debuglog.Log(logger, "Found withdrawals for path(s) that did not get installed",
 			slog.String("Topic", "Table"),
-			slog.String("Key", dest.GetNlri().String()))
+			slog.Any("Key", debuglog.Lazy(dest.GetNlri())))
 		return nil
 	}
 
@@ -390,10 +391,10 @@ func (dest *destination) explicitWithdraw(logger *slog.Logger, withdraw *Path) *
 	// We do not have any match for this withdraw.
 	// May be caused by bgp policy if not all paths got installed into the table.
 	if isFound == -1 {
-		logger.Debug("No matching path for withdraw found, may be path was not installed into table",
+		debuglog.Log(logger, "No matching path for withdraw found, may be path was not installed into table",
 			slog.String("Topic", "Table"),
-			slog.String("Key", dest.GetNlri().String()),
-			slog.String("Path", withdraw.String()))
+			slog.Any("Key", debuglog.Lazy(dest.GetNlri())),
+			slog.Any("Path", debuglog.Lazy(withdraw)))
 		return nil
 	} else {
 		p := dest.knownPathList[isFound]
@@ -418,10 +419,10 @@ func (dest *destination) implicitWithdraw(logger *slog.Logger, newPath *Path) *P
 		// paths and when doing RouteRefresh (not EnhancedRouteRefresh)
 		// we get same paths again.
 		if newPath.EqualBySourceAndPathID(path) {
-			logger.Debug("Implicit withdrawal of old path, since we have learned new path from the same peer",
+			debuglog.Log(logger, "Implicit withdrawal of old path, since we have learned new path from the same peer",
 				slog.String("Topic", "Table"),
-				slog.String("Key", dest.GetNlri().String()),
-				slog.String("Path", path.String()))
+				slog.Any("Key", debuglog.Lazy(dest.GetNlri())),
+				slog.Any("Path", debuglog.Lazy(path)))
 
 			found = i
 			newPath.localID = path.localID
