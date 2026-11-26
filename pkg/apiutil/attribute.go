@@ -1259,6 +1259,33 @@ func unmarshalLsSrv6EndXSID(endX *api.LsSrv6EndXSID) (*bgp.LsSrv6EndXSID, error)
 	return native, nil
 }
 
+func unmarshalLsSrv6LanEndXSID(lanEndX *api.LsSrv6LanEndXSID) (bgp.LsSrv6LanEndXSID, error) {
+	if err := validateLsSrv6SIDFields(lanEndX.EndpointBehavior, lanEndX.Flags, lanEndX.Algorithm, lanEndX.Weight); err != nil {
+		return bgp.LsSrv6LanEndXSID{}, err
+	}
+	if err := validateLsSrv6SubTLVs(nil, lanEndX.Srv6SidStructure); err != nil {
+		return bgp.LsSrv6LanEndXSID{}, err
+	}
+	sid, err := lsParseAddr("SRv6 LAN End.X SID", lanEndX.Sid)
+	if err != nil {
+		return bgp.LsSrv6LanEndXSID{}, err
+	}
+	native := bgp.LsSrv6LanEndXSID{
+		EndpointBehavior: uint16(lanEndX.EndpointBehavior),
+		Flags:            uint8(lanEndX.Flags),
+		Algorithm:        uint8(lanEndX.Algorithm),
+		Weight:           uint8(lanEndX.Weight),
+		NeighborID:       lanEndX.NeighborId,
+		SID:              sid,
+		Srv6SIDStructure: unmarshalLsSrv6SIDStructure(lanEndX.Srv6SidStructure),
+	}
+	// Reject at AddPath what the encoder would reject at send time.
+	if _, err := bgp.NewLsTLVSrv6LanEndXSID(&native).Serialize(); err != nil {
+		return bgp.LsSrv6LanEndXSID{}, fmt.Errorf("invalid SRv6 LAN End.X SID: %w", err)
+	}
+	return native, nil
+}
+
 func UnmarshalLsAttribute(a *api.LsAttribute) (*bgp.LsAttribute, error) {
 	lsAttr := &bgp.LsAttribute{
 		Node:           bgp.LsAttributeNode{},
@@ -1492,6 +1519,14 @@ func UnmarshalLsAttribute(a *api.LsAttribute) (*bgp.LsAttribute, error) {
 			}
 			srv6EndXSIDs = append(srv6EndXSIDs, endX)
 		}
+		var srv6LanEndXSIDs []bgp.LsSrv6LanEndXSID
+		for _, sid := range a.Link.Srv6LanEndXSids {
+			lanEndX, err := unmarshalLsSrv6LanEndXSID(sid)
+			if err != nil {
+				return nil, err
+			}
+			srv6LanEndXSIDs = append(srv6LanEndXSIDs, lanEndX)
+		}
 		msds, err := unmarshalLsMSDs(a.Link.Msds)
 		if err != nil {
 			return nil, fmt.Errorf("link: %w", err)
@@ -1518,6 +1553,7 @@ func UnmarshalLsAttribute(a *api.LsAttribute) (*bgp.LsAttribute, error) {
 			SrAdjacencySIDs:               linkAdjacencySIDs,
 			Srv6EndXSID:                   srv6EndXSID,
 			Srv6EndXSIDs:                  srv6EndXSIDs,
+			Srv6LanEndXSIDs:               srv6LanEndXSIDs,
 			ExtendedAdminGroup:            append([]uint32(nil), a.Link.ExtendedAdminGroup...),
 		}
 	}
@@ -3371,6 +3407,18 @@ func NewLsAttributeFromNative(a *bgp.PathAttributeLs) (*api.LsAttribute, error) 
 			Srv6SidStructure: marshalLsSrv6SIDStructure(endX.Srv6SIDStructure),
 		})
 	}
+	var srv6LanEndXSIDs []*api.LsSrv6LanEndXSID
+	for _, lanEndX := range attr.Link.Srv6LanEndXSIDs {
+		srv6LanEndXSIDs = append(srv6LanEndXSIDs, &api.LsSrv6LanEndXSID{
+			EndpointBehavior: uint32(lanEndX.EndpointBehavior),
+			Flags:            uint32(lanEndX.Flags),
+			Algorithm:        uint32(lanEndX.Algorithm),
+			Weight:           uint32(lanEndX.Weight),
+			NeighborId:       lanEndX.NeighborID,
+			Sid:              lanEndX.SID.String(),
+			Srv6SidStructure: marshalLsSrv6SIDStructure(lanEndX.Srv6SIDStructure),
+		})
+	}
 
 	var unidirectionalLinkDelayAnomalous bool
 	var unidirectionalLinkDelay uint32
@@ -3422,6 +3470,7 @@ func NewLsAttributeFromNative(a *bgp.PathAttributeLs) (*api.LsAttribute, error) 
 			SrAdjacencySid:      uint32OrDefault(attr.Link.SrAdjacencySID),
 			Srv6EndXSid:         srv6EndXSID,
 			Srv6EndXSids:        srv6EndXSIDs,
+			Srv6LanEndXSids:     srv6LanEndXSIDs,
 			ExtendedAdminGroup:  append([]uint32(nil), attr.Link.ExtendedAdminGroup...),
 		},
 		Prefix: &api.LsAttributePrefix{

@@ -257,6 +257,56 @@ func Test_LsAttributeMultiSrv6EndXSIDRoundTrip(t *testing.T) {
 	}
 }
 
+func Test_LsAttributeSrv6LanEndXSIDRoundTrip(t *testing.T) {
+	sids := []*api.LsSrv6LanEndXSID{
+		{
+			EndpointBehavior: 57, Flags: 0xa0, Weight: 10, NeighborId: "0000.0000.0002", Sid: "2001:db8::11",
+			Srv6SidStructure: &api.LsSrv6SIDStructure{LocalBlock: 32, LocalNode: 16, LocalFunc: 24},
+		},
+		{EndpointBehavior: 57, Algorithm: 128, Weight: 1, NeighborId: "192.0.2.2", Sid: "2001:db8::13", Srv6SidStructure: &api.LsSrv6SIDStructure{}},
+		{EndpointBehavior: 57, Weight: 1, NeighborId: "192.0.2.3", Sid: "2001:db8::14"},
+	}
+	ls := &api.LsAttribute{Link: &api.LsAttributeLink{Srv6LanEndXSids: sids}}
+	attrs, err := GetNativePathAttributes(&api.Path{Pattrs: []*api.Attribute{{Attr: &api.Attribute_Ls{Ls: ls}}}})
+	require.NoError(t, err)
+	require.Len(t, attrs, 1)
+	wire, err := attrs[0].Serialize()
+	require.NoError(t, err)
+	var decoded bgp.PathAttributeLs
+	require.NoError(t, decoded.DecodeFromBytes(wire))
+	require.Len(t, decoded.TLVs, 3)
+	assert.Equal(t, bgp.LsTLVType(bgp.LS_TLV_ISIS_SRV6_LAN_END_X_SID), decoded.TLVs[0].GetLsTLV().Type)
+	assert.Equal(t, bgp.LsTLVType(bgp.LS_TLV_OSPFV3_SRV6_LAN_END_X_SID), decoded.TLVs[1].GetLsTLV().Type)
+
+	output, err := NewLsAttributeFromNative(&decoded)
+	require.NoError(t, err)
+	require.Len(t, output.Link.Srv6LanEndXSids, 3)
+	for i := range sids {
+		assert.True(t, proto.Equal(sids[i], output.Link.Srv6LanEndXSids[i]), "entry %d: %v", i, output.Link.Srv6LanEndXSids[i])
+	}
+
+	for _, test := range []struct {
+		name string
+		sid  *api.LsSrv6LanEndXSID
+		err  string
+	}{
+		{name: "unparsable Neighbor ID", sid: &api.LsSrv6LanEndXSID{NeighborId: "abcdef", Sid: "2001:db8::1"}, err: "System-ID or an OSPFv3 Router-ID"},
+		{name: "IPv4 SID", sid: &api.LsSrv6LanEndXSID{NeighborId: "192.0.2.2", Sid: "192.0.2.1"}, err: "requires an IPv6 SID"},
+		{name: "malformed SID", sid: &api.LsSrv6LanEndXSID{NeighborId: "192.0.2.2", Sid: "invalid"}, err: "invalid SRv6 LAN End.X SID"},
+		{name: "endpoint behavior", sid: &api.LsSrv6LanEndXSID{EndpointBehavior: 0x10000, NeighborId: "192.0.2.2", Sid: "2001:db8::1"}, err: "SRv6 SID field out of range"},
+		{name: "flags", sid: &api.LsSrv6LanEndXSID{Flags: 0x100, NeighborId: "192.0.2.2", Sid: "2001:db8::1"}, err: "SRv6 SID field out of range"},
+		{name: "algorithm", sid: &api.LsSrv6LanEndXSID{Algorithm: 0x100, NeighborId: "192.0.2.2", Sid: "2001:db8::1"}, err: "SRv6 SID field out of range"},
+		{name: "weight", sid: &api.LsSrv6LanEndXSID{Weight: 0x100, NeighborId: "192.0.2.2", Sid: "2001:db8::1"}, err: "SRv6 SID field out of range"},
+		{name: "SID structure", sid: &api.LsSrv6LanEndXSID{NeighborId: "192.0.2.2", Sid: "2001:db8::1", Srv6SidStructure: &api.LsSrv6SIDStructure{LocalBlock: 0x100}}, err: "SRv6 SID structure field out of range"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ls := &api.LsAttribute{Link: &api.LsAttributeLink{Srv6LanEndXSids: []*api.LsSrv6LanEndXSID{test.sid}}}
+			_, err := GetNativePathAttributes(&api.Path{Pattrs: []*api.Attribute{{Attr: &api.Attribute_Ls{Ls: ls}}}})
+			assert.ErrorContains(t, err, test.err)
+		})
+	}
+}
+
 func Test_LsAttributePrefixMetricRoundTrip(t *testing.T) {
 	assert := assert.New(t)
 

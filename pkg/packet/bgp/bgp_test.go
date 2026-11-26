@@ -7353,6 +7353,180 @@ func Test_PathAttributeLs_MultiSrv6EndXSID(t *testing.T) {
 	assert.Equal(t, in, wire)
 }
 
+func Test_LsTLVSrv6LanEndXSID(t *testing.T) {
+	isisLan := []byte{
+		0x04, 0x53, 0x00, 0x1c, // IS-IS SRv6 LAN End.X SID, length 28
+		0x00, 0x39, 0xa0, 0x00, 0x0a, 0x00, // behavior 57, flags B|P, algorithm 0, weight 10, reserved
+		0x00, 0x00, 0x00, 0x00, 0x00, 0x02, // neighbor System-ID 0000.0000.0002
+		0x20, 0x01, 0x0d, 0xb8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x11, // 2001:db8::11
+	}
+	isisLanSubTLVs := []byte{
+		0x04, 0x53, 0x00, 0x2a, // IS-IS SRv6 LAN End.X SID, length 42
+		0x00, 0x39, 0x40, 0x80, 0x14, 0x00, // behavior 57, flags S, algorithm 128, weight 20, reserved
+		0x00, 0x00, 0x00, 0x00, 0x00, 0x03, // neighbor System-ID 0000.0000.0003
+		0x20, 0x01, 0x0d, 0xb8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x12, // 2001:db8::12
+		0x04, 0xe4, 0x00, 0x04, 0x20, 0x10, 0x18, 0x00, // SID Structure 32/16/24/0
+		0xff, 0xfe, 0x00, 0x02, 0xaa, 0xbb, // unknown sub-TLV 65534
+	}
+	ospfv3LanZeroStructure := []byte{
+		0x04, 0x54, 0x00, 0x22, // OSPFv3 SRv6 LAN End.X SID, length 34
+		0x00, 0x39, 0x00, 0x00, 0x01, 0x00, // behavior 57, flags 0, algorithm 0, weight 1, reserved
+		0xc0, 0x00, 0x02, 0x03, // neighbor Router-ID 192.0.2.3
+		0x20, 0x01, 0x0d, 0xb8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x14, // 2001:db8::14
+		0x04, 0xe4, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, // SID Structure, all zero
+	}
+	ospfv3Lan := []byte{
+		0x04, 0x54, 0x00, 0x1a, // OSPFv3 SRv6 LAN End.X SID, length 26
+		0x00, 0x39, 0x00, 0x00, 0x01, 0x00, // behavior 57, flags 0, algorithm 0, weight 1, reserved
+		0xc0, 0x00, 0x02, 0x02, // neighbor Router-ID 192.0.2.2
+		0x20, 0x01, 0x0d, 0xb8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x13, // 2001:db8::13
+	}
+	tests := []struct {
+		name    string
+		in      []byte
+		want    LsSrv6LanEndXSID
+		subTLVs int
+		rebuild bool
+		str     string
+		json    string
+	}{
+		{
+			name: "IS-IS",
+			in:   isisLan,
+			want: LsSrv6LanEndXSID{
+				EndpointBehavior: 57, Flags: 0xa0, Weight: 10,
+				NeighborID: "0000.0000.0002", SID: netip.MustParseAddr("2001:db8::11"),
+			},
+			rebuild: true,
+			str:     "{SRv6 LAN End.X SID: EndpointBehavior:57 Flags:0xa0 Algorithm:0 Weight:10 Neighbor:0000.0000.0002 SID:2001:db8::11}",
+			json:    `{"type":1107,"endpoint_behavior":57,"flags":160,"algorithm":0,"weight":10,"neighbor_id":"0000.0000.0002","sid":"2001:db8::11"}`,
+		},
+		{
+			name: "IS-IS with sub-TLVs",
+			in:   isisLanSubTLVs,
+			want: LsSrv6LanEndXSID{
+				EndpointBehavior: 57, Flags: 0x40, Algorithm: 128, Weight: 20,
+				NeighborID: "0000.0000.0003", SID: netip.MustParseAddr("2001:db8::12"),
+				Srv6SIDStructure: &LsSrv6SIDStructure{LocalBlock: 32, LocalNode: 16, LocalFunc: 24},
+			},
+			subTLVs: 2,
+			str:     "{SRv6 LAN End.X SID: EndpointBehavior:57 Flags:0x40 Algorithm:128 Weight:20 Neighbor:0000.0000.0003 SID:2001:db8::12}",
+			json:    `{"type":1107,"endpoint_behavior":57,"flags":64,"algorithm":128,"weight":20,"neighbor_id":"0000.0000.0003","sid":"2001:db8::12","sub_tlvs":[{"type":1252,"local_block":32,"local_node":16,"local_func":24,"local_arg":0},{"type":65534,"value":"qrs="}]}`,
+		},
+		{
+			name: "OSPFv3",
+			in:   ospfv3Lan,
+			want: LsSrv6LanEndXSID{
+				EndpointBehavior: 57, Weight: 1,
+				NeighborID: "192.0.2.2", SID: netip.MustParseAddr("2001:db8::13"),
+			},
+			rebuild: true,
+			str:     "{SRv6 LAN End.X SID: EndpointBehavior:57 Flags:0x00 Algorithm:0 Weight:1 Neighbor:192.0.2.2 SID:2001:db8::13}",
+			json:    `{"type":1108,"endpoint_behavior":57,"flags":0,"algorithm":0,"weight":1,"neighbor_id":"192.0.2.2","sid":"2001:db8::13"}`,
+		},
+		{
+			name: "OSPFv3 with an all-zero SID Structure",
+			in:   ospfv3LanZeroStructure,
+			want: LsSrv6LanEndXSID{
+				EndpointBehavior: 57, Weight: 1,
+				NeighborID: "192.0.2.3", SID: netip.MustParseAddr("2001:db8::14"),
+				Srv6SIDStructure: &LsSrv6SIDStructure{},
+			},
+			subTLVs: 1,
+			rebuild: true,
+			str:     "{SRv6 LAN End.X SID: EndpointBehavior:57 Flags:0x00 Algorithm:0 Weight:1 Neighbor:192.0.2.3 SID:2001:db8::14}",
+			json:    `{"type":1108,"endpoint_behavior":57,"flags":0,"algorithm":0,"weight":1,"neighbor_id":"192.0.2.3","sid":"2001:db8::14","sub_tlvs":[{"type":1252,"local_block":0,"local_node":0,"local_func":0,"local_arg":0}]}`,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			tlv := LsTLVSrv6LanEndXSID{}
+			require.NoError(t, tlv.DecodeFromBytes(test.in))
+			assert.Equal(t, test.want, *tlv.Extract())
+			assert.Len(t, tlv.SubTLVs, test.subTLVs)
+			assert.Equal(t, test.str, tlv.String())
+			got, err := json.Marshal(&tlv)
+			require.NoError(t, err)
+			assert.Equal(t, test.json, string(got))
+			assert.Equal(t, len(test.in), tlv.Len())
+			ser, err := tlv.Serialize()
+			require.NoError(t, err)
+			assert.Equal(t, test.in, ser)
+
+			if test.rebuild {
+				ser, err = NewLsTLVSrv6LanEndXSID(&test.want).Serialize()
+				require.NoError(t, err)
+				assert.Equal(t, test.in, ser)
+			}
+		})
+	}
+}
+
+func Test_LsTLVSrv6LanEndXSIDMalformed(t *testing.T) {
+	sid := []byte{0x20, 0x01, 0x0d, 0xb8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x11}
+	for _, test := range []struct {
+		name string
+		in   []byte
+	}{
+		{name: "IS-IS with an OSPFv3 Neighbor ID", in: slices.Concat([]byte{0x04, 0x53, 0x00, 0x1a, 0x00, 0x39, 0x00, 0x00, 0x00, 0x00, 0xc0, 0x00, 0x02, 0x02}, sid)},
+		{name: "OSPFv3 short SID", in: slices.Concat([]byte{0x04, 0x54, 0x00, 0x19, 0x00, 0x39, 0x00, 0x00, 0x00, 0x00, 0xc0, 0x00, 0x02, 0x02}, sid[:15])},
+		{name: "truncated TLV", in: []byte{0x04, 0x53, 0x00, 0x1c, 0x00, 0x39, 0x00, 0x00}},
+		{name: "truncated sub-TLV", in: slices.Concat([]byte{0x04, 0x54, 0x00, 0x1d, 0x00, 0x39, 0x00, 0x00, 0x00, 0x00, 0xc0, 0x00, 0x02, 0x02}, sid, []byte{0x04, 0xe4, 0x00})},
+		{name: "SID Structure length", in: slices.Concat([]byte{0x04, 0x54, 0x00, 0x1f, 0x00, 0x39, 0x00, 0x00, 0x00, 0x00, 0xc0, 0x00, 0x02, 0x02}, sid, []byte{0x04, 0xe4, 0x00, 0x01, 0x20})},
+		{name: "other TLV type", in: slices.Concat([]byte{0x04, 0x52, 0x00, 0x1a, 0x00, 0x39, 0x00, 0x00, 0x00, 0x00, 0xc0, 0x00, 0x02, 0x02}, sid)},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			tlv := LsTLVSrv6LanEndXSID{}
+			assert.Error(t, tlv.DecodeFromBytes(test.in))
+		})
+	}
+
+	for _, test := range []struct {
+		name string
+		lan  LsSrv6LanEndXSID
+	}{
+		{name: "unparsable Neighbor ID", lan: LsSrv6LanEndXSID{NeighborID: "abcdef", SID: netip.MustParseAddr("2001:db8::1")}},
+		{name: "empty Neighbor ID", lan: LsSrv6LanEndXSID{SID: netip.MustParseAddr("2001:db8::1")}},
+		{name: "IPv4 SID", lan: LsSrv6LanEndXSID{NeighborID: "192.0.2.2", SID: netip.MustParseAddr("192.0.2.1")}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := NewLsTLVSrv6LanEndXSID(&test.lan).Serialize()
+			assert.Error(t, err)
+		})
+	}
+}
+
+func Test_PathAttributeLs_MultiSrv6LanEndXSID(t *testing.T) {
+	in := []byte{
+		0x80, 0x1d, 0x40, // Optional attribute, BGP_ATTR_TYPE_LS (29), length 64
+		0x04, 0x53, 0x00, 0x1c, // IS-IS SRv6 LAN End.X SID, length 28
+		0x00, 0x39, 0x00, 0x00, 0x0a, 0x00, // behavior 57, flags 0, algorithm 0, weight 10, reserved
+		0x00, 0x00, 0x00, 0x00, 0x00, 0x02, // neighbor 0000.0000.0002
+		0x20, 0x01, 0x0d, 0xb8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x11, // 2001:db8::11
+		0x04, 0x53, 0x00, 0x1c, // IS-IS SRv6 LAN End.X SID, length 28
+		0x00, 0x39, 0x80, 0x00, 0x0a, 0x00, // behavior 57, flags B, algorithm 0, weight 10, reserved
+		0x00, 0x00, 0x00, 0x00, 0x00, 0x03, // neighbor 0000.0000.0003
+		0x20, 0x01, 0x0d, 0xb8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x12, // 2001:db8::12
+	}
+	want := []LsSrv6LanEndXSID{
+		{EndpointBehavior: 57, Weight: 10, NeighborID: "0000.0000.0002", SID: netip.MustParseAddr("2001:db8::11")},
+		{EndpointBehavior: 57, Flags: 0x80, Weight: 10, NeighborID: "0000.0000.0003", SID: netip.MustParseAddr("2001:db8::12")},
+	}
+
+	attr := PathAttributeLs{}
+	require.NoError(t, attr.DecodeFromBytes(in))
+	ls := attr.Extract()
+	assert.Equal(t, want, ls.Link.Srv6LanEndXSIDs)
+
+	built := PathAttributeLs{
+		PathAttribute: PathAttribute{Flags: attr.Flags, Type: BGP_ATTR_TYPE_LS},
+		TLVs:          NewLsAttributeTLVs(ls),
+	}
+	wire, err := built.Serialize()
+	require.NoError(t, err)
+	assert.Equal(t, in, wire)
+}
+
 func TestLsTLVSrv6EndXSIDConstructedLength(t *testing.T) {
 	sid := netip.MustParseAddr("2001:db8::1")
 	tlv := NewLsTLVSrv6EndXSID(&LsSrv6EndXSID{SIDs: []netip.Addr{sid}})

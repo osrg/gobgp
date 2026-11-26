@@ -501,6 +501,10 @@ message LsAttributeLink {
   // Every SRv6 End.X SID TLV (RFC 9514 Section 4.1) in TLV order. The
   // singular srv6_end_x_sid field above retains the last TLV.
   repeated LsSrv6EndXSID srv6_end_x_sids = 25;
+
+  // Every IS-IS (1107) and OSPFv3 (1108) SRv6 LAN End.X SID TLV
+  // (RFC 9514 Section 4.2) in TLV order.
+  repeated LsSrv6LanEndXSID srv6_lan_end_x_sids = 26;
 }
 
 message LsAttributeLinkAdjacencySID {
@@ -597,6 +601,18 @@ message LsSrv6EndXSID {
   uint32 weight = 4;
   uint32 reserved = 5;
   repeated string sids = 6;
+  LsSrv6SIDStructure srv6_sid_structure = 7;
+}
+
+// neighbor_id is an IS-IS System-ID ("0000.0000.0002") or an OSPFv3
+// Router-ID ("192.0.2.2"); its form selects TLV 1107 or 1108.
+message LsSrv6LanEndXSID {
+  uint32 endpoint_behavior = 1;
+  uint32 flags = 2;
+  uint32 algorithm = 3;
+  uint32 weight = 4;
+  string neighbor_id = 5;
+  string sid = 6;
   LsSrv6SIDStructure srv6_sid_structure = 7;
 }
 
