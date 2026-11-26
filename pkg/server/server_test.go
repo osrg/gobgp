@@ -7149,3 +7149,51 @@ func TestWatchPeerEventLocalAddress(t *testing.T) {
 	assert.False(t, eventAddr.IsUnspecified(), "event LocalAddress is unspecified")
 	assert.Equal(t, listAddr, eventAddr.String())
 }
+
+// A peer in a Member-AS of the local confederation has PeerType external,
+// but RFC 4271 Section 5.1.5 exempts a confederation from the rule that
+// LOCAL_PREF is not sent to an external peer.
+func TestFilterpathConfederationLocalPref(t *testing.T) {
+	const (
+		as    = uint32(65000)
+		eAs   = uint32(65001)
+		srcAs = uint32(65002)
+		lp    = uint32(50)
+	)
+
+	rib := table.NewTableManager(logger, []bgp.Family{bgp.RF_IPv4_UC}, oc.RouteSelectionOptionsConfig{}, oc.UseMultiplePathsConfig{})
+	ebgp := newPeerandInfo(t, as, eAs, "192.168.0.1", rib)
+	confed := newPeerandInfo(t, as, eAs, "192.168.0.2", rib)
+	confedInfo := *confed.peerInfo.Load()
+	confedInfo.Confederation = true
+	confed.peerInfo.Store(&confedInfo)
+	source := newPeerandInfo(t, as, srcAs, "192.168.0.3", rib)
+
+	newPath := func() *table.Path {
+		nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.10.0/24"))
+		require.NoError(t, err)
+		return table.NewPath(bgp.RF_IPv4_UC, source.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false, []bgp.PathAttributeInterface{
+			bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP),
+			bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{srcAs})}),
+			bgp.NewPathAttributeLocalPref(lp),
+		}, time.Now(), false)
+	}
+
+	s := NewBgpServer()
+	for _, tc := range []struct {
+		name string
+		peer *peer
+		want uint32
+	}{
+		{name: "external", peer: ebgp, want: table.DEFAULT_LOCAL_PREF},
+		{name: "confederation", peer: confed, want: lp},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sent := s.filterpath(tc.peer, newPath())
+			require.NotNil(t, sent)
+			got, err := sent.GetLocalPref()
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
