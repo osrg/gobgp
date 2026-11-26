@@ -60,10 +60,23 @@ func ProcessMessage(m *bgp.BGPMessage, peerInfo *PeerInfo, timestamp time.Time, 
 	// RFC 8097 2: "By default, implementations MUST drop the origin
 	// validation state extended community if received from an External
 	// BGP (EBGP) peer, without processing it further."
-	//
-	// TODO: a confederation peer has PeerType external, so LOCAL_PREF from
-	// it is removed too.
 	external := peerInfo != nil && peerInfo.PeerType == oc.PEER_TYPE_EXTERNAL && !peerInfo.RouteServerClient
+
+	// A peer in a Member-AS of our confederation has PeerType external, but
+	// RFC 4271 5.1.5, quoted above, ignores LOCAL_PREF from an external peer
+	// "except in the case of BGP Confederations".
+	//
+	// RFC 5065 5.3: "Path selection criteria for information received from
+	// members inside a confederation MUST follow the same rules used for
+	// information received from members inside the same autonomous system,
+	// as specified in [BGP-4]."
+	//
+	// ORIGINATOR_ID and CLUSTER_LIST keep the external condition. RFC 7606
+	// 7.9 and 7.10, quoted above, discard an attribute "received from an
+	// external neighbor", and the RFCs do not say whether a peer in a
+	// Member-AS is an external neighbor. We read it as external. BIRD reads
+	// it the same way, and FRR does not.
+	confed := peerInfo != nil && peerInfo.Confederation
 
 	// The next hops are kept out of the path attributes, so all the paths
 	// of the update share one attribute list and one hash.
@@ -79,7 +92,11 @@ func ProcessMessage(m *bgp.BGPMessage, peerInfo *PeerInfo, timestamp time.Time, 
 			reach = a
 		case *bgp.PathAttributeMpUnreachNLRI:
 			unreach = a
-		case *bgp.PathAttributeLocalPref, *bgp.PathAttributeOriginatorId, *bgp.PathAttributeClusterList:
+		case *bgp.PathAttributeLocalPref:
+			if !external || confed {
+				attrs = append(attrs, attr)
+			}
+		case *bgp.PathAttributeOriginatorId, *bgp.PathAttributeClusterList:
 			if !external {
 				attrs = append(attrs, attr)
 			}

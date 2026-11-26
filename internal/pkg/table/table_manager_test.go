@@ -2754,20 +2754,26 @@ func TestProcessMessageExternalPeerAttrsDiscarded(t *testing.T) {
 
 	types := []bgp.BGPAttrType{bgp.BGP_ATTR_TYPE_LOCAL_PREF, bgp.BGP_ATTR_TYPE_ORIGINATOR_ID, bgp.BGP_ATTR_TYPE_CLUSTER_LIST}
 	for _, tc := range []struct {
-		name    string
-		info    *PeerInfo
-		discard bool
+		name string
+		info *PeerInfo
+		// kept lists the attributes of types that are not discarded.
+		kept []bgp.BGPAttrType
 	}{
-		{name: "external", info: &PeerInfo{PeerType: oc.PEER_TYPE_EXTERNAL, AS: 65001, LocalAS: 65000}, discard: true},
-		{name: "internal", info: &PeerInfo{PeerType: oc.PEER_TYPE_INTERNAL, AS: 65000, LocalAS: 65000}},
-		{name: "route server client", info: &PeerInfo{PeerType: oc.PEER_TYPE_EXTERNAL, AS: 65001, LocalAS: 65000, RouteServerClient: true}},
+		{name: "external", info: &PeerInfo{PeerType: oc.PEER_TYPE_EXTERNAL, AS: 65001, LocalAS: 65000}},
+		// A peer in a Member-AS of our confederation has PeerType
+		// external, but RFC 4271 5.1.5 exempts a confederation from
+		// ignoring LOCAL_PREF from an external peer. ORIGINATOR_ID and
+		// CLUSTER_LIST are discarded as from any external peer.
+		{name: "confederation", info: &PeerInfo{PeerType: oc.PEER_TYPE_EXTERNAL, AS: 65001, LocalAS: 65000, Confederation: true}, kept: []bgp.BGPAttrType{bgp.BGP_ATTR_TYPE_LOCAL_PREF}},
+		{name: "internal", info: &PeerInfo{PeerType: oc.PEER_TYPE_INTERNAL, AS: 65000, LocalAS: 65000}, kept: types},
+		{name: "route server client", info: &PeerInfo{PeerType: oc.PEER_TYPE_EXTERNAL, AS: 65001, LocalAS: 65000, RouteServerClient: true}, kept: types},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			paths := ProcessMessage(msg, tc.info, time.Now(), false)
 			assert.Len(t, paths, 2)
 			for _, p := range paths {
 				for _, typ := range types {
-					assert.Equal(t, !tc.discard, p.getPathAttr(typ) != nil, "%s %s", p.GetPrefix(), typ)
+					assert.Equal(t, slices.Contains(tc.kept, typ), p.getPathAttr(typ) != nil, "%s %s", p.GetPrefix(), typ)
 				}
 			}
 			// The paths share the attributes, so the hash shared by them
