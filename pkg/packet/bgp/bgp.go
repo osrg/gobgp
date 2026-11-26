@@ -6478,7 +6478,10 @@ func NewLsAttributeTLVs(lsAttr *LsAttribute) []LsTLVInterface {
 	if lsAttr.Link.SrAdjacencySID != nil {
 		tlvs = append(tlvs, NewLsTLVAdjacencySID(lsAttr.Link.SrAdjacencySID))
 	}
-	if lsAttr.Link.Srv6EndXSID != nil && len(lsAttr.Link.Srv6EndXSID.SIDs) > 0 {
+	for i := range lsAttr.Link.Srv6EndXSIDs {
+		tlvs = append(tlvs, newLsTLVSrv6EndXSIDFromAttribute(&lsAttr.Link.Srv6EndXSIDs[i]))
+	}
+	if len(lsAttr.Link.Srv6EndXSIDs) == 0 && lsAttr.Link.Srv6EndXSID != nil && len(lsAttr.Link.Srv6EndXSID.SIDs) > 0 {
 		tlvs = append(tlvs, NewLsTLVSrv6EndXSID(lsAttr.Link.Srv6EndXSID))
 	}
 
@@ -9905,12 +9908,65 @@ func (l *LsTLVSrv6EndXSID) GetLsTLV() LsTLV {
 }
 
 func (l *LsTLVSrv6EndXSID) sidStructure() LsTLVSrv6SIDStructure {
-	for _, sub := range l.SubTLVs {
-		if structure, ok := sub.(*LsTLVSrv6SIDStructure); ok {
-			return *structure
-		}
+	if structure := lsSrv6SIDStructure(l.SubTLVs); structure != nil {
+		return *structure
 	}
 	return LsTLVSrv6SIDStructure{}
+}
+
+// lsSrv6SIDStructure returns the first SID Structure sub-TLV, or nil if absent.
+func lsSrv6SIDStructure(subTLVs []LsTLVInterface) *LsTLVSrv6SIDStructure {
+	for _, sub := range subTLVs {
+		if structure, ok := sub.(*LsTLVSrv6SIDStructure); ok {
+			return structure
+		}
+	}
+	return nil
+}
+
+// LsAttributeLinkSrv6EndXSID is one End.X SID TLV. Unlike LsSrv6EndXSID it
+// keeps whether the SID Structure sub-TLV was advertised.
+type LsAttributeLinkSrv6EndXSID struct {
+	EndpointBehavior uint16              `json:"endpoint_behavior"`
+	Flags            uint8               `json:"flags"`
+	Algorithm        uint8               `json:"algorithm"`
+	Weight           uint8               `json:"weight"`
+	SID              netip.Addr          `json:"sid"`
+	Srv6SIDStructure *LsSrv6SIDStructure `json:"sid_structure,omitempty"`
+}
+
+func (l *LsTLVSrv6EndXSID) extractAttribute() LsAttributeLinkSrv6EndXSID {
+	attr := LsAttributeLinkSrv6EndXSID{
+		EndpointBehavior: l.EndpointBehavior,
+		Flags:            l.Flags,
+		Algorithm:        l.Algorithm,
+		Weight:           l.Weight,
+	}
+	if len(l.SIDs) > 0 {
+		attr.SID = l.SIDs[0]
+	}
+	if structure := lsSrv6SIDStructure(l.SubTLVs); structure != nil {
+		attr.Srv6SIDStructure = structure.Extract()
+	}
+	return attr
+}
+
+func newLsTLVSrv6EndXSIDFromAttribute(l *LsAttributeLinkSrv6EndXSID) *LsTLVSrv6EndXSID {
+	var subTLVs []LsTLVInterface
+	if l.Srv6SIDStructure != nil {
+		subTLVs = append(subTLVs, NewLsTLVSrv6SIDStructure(l.Srv6SIDStructure))
+	}
+	tlv := &LsTLVSrv6EndXSID{
+		LsTLV:            LsTLV{Type: LS_TLV_SRV6_END_X_SID},
+		EndpointBehavior: l.EndpointBehavior,
+		Flags:            l.Flags,
+		Algorithm:        l.Algorithm,
+		Weight:           l.Weight,
+		SIDs:             []netip.Addr{l.SID},
+		SubTLVs:          subTLVs,
+	}
+	tlv.Length = uint16(tlv.valueLen())
+	return tlv
 }
 
 type LsSrv6EndXSID struct {
@@ -11517,7 +11573,9 @@ type LsAttributeLink struct {
 	// Retained for API compatibility; mirrors the last Adjacency-SID TLV.
 	SrAdjacencySID  *uint32                       `json:"adjacency_sid,omitempty"`
 	SrAdjacencySIDs []LsAttributeLinkAdjacencySID `json:"sr_adjacency_sids,omitempty"`
-	Srv6EndXSID     *LsSrv6EndXSID                `json:"srv6_end_x_sid,omitempty"`
+	// Retained for API compatibility; mirrors the last SRv6 End.X SID TLV.
+	Srv6EndXSID  *LsSrv6EndXSID               `json:"srv6_end_x_sid,omitempty"`
+	Srv6EndXSIDs []LsAttributeLinkSrv6EndXSID `json:"srv6_end_x_sids,omitempty"`
 }
 
 type LsAttributeLinkAdjacencySID struct {
@@ -11713,6 +11771,7 @@ func (p *PathAttributeLs) Extract() *LsAttribute {
 
 		case *LsTLVSrv6EndXSID:
 			l.Link.Srv6EndXSID = v.Extract()
+			l.Link.Srv6EndXSIDs = append(l.Link.Srv6EndXSIDs, v.extractAttribute())
 
 		case *LsTLVIGPFlags:
 			l.Prefix.IGPFlags = v.Extract()

@@ -3871,7 +3871,10 @@ type LsAttributeLink struct {
 	// Empty when the TLV is absent.
 	ExtendedAdminGroup []uint32 `protobuf:"varint,23,rep,packed,name=extended_admin_group,json=extendedAdminGroup,proto3" json:"extended_admin_group,omitempty"`
 	// Link MSD entries in TLV and entry order (RFC 8814).
-	Msds          []*LsMSDEntry `protobuf:"bytes,24,rep,name=msds,proto3" json:"msds,omitempty"`
+	Msds []*LsMSDEntry `protobuf:"bytes,24,rep,name=msds,proto3" json:"msds,omitempty"`
+	// Every SRv6 End.X SID TLV (RFC 9514 Section 4.1) in TLV order. The
+	// singular srv6_end_x_sid field above retains the last TLV.
+	Srv6EndXSids  []*LsSrv6EndXSID `protobuf:"bytes,25,rep,name=srv6_end_x_sids,json=srv6EndXSids,proto3" json:"srv6_end_x_sids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4070,6 +4073,13 @@ func (x *LsAttributeLink) GetExtendedAdminGroup() []uint32 {
 func (x *LsAttributeLink) GetMsds() []*LsMSDEntry {
 	if x != nil {
 		return x.Msds
+	}
+	return nil
+}
+
+func (x *LsAttributeLink) GetSrv6EndXSids() []*LsSrv6EndXSID {
+	if x != nil {
+		return x.Srv6EndXSids
 	}
 	return nil
 }
@@ -8588,7 +8598,7 @@ const file_api_attribute_proto_rawDesc = "" +
 	"\x14include_all_affinity\x18\b \x03(\rR\x12includeAllAffinity\x12)\n" +
 	"\x10definition_flags\x18\t \x01(\fR\x0fdefinitionFlags\x12!\n" +
 	"\fexclude_srlg\x18\n" +
-	" \x03(\rR\vexcludeSrlg\"\xad\t\n" +
+	" \x03(\rR\vexcludeSrlg\"\xe8\t\n" +
 	"\x0fLsAttributeLink\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12&\n" +
 	"\x0flocal_router_id\x18\x02 \x01(\tR\rlocalRouterId\x12+\n" +
@@ -8616,7 +8626,8 @@ const file_api_attribute_proto_rawDesc = "" +
 	"\x1eunidirectional_delay_variation\x18\x15 \x01(\rR\x1cunidirectionalDelayVariation\x12L\n" +
 	"\x11sr_adjacency_sids\x18\x16 \x03(\v2 .api.LsAttributeLinkAdjacencySIDR\x0fsrAdjacencySids\x120\n" +
 	"\x14extended_admin_group\x18\x17 \x03(\rR\x12extendedAdminGroup\x12#\n" +
-	"\x04msds\x18\x18 \x03(\v2\x0f.api.LsMSDEntryR\x04msds\"]\n" +
+	"\x04msds\x18\x18 \x03(\v2\x0f.api.LsMSDEntryR\x04msds\x129\n" +
+	"\x0fsrv6_end_x_sids\x18\x19 \x03(\v2\x12.api.LsSrv6EndXSIDR\fsrv6EndXSids\"]\n" +
 	"\x1bLsAttributeLinkAdjacencySID\x12\x14\n" +
 	"\x05flags\x18\x01 \x01(\rR\x05flags\x12\x16\n" +
 	"\x06weight\x18\x02 \x01(\rR\x06weight\x12\x10\n" +
@@ -9188,92 +9199,93 @@ var file_api_attribute_proto_depIdxs = []int32{
 	69,  // 54: api.LsAttributeLink.srv6_end_x_sid:type_name -> api.LsSrv6EndXSID
 	61,  // 55: api.LsAttributeLink.sr_adjacency_sids:type_name -> api.LsAttributeLinkAdjacencySID
 	56,  // 56: api.LsAttributeLink.msds:type_name -> api.LsMSDEntry
-	52,  // 57: api.LsAttributePrefix.igp_flags:type_name -> api.LsIGPFlags
-	64,  // 58: api.LsAttributePrefix.sr_prefix_sids:type_name -> api.LsAttributePrefixSID
-	65,  // 59: api.LsAttributePrefix.fad_prefix_metrics:type_name -> api.LsAttributeFADPrefixMetric
-	63,  // 60: api.LsAttributePrefix.srv6_locator:type_name -> api.LsSrv6Locator
-	66,  // 61: api.LsBgpPeerSegmentSID.flags:type_name -> api.LsBgpPeerSegmentSIDFlags
-	67,  // 62: api.LsAttributeBgpPeerSegment.bgp_peer_node_sid:type_name -> api.LsBgpPeerSegmentSID
-	67,  // 63: api.LsAttributeBgpPeerSegment.bgp_peer_adjacency_sid:type_name -> api.LsBgpPeerSegmentSID
-	67,  // 64: api.LsAttributeBgpPeerSegment.bgp_peer_set_sid:type_name -> api.LsBgpPeerSegmentSID
-	70,  // 65: api.LsSrv6EndXSID.srv6_sid_structure:type_name -> api.LsSrv6SIDStructure
-	70,  // 66: api.LsAttributeSrv6SID.srv6_sid_structure:type_name -> api.LsSrv6SIDStructure
-	71,  // 67: api.LsAttributeSrv6SID.srv6_endpoint_behavior:type_name -> api.LsSrv6EndpointBehavior
-	72,  // 68: api.LsAttributeSrv6SID.srv6_bgp_peer_node_sid:type_name -> api.LsSrv6BgpPeerNodeSID
-	74,  // 69: api.LsSrBindingSID.flags:type_name -> api.LsSrBindingSIDFlags
-	76,  // 70: api.LsSrv6BindingSID.flags:type_name -> api.LsSrv6BindingSIDFlags
-	71,  // 71: api.LsSrv6BindingSID.endpoint_behavior:type_name -> api.LsSrv6EndpointBehavior
-	70,  // 72: api.LsSrv6BindingSID.sid_structure:type_name -> api.LsSrv6SIDStructure
-	78,  // 73: api.LsSrCandidatePathState.flags:type_name -> api.LsSrCandidatePathStateFlags
-	2,   // 74: api.LsSrSegment.segment_type:type_name -> api.LsSrSegmentType
-	80,  // 75: api.LsSrSegment.flags:type_name -> api.LsSrSegmentFlags
-	71,  // 76: api.LsSrSegment.endpoint_behavior:type_name -> api.LsSrv6EndpointBehavior
-	70,  // 77: api.LsSrSegment.sid_structure:type_name -> api.LsSrv6SIDStructure
-	83,  // 78: api.LsSrSegmentListMetric.flags:type_name -> api.LsSrSegmentListMetricFlags
-	82,  // 79: api.LsSrSegmentList.flags:type_name -> api.LsSrSegmentListFlags
-	81,  // 80: api.LsSrSegmentList.segments:type_name -> api.LsSrSegment
-	84,  // 81: api.LsSrSegmentList.metrics:type_name -> api.LsSrSegmentListMetric
-	85,  // 82: api.LsSrSegmentList.bandwidth:type_name -> api.LsSrSegmentListBandwidth
-	86,  // 83: api.LsSrSegmentList.identifier:type_name -> api.LsSrSegmentListIdentifier
-	91,  // 84: api.LsSrDisjointGroupConstraint.request_flags:type_name -> api.LsSrDisjointGroupRequestFlags
-	92,  // 85: api.LsSrDisjointGroupConstraint.status_flags:type_name -> api.LsSrDisjointGroupStatusFlags
-	94,  // 86: api.LsSrBidirectionalGroupConstraint.flags:type_name -> api.LsSrBidirectionalGroupFlags
-	96,  // 87: api.LsSrMetricConstraint.flags:type_name -> api.LsSrMetricConstraintFlags
-	88,  // 88: api.LsSrCandidatePathConstraints.flags:type_name -> api.LsSrCandidatePathConstraintsFlags
-	89,  // 89: api.LsSrCandidatePathConstraints.affinity:type_name -> api.LsSrAffinityConstraint
-	90,  // 90: api.LsSrCandidatePathConstraints.bandwidth:type_name -> api.LsSrBandwidthConstraint
-	93,  // 91: api.LsSrCandidatePathConstraints.disjoint_group:type_name -> api.LsSrDisjointGroupConstraint
-	95,  // 92: api.LsSrCandidatePathConstraints.bidirectional_group:type_name -> api.LsSrBidirectionalGroupConstraint
-	97,  // 93: api.LsSrCandidatePathConstraints.metrics:type_name -> api.LsSrMetricConstraint
-	75,  // 94: api.LsAttributeSrPolicy.binding_sid:type_name -> api.LsSrBindingSID
-	77,  // 95: api.LsAttributeSrPolicy.srv6_binding_sids:type_name -> api.LsSrv6BindingSID
-	79,  // 96: api.LsAttributeSrPolicy.state:type_name -> api.LsSrCandidatePathState
-	87,  // 97: api.LsAttributeSrPolicy.segment_lists:type_name -> api.LsSrSegmentList
-	98,  // 98: api.LsAttributeSrPolicy.constraints:type_name -> api.LsSrCandidatePathConstraints
-	57,  // 99: api.LsAttribute.node:type_name -> api.LsAttributeNode
-	60,  // 100: api.LsAttribute.link:type_name -> api.LsAttributeLink
-	62,  // 101: api.LsAttribute.prefix:type_name -> api.LsAttributePrefix
-	68,  // 102: api.LsAttribute.bgp_peer_segment:type_name -> api.LsAttributeBgpPeerSegment
-	73,  // 103: api.LsAttribute.srv6_sid:type_name -> api.LsAttributeSrv6SID
-	99,  // 104: api.LsAttribute.sr_policy:type_name -> api.LsAttributeSrPolicy
-	102, // 105: api.SRv6SubSubTLV.structure:type_name -> api.SRv6StructureSubSubTLV
-	103, // 106: api.SRv6SubSubTLVs.tlvs:type_name -> api.SRv6SubSubTLV
-	105, // 107: api.SRv6InformationSubTLV.flags:type_name -> api.SRv6SIDFlags
-	116, // 108: api.SRv6InformationSubTLV.sub_sub_tlvs:type_name -> api.SRv6InformationSubTLV.SubSubTlvsEntry
-	106, // 109: api.SRv6SubTLV.information:type_name -> api.SRv6InformationSubTLV
-	107, // 110: api.SRv6SubTLVs.tlvs:type_name -> api.SRv6SubTLV
-	117, // 111: api.SRv6L3ServiceTLV.sub_tlvs:type_name -> api.SRv6L3ServiceTLV.SubTlvsEntry
-	118, // 112: api.SRv6L2ServiceTLV.sub_tlvs:type_name -> api.SRv6L2ServiceTLV.SubTlvsEntry
-	119, // 113: api.PrefixSID.tlvs:type_name -> api.PrefixSID.TLV
-	35,  // 114: api.TunnelEncapSubTLVSRSegmentList.Segment.a:type_name -> api.SegmentTypeA
-	36,  // 115: api.TunnelEncapSubTLVSRSegmentList.Segment.b:type_name -> api.SegmentTypeB
-	40,  // 116: api.TunnelEncapTLV.TLV.unknown:type_name -> api.TunnelEncapSubTLVUnknown
-	22,  // 117: api.TunnelEncapTLV.TLV.encapsulation:type_name -> api.TunnelEncapSubTLVEncapsulation
-	23,  // 118: api.TunnelEncapTLV.TLV.protocol:type_name -> api.TunnelEncapSubTLVProtocol
-	24,  // 119: api.TunnelEncapTLV.TLV.color:type_name -> api.TunnelEncapSubTLVColor
-	38,  // 120: api.TunnelEncapTLV.TLV.egress_endpoint:type_name -> api.TunnelEncapSubTLVEgressEndpoint
-	39,  // 121: api.TunnelEncapTLV.TLV.udp_dest_port:type_name -> api.TunnelEncapSubTLVUDPDestPort
-	25,  // 122: api.TunnelEncapTLV.TLV.sr_preference:type_name -> api.TunnelEncapSubTLVSRPreference
-	27,  // 123: api.TunnelEncapTLV.TLV.sr_priority:type_name -> api.TunnelEncapSubTLVSRPriority
-	26,  // 124: api.TunnelEncapTLV.TLV.sr_candidate_path_name:type_name -> api.TunnelEncapSubTLVSRCandidatePathName
-	32,  // 125: api.TunnelEncapTLV.TLV.sr_enlp:type_name -> api.TunnelEncapSubTLVSRENLP
-	28,  // 126: api.TunnelEncapTLV.TLV.sr_binding_sid:type_name -> api.TunnelEncapSubTLVSRBindingSID
-	37,  // 127: api.TunnelEncapTLV.TLV.sr_segment_list:type_name -> api.TunnelEncapSubTLVSRSegmentList
-	43,  // 128: api.IP6ExtendedCommunitiesAttribute.Community.ipv6_address_specific:type_name -> api.IPv6AddressSpecificExtended
-	44,  // 129: api.IP6ExtendedCommunitiesAttribute.Community.redirect_ipv6_address_specific:type_name -> api.RedirectIPv6AddressSpecificExtended
-	123, // 130: api.IP6ExtendedCommunitiesAttribute.Community.flow_spec_redirect_to_ipv6:type_name -> api.FlowSpecRedirectToIPv6Extended
-	47,  // 131: api.AigpAttribute.TLV.unknown:type_name -> api.AigpTLVUnknown
-	46,  // 132: api.AigpAttribute.TLV.igp_metric:type_name -> api.AigpTLVIGPMetric
-	104, // 133: api.SRv6InformationSubTLV.SubSubTlvsEntry.value:type_name -> api.SRv6SubSubTLVs
-	108, // 134: api.SRv6L3ServiceTLV.SubTlvsEntry.value:type_name -> api.SRv6SubTLVs
-	108, // 135: api.SRv6L2ServiceTLV.SubTlvsEntry.value:type_name -> api.SRv6SubTLVs
-	109, // 136: api.PrefixSID.TLV.l3_service:type_name -> api.SRv6L3ServiceTLV
-	110, // 137: api.PrefixSID.TLV.l2_service:type_name -> api.SRv6L2ServiceTLV
-	138, // [138:138] is the sub-list for method output_type
-	138, // [138:138] is the sub-list for method input_type
-	138, // [138:138] is the sub-list for extension type_name
-	138, // [138:138] is the sub-list for extension extendee
-	0,   // [0:138] is the sub-list for field type_name
+	69,  // 57: api.LsAttributeLink.srv6_end_x_sids:type_name -> api.LsSrv6EndXSID
+	52,  // 58: api.LsAttributePrefix.igp_flags:type_name -> api.LsIGPFlags
+	64,  // 59: api.LsAttributePrefix.sr_prefix_sids:type_name -> api.LsAttributePrefixSID
+	65,  // 60: api.LsAttributePrefix.fad_prefix_metrics:type_name -> api.LsAttributeFADPrefixMetric
+	63,  // 61: api.LsAttributePrefix.srv6_locator:type_name -> api.LsSrv6Locator
+	66,  // 62: api.LsBgpPeerSegmentSID.flags:type_name -> api.LsBgpPeerSegmentSIDFlags
+	67,  // 63: api.LsAttributeBgpPeerSegment.bgp_peer_node_sid:type_name -> api.LsBgpPeerSegmentSID
+	67,  // 64: api.LsAttributeBgpPeerSegment.bgp_peer_adjacency_sid:type_name -> api.LsBgpPeerSegmentSID
+	67,  // 65: api.LsAttributeBgpPeerSegment.bgp_peer_set_sid:type_name -> api.LsBgpPeerSegmentSID
+	70,  // 66: api.LsSrv6EndXSID.srv6_sid_structure:type_name -> api.LsSrv6SIDStructure
+	70,  // 67: api.LsAttributeSrv6SID.srv6_sid_structure:type_name -> api.LsSrv6SIDStructure
+	71,  // 68: api.LsAttributeSrv6SID.srv6_endpoint_behavior:type_name -> api.LsSrv6EndpointBehavior
+	72,  // 69: api.LsAttributeSrv6SID.srv6_bgp_peer_node_sid:type_name -> api.LsSrv6BgpPeerNodeSID
+	74,  // 70: api.LsSrBindingSID.flags:type_name -> api.LsSrBindingSIDFlags
+	76,  // 71: api.LsSrv6BindingSID.flags:type_name -> api.LsSrv6BindingSIDFlags
+	71,  // 72: api.LsSrv6BindingSID.endpoint_behavior:type_name -> api.LsSrv6EndpointBehavior
+	70,  // 73: api.LsSrv6BindingSID.sid_structure:type_name -> api.LsSrv6SIDStructure
+	78,  // 74: api.LsSrCandidatePathState.flags:type_name -> api.LsSrCandidatePathStateFlags
+	2,   // 75: api.LsSrSegment.segment_type:type_name -> api.LsSrSegmentType
+	80,  // 76: api.LsSrSegment.flags:type_name -> api.LsSrSegmentFlags
+	71,  // 77: api.LsSrSegment.endpoint_behavior:type_name -> api.LsSrv6EndpointBehavior
+	70,  // 78: api.LsSrSegment.sid_structure:type_name -> api.LsSrv6SIDStructure
+	83,  // 79: api.LsSrSegmentListMetric.flags:type_name -> api.LsSrSegmentListMetricFlags
+	82,  // 80: api.LsSrSegmentList.flags:type_name -> api.LsSrSegmentListFlags
+	81,  // 81: api.LsSrSegmentList.segments:type_name -> api.LsSrSegment
+	84,  // 82: api.LsSrSegmentList.metrics:type_name -> api.LsSrSegmentListMetric
+	85,  // 83: api.LsSrSegmentList.bandwidth:type_name -> api.LsSrSegmentListBandwidth
+	86,  // 84: api.LsSrSegmentList.identifier:type_name -> api.LsSrSegmentListIdentifier
+	91,  // 85: api.LsSrDisjointGroupConstraint.request_flags:type_name -> api.LsSrDisjointGroupRequestFlags
+	92,  // 86: api.LsSrDisjointGroupConstraint.status_flags:type_name -> api.LsSrDisjointGroupStatusFlags
+	94,  // 87: api.LsSrBidirectionalGroupConstraint.flags:type_name -> api.LsSrBidirectionalGroupFlags
+	96,  // 88: api.LsSrMetricConstraint.flags:type_name -> api.LsSrMetricConstraintFlags
+	88,  // 89: api.LsSrCandidatePathConstraints.flags:type_name -> api.LsSrCandidatePathConstraintsFlags
+	89,  // 90: api.LsSrCandidatePathConstraints.affinity:type_name -> api.LsSrAffinityConstraint
+	90,  // 91: api.LsSrCandidatePathConstraints.bandwidth:type_name -> api.LsSrBandwidthConstraint
+	93,  // 92: api.LsSrCandidatePathConstraints.disjoint_group:type_name -> api.LsSrDisjointGroupConstraint
+	95,  // 93: api.LsSrCandidatePathConstraints.bidirectional_group:type_name -> api.LsSrBidirectionalGroupConstraint
+	97,  // 94: api.LsSrCandidatePathConstraints.metrics:type_name -> api.LsSrMetricConstraint
+	75,  // 95: api.LsAttributeSrPolicy.binding_sid:type_name -> api.LsSrBindingSID
+	77,  // 96: api.LsAttributeSrPolicy.srv6_binding_sids:type_name -> api.LsSrv6BindingSID
+	79,  // 97: api.LsAttributeSrPolicy.state:type_name -> api.LsSrCandidatePathState
+	87,  // 98: api.LsAttributeSrPolicy.segment_lists:type_name -> api.LsSrSegmentList
+	98,  // 99: api.LsAttributeSrPolicy.constraints:type_name -> api.LsSrCandidatePathConstraints
+	57,  // 100: api.LsAttribute.node:type_name -> api.LsAttributeNode
+	60,  // 101: api.LsAttribute.link:type_name -> api.LsAttributeLink
+	62,  // 102: api.LsAttribute.prefix:type_name -> api.LsAttributePrefix
+	68,  // 103: api.LsAttribute.bgp_peer_segment:type_name -> api.LsAttributeBgpPeerSegment
+	73,  // 104: api.LsAttribute.srv6_sid:type_name -> api.LsAttributeSrv6SID
+	99,  // 105: api.LsAttribute.sr_policy:type_name -> api.LsAttributeSrPolicy
+	102, // 106: api.SRv6SubSubTLV.structure:type_name -> api.SRv6StructureSubSubTLV
+	103, // 107: api.SRv6SubSubTLVs.tlvs:type_name -> api.SRv6SubSubTLV
+	105, // 108: api.SRv6InformationSubTLV.flags:type_name -> api.SRv6SIDFlags
+	116, // 109: api.SRv6InformationSubTLV.sub_sub_tlvs:type_name -> api.SRv6InformationSubTLV.SubSubTlvsEntry
+	106, // 110: api.SRv6SubTLV.information:type_name -> api.SRv6InformationSubTLV
+	107, // 111: api.SRv6SubTLVs.tlvs:type_name -> api.SRv6SubTLV
+	117, // 112: api.SRv6L3ServiceTLV.sub_tlvs:type_name -> api.SRv6L3ServiceTLV.SubTlvsEntry
+	118, // 113: api.SRv6L2ServiceTLV.sub_tlvs:type_name -> api.SRv6L2ServiceTLV.SubTlvsEntry
+	119, // 114: api.PrefixSID.tlvs:type_name -> api.PrefixSID.TLV
+	35,  // 115: api.TunnelEncapSubTLVSRSegmentList.Segment.a:type_name -> api.SegmentTypeA
+	36,  // 116: api.TunnelEncapSubTLVSRSegmentList.Segment.b:type_name -> api.SegmentTypeB
+	40,  // 117: api.TunnelEncapTLV.TLV.unknown:type_name -> api.TunnelEncapSubTLVUnknown
+	22,  // 118: api.TunnelEncapTLV.TLV.encapsulation:type_name -> api.TunnelEncapSubTLVEncapsulation
+	23,  // 119: api.TunnelEncapTLV.TLV.protocol:type_name -> api.TunnelEncapSubTLVProtocol
+	24,  // 120: api.TunnelEncapTLV.TLV.color:type_name -> api.TunnelEncapSubTLVColor
+	38,  // 121: api.TunnelEncapTLV.TLV.egress_endpoint:type_name -> api.TunnelEncapSubTLVEgressEndpoint
+	39,  // 122: api.TunnelEncapTLV.TLV.udp_dest_port:type_name -> api.TunnelEncapSubTLVUDPDestPort
+	25,  // 123: api.TunnelEncapTLV.TLV.sr_preference:type_name -> api.TunnelEncapSubTLVSRPreference
+	27,  // 124: api.TunnelEncapTLV.TLV.sr_priority:type_name -> api.TunnelEncapSubTLVSRPriority
+	26,  // 125: api.TunnelEncapTLV.TLV.sr_candidate_path_name:type_name -> api.TunnelEncapSubTLVSRCandidatePathName
+	32,  // 126: api.TunnelEncapTLV.TLV.sr_enlp:type_name -> api.TunnelEncapSubTLVSRENLP
+	28,  // 127: api.TunnelEncapTLV.TLV.sr_binding_sid:type_name -> api.TunnelEncapSubTLVSRBindingSID
+	37,  // 128: api.TunnelEncapTLV.TLV.sr_segment_list:type_name -> api.TunnelEncapSubTLVSRSegmentList
+	43,  // 129: api.IP6ExtendedCommunitiesAttribute.Community.ipv6_address_specific:type_name -> api.IPv6AddressSpecificExtended
+	44,  // 130: api.IP6ExtendedCommunitiesAttribute.Community.redirect_ipv6_address_specific:type_name -> api.RedirectIPv6AddressSpecificExtended
+	123, // 131: api.IP6ExtendedCommunitiesAttribute.Community.flow_spec_redirect_to_ipv6:type_name -> api.FlowSpecRedirectToIPv6Extended
+	47,  // 132: api.AigpAttribute.TLV.unknown:type_name -> api.AigpTLVUnknown
+	46,  // 133: api.AigpAttribute.TLV.igp_metric:type_name -> api.AigpTLVIGPMetric
+	104, // 134: api.SRv6InformationSubTLV.SubSubTlvsEntry.value:type_name -> api.SRv6SubSubTLVs
+	108, // 135: api.SRv6L3ServiceTLV.SubTlvsEntry.value:type_name -> api.SRv6SubTLVs
+	108, // 136: api.SRv6L2ServiceTLV.SubTlvsEntry.value:type_name -> api.SRv6SubTLVs
+	109, // 137: api.PrefixSID.TLV.l3_service:type_name -> api.SRv6L3ServiceTLV
+	110, // 138: api.PrefixSID.TLV.l2_service:type_name -> api.SRv6L2ServiceTLV
+	139, // [139:139] is the sub-list for method output_type
+	139, // [139:139] is the sub-list for method input_type
+	139, // [139:139] is the sub-list for extension type_name
+	139, // [139:139] is the sub-list for extension extendee
+	0,   // [0:139] is the sub-list for field type_name
 }
 
 func init() { file_api_attribute_proto_init() }
