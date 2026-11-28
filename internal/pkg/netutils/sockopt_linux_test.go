@@ -20,6 +20,8 @@ package netutils
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
+	"log/slog"
 	"syscall"
 	"testing"
 	"unsafe"
@@ -27,6 +29,35 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/vishvananda/netlink"
 )
+
+func TestListenerTTL(t *testing.T) {
+	for _, tt := range []struct {
+		address       string
+		level, option int
+	}{
+		{"127.0.0.1", syscall.IPPROTO_IP, syscall.IP_TTL},
+		{"::1", syscall.IPPROTO_IPV6, syscall.IPV6_UNICAST_HOPS},
+	} {
+		t.Run(tt.address, func(t *testing.T) {
+			l, err := NewTCPListener(slog.Default(), tt.address, 0, "", nil)
+			if tt.address == "::1" && (errors.Is(err, syscall.EAFNOSUPPORT) || errors.Is(err, syscall.EADDRNOTAVAIL)) {
+				t.Skipf("IPv6 loopback unavailable: %v", err)
+			}
+			require.NoError(t, err)
+			defer l.Close()
+			c, err := l.Listener().SyscallConn()
+			require.NoError(t, err)
+			var ttl int
+			var sockErr error
+			err = c.Control(func(fd uintptr) {
+				ttl, sockErr = syscall.GetsockoptInt(int(fd), tt.level, tt.option)
+			})
+			require.NoError(t, err)
+			require.NoError(t, sockErr)
+			require.Equal(t, 255, ttl)
+		})
+	}
+}
 
 func Test_buildTcpMD5Sig(t *testing.T) {
 	s := buildTcpMD5Sig(nil, "1.2.3.4", "hello")
