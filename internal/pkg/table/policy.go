@@ -33,6 +33,7 @@ import (
 
 	"github.com/gaissmai/bart"
 	"github.com/osrg/gobgp/v4/api"
+	"github.com/osrg/gobgp/v4/internal/pkg/debuglog"
 	"github.com/osrg/gobgp/v4/pkg/config/oc"
 	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
 )
@@ -4705,7 +4706,7 @@ func (r *RoutingPolicy) DeletePolicy(x *Policy, all, preserve bool) (err error) 
 			err = fmt.Errorf("can't delete. policy %s is in use", name)
 			return err
 		}
-		r.logger.Debug("delete policy",
+		debuglog.Log(r.logger, "delete policy",
 			slog.String("Topic", "Policy"),
 			slog.String("Key", name))
 		delete(pMap, name)
@@ -4720,7 +4721,7 @@ func (r *RoutingPolicy) DeletePolicy(x *Policy, all, preserve bool) (err error) 
 
 		for _, st := range statements {
 			if !r.statementInUse(st) {
-				r.logger.Debug("delete unused statement",
+				debuglog.Log(r.logger, "delete unused statement",
 					slog.String("Topic", "Policy"),
 					slog.String("Key", st.Name))
 				delete(sMap, st.Name)

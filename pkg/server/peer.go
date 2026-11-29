@@ -60,7 +60,7 @@ func (pg *peerGroup) DeleteDynamicNeighbor(prefix string) {
 
 func newDynamicPeer(g *oc.Global, neighborAddress string, pg *oc.PeerGroup, loc *table.TableManager, policy *table.RoutingPolicy, logger *slog.Logger) *peer {
 	if pg.TcpAo.Config.Keychain != "" {
-		logger.Debug("TCP-AO dynamic neighbors are not supported",
+		debuglog.Log(logger, "TCP-AO dynamic neighbors are not supported",
 			slog.String("Topic", "Peer"),
 			slog.String("Key", neighborAddress))
 		return nil
@@ -74,14 +74,14 @@ func newDynamicPeer(g *oc.Global, neighborAddress string, pg *oc.PeerGroup, loc 
 		},
 	}
 	if err := oc.OverwriteNeighborConfigWithPeerGroup(&conf, pg); err != nil {
-		logger.Debug("Can't overwrite neighbor config",
+		debuglog.Log(logger, "Can't overwrite neighbor config",
 			slog.String("Topic", "Peer"),
 			slog.String("Key", neighborAddress),
 			slog.String("Error", err.Error()))
 		return nil
 	}
 	if err := oc.SetDefaultNeighborConfigValues(&conf, pg, g); err != nil {
-		logger.Debug("Can't set default config",
+		debuglog.Log(logger, "Can't set default config",
 			slog.String("Topic", "Peer"),
 			slog.String("Key", neighborAddress),
 			slog.String("Error", err.Error()))
@@ -505,13 +505,13 @@ func isDynamicNeighborConf(conf *oc.Neighbor) bool {
 
 func (peer *peer) getRtcEORWait() bool {
 	v := peer.fsm.rtcEORWait.Load()
-	peer.fsm.logger.Debug("Get rtcEORWait", slog.Bool("Data", v))
+	debuglog.Log(peer.fsm.logger, "Get rtcEORWait", slog.Bool("Data", v))
 	return v
 }
 
 func (peer *peer) setRtcEORWait(waiting bool) {
 	peer.fsm.rtcEORWait.Store(waiting)
-	peer.fsm.logger.Debug("Set rtcEORWait", slog.Bool("Data", waiting))
+	debuglog.Log(peer.fsm.logger, "Set rtcEORWait", slog.Bool("Data", waiting))
 }
 
 func (peer *peer) configuredRFlist() []bgp.Family {
@@ -924,7 +924,7 @@ func (peer *peer) handleUpdate(e *fsmMsg, localClusterIDs map[netip.Addr]struct{
 		for _, path := range pathList {
 			if path.IsEOR() {
 				family := path.GetFamily()
-				peer.fsm.logger.Debug("EOR received", slog.String("AddressFamily", family.String()))
+				debuglog.Log(peer.fsm.logger, "EOR received", slog.Any("AddressFamily", debuglog.Lazy(family)))
 				eor = append(eor, family)
 				continue
 			}

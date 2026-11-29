@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/dgryski/go-farm"
+	"github.com/osrg/gobgp/v4/internal/pkg/debuglog"
 	"github.com/osrg/gobgp/v4/pkg/config/oc"
 	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
 )
@@ -256,10 +257,10 @@ func (manager *TableManager) AddVrf(name string, id uint32, rd bgp.RouteDistingu
 	if err != nil {
 		return nil, err
 	}
-	manager.logger.Debug("add vrf",
+	debuglog.Log(manager.logger, "add vrf",
 		slog.String("Topic", "Vrf"),
 		slog.String("Key", name),
-		slog.String("Rd", rd.String()),
+		slog.Any("Rd", debuglog.Lazy(rd)),
 		slog.Any("ImportRt", rtMap.ToSlice()),
 		slog.Any("ExportRt", exportRt),
 	)
@@ -294,10 +295,10 @@ func (manager *TableManager) DeleteVrf(name string) ([]*Path, error) {
 	for _, t := range manager.tables {
 		msgs = append(msgs, t.deletePathsByVrf(vrf)...)
 	}
-	manager.logger.Debug("delete vrf",
+	debuglog.Log(manager.logger, "delete vrf",
 		slog.String("Topic", "Vrf"),
 		slog.String("Key", vrf.Name),
-		slog.String("Rd", vrf.Rd.String()),
+		slog.Any("Rd", debuglog.Lazy(vrf.Rd)),
 		slog.Any("ImportRt", vrf.ImportRt.ToSlice()),
 		slog.Any("ExportRt", vrf.ExportRt),
 		slog.Any("MplsLabel", vrf.MplsLabel),

@@ -454,7 +454,7 @@ func (s *BgpServer) passConnToPeer(conn net.Conn) {
 	if found {
 		adminStateNotUp := peer.AdminState() != adminStateUp
 		if adminStateNotUp {
-			peer.fsm.logger.Debug("New connection for non admin-state-up peer", slog.String("Admin State", peer.AdminState().String()))
+			debuglog.Log(peer.fsm.logger, "New connection for non admin-state-up peer", slog.Any("Admin State", debuglog.Lazy(peer.AdminState())))
 			conn.Close()
 			return
 		}
@@ -501,12 +501,12 @@ func (s *BgpServer) passConnToPeer(conn net.Conn) {
 			}
 		}
 
-		peer.fsm.logger.Debug("Accepted a new passive connection")
+		debuglog.Log(peer.fsm.logger, "Accepted a new passive connection")
 		peer.PassConn(conn)
 	} else if pg := s.matchLongestDynamicNeighborPrefix(addr.WithZone("").String()); pg != nil {
-		s.logger.Debug("Accepted a new dynamic neighbor",
+		debuglog.Log(s.logger, "Accepted a new dynamic neighbor",
 			slog.String("Topic", "Peer"),
-			slog.String("Key", addr.String()),
+			slog.Any("Key", debuglog.Lazy(addr)),
 		)
 		rib := s.globalRib
 		if pg.Conf.RouteServer.Config.RouteServerClient {
@@ -703,8 +703,8 @@ func filterpath(peer *peer, path *table.Path) *table.Path {
 					conf := peer.fsm.pConf.ReadOnly()
 					rrClusterID := net.ParseIP(conf.RouteReflector.State.RouteReflectorClusterId.String())
 					if slices.Equal(clusterID.AsSlice(), rrClusterID.To4()) {
-						peer.fsm.logger.Debug("cluster list path attribute has local cluster id, ignore",
-							slog.String("ClusterID", clusterID.String()),
+						debuglog.Log(peer.fsm.logger, "cluster list path attribute has local cluster id, ignore",
+							slog.Any("ClusterID", debuglog.Lazy(clusterID)),
 							slog.Any("Path", path))
 						return nil
 					}
@@ -889,7 +889,7 @@ func rejectedByCapabilities(peer *peer, path *table.Path) bool {
 	//   via the BGP Capability Advertisement that the BGP peer supports the
 	//   Extended Next Hop Encoding capability for the relevant AFI/SAFI pair.
 	if needsExtendedNexthop(path) && !peer.extendedNexthopFamily(path.GetFamily()) {
-		peer.fsm.logger.Debug("Peer did not advertise the Extended Next Hop Encoding capability for the family, not sending the path with an IPv6 next hop",
+		debuglog.Log(peer.fsm.logger, "Peer did not advertise the Extended Next Hop Encoding capability for the family, not sending the path with an IPv6 next hop",
 			slog.Any("Path", path))
 		return true
 	}
@@ -1603,7 +1603,7 @@ func (s *BgpServer) processOutgoingPaths(peer *peer, paths, olds []*table.Path) 
 			old = olds[idx]
 		}
 		if rtcLocalPathAlreadySent(peer, path, old) {
-			s.logger.Debug("given rtm nlri is already sent, skipping to advertise", slog.Any("Path", path))
+			debuglog.Log(s.logger, "given rtm nlri is already sent, skipping to advertise", slog.Any("Path", path))
 			continue
 		}
 		if p := s.outgoingPath(peer, path); p != nil {
@@ -1821,7 +1821,7 @@ func (s *BgpServer) processRTCMembership(peer *peer, path *table.Path) {
 		return
 	}
 	if peer.getRtcEORWait() {
-		peer.fsm.logger.Debug("Nothing sent in response to RT received. Waiting for RTC EOR.", slog.Any("Path", path))
+		debuglog.Log(peer.fsm.logger, "Nothing sent in response to RT received. Waiting for RTC EOR.", slog.Any("Path", path))
 		return
 	}
 	// RTC filters the paths chosen for the peer, as the export policy does.
@@ -2019,7 +2019,7 @@ func (s *BgpServer) stopNeighbor(peer *peer, oldState bgp.FSMState, e *fsmMsg) {
 func (s *BgpServer) runGRActions(peer *peer, a gr.Actions) {
 	if len(a.DropStale) > 0 {
 		pathList := peer.adjRibIn.DropStale(a.DropStale)
-		peer.fsm.logger.Debug("withdraw stale routes",
+		debuglog.Log(peer.fsm.logger, "withdraw stale routes",
 			slog.Any("Families", a.DropStale),
 			slog.Int("Numbers", len(pathList)))
 		s.propagateUpdate(peer, pathList)
@@ -2610,7 +2610,7 @@ func (s *BgpServer) handleFSMMessage(peer *peer, e *fsmMsg) {
 				// outbound filter is now ready, let's flash non-route-target NLRIs
 				if rtc && peer.getRtcEORWait() {
 					peer.setRtcEORWait(false)
-					peer.fsm.logger.Debug("received route-target eor. flash non-route-target NLRIs")
+					debuglog.Log(peer.fsm.logger, "received route-target eor. flash non-route-target NLRIs")
 
 					families := make([]bgp.Family, 0, len(peer.negotiatedRFList()))
 					for _, f := range peer.negotiatedRFList() {
@@ -2700,11 +2700,11 @@ func (s *BgpServer) AddBmp(ctx context.Context, r *api.AddBmpRequest) error {
 		if sysDescr == "" {
 			sysDescr = version.Version()
 		}
-		s.logger.Debug("add bmp server",
+		debuglog.Log(s.logger, "add bmp server",
 			slog.String("Topic", "Server"),
 			slog.String("Key", r.Address),
 			slog.Int("Port", int(port)),
-			slog.String("Policy", r.Policy.String()))
+			slog.Any("Policy", debuglog.Lazy(r.Policy)))
 
 		return s.bmpManager.addServer(&oc.BmpServerConfig{
 			Address:               netip.MustParseAddr(r.Address),
@@ -3484,7 +3484,7 @@ func (s *BgpServer) softResetOutPeer(peer *peer, family bgp.Family, deferral boo
 		c := conf.GetAfiSafi(bgp.RF_RTC_UC)
 		if peer.IsFamilyEnabled(bgp.RF_RTC_UC) && !c.MpGracefulRestart.State.EndOfRibReceived {
 			peer.setRtcEORWait(false)
-			peer.fsm.logger.Debug("route-target deferral timer expired", slog.Any("Families", families))
+			debuglog.Log(peer.fsm.logger, "route-target deferral timer expired", slog.Any("Families", families))
 			if family == bgp.Family(0) {
 				families = make([]bgp.Family, 0, len(peer.negotiatedRFList())-1)
 				for _, f := range peer.negotiatedRFList() {
@@ -4052,7 +4052,7 @@ func (s *BgpServer) ListPeer(ctx context.Context, r *api.ListPeerRequest, fn fun
 				if peer.fsm.conn != nil {
 					state, err := getTcpAoConnectionState(peer.fsm.conn)
 					if err != nil {
-						peer.fsm.logger.Debug("failed to get TCP-AO socket state", slog.String("Err", err.Error()))
+						debuglog.Log(peer.fsm.logger, "failed to get TCP-AO socket state", slog.String("Err", err.Error()))
 					} else {
 						p.State.TcpAoState = state
 					}
@@ -4805,7 +4805,7 @@ func (s *BgpServer) updateNeighbor(c *oc.Neighbor) (needsSoftResetIn bool, err e
 			}
 			if errors.Is(err, net.ErrClosed) {
 				// fsm.conn may be a connection that the FSM has already closed.
-				peer.fsm.logger.Debug("TCP-AO key update on a closed connection; new key will be used on reconnect")
+				debuglog.Log(peer.fsm.logger, "TCP-AO key update on a closed connection; new key will be used on reconnect")
 			} else if err != nil {
 				peer.fsm.lock.Unlock()
 				return needsSoftResetIn, fmt.Errorf("failed changing the TCP-AO key for peer %s: %w", addr, err)
@@ -4973,7 +4973,7 @@ func (s *BgpServer) setAdminState(addr, communication string, state adminState) 
 		f := func(stateOp *adminStateOperation, message string) {
 			select {
 			case peer.fsm.adminStateCh <- *stateOp:
-				peer.fsm.logger.Debug("set admin state", slog.String("Message", message))
+				debuglog.Log(peer.fsm.logger, "set admin state", slog.String("Message", message))
 			default:
 				peer.fsm.logger.Warn("too many admin state requests are queued")
 				err = fmt.Errorf("too many admin state requests are queued for peer %s", peer.ID())

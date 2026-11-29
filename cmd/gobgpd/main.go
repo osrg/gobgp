@@ -43,6 +43,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 
+	"github.com/osrg/gobgp/v4/internal/pkg/debuglog"
 	"github.com/osrg/gobgp/v4/internal/pkg/version"
 	"github.com/osrg/gobgp/v4/pkg/config"
 	"github.com/osrg/gobgp/v4/pkg/metrics"
@@ -101,7 +102,7 @@ func main() {
 	// if Sentry DSN is provided, initialize Sentry
 	// We would like to capture errors and exceptions, but not traces
 	if opts.SentryDSN != "" {
-		logger.Debug("Initializing Sentry", slog.String("Env", opts.SentryEnvironment), slog.String("Release", version.Version()), slog.Float64("SampleRate", opts.SentrySampleRate), slog.Bool("Debug", opts.SentryDebug))
+		debuglog.Log(logger, "Initializing Sentry", slog.String("Env", opts.SentryEnvironment), slog.String("Release", version.Version()), slog.Float64("SampleRate", opts.SentrySampleRate), slog.Bool("Debug", opts.SentryDebug))
 		err := sentry.Init(sentry.ClientOptions{
 			Dsn:         opts.SentryDSN,
 			SampleRate:  opts.SentrySampleRate,

@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/osrg/gobgp/v4/api"
+	"github.com/osrg/gobgp/v4/internal/pkg/debuglog"
 	"github.com/osrg/gobgp/v4/internal/pkg/table"
 	"github.com/osrg/gobgp/v4/pkg/config/oc"
 	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
@@ -303,8 +304,8 @@ func newPathFromIPRouteMessage(logger *slog.Logger, m *zebra.Message, version ui
 	origin := bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP)
 	pattr = append(pattr, origin)
 
-	if logger.Enabled(context.Background(), slog.LevelDebug) {
-		logger.Debug("create path from ip route message",
+	if debuglog.Enabled(logger) {
+		debuglog.Log(logger, "create path from ip route message",
 			slog.String("Topic", "Zebra"),
 			slog.String("RouteType", body.Type.String()),
 			slog.String("Flag", body.Flags.String(version, software)),
@@ -490,7 +491,7 @@ func (z *zebraClient) loop() {
 				}
 				z.updatePathByNexthopCache(paths)
 			case *zebra.GetLabelChunkBody:
-				z.server.logger.Debug("zebra GetLabelChunkBody is received",
+				debuglog.Log(z.server.logger, "zebra GetLabelChunkBody is received",
 					slog.String("Topic", "Zebra"),
 					slog.Int("Start", int(body.Start)),
 					slog.Int("End", int(body.End)),

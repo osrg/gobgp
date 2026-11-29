@@ -26,6 +26,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/osrg/gobgp/v4/internal/pkg/debuglog"
 	"github.com/osrg/gobgp/v4/internal/pkg/table"
 	"github.com/osrg/gobgp/v4/pkg/config/oc"
 	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
@@ -392,7 +393,7 @@ func mrtFileOpen(logger *slog.Logger, filename string, rInterval uint64) (*os.Fi
 	if rInterval != 0 {
 		realname = time.Now().Format(filename)
 	}
-	logger.Debug("Setting new MRT destination file",
+	debuglog.Log(logger, "Setting new MRT destination file",
 		slog.String("Topic", "mrt"),
 		slog.String("Filename", realname),
 		slog.Uint64("RotationInterval", rInterval),

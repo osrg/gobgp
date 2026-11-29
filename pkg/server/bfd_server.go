@@ -16,6 +16,7 @@ import (
 	"time"
 
 	api "github.com/osrg/gobgp/v4/api"
+	"github.com/osrg/gobgp/v4/internal/pkg/debuglog"
 	"github.com/osrg/gobgp/v4/internal/pkg/netutils"
 	"github.com/osrg/gobgp/v4/pkg/config/oc"
 	"github.com/osrg/gobgp/v4/pkg/packet/bfd"
@@ -346,7 +347,7 @@ func (s *bfdServer) startListener(l *bfdListener) bool {
 	}
 	lc.Control = func(network, address string, sc syscall.RawConn) error {
 		if iface != "" {
-			s.logger.Debug("binding bfd listener to interface", slog.String("interface", iface))
+			debuglog.Log(s.logger, "binding bfd listener to interface", slog.String("interface", iface))
 			if err := netutils.SetBindToDevSockopt(sc, iface); err != nil {
 				return err
 			}
@@ -581,9 +582,9 @@ func (s *bfdServer) addBfdPeer(peerAddress netip.Addr, config oc.BfdConfig, loca
 		}
 		if existing.localAddress == localAddress && existing.bindInterface == bindInterface &&
 			existing.multihop == config.Multihop && existing.minTTL == minTTL && existing.peerPort == peerPort {
-			s.logger.Debug("BFD peer already exist",
+			debuglog.Log(s.logger, "BFD peer already exist",
 				slog.String("Topic", "bfd"),
-				slog.String("Peer", peerAddress.String()),
+				slog.Any("Peer", debuglog.Lazy(peerAddress)),
 			)
 
 			// The timers can change without a new session (RFC 5880 Section
@@ -639,9 +640,9 @@ func (s *bfdServer) deleteBfdPeer(peerAddress netip.Addr) {
 	s.peersMutex.RUnlock()
 
 	if !ok {
-		s.logger.Debug("Unknown BFD peer",
+		debuglog.Log(s.logger, "Unknown BFD peer",
 			slog.String("Topic", "bfd"),
-			slog.String("Peer", peerAddress.String()),
+			slog.Any("Peer", debuglog.Lazy(peerAddress)),
 		)
 
 		return
@@ -740,7 +741,7 @@ func (s *bfdServer) serverLoop(read func([]byte) (int, bfdRxInfo, error), stop <
 		bfdPacket := &bfd.BFDHeader{}
 		err = bfdPacket.UnmarshalBinary(buffer[:length])
 		if err != nil {
-			s.logger.Debug("Invalid packet",
+			debuglog.Log(s.logger, "Invalid packet",
 				slog.String("Topic", "bfd"),
 				slog.Any("Error", err),
 			)
@@ -755,7 +756,7 @@ func (s *bfdServer) serverLoop(read func([]byte) (int, bfdRxInfo, error), stop <
 
 func (s *bfdServer) rxPacket(info bfdRxInfo, packet *bfd.BFDHeader) {
 	if reason := invalidPacketReason(packet); reason != "" {
-		s.logger.Debug("Invalid packet",
+		debuglog.Log(s.logger, "Invalid packet",
 			slog.String("Topic", "bfd"),
 			slog.Any("Peer", info.src.Addr()),
 			slog.String("Reason", reason),
@@ -767,7 +768,7 @@ func (s *bfdServer) rxPacket(info bfdRxInfo, packet *bfd.BFDHeader) {
 
 	peer := s.lookupPeer(info, packet)
 	if peer == nil {
-		s.logger.Debug("Unknown BFD peer",
+		debuglog.Log(s.logger, "Unknown BFD peer",
 			slog.String("Topic", "bfd"),
 			slog.Any("Peer", info.src.Addr()),
 			slog.Uint64("YourDiscriminator", uint64(packet.YourDiscriminator)),
@@ -778,9 +779,9 @@ func (s *bfdServer) rxPacket(info bfdRxInfo, packet *bfd.BFDHeader) {
 	}
 
 	if !peer.validTTL(info.ttl) {
-		s.logger.Debug("Invalid TTL",
+		debuglog.Log(s.logger, "Invalid TTL",
 			slog.String("Topic", "bfd"),
-			slog.String("Peer", peer.peerAddress.String()),
+			slog.Any("Peer", debuglog.Lazy(peer.peerAddress)),
 			slog.Int("TTL", info.ttl),
 		)
 
