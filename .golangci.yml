@@ -13,6 +13,7 @@ linters:
     - unconvert
     - intrange
     - copyloopvar
+    - forbidigo
   settings:
     errcheck:
       exclude-functions:
@@ -35,6 +36,12 @@ linters:
         - (*bufio.Writer).Flush
     copyloopvar:
       check-alias: true
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^slog\.Logger\.(Debug|DebugContext)$
+          pkg: ^log/slog$
+          msg: use debuglog.Log, see the Logging section in CONTRIBUTING.md
   exclusions:
     rules:
       # https://github.com/kisielk/errcheck/issues/101
@@ -48,6 +55,10 @@ linters:
         linters:
           - errcheck
         source: "^\\s*go\\s+"
+      # debuglog tests compare the output of Debug and debuglog.Log
+      - path: internal/pkg/debuglog/
+        linters:
+          - forbidigo
 
 formatters:
   enable:

@@ -51,6 +51,22 @@ GoBGP uses a two-level mutex design to manage concurrent access to shared state.
 
 To prevent deadlocks, always follow this lock ordering rule: **acquire the server-level mutex first, then acquire peer-level locks if needed**. Never acquire the server-level mutex while holding a peer-level lock. When modifying code that involves locking, ensure critical sections are kept as short as possible, and consider copying data before releasing locks to minimize contention. The server-level mutex is the primary scalability bottleneck, so any changes affecting lock duration or frequency should be carefully evaluated for performance impact, especially in environments with many peers or large routing tables.
 
+### Logging
+
+Use `debuglog.Log` in `internal/pkg/debuglog` for all debug logs. Do not call `Debug` on a `*slog.Logger`. Debug logging is usually disabled, but `Debug(msg, ...any)` still builds its arguments. Each `slog.Attr` is converted to an interface value, and this allocates. On a hot path, such as code that runs for each path, this cost is large. `debuglog.Log` calls `LogAttrs`, which does not have this cost.
+
+Do not call `String` on a value in a debug log. Wrap the value with `debuglog.Lazy` instead. `String` is then called only when the log is written.
+
+```go
+debuglog.Log(logger, "Implicit withdrawal of old path",
+	slog.String("Topic", "Table"),
+	slog.Any("Path", debuglog.Lazy(path)))
+```
+
+If `Lazy` cannot wrap a value, for example because its `String` method takes arguments, guard the `debuglog.Log` call with `debuglog.Enabled`.
+
+golangci-lint reports a call to `Debug` on a `*slog.Logger`.
+
 ## Getting your code into GoBGP
 
 ### Creating a commit
