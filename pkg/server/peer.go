@@ -266,10 +266,7 @@ func (peer *peer) AS() uint32 {
 
 func (peer *peer) neighborAddress() netip.Addr {
 	conf := peer.fsm.pConf.ReadOnly()
-	if conf.State.NeighborAddress.IsValid() {
-		return conf.State.NeighborAddress
-	}
-	return netip.Addr{}
+	return conf.State.NeighborAddress
 }
 
 func (peer *peer) ID() string {
