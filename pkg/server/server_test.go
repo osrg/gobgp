@@ -7007,7 +7007,6 @@ func TestPostFilterpathExtendedNexthop(t *testing.T) {
 		{bgp.RF_IPv4_VPN_MC, vpnNLRI, bgp.RF_IPv4_VPN},
 	} {
 		t.Run(tc.family.String(), func(t *testing.T) {
-			s := NewBgpServer()
 			rib := table.NewTableManager(logger, []bgp.Family{tc.family}, oc.RouteSelectionOptionsConfig{}, oc.UseMultiplePathsConfig{})
 			peer := newPeerandInfo(t, 65000, 65001, "2001:db8::2", rib)
 			info := peer.peerInfo.Load()
@@ -7036,13 +7035,9 @@ func TestPostFilterpathExtendedNexthop(t *testing.T) {
 			} {
 				peer.fsm.capMap = c.capMap
 				for _, nh := range v6 {
-					got := s.postFilterpath(peer, newPath(nh))
-					require.NotNil(t, got, c.name)
-					require.Equal(t, !c.v6Sent, got.IsWithdraw, "%s: next hop %s", c.name, nh)
+					require.Equal(t, !c.v6Sent, rejectedByCapabilities(peer, newPath(nh)), "%s: next hop %s", c.name, nh)
 				}
-				got := s.postFilterpath(peer, v4)
-				require.NotNil(t, got, c.name)
-				require.False(t, got.IsWithdraw, "%s: IPv4 next hop", c.name)
+				require.False(t, rejectedByCapabilities(peer, v4), "%s: IPv4 next hop", c.name)
 			}
 		})
 	}

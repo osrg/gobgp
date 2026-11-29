@@ -4085,7 +4085,7 @@ func TestSecondaryRouteNoWithdrawForPathNotSent(t *testing.T) {
 }
 
 // The best path has an IPv6 next hop and the peer does not support the
-// extended next hop encoding, so postFilterpath turns it into a withdrawal.
+// extended next hop encoding, so rejectedByCapabilities rejects it.
 // With secondary-route, the next path is advertised instead.
 func TestSecondaryRouteSkipsPathTurnedIntoWithdrawal(t *testing.T) {
 	s, target, a, b := newSecondaryRouteTestSetup(t)
@@ -4117,4 +4117,101 @@ func TestSecondaryRouteSkipsPathTurnedIntoWithdrawal(t *testing.T) {
 	require.Len(t, sent, 1)
 	require.False(t, sent[0].IsWithdraw, "the next path is advertised")
 	require.Equal(t, b.ID(), sent[0].GetSource().Address.String())
+}
+
+// A full dump, such as the initial advertisement, does not send a
+// withdrawal for an LLGR stale path to a peer without LLGR. The path was
+// never advertised to the peer.
+func TestFullDumpSendsNoWithdrawalForLLGRStalePath(t *testing.T) {
+	s := newRTCTestServer(t)
+	source := newPeerandInfo(t, 65001, 65001, "10.0.0.2", s.globalRib).peerInfo.Load()
+	stale := uint32(bgp.COMMUNITY_LLGR_STALE)
+	s.propagateUpdate(nil, []*table.Path{
+		ipv4OutgoingTestPath(t, source, "192.0.2.0/24", []uint32{65010}, stale, false),
+		ipv4OutgoingTestPath(t, source, "198.51.100.0/24", []uint32{65010}, 0, false),
+	})
+	p := newOutgoingTestPeer(t, s, "10.0.0.1", 65002, nil)
+
+	var paths []*table.Path
+	s.getBestFromLocalCallback(p, []bgp.Family{bgp.RF_IPv4_UC}, false, false, func(l []*table.Path, _ []*table.Path) {
+		paths = l
+	})
+	require.Len(t, paths, 1)
+	require.False(t, paths[0].IsWithdraw)
+	require.Equal(t, "198.51.100.0/24", paths[0].GetPrefix())
+}
+
+func newAddPathTestPeer(t *testing.T, s *BgpServer) *peer {
+	t.Helper()
+	p := newOutgoingTestPeer(t, s, "10.0.0.1", 65002, func(conf *oc.Neighbor) {
+		for i := range conf.AfiSafis {
+			if conf.AfiSafis[i].State.Family == bgp.RF_IPv4_UC {
+				conf.AfiSafis[i].AddPaths.Config.SendMax = 4
+				conf.AfiSafis[i].AddPaths.State.SendMax = 4
+				return
+			}
+		}
+		a := oc.AfiSafi{State: oc.AfiSafiState{Family: bgp.RF_IPv4_UC}}
+		a.AddPaths.Config.SendMax = 4
+		a.AddPaths.State.SendMax = 4
+		conf.AfiSafis = append(conf.AfiSafis, a)
+	})
+	p.fsm.familyMap.Store(map[bgp.Family]bgp.BGPAddPathMode{bgp.RF_IPv4_UC: bgp.BGP_ADD_PATH_SEND})
+	return p
+}
+
+// A path advertised to an ADD-PATH peer becomes LLGR stale. The peer has no
+// LLGR, so the path is withdrawn.
+func TestAddPathWithdrawsPathThatBecomesLLGRStale(t *testing.T) {
+	s := newRTCTestServer(t)
+	p := newAddPathTestPeer(t, s)
+	source := newPeerandInfo(t, 65001, 65001, "10.0.0.2", s.globalRib).peerInfo.Load()
+
+	s.propagateUpdate(nil, []*table.Path{ipv4OutgoingTestPath(t, source, "192.0.2.0/24", []uint32{65010}, 0, false)})
+	sent := recvRTCTestPaths(t, p)
+	require.Len(t, sent, 1)
+	require.False(t, sent[0].IsWithdraw)
+
+	s.propagateUpdate(nil, []*table.Path{ipv4OutgoingTestPath(t, source, "192.0.2.0/24", []uint32{65010}, uint32(bgp.COMMUNITY_LLGR_STALE), false)})
+	sent = recvRTCTestPaths(t, p)
+	require.Len(t, sent, 1)
+	require.True(t, sent[0].IsWithdraw)
+	require.False(t, p.hasPathAlreadyBeenSent(sent[0]))
+}
+
+// An LLGR stale path that was never advertised to an ADD-PATH peer gets no
+// withdrawal.
+func TestAddPathNoWithdrawForLLGRStalePathNotSent(t *testing.T) {
+	s := newRTCTestServer(t)
+	p := newAddPathTestPeer(t, s)
+	source := newPeerandInfo(t, 65001, 65001, "10.0.0.2", s.globalRib).peerInfo.Load()
+
+	s.propagateUpdate(nil, []*table.Path{ipv4OutgoingTestPath(t, source, "192.0.2.0/24", []uint32{65010}, uint32(bgp.COMMUNITY_LLGR_STALE), false)})
+	// The queue keeps the order, so this path is the first one the peer
+	// gets if nothing was sent for the other prefix.
+	s.propagateUpdate(nil, []*table.Path{ipv4OutgoingTestPath(t, source, "198.51.100.0/24", []uint32{65010}, 0, false)})
+	sent := recvRTCTestPaths(t, p)
+	require.Len(t, sent, 1)
+	require.False(t, sent[0].IsWithdraw)
+	require.Equal(t, "198.51.100.0/24", sent[0].GetPrefix())
+}
+
+// The export policy is changed to reject everything, then the path
+// advertised to an ADD-PATH peer is updated. The peer gets a withdrawal.
+func TestAddPathWithdrawAfterExportPolicyChange(t *testing.T) {
+	s := newRTCTestServer(t)
+	p := newAddPathTestPeer(t, s)
+	source := newPeerandInfo(t, 65001, 65001, "10.0.0.2", s.globalRib).peerInfo.Load()
+
+	s.propagateUpdate(nil, []*table.Path{ipv4OutgoingTestPath(t, source, "192.0.2.0/24", []uint32{65010}, 0, false)})
+	sent := recvRTCTestPaths(t, p)
+	require.Len(t, sent, 1)
+	require.False(t, sent[0].IsWithdraw)
+
+	setGlobalExportPolicy(t, s, false, api.RouteAction_ROUTE_ACTION_REJECT)
+	s.propagateUpdate(nil, []*table.Path{ipv4OutgoingTestPath(t, source, "192.0.2.0/24", []uint32{65010, 65011}, 0, false)})
+	sent = recvRTCTestPaths(t, p)
+	require.Len(t, sent, 1)
+	require.True(t, sent[0].IsWithdraw)
+	require.False(t, p.hasPathAlreadyBeenSent(sent[0]))
 }

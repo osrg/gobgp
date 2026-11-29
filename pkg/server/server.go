@@ -861,7 +861,14 @@ func (s *BgpServer) prePolicyFilterpath(peer *peer, path *table.Path) (*table.Pa
 	return path, options, false
 }
 
-func (s *BgpServer) postFilterpath(peer *peer, path *table.Path) *table.Path {
+// rejectedByCapabilities reports whether path must not be advertised to peer
+// because peer did not advertise a capability that path needs. A withdrawal
+// is never rejected. Whether to send a withdrawal for a rejected path is
+// decided from peer.sentPaths by the caller.
+func rejectedByCapabilities(peer *peer, path *table.Path) bool {
+	if path.IsWithdraw {
+		return false
+	}
 	// draft-uttaro-idr-bgp-persistence-02
 	// 4.3.  Processing LLGR_STALE Routes
 	//
@@ -870,10 +877,8 @@ func (s *BgpServer) postFilterpath(peer *peer, path *table.Path) *table.Path {
 	// exception is described in the Optional Partial Deployment
 	// Procedure section (Section 4.7).  Note that this requirement
 	// implies that such routes should be withdrawn from any such neighbor.
-	if path != nil && !path.IsWithdraw && !peer.isLLGREnabledFamily(path.GetFamily()) && path.IsLLGRStale() {
-		// we send unnecessary withdrawn even if we didn't
-		// sent the route.
-		path = path.Clone(true)
+	if !peer.isLLGREnabledFamily(path.GetFamily()) && path.IsLLGRStale() {
+		return true
 	}
 
 	// RFC 8950 Section 4:
@@ -882,22 +887,12 @@ func (s *BgpServer) postFilterpath(peer *peer, path *table.Path) *table.Path {
 	//   IPv6 next hop to a BGP peer if the BGP speaker has first ascertained
 	//   via the BGP Capability Advertisement that the BGP peer supports the
 	//   Extended Next Hop Encoding capability for the relevant AFI/SAFI pair.
-	//
-	// As above, we send a withdrawal even if we did not send the route.
-	if path != nil && !path.IsWithdraw && needsExtendedNexthop(path) && !peer.extendedNexthopFamily(path.GetFamily()) {
+	if needsExtendedNexthop(path) && !peer.extendedNexthopFamily(path.GetFamily()) {
 		peer.fsm.logger.Debug("Peer did not advertise the Extended Next Hop Encoding capability for the family, not sending the path with an IPv6 next hop",
 			slog.Any("Path", path))
-		path = path.Clone(true)
+		return true
 	}
-
-	// remove local-pref attribute
-	// we should do this after applying export policy since policy may
-	// set local-preference
-	if path != nil && !peer.isIBGPPeer() && !peer.isRouteServerClient() {
-		path.RemoveLocalPref()
-	}
-
-	return path
+	return false
 }
 
 // needsExtendedNexthop reports a path with an IPv6 next hop in one of the
@@ -918,7 +913,16 @@ func (s *BgpServer) filterpath(peer *peer, path *table.Path) *table.Path {
 	}
 	options.Validate = s.roaTable.Validate
 	path = peer.policy.ApplyPolicy(peer.exportPolicyID, table.POLICY_DIRECTION_EXPORT, path, options)
-	return s.postFilterpath(peer, path)
+	if path == nil || rejectedByCapabilities(peer, path) {
+		return nil
+	}
+	// remove local-pref attribute
+	// we should do this after applying export policy since policy may
+	// set local-preference
+	if !peer.isIBGPPeer() && !peer.isRouteServerClient() {
+		path.RemoveLocalPref()
+	}
+	return path
 }
 
 // outgoingPath returns what to send to peer for path, the best path of a
@@ -937,7 +941,7 @@ func (s *BgpServer) outgoingPath(peer *peer, path *table.Path) *table.Path {
 		return nil
 	}
 	if !path.IsWithdraw {
-		if p := s.filterpath(peer, path); p != nil && !p.IsWithdraw {
+		if p := s.filterpath(peer, path); p != nil {
 			return p
 		}
 	}
@@ -1400,19 +1404,6 @@ func needToAdvertise(peer *peer) bool {
 }
 
 func (s *BgpServer) sendSecondaryRoutes(peer *peer, dsts []*table.Update) (paths, filtered []*table.Path) {
-	f := func(path *table.Path) *table.Path {
-		path, options, stop := s.prePolicyFilterpath(peer, path)
-		if stop {
-			return nil
-		}
-		options.Validate = s.roaTable.Validate
-		path = peer.policy.ApplyPolicy(peer.exportPolicyID, table.POLICY_DIRECTION_EXPORT, path, options)
-		if path != nil {
-			return s.postFilterpath(peer, path)
-		}
-		return nil
-	}
-
 	for _, dst := range dsts {
 		var best, old *table.Path
 		if len(dst.KnownPathList) > 0 {
@@ -1424,11 +1415,10 @@ func (s *BgpServer) sendSecondaryRoutes(peer *peer, dsts []*table.Update) (paths
 		if best != nil && rtcLocalPathAlreadySent(peer, best, old) {
 			continue
 		}
-		// Advertise the first path that may be advertised. A path that
-		// postFilterpath turns into a withdrawal is skipped too.
+		// Advertise the first path that may be advertised.
 		var path *table.Path
 		for _, known := range dst.KnownPathList {
-			if p := f(known); p != nil && !p.IsWithdraw {
+			if p := s.filterpath(peer, known); p != nil {
 				path = p
 				break
 			}
@@ -1875,11 +1865,18 @@ func (s *BgpServer) propagateUpdateToNeighbors(rib *table.TableManager, source *
 						return l
 					}()
 				} else {
-					alreadySent := targetPeer.hasPathAlreadyBeenSent(newPath)
+					sent := pathForPeer(targetPeer, newPath)
+					alreadySent := sent != nil && targetPeer.hasPathAlreadyBeenSent(sent)
 					newPath := s.filterpath(targetPeer, newPath)
 					// if the path is not filtered and the path has already been sent or land in the limit, we can send it
 					if newPath == nil {
+						// The path may not be advertised any more. Withdraw
+						// it if it was advertised before.
 						bestList = []*table.Path{}
+						if alreadySent {
+							bestList = []*table.Path{sent.Clone(true)}
+							targetPeer.updateRoutes(bestList...)
+						}
 					} else if alreadySent || targetPeer.getRoutesCount(f, newPath.GetPrefix()) < targetPeer.getAddPathSendMax(f) {
 						bestList = []*table.Path{newPath}
 						if !alreadySent {
