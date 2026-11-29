@@ -951,6 +951,93 @@ func (s *BgpServer) outgoingPath(peer *peer, path *table.Path) *table.Path {
 	return sent.Clone(true)
 }
 
+// addPathSelect returns what to advertise to peer for one destination of
+// family, for which peer has ADD-PATH send enabled. known is the known path
+// list of the destination as peer sees it, best path first.
+//
+// The candidates are the first send-max paths of known. The best path is
+// one of them. A path with an unreachable next hop is not a candidate. The
+// paths are sorted so that such paths come last. advertise holds the
+// candidates after the filters. A candidate that the filters reject is not
+// replaced by the next path.
+//
+// The filters may return another path than the one given: for an RT
+// membership path to a peer that is not a route reflector client, they
+// return the path chosen for the peer from all the paths of the
+// destination. So advertise holds one path for each local ID.
+//
+// rest holds the paths of known whose local ID is not in advertise, before
+// the filters. The caller withdraws them if they were advertised before.
+//
+// It does not read peer.sentPaths, so the caller does not need the
+// propagation bucket lock.
+func (s *BgpServer) addPathSelect(peer *peer, family bgp.Family, known []*table.Path) (advertise, rest []*table.Path) {
+	n := int(peer.getAddPathSendMax(family))
+	ids := make(map[uint32]struct{}, n)
+	for _, path := range known[:min(n, len(known))] {
+		if path.IsNexthopInvalid {
+			break
+		}
+		p := s.filterpath(peer, path)
+		if p == nil {
+			continue
+		}
+		if _, ok := ids[p.LocalID()]; ok {
+			continue
+		}
+		ids[p.LocalID()] = struct{}{}
+		advertise = append(advertise, p)
+	}
+	for _, path := range known {
+		if _, ok := ids[path.LocalID()]; !ok {
+			rest = append(rest, path)
+		}
+	}
+	return advertise, rest
+}
+
+// addPathOutgoingPaths returns what to send to peer, which has ADD-PATH send
+// enabled for family, after newPath changed the destination of u.
+//
+// A path that is gone from the destination, or that is no longer chosen by
+// addPathSelect, is withdrawn if it was advertised before. A chosen path is
+// advertised if it was not advertised before, or if it is newPath and
+// newPath changed the destination.
+func (s *BgpServer) addPathOutgoingPaths(peer *peer, family bgp.Family, newPath *table.Path, u *table.Update) []*table.Path {
+	known, gone := u.PeerView(peer.TableID(), peer.AS())
+	advertise, rest := s.addPathSelect(peer, family, known)
+	paths := make([]*table.Path, 0, len(gone)+len(rest)+len(advertise))
+	for _, path := range slices.Concat(gone, rest) {
+		if sent := pathForPeer(peer, path); sent != nil && peer.hasPathAlreadyBeenSent(sent) {
+			paths = append(paths, sent.Clone(true))
+		}
+	}
+	for _, path := range advertise {
+		if !peer.hasPathAlreadyBeenSent(path) || u.Changed && path.LocalID() == newPath.LocalID() {
+			paths = append(paths, path)
+		}
+	}
+	return paths
+}
+
+// addPathOverflow returns the paths of family that are not advertised to
+// peer because of send-max: all the paths after the first send-max paths of
+// each destination. It returns nil when peer does not have ADD-PATH send
+// enabled for family.
+func (s *BgpServer) addPathOverflow(peer *peer, family bgp.Family) []*table.Path {
+	if !peer.isAddPathSendEnabled(family) || s.deferred(family) {
+		return nil
+	}
+	n := int(peer.getAddPathSendMax(family))
+	var overflow []*table.Path
+	for _, known := range peer.localRib.GetPathListByDestination(peer.TableID(), peer.AS(), peer.toGlobalFamilies([]bgp.Family{family})) {
+		if len(known) > n {
+			overflow = append(overflow, known[n:]...)
+		}
+	}
+	return overflow
+}
+
 func clonePathList(pathList []*table.Path) []*table.Path {
 	l := make([]*table.Path, 0, len(pathList))
 	for _, p := range pathList {
@@ -1324,8 +1411,21 @@ func (s *BgpServer) getBestFromLocalCallbackLocked(peer *peer, rfList []bgp.Fami
 			filtered = append(filtered, rejected...)
 		}
 	} else {
-		for _, family := range peer.toGlobalFamilies(rfList) {
-			for _, path := range s.getPossibleBest(peer, family) {
+		for _, family := range rfList {
+			globalFamilies := peer.toGlobalFamilies([]bgp.Family{family})
+			if peer.isAddPathSendEnabled(family) {
+				for _, known := range peer.localRib.GetPathListByDestination(peer.TableID(), peer.AS(), globalFamilies) {
+					advertise, rest := s.addPathSelect(peer, family, known)
+					pathList = append(pathList, advertise...)
+					for _, path := range rest {
+						if p := pathForPeer(peer, path); p != nil {
+							filtered = append(filtered, p)
+						}
+					}
+				}
+				continue
+			}
+			for _, path := range peer.localRib.GetBestPathList(peer.TableID(), peer.AS(), globalFamilies) {
 				if p := s.filterpath(peer, path); p != nil {
 					pathList = append(pathList, p)
 				} else {
@@ -1812,95 +1912,9 @@ func (s *BgpServer) propagateUpdateToNeighbors(rib *table.TableManager, source *
 			}
 			var bestList, oldList []*table.Path
 			if targetPeer.isAddPathSendEnabled(f) {
-				// in case of multiple paths to the same destination, we need to
-				// filter the paths before counting the number of paths to be sent.
-				if newPath.IsWithdraw {
-					bestList = func() []*table.Path {
-						l := []*table.Path{}
-						for _, d := range dsts {
-							toDelete := d.GetWithdrawnPath()
-							toActuallyDelete := make([]*table.Path, 0, len(toDelete))
-							for _, p := range toDelete {
-								// if the path is filtered, there is no need to send the withdrawal
-								p := s.filterpath(targetPeer, p)
-								// the path was never advertized to the peer
-								if p == nil || targetPeer.unsetPathSendMaxFiltered(p) {
-									continue
-								}
-								toActuallyDelete = append(toActuallyDelete, p)
-							}
-
-							if len(toActuallyDelete) == 0 {
-								continue
-							}
-
-							destination := rib.GetDestination(toActuallyDelete[0])
-							l = append(l, toActuallyDelete...)
-
-							// the destination has been removed from the table
-							// e.g. no more paths to it
-							if destination == nil {
-								continue
-							}
-
-							knownPathList := destination.GetKnownPathList(targetPeer.TableID(), targetPeer.AS())
-							toAdd := make([]*table.Path, 0, len(knownPathList))
-							for _, p := range knownPathList {
-								// If the path is filtered by policies, there is no need to send the path
-								// Otherwise, we send only paths that were previously filtered because of the max path limit
-								p := s.filterpath(targetPeer, p)
-								if p == nil || !targetPeer.isPathSendMaxFiltered(p) {
-									continue
-								}
-								// We unset the flag as the path is not filtered anymore
-								targetPeer.unsetPathSendMaxFiltered(p)
-								toAdd = append(toAdd, p)
-								if len(toAdd) == len(toActuallyDelete) {
-									break
-								}
-							}
-							l = append(l, toAdd...)
-						}
-						targetPeer.updateRoutes(l...)
-						return l
-					}()
-				} else {
-					sent := pathForPeer(targetPeer, newPath)
-					alreadySent := sent != nil && targetPeer.hasPathAlreadyBeenSent(sent)
-					newPath := s.filterpath(targetPeer, newPath)
-					// if the path is not filtered and the path has already been sent or land in the limit, we can send it
-					if newPath == nil {
-						// The path may not be advertised any more. Withdraw
-						// it if it was advertised before.
-						bestList = []*table.Path{}
-						if alreadySent {
-							bestList = []*table.Path{sent.Clone(true)}
-							targetPeer.updateRoutes(bestList...)
-						}
-					} else if alreadySent || targetPeer.getRoutesCount(f, newPath.GetPrefix()) < targetPeer.getAddPathSendMax(f) {
-						bestList = []*table.Path{newPath}
-						if !alreadySent {
-							targetPeer.updateRoutes(newPath)
-						}
-						if newPath.GetFamily() == bgp.RF_RTC_UC {
-							// we assumes that new "path" nlri was already sent before. This assumption avoids the
-							// infinite UPDATE loop between Route Reflector and its clients.
-							for _, old := range dsts[0].OldKnownPathList {
-								if old.IsLocal() {
-									bestList = []*table.Path{}
-									break
-								}
-							}
-						}
-					} else {
-						bestList = []*table.Path{}
-						targetPeer.setPathSendMaxFiltered(newPath)
-						targetPeer.fsm.logger.Warn("exceeding max routes for prefix", slog.String("Prefix", newPath.GetPrefix()))
-					}
-				}
-				if needToAdvertise(targetPeer) && len(bestList) > 0 {
-					// targetPeer.updateRoutes was already called while constructing bestList above.
-					sendfsmOutgoingMsg(targetPeer, bestList)
+				if paths := s.addPathOutgoingPaths(targetPeer, f, newPath, dsts[0]); len(paths) > 0 {
+					targetPeer.updateRoutes(paths...)
+					sendfsmOutgoingMsg(targetPeer, paths)
 				}
 			} else {
 				if targetPeer.isRouteServerClient() {
@@ -3606,9 +3620,24 @@ func (s *BgpServer) adjRibOutForListPath(peer *peer, family bgp.Family, enableFi
 	if enableFiltered {
 		toUpdate = s.policyEvaluatedAdjRibOutPaths(peer, family, filtered)
 	} else {
-		s.getBestFromLocalCallback(peer, adjRibOutFamilies(peer, family), true, false, func(paths []*table.Path, _ []*table.Path) {
-			toUpdate = adjRibOutPathsToUpdate(peer, paths, filtered)
+		families := adjRibOutFamilies(peer, family)
+		s.getBestFromLocalCallback(peer, families, true, false, func(paths []*table.Path, _ []*table.Path) {
+			toUpdate = adjRibOutPathsToUpdate(paths)
 		})
+		if len(families) > 0 {
+			// Show the paths that send-max keeps from the peer too, as
+			// they would be sent without the limit.
+			for _, path := range s.addPathOverflow(peer, family) {
+				p := s.filterpath(peer, path)
+				// The filters may choose another path, which is shown
+				// already. See addPathSelect.
+				if p == nil || p.LocalID() != path.LocalID() {
+					continue
+				}
+				filtered[p.GetLocalKey()] |= table.SendMaxFiltered
+				toUpdate = append(toUpdate, p)
+			}
+		}
 	}
 	adjRib.Update(toUpdate)
 	return adjRib
@@ -3638,22 +3667,14 @@ func (s *BgpServer) policyEvaluatedAdjRibOutPaths(peer *peer, family bgp.Family,
 		}
 		pathList = append(pathList, path)
 	}
-	return adjRibOutPathsToUpdate(peer, pathList, filtered)
+	for _, path := range s.addPathOverflow(peer, family) {
+		filtered[path.GetLocalKey()] |= table.SendMaxFiltered
+	}
+	return adjRibOutPathsToUpdate(pathList)
 }
 
-func adjRibOutPathsToUpdate(peer *peer, pathList []*table.Path, filtered map[table.PathLocalKey]table.FilteredType) []*table.Path {
-	toUpdate := make([]*table.Path, 0, len(pathList))
-	for _, path := range pathList {
-		if path.IsEOR() {
-			continue
-		}
-		pathLocalKey := path.GetLocalKey()
-		if peer.isPathSendMaxFiltered(path) {
-			filtered[pathLocalKey] = filtered[pathLocalKey] | table.SendMaxFiltered
-		}
-		toUpdate = append(toUpdate, path)
-	}
-	return toUpdate
+func adjRibOutPathsToUpdate(pathList []*table.Path) []*table.Path {
+	return slices.DeleteFunc(pathList, (*table.Path).IsEOR)
 }
 
 func (s *BgpServer) getAdjRib(addr string, family bgp.Family, in bool, enableFiltered bool, prefixes []*apiutil.LookupPrefix) (rib *table.Table, filtered map[table.PathLocalKey]table.FilteredType, v map[*table.Path]*table.Validation, err error) {

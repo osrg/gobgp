@@ -194,16 +194,14 @@ type peer struct {
 	// map[table.PathDestLocalKey]*pathIDSet, with inner pathIDSets protected
 	// by the matching server propagation bucket for the route prefix.
 	// All methods that read or mutate a pathIDSet value (updateRoutes,
-	// addSentPathID, deleteSentPathID, getRoutesCount,
-	// hasPathAlreadyBeenSent) MUST be called under the bucket lock for that
-	// prefix (sharedData.propagateBucket).
+	// addSentPathID, deleteSentPathID, hasPathAlreadyBeenSent) MUST be
+	// called under the bucket lock for that prefix
+	// (sharedData.propagateBucket).
 	sentPaths sync.Map
 	// map[bgp.Family]*atomic.Int64, number of paths in sentPaths per family.
 	// Keyed by the local family (RF_IPv4_UC for a VRF peer), as updateRoutes
 	// sees paths after ToLocal().
 	advertisedCount sync.Map
-	// map[table.PathLocalKey]struct{}
-	sendMaxPathFiltered sync.Map
 	// grHelper keeps the graceful restart of the peer. grMu protects it and
 	// the timers that run for it. grMu is held only around a call to
 	// grHelper and the Stop or AfterFunc of a timer. No other lock is
@@ -364,19 +362,6 @@ func (peer *peer) getAddPathSendMax(family bgp.Family) uint8 {
 	return 0
 }
 
-func (peer *peer) getRoutesCount(family bgp.Family, dstPrefix string) uint8 {
-	destLocalKey := table.NewPathDestLocalKey(family, dstPrefix)
-	if identifiers, ok := peer.sentPaths.Load(*destLocalKey); ok {
-		count := identifiers.(*pathIDSet).len()
-		// the send-max config is uint8, so we need to check for overflow
-		if count > int(^uint8(0)) {
-			return ^uint8(0)
-		}
-		return uint8(count)
-	}
-	return 0
-}
-
 func (peer *peer) advertisedCounter(family bgp.Family) *atomic.Int64 {
 	if c, ok := peer.advertisedCount.Load(family); ok {
 		return c.(*atomic.Int64)
@@ -486,32 +471,6 @@ func (peer *peer) logStaleSentPath(key table.PathDestLocalKey, id uint32) {
 		slog.Uint64("PathID", uint64(id)))
 }
 
-func (peer *peer) isPathSendMaxFiltered(path *table.Path) bool {
-	if path == nil {
-		return false
-	}
-	_, found := peer.sendMaxPathFiltered.Load(path.GetLocalKey())
-	return found
-}
-
-func (peer *peer) setPathSendMaxFiltered(path *table.Path) {
-	if path == nil {
-		return
-	}
-	peer.sendMaxPathFiltered.Store(path.GetLocalKey(), struct{}{})
-}
-
-func (peer *peer) unsetPathSendMaxFiltered(path *table.Path) bool {
-	if path == nil {
-		return false
-	}
-	if _, ok := peer.sendMaxPathFiltered.Load(path.GetLocalKey()); !ok {
-		return false
-	}
-	peer.sendMaxPathFiltered.Delete(path.GetLocalKey())
-	return true
-}
-
 func (peer *peer) hasPathAlreadyBeenSent(path *table.Path) bool {
 	if path == nil {
 		return false
@@ -527,7 +486,6 @@ func (peer *peer) hasPathAlreadyBeenSent(path *table.Path) bool {
 func (peer *peer) resetAdvertisedRoutes() {
 	peer.sentPaths.Clear()
 	peer.advertisedCount.Clear()
-	peer.sendMaxPathFiltered.Clear()
 }
 
 func (peer *peer) isDynamicNeighbor() bool {

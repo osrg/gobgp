@@ -4215,3 +4215,235 @@ func TestAddPathWithdrawAfterExportPolicyChange(t *testing.T) {
 	require.True(t, sent[0].IsWithdraw)
 	require.False(t, p.hasPathAlreadyBeenSent(sent[0]))
 }
+
+// addPathTestSources returns n iBGP peers that send paths: 10.0.1.1,
+// 10.0.1.2 and so on.
+func addPathTestSources(t *testing.T, s *BgpServer, n int) []*table.PeerInfo {
+	t.Helper()
+	l := make([]*table.PeerInfo, n)
+	for i := range l {
+		addr := netip.AddrFrom4([4]byte{10, 0, 1, byte(i + 1)})
+		l[i] = newPeerandInfo(t, 65001, 65001, addr.String(), s.globalRib).peerInfo.Load()
+	}
+	return l
+}
+
+// addPathTestPath returns a path of 192.0.2.0/24 from source. A path with a
+// shorter AS_PATH is better, so length sets the order of the paths. The
+// path ID is the last byte of the source address: the adj-out shows one
+// path for each path ID.
+func addPathTestPath(t *testing.T, source *table.PeerInfo, length int, community uint32, withdraw bool) *table.Path {
+	t.Helper()
+	asPath := make([]uint32, length)
+	for i := range asPath {
+		asPath[i] = 65010 + uint32(i)
+	}
+	path := ipv4OutgoingTestPath(t, source, "192.0.2.0/24", asPath, community, withdraw)
+	id := uint32(source.Address.As4()[3])
+	return table.NewPath(bgp.RF_IPv4_UC, source, bgp.PathNLRI{NLRI: path.GetNlri(), ID: id}, withdraw, path.GetPathAttrs(), time.Now(), false)
+}
+
+// addPathTestSent returns the paths that p gets next, one string for each
+// path: "+" for an advertisement or "-" for a withdrawal, then the source
+// address.
+func addPathTestSent(t *testing.T, p *peer) []string {
+	t.Helper()
+	var l []string
+	for _, path := range recvRTCTestPaths(t, p) {
+		op := "+"
+		if path.IsWithdraw {
+			op = "-"
+		}
+		l = append(l, op+path.GetSource().Address.String())
+	}
+	return l
+}
+
+// requireAddPathNothingSent checks that nothing was queued to p. It
+// propagates a path of another prefix, 198.51.100.n/32, and requires it to
+// be the first one that p gets. The queue keeps the order.
+func requireAddPathNothingSent(t *testing.T, s *BgpServer, p *peer, source *table.PeerInfo, n byte) {
+	t.Helper()
+	prefix := netip.PrefixFrom(netip.AddrFrom4([4]byte{198, 51, 100, n}), 32)
+	s.propagateUpdate(nil, []*table.Path{ipv4OutgoingTestPath(t, source, prefix.String(), []uint32{65010}, 0, false)})
+	sent := recvRTCTestPaths(t, p)
+	require.Len(t, sent, 1)
+	require.Equal(t, prefix.String(), sent[0].GetPrefix())
+}
+
+// Send-max is 4. Four paths are sent, then a better path comes. It is sent,
+// and the path that is now the fifth one is withdrawn.
+func TestAddPathSendsBestPathsFirst(t *testing.T) {
+	s := newRTCTestServer(t)
+	p := newAddPathTestPeer(t, s)
+	src := addPathTestSources(t, s, 5)
+
+	for i := 4; i >= 1; i-- {
+		s.propagateUpdate(nil, []*table.Path{addPathTestPath(t, src[i], i+1, 0, false)})
+		require.Equal(t, []string{"+" + src[i].Address.String()}, addPathTestSent(t, p))
+	}
+	s.propagateUpdate(nil, []*table.Path{addPathTestPath(t, src[0], 1, 0, false)})
+	require.ElementsMatch(t, []string{"+" + src[0].Address.String(), "-" + src[4].Address.String()}, addPathTestSent(t, p))
+}
+
+// Send-max is 4. The fifth path is not sent. When one of the first four
+// paths is withdrawn, the fifth path is sent.
+func TestAddPathSendsNextPathAfterWithdrawal(t *testing.T) {
+	s := newRTCTestServer(t)
+	p := newAddPathTestPeer(t, s)
+	src := addPathTestSources(t, s, 5)
+
+	for i := range 4 {
+		s.propagateUpdate(nil, []*table.Path{addPathTestPath(t, src[i], i+1, 0, false)})
+		require.Equal(t, []string{"+" + src[i].Address.String()}, addPathTestSent(t, p))
+	}
+	s.propagateUpdate(nil, []*table.Path{addPathTestPath(t, src[4], 5, 0, false)})
+	requireAddPathNothingSent(t, s, p, src[0], 1)
+
+	s.propagateUpdate(nil, []*table.Path{addPathTestPath(t, src[0], 1, 0, true)})
+	require.ElementsMatch(t, []string{"-" + src[0].Address.String(), "+" + src[4].Address.String()}, addPathTestSent(t, p))
+}
+
+// Send-max is 4. The export policy rejects the second path. Its place is
+// not given to the fifth path.
+func TestAddPathRejectedPathTakesPlace(t *testing.T) {
+	s := newRTCTestServer(t)
+	p := newAddPathTestPeer(t, s)
+	src := addPathTestSources(t, s, 5)
+	setGlobalExportPolicy(t, s, true, api.RouteAction_ROUTE_ACTION_ACCEPT)
+	rejected := uint32(65000)<<16 | 1
+
+	for i := range 5 {
+		community := uint32(0)
+		if i == 1 {
+			community = rejected
+		}
+		s.propagateUpdate(nil, []*table.Path{addPathTestPath(t, src[i], i+1, community, false)})
+		if i == 1 || i == 4 {
+			requireAddPathNothingSent(t, s, p, src[0], byte(i))
+			continue
+		}
+		require.Equal(t, []string{"+" + src[i].Address.String()}, addPathTestSent(t, p))
+	}
+}
+
+// A path that was sent is sent again when it changes, and is not sent
+// again when the same path comes again.
+func TestAddPathSendsChangedPathAgain(t *testing.T) {
+	s := newRTCTestServer(t)
+	p := newAddPathTestPeer(t, s)
+	src := addPathTestSources(t, s, 1)
+
+	s.propagateUpdate(nil, []*table.Path{addPathTestPath(t, src[0], 1, 0, false)})
+	require.Equal(t, []string{"+" + src[0].Address.String()}, addPathTestSent(t, p))
+
+	s.propagateUpdate(nil, []*table.Path{addPathTestPath(t, src[0], 2, 0, false)})
+	require.Equal(t, []string{"+" + src[0].Address.String()}, addPathTestSent(t, p))
+
+	s.propagateUpdate(nil, []*table.Path{addPathTestPath(t, src[0], 2, 0, false)})
+	requireAddPathNothingSent(t, s, p, src[0], 1)
+}
+
+// A path with an unreachable next hop is not sent.
+func TestAddPathSkipsUnreachableNexthop(t *testing.T) {
+	s := newRTCTestServer(t)
+	p := newAddPathTestPeer(t, s)
+	src := addPathTestSources(t, s, 2)
+
+	s.propagateUpdate(nil, []*table.Path{addPathTestPath(t, src[0], 1, 0, false)})
+	require.Equal(t, []string{"+" + src[0].Address.String()}, addPathTestSent(t, p))
+
+	unreachable := addPathTestPath(t, src[1], 2, 0, false)
+	unreachable.IsNexthopInvalid = true
+	s.propagateUpdate(nil, []*table.Path{unreachable})
+	requireAddPathNothingSent(t, s, p, src[0], 1)
+}
+
+// A full dump, such as a route refresh, sends the first send-max paths of
+// a destination only (issue #3597). A soft reset out withdraws a path that
+// was sent before but is not one of them now.
+func TestAddPathFullDumpObeysSendMax(t *testing.T) {
+	s := newRTCTestServer(t)
+	src := addPathTestSources(t, s, 5)
+	for i := range src {
+		s.propagateUpdate(nil, []*table.Path{addPathTestPath(t, src[i], i+1, 0, false)})
+	}
+	p := newAddPathTestPeer(t, s)
+
+	var paths, filtered []*table.Path
+	s.getBestFromLocalCallback(p, []bgp.Family{bgp.RF_IPv4_UC}, false, false, func(l, f []*table.Path) {
+		paths, filtered = l, f
+	})
+	var got []string
+	for _, path := range paths {
+		got = append(got, path.GetSource().Address.String())
+	}
+	require.ElementsMatch(t, []string{src[0].Address.String(), src[1].Address.String(), src[2].Address.String(), src[3].Address.String()}, got)
+	require.Len(t, filtered, 1)
+	require.Equal(t, src[4].Address.String(), filtered[0].GetSource().Address.String())
+
+	// Record the fifth path as sent, as if send-max was larger before.
+	p.updateRoutes(paths...)
+	p.updateRoutes(filtered...)
+	s.softResetOutPeer(p, bgp.RF_IPv4_UC, false)
+	sent := addPathTestSent(t, p)
+	require.Len(t, sent, 5)
+	require.Contains(t, sent, "-"+src[4].Address.String())
+	require.False(t, p.hasPathAlreadyBeenSent(filtered[0]))
+}
+
+// The adj-out shows the paths that send-max keeps from the peer, with
+// SendMaxFiltered set, both with and without EnableFiltered.
+func TestAddPathAdjRibOutSendMaxFiltered(t *testing.T) {
+	s := newRTCTestServer(t)
+	src := addPathTestSources(t, s, 5)
+	for i := range src {
+		s.propagateUpdate(nil, []*table.Path{addPathTestPath(t, src[i], i+1, 0, false)})
+	}
+	p := newAddPathTestPeer(t, s)
+
+	for _, enableFiltered := range []bool{false, true} {
+		filtered := make(map[table.PathLocalKey]table.FilteredType)
+		adjRib := s.adjRibOutForListPath(p, bgp.RF_IPv4_UC, enableFiltered, filtered)
+		paths := adjRib.PathList([]bgp.Family{bgp.RF_IPv4_UC}, false)
+		require.Len(t, paths, 5, "enableFiltered=%v", enableFiltered)
+		for _, path := range paths {
+			isFifth := path.GetSource().Address == src[4].Address
+			require.Equal(t, isFifth, filtered[path.GetLocalKey()]&table.SendMaxFiltered != 0,
+				"enableFiltered=%v source=%s", enableFiltered, path.GetSource().Address)
+		}
+	}
+}
+
+// For an RT membership, a peer that is not a route reflector client gets
+// one path chosen from all the paths, even with ADD-PATH. When another path
+// comes and the chosen path does not change, nothing is sent. This avoids
+// an UPDATE loop between a route reflector and its clients.
+func TestAddPathRTCSendsChosenPathOnly(t *testing.T) {
+	s := newRTCTestServer(t)
+	y := newRTCTestPeer(t, s, "10.0.0.1", false)
+	y.fsm.lock.Lock()
+	conf := y.fsm.pConf.ReadCopy()
+	a := oc.AfiSafi{State: oc.AfiSafiState{Family: bgp.RF_RTC_UC}}
+	a.AddPaths.Config.SendMax = 4
+	a.AddPaths.State.SendMax = 4
+	conf.AfiSafis = append(conf.AfiSafis, a)
+	y.fsm.pConf.Update(&conf)
+	y.fsm.lock.Unlock()
+	y.fsm.familyMap.Store(map[bgp.Family]bgp.BGPAddPathMode{bgp.RF_RTC_UC: bgp.BGP_ADD_PATH_SEND})
+	client := newRTCTestPeer(t, s, "10.0.0.2", true)
+
+	addVrf(t, s, "vrf1", "65001:100", []string{"65001:100"}, []string{"65001:100"}, 1)
+	sent := recvRTCTestPaths(t, y)
+	require.Len(t, sent, 1)
+	require.True(t, sent[0].IsLocal())
+
+	// The local path stays the chosen one, so nothing is sent.
+	s.propagateUpdate(client, []*table.Path{rtcTestPath(t, client, false)})
+	addVrf(t, s, "vrf2", "65001:200", []string{"65001:200"}, []string{"65001:200"}, 2)
+	sent = recvRTCTestPaths(t, y)
+	require.Len(t, sent, 1)
+	require.True(t, sent[0].IsLocal())
+	nlri := sent[0].GetNlri().(*bgp.RouteTargetMembershipNLRI)
+	require.Equal(t, "65001:200", nlri.RouteTarget.String())
+}

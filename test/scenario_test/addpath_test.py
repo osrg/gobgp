@@ -250,10 +250,11 @@ class GoBGPTestBase(unittest.TestCase):
         adj_out = self.g1.get_adj_rib_out(self.g3, add_path_enabled=True)
         self.assertEqual(len(adj_out), 1)
         self.assertEqual(len(adj_out[0]["paths"]), self.INSTALLED_PATHS)
-        # the new best path shouldn't be advertised as it is added after
-        # the limit is reached
+        # the new best path is advertised, and the worst path is not
+        # advertised any more because of the limit
         self.assertEqual(adj_out[0]["paths"][0]["local-pref"], 500)
-        self.assertTrue(adj_out[0]["paths"][0].get("send-max-filtered", False))
+        self.assertFalse(adj_out[0]["paths"][0].get("send-max-filtered", False))
+        self.assertTrue(adj_out[0]["paths"][-1].get("send-max-filtered", False))
 
     # test the best path is replaced due to the CLI route from g1 rib
     def test_16_check_g2_global_rib(self):
@@ -266,14 +267,20 @@ class GoBGPTestBase(unittest.TestCase):
 
         assert_several_times(f)
 
-    # test the route from CLI is advertised from g1
+    # test the route from CLI is advertised from g1, and the worst route
+    # is withdrawn
     def test_17_check_g3_global_rib(self):
         def f():
             rib = self.g3.get_global_rib()
             self.assertEqual(len(rib), 1)
             self.assertEqual(len(rib[0]["paths"]), self.SEND_MAX)
             for path in rib[0]['paths']:
-                self.assertTrue(2 <= len(path["aspath"]) <= self.INSTALLED_PATHS)
+                if not path["aspath"]:
+                    self.assertEqual(path['local-pref'], 500)
+            self.assertEqual(
+                sorted(len(path["aspath"]) for path in rib[0]['paths']),
+                [0] + list(range(2, self.SEND_MAX + 1)),
+            )
 
         assert_several_times(f)
 
