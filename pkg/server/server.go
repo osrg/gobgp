@@ -1774,21 +1774,23 @@ func (s *BgpServer) processRTCMembership(peer *peer, path *table.Path) {
 	}
 
 	fs := peerNonRTCFamilies(peer)
-	candidates := s.rtcVPNCandidates(peer, path.IsWithdraw, nlri, fs)
+	lists := s.rtcVPNDestinations(peer, path.IsWithdraw, nlri, fs)
 	if path.IsWithdraw {
 		// Withdraw only what this peer was sent and can no longer receive. A
-		// candidate may still be eligible through another RT, and a candidate
-		// that was rejected by the export policy or by RTC was never sent.
-		withdrawals := make([]*table.Path, 0, len(candidates))
-		for _, p := range candidates {
-			if s.filterpath(peer, p) != nil {
-				continue
+		// path may still be eligible through another RT, and a path that was
+		// rejected by the export policy or by RTC was never sent.
+		var withdrawals []*table.Path
+		for _, l := range lists {
+			for _, p := range l {
+				if s.filterpath(peer, p) != nil {
+					continue
+				}
+				p = filteredPathForPeer(peer, p)
+				if !peer.hasPathAlreadyBeenSent(p) {
+					continue
+				}
+				withdrawals = append(withdrawals, p.Clone(true))
 			}
-			p = filteredPathForPeer(peer, p)
-			if !peer.hasPathAlreadyBeenSent(p) {
-				continue
-			}
-			withdrawals = append(withdrawals, p.Clone(true))
 		}
 		peer.updateRoutes(withdrawals...)
 		sendfsmOutgoingMsg(peer, withdrawals)
@@ -1798,28 +1800,23 @@ func (s *BgpServer) processRTCMembership(peer *peer, path *table.Path) {
 		peer.fsm.logger.Debug("Nothing sent in response to RT received. Waiting for RTC EOR.", slog.Any("Path", path))
 		return
 	}
-	// The VPN path index also holds paths with a path ID that are not the
-	// best path of their destination. A peer without ADD-PATH send gets
-	// only the best path of each destination.
-	candidates = slices.DeleteFunc(candidates, func(p *table.Path) bool {
-		return !peer.isAddPathSendEnabled(p.GetFamily()) && !isBestPathForPeer(peer, p)
-	})
+	// RTC filters the paths chosen for the peer, as the export policy does.
+	// A peer without ADD-PATH send gets the best path of each destination,
+	// or nothing when RTC rejects it. A peer with ADD-PATH send gets every
+	// path that RTC and the export policy accept; send-max is not applied
+	// here.
+	var candidates []*table.Path
+	for _, l := range lists {
+		if peer.isAddPathSendEnabled(l[0].GetFamily()) {
+			candidates = append(candidates, l...)
+		} else if !l[0].IsNexthopInvalid {
+			candidates = append(candidates, l[0])
+		}
+	}
 	// A path may have been sent through another membership already.
 	paths := slices.DeleteFunc(s.processOutgoingPaths(peer, candidates, nil), peer.hasPathAlreadyBeenSent)
 	peer.updateRoutes(paths...)
 	sendfsmOutgoingMsg(peer, paths)
-}
-
-// isBestPathForPeer reports whether path is the best path of its destination
-// as peer sees the destination. It returns false when that best path has an
-// invalid next hop, because such a path is not advertised.
-func isBestPathForPeer(peer *peer, path *table.Path) bool {
-	dst := peer.localRib.GetDestination(path)
-	if dst == nil {
-		return false
-	}
-	best := dst.GetBestPath(peer.TableID(), peer.AS())
-	return best != nil && best.LocalID() == path.LocalID()
 }
 
 // peerNonRTCFamilies returns the peer's negotiated families excluding RF_RTC_UC.
@@ -1834,31 +1831,30 @@ func peerNonRTCFamilies(peer *peer) []bgp.Family {
 	return fs
 }
 
-// rtcVPNCandidates returns the VPN paths that an RTC update for nlri can
-// affect. For a whole Route Target it uses the VPN path index (O(1)).
-// Otherwise nlri is a prefix of Route Targets, or the default RT, so it falls
-// back to a full RIB scan and keeps the paths that nlri contains. On a
-// withdraw it returns every path that may have been sent to the peer,
-// including the extra paths of an ADD-PATH peer. The paths are returned as
-// they are in the RIB; the caller filters them and turns them into
-// withdrawals.
-func (s *BgpServer) rtcVPNCandidates(peer *peer, isWithdraw bool, nlri *bgp.RouteTargetMembershipNLRI, fs []bgp.Family) []*table.Path {
+// rtcVPNDestinations returns the known paths of each VPN destination that an
+// RTC update for nlri can affect, as peer sees them, best path first. Each
+// list holds all paths of the destination. For a whole Route Target it uses
+// the VPN Route Target index. Otherwise nlri is a prefix of Route Targets, or
+// the default RT, so it walks all destinations and keeps the ones with a
+// path that nlri contains.
+func (s *BgpServer) rtcVPNDestinations(peer *peer, isWithdraw bool, nlri *bgp.RouteTargetMembershipNLRI, fs []bgp.Family) [][]*table.Path {
+	if s.globalRib.DisableBestPathSelection() {
+		return nil
+	}
 	if nlri.Length == bgp.RouteTargetMembershipPrefixLen && nlri.RouteTarget != nil {
-		return s.globalRib.GetPathsByRT(nlri.RouteTarget, fs)
+		return s.globalRib.GetPathListByRT(peer.TableID(), peer.AS(), nlri.RouteTarget, fs)
 	}
-	var paths []*table.Path
 	if isWithdraw {
-		for _, f := range peer.toGlobalFamilies(fs) {
-			paths = append(paths, s.getPossibleBest(peer, f)...)
-		}
-	} else {
-		paths = s.globalRib.GetBestPathList(peer.TableID(), 0, fs)
+		fs = peer.toGlobalFamilies(fs)
 	}
+	lists := s.globalRib.GetPathListByDestination(peer.TableID(), peer.AS(), fs)
 	if nlri.Length <= 32 {
-		return paths
+		return lists
 	}
-	return slices.DeleteFunc(paths, func(p *table.Path) bool {
-		return !table.RouteTargetMembershipContains(nlri, p)
+	return slices.DeleteFunc(lists, func(l []*table.Path) bool {
+		return !slices.ContainsFunc(l, func(p *table.Path) bool {
+			return table.RouteTargetMembershipContains(nlri, p)
+		})
 	})
 }
 

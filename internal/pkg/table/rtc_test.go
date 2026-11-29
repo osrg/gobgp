@@ -656,71 +656,81 @@ func makeVPNPath(t *testing.T, pi *PeerInfo, rts []bgp.ExtendedCommunityInterfac
 	return NewPath(bgp.RF_IPv4_VPN, pi, makeVPNNLRI(t, prefix, 65000, 1), false, attrs, time.Now(), false)
 }
 
-func TestVPNPathIndexRegisterUnregister(t *testing.T) {
+// vpnWithdrawal returns a withdrawal of path as it is received from a peer:
+// it has no attributes, so it has no Route Targets.
+func vpnWithdrawal(path *Path) *Path {
+	return NewPath(path.GetFamily(), path.GetSource(), bgp.PathNLRI{NLRI: path.GetNlri()}, true, nil, time.Now(), false)
+}
+
+func TestVPNRTIndexUpdate(t *testing.T) {
 	pi := &PeerInfo{}
 	rt1, _ := bgp.ParseRouteTarget("65000:1")
 	rt2, _ := bgp.ParseRouteTarget("65000:2")
 
 	p1 := makeVPNPath(t, pi, []bgp.ExtendedCommunityInterface{rt1}, "10.1.0.0/24")
 	p2 := makeVPNPath(t, pi, []bgp.ExtendedCommunityInterface{rt2}, "10.2.0.0/24")
+	d1 := newDestination(p1.GetNlri(), 0, p1)
+	d2 := newDestination(p2.GetNlri(), 0, p2)
 
-	idx := NewVPNPathIndex()
+	idx := newVPNRTIndex()
+	assert.Empty(t, idx.destinations(rt1))
 
-	// Empty index returns nothing.
-	assert.Empty(t, idx.GetPathsByRT(rt1))
-	assert.Empty(t, idx.GetPathsByRT(nil))
+	idx.update(d1, p1, nil)
+	idx.update(d2, p2, nil)
+	assert.Equal(t, []*destination{d1}, idx.destinations(rt1))
+	assert.Equal(t, []*destination{d2}, idx.destinations(rt2))
 
-	// Register p1 under rt1.
-	idx.RegisterPath(p1)
-	assert.Equal(t, []*Path{p1}, idx.GetPathsByRT(rt1))
-	assert.Empty(t, idx.GetPathsByRT(rt2))
+	// A nil Route Target is not a wildcard here. The default RT is handled
+	// by a walk of all destinations, not by the index.
+	assert.Nil(t, idx.destinations(nil))
 
-	// Register p2 under rt2.
-	idx.RegisterPath(p2)
-	assert.Equal(t, []*Path{p2}, idx.GetPathsByRT(rt2))
-
-	// Nil rt is not a wildcard here: RTC wildcard handling uses a full RIB scan
-	// (see TableManager.GetPathsByRT, rtcVPNCandidates), not the per-table index.
-	assert.Nil(t, idx.GetPathsByRT(nil))
-
-	// Unregister p1; rt1 bucket should disappear.
-	idx.UnregisterPath(p1)
-	assert.Empty(t, idx.GetPathsByRT(rt1))
-	assert.Equal(t, []*Path{p2}, idx.GetPathsByRT(rt2))
-
-	// Spurious unregister is a no-op.
-	idx.UnregisterPath(p1)
-	assert.Equal(t, []*Path{p2}, idx.GetPathsByRT(rt2))
-
-	// Withdraw-flagged path is ignored by RegisterPath.
-	idx.RegisterPath(p1.Clone(true))
-	assert.Empty(t, idx.GetPathsByRT(rt1))
+	// The last path of d1 is withdrawn, so d1 leaves the set and the set of
+	// rt1 is deleted. The withdrawal has no Route Targets.
+	d1.knownPathList = nil
+	idx.update(d1, vpnWithdrawal(p1), p1)
+	assert.Empty(t, idx.destinations(rt1))
+	assert.Equal(t, []*destination{d2}, idx.destinations(rt2))
+	assert.Len(t, idx.rts, 1)
 }
 
-func TestVPNPathIndexMultipleRTsPerPath(t *testing.T) {
-	pi := &PeerInfo{}
+// A destination stays in the set of a Route Target while any of its paths
+// has the Route Target. Which path is the best path does not matter.
+func TestVPNRTIndexKeepsDestinationWhileAPathHasRT(t *testing.T) {
 	rt1, _ := bgp.ParseRouteTarget("65000:1")
 	rt2, _ := bgp.ParseRouteTarget("65000:2")
 
-	// Single path carrying both RTs.
-	p := makeVPNPath(t, pi, []bgp.ExtendedCommunityInterface{rt1, rt2}, "10.3.0.0/24")
+	pa := &PeerInfo{Address: netip.MustParseAddr("10.0.0.1")}
+	pb := &PeerInfo{Address: netip.MustParseAddr("10.0.0.2")}
+	p1 := makeVPNPath(t, pa, []bgp.ExtendedCommunityInterface{rt1}, "10.3.0.0/24")
+	p2 := makeVPNPath(t, pb, []bgp.ExtendedCommunityInterface{rt1, rt2}, "10.3.0.0/24")
+	d := newDestination(p1.GetNlri(), 0, p1)
 
-	idx := NewVPNPathIndex()
-	idx.RegisterPath(p)
+	idx := newVPNRTIndex()
+	idx.update(d, p1, nil)
+	d.knownPathList = []*Path{p1, p2}
+	idx.update(d, p2, nil)
+	assert.Equal(t, []*destination{d}, idx.destinations(rt1))
+	assert.Equal(t, []*destination{d}, idx.destinations(rt2))
 
-	assert.Equal(t, []*Path{p}, idx.GetPathsByRT(rt1))
-	assert.Equal(t, []*Path{p}, idx.GetPathsByRT(rt2))
+	// p1 is withdrawn, but p2 still has rt1.
+	d.knownPathList = []*Path{p2}
+	idx.update(d, vpnWithdrawal(p1), p1)
+	assert.Equal(t, []*destination{d}, idx.destinations(rt1))
+	assert.Equal(t, []*destination{d}, idx.destinations(rt2))
 
-	// Unregistering removes p from both RT buckets.
-	idx.UnregisterPath(p)
-	assert.Empty(t, idx.GetPathsByRT(rt1))
-	assert.Empty(t, idx.GetPathsByRT(rt2))
+	// p2 is replaced by a path without rt2. No path has rt2 now.
+	p3 := makeVPNPath(t, pb, []bgp.ExtendedCommunityInterface{rt1}, "10.3.0.0/24")
+	d.knownPathList = []*Path{p3}
+	idx.update(d, p3, p2)
+	assert.Equal(t, []*destination{d}, idx.destinations(rt1))
+	assert.Empty(t, idx.destinations(rt2))
+	assert.Len(t, idx.rts, 1)
 }
 
 // Only Route Targets are indexed. A Route Origin, or an all-zero extended
 // community, uses the same Go type as a two-octet AS Route Target but has a
-// different sub-type, so it must not get a bucket.
-func TestVPNPathIndexIgnoresNonRouteTargets(t *testing.T) {
+// different sub-type, so it must not get a set.
+func TestVPNRTIndexIgnoresNonRouteTargets(t *testing.T) {
 	pi := &PeerInfo{}
 	rt := bgp.NewTwoOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, 65000, 1, true)
 	origin := bgp.NewTwoOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_ORIGIN, 65000, 1, true)
@@ -728,85 +738,59 @@ func TestVPNPathIndexIgnoresNonRouteTargets(t *testing.T) {
 	nonTransitive := bgp.NewTwoOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, 65000, 1, false)
 
 	p := makeVPNPath(t, pi, []bgp.ExtendedCommunityInterface{rt, origin, zero, nonTransitive}, "10.6.0.0/24")
+	d := newDestination(p.GetNlri(), 0, p)
 
-	idx := NewVPNPathIndex()
-	idx.RegisterPath(p)
-	assert.Equal(t, []*Path{p}, idx.GetPathsByRT(rt))
-	assert.Empty(t, idx.GetPathsByRT(origin))
-	assert.Empty(t, idx.GetPathsByRT(zero))
-	assert.Empty(t, idx.GetPathsByRT(nonTransitive))
+	idx := newVPNRTIndex()
+	idx.update(d, p, nil)
+	assert.Equal(t, []*destination{d}, idx.destinations(rt))
+	assert.Empty(t, idx.destinations(origin))
+	assert.Empty(t, idx.destinations(zero))
+	assert.Empty(t, idx.destinations(nonTransitive))
 	assert.Len(t, idx.rts, 1)
 
-	idx.UnregisterPath(p)
+	d.knownPathList = nil
+	idx.update(d, vpnWithdrawal(p), p)
 	assert.Empty(t, idx.rts)
 }
 
-func TestVPNPathIndexNilInputs(t *testing.T) {
-	var nilIdx *VPNPathIndex
+func TestVPNRTIndexNilInputs(t *testing.T) {
+	var nilIdx *vpnRTIndex
 	// All methods must be no-ops on a nil receiver.
-	nilIdx.RegisterPath(nil)
-	nilIdx.UnregisterPath(nil)
-	assert.Nil(t, nilIdx.GetPathsByRT(nil))
-
-	// Non-nil index, nil / withdraw paths must not be indexed.
-	idx := NewVPNPathIndex()
-	idx.RegisterPath(nil)
-
-	pi := &PeerInfo{}
-	rt1, _ := bgp.ParseRouteTarget("65000:1")
-	withdraw := makeVPNPath(t, pi, []bgp.ExtendedCommunityInterface{rt1}, "10.4.0.0/24").Clone(true)
-	idx.RegisterPath(withdraw)
-	assert.Empty(t, idx.GetPathsByRT(nil))
+	nilIdx.update(nil, nil, nil)
+	assert.Nil(t, nilIdx.destinations(nil))
 }
 
-// TestVPNPathIndexCloneUnregister verifies that unregistering a clone of a registered
-// path correctly removes it. With pointer-based keys this would be a silent no-op,
-// leaving a dangling entry. With vpnPathKey it must succeed.
-func TestVPNPathIndexCloneUnregister(t *testing.T) {
-	pi := &PeerInfo{}
-	rt1, _ := bgp.ParseRouteTarget("65000:1")
-
-	original := makeVPNPath(t, pi, []bgp.ExtendedCommunityInterface{rt1}, "10.5.0.0/24")
-
-	idx := NewVPNPathIndex()
-	idx.RegisterPath(original)
-	assert.Len(t, idx.GetPathsByRT(rt1), 1)
-
-	// Clone(false) produces a new *Path with the same NLRI and pathID but a different address.
-	clone := original.Clone(false)
-	assert.NotSame(t, original, clone, "clone must be a distinct pointer")
-
-	idx.UnregisterPath(clone)
-	assert.Empty(t, idx.GetPathsByRT(rt1), "unregistering a clone must remove the original entry")
-}
-
-func TestVPNPathIndexConcurrent(t *testing.T) {
+func TestVPNRTIndexConcurrent(t *testing.T) {
 	pi := &PeerInfo{}
 	rt1, _ := bgp.ParseRouteTarget("65000:1")
 	rt2, _ := bgp.ParseRouteTarget("65000:2")
 
-	idx := NewVPNPathIndex()
+	idx := newVPNRTIndex()
 
 	const goroutines = 20
 	const iters = 200
 
 	var wg sync.WaitGroup
 
-	// Concurrent writers: each goroutine registers then unregisters its own paths.
+	// Concurrent writers: each goroutine adds and removes its own
+	// destinations. The destinations have no paths left, so a withdrawal
+	// removes them from the sets.
 	for i := range goroutines {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			// Unique prefixes per goroutine to avoid pointer aliasing between goroutines.
 			p1 := makeVPNPath(t, pi, []bgp.ExtendedCommunityInterface{rt1},
 				"10."+strconv.Itoa(i)+".1.0/24")
 			p2 := makeVPNPath(t, pi, []bgp.ExtendedCommunityInterface{rt2},
 				"10."+strconv.Itoa(i)+".2.0/24")
+			d1 := newDestination(p1.GetNlri(), 0)
+			d2 := newDestination(p2.GetNlri(), 0)
+			w1, w2 := vpnWithdrawal(p1), vpnWithdrawal(p2)
 			for range iters {
-				idx.RegisterPath(p1)
-				idx.RegisterPath(p2)
-				idx.UnregisterPath(p1)
-				idx.UnregisterPath(p2)
+				idx.update(d1, p1, nil)
+				idx.update(d2, p2, nil)
+				idx.update(d1, w1, p1)
+				idx.update(d2, w2, p2)
 			}
 		}(i)
 	}
@@ -817,11 +801,12 @@ func TestVPNPathIndexConcurrent(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for range iters {
-				_ = idx.GetPathsByRT(rt1)
-				_ = idx.GetPathsByRT(nil)
+				_ = idx.destinations(rt1)
+				_ = idx.destinations(nil)
 			}
 		}()
 	}
 
 	wg.Wait()
+	assert.Empty(t, idx.rts)
 }

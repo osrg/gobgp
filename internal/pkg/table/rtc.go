@@ -1,6 +1,7 @@
 package table
 
 import (
+	"slices"
 	"sync"
 
 	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
@@ -227,113 +228,121 @@ func (s *rtmSet) reset() {
 	s.masks = nil
 }
 
-// vpnPathKey identifies a VPN path without relying on *Path pointer identity.
-// info points to the root originInfo shared by a path and all its clones, so
-// Register/Unregister match even when the path was cloned in the pipeline.
-type vpnPathKey struct {
-	info   *originInfo
-	pathID uint32
-}
-
-func makeVPNPathKey(path *Path) vpnPathKey {
-	return vpnPathKey{info: path.OriginInfo(), pathID: path.remoteID}
-}
-
-// vpnRTEntry holds the set of paths indexed under a single RT hash.
-type vpnRTEntry struct {
-	paths map[vpnPathKey]*Path
-}
-
-func newVPNRTEntry() *vpnRTEntry {
-	return &vpnRTEntry{paths: make(map[vpnPathKey]*Path)}
-}
-
-// VPNPathIndex is a standalone thread-safe index of VPN (and similar) paths by Route Target.
-// It lives inside each VPN-family Table and is maintained as paths enter or leave the table,
-// enabling O(1) RT-based candidate lookup during RTC processing instead of a linear scan.
+// vpnRTIndex maps a Route Target to the destinations that have a path with
+// the Route Target. A destination is in the set of a Route Target while at
+// least one of its paths has the Route Target, whether that path is the best
+// path or not. It does not choose the paths to send: the caller reads the
+// paths of each destination and chooses them for each peer.
 //
-// Thread-safe: all operations are protected by an internal RWMutex.
-type VPNPathIndex struct {
+// The index is changed only by Table.update, under the shard lock of the
+// destination. A destination is removed from every set when its last path
+// goes away, so the index never holds a destination that left the table.
+type vpnRTIndex struct {
 	mu  sync.RWMutex
-	rts map[uint64]*vpnRTEntry // rtHash -> entry
+	rts map[uint64]map[*destination]struct{} // Route Target key -> destinations
 }
 
-func NewVPNPathIndex() *VPNPathIndex {
-	return &VPNPathIndex{rts: make(map[uint64]*vpnRTEntry)}
+func newVPNRTIndex() *vpnRTIndex {
+	return &vpnRTIndex{rts: make(map[uint64]map[*destination]struct{})}
 }
 
-// RegisterPath indexes path under each of its RT extended communities.
-// No-op for nil, EOR, or withdraw paths and for paths with no RT ext comms.
-func (idx *VPNPathIndex) RegisterPath(path *Path) {
-	if idx == nil || path == nil || path.IsEOR() || path.IsWithdraw {
+// routeTargetKeys returns the sorted keys of the Route Targets of paths,
+// without duplicates.
+func routeTargetKeys(paths ...*Path) []uint64 {
+	var keys []uint64
+	for _, path := range paths {
+		for _, ext := range path.GetExtCommunities() {
+			if !isRouteTarget(ext) {
+				continue
+			}
+			if key, err := bgp.ExtCommRouteTargetKey(ext); err == nil {
+				keys = append(keys, key)
+			}
+		}
+	}
+	slices.Sort(keys)
+	return slices.Compact(keys)
+}
+
+// update changes the sets that dest is in after newPath was applied to dest
+// and oldPath, if any, was removed from it. One update changes only these two
+// paths. A Route Target of newPath is added. A Route Target of oldPath is
+// removed only when no path left in dest has it. A withdrawal received from a
+// peer has no attributes, so the Route Targets to remove are taken from
+// oldPath, not from newPath. The caller must hold the shard lock of dest.
+func (idx *vpnRTIndex) update(dest *destination, newPath, oldPath *Path) {
+	if idx == nil {
+		return
+	}
+	var newKeys, oldKeys []uint64
+	if !newPath.IsWithdraw {
+		newKeys = routeTargetKeys(newPath)
+	}
+	if oldPath != nil {
+		oldKeys = routeTargetKeys(oldPath)
+	}
+	if slices.Equal(newKeys, oldKeys) {
+		return
+	}
+	var add, remove []uint64
+	for _, key := range newKeys {
+		if _, ok := slices.BinarySearch(oldKeys, key); !ok {
+			add = append(add, key)
+		}
+	}
+	for _, key := range oldKeys {
+		if _, ok := slices.BinarySearch(newKeys, key); !ok {
+			remove = append(remove, key)
+		}
+	}
+	if len(remove) > 0 {
+		// Keep the Route Targets that another path of dest still has.
+		left := routeTargetKeys(dest.knownPathList...)
+		remove = slices.DeleteFunc(remove, func(key uint64) bool {
+			_, ok := slices.BinarySearch(left, key)
+			return ok
+		})
+	}
+	if len(add) == 0 && len(remove) == 0 {
 		return
 	}
 	idx.mu.Lock()
 	defer idx.mu.Unlock()
-	for _, ext := range path.GetExtCommunities() {
-		if !isRouteTarget(ext) {
-			continue
+	for _, key := range remove {
+		if dests, ok := idx.rts[key]; ok {
+			delete(dests, dest)
+			if len(dests) == 0 {
+				delete(idx.rts, key)
+			}
 		}
-		rtHash, err := bgp.ExtCommRouteTargetKey(ext)
-		if err != nil {
-			continue
-		}
-		entry, ok := idx.rts[rtHash]
+	}
+	for _, key := range add {
+		dests, ok := idx.rts[key]
 		if !ok {
-			entry = newVPNRTEntry()
-			idx.rts[rtHash] = entry
+			dests = make(map[*destination]struct{})
+			idx.rts[key] = dests
 		}
-		entry.paths[makeVPNPathKey(path)] = path
+		dests[dest] = struct{}{}
 	}
 }
 
-// UnregisterPath removes path from the index. Spurious removes are no-ops.
-func (idx *VPNPathIndex) UnregisterPath(path *Path) {
-	if idx == nil || path == nil || path.IsEOR() {
-		return
-	}
-	idx.mu.Lock()
-	defer idx.mu.Unlock()
-	for _, ext := range path.GetExtCommunities() {
-		if !isRouteTarget(ext) {
-			continue
-		}
-		rtHash, err := bgp.ExtCommRouteTargetKey(ext)
-		if err != nil {
-			continue
-		}
-		entry, ok := idx.rts[rtHash]
-		if !ok {
-			continue
-		}
-		delete(entry.paths, makeVPNPathKey(path))
-		if len(entry.paths) == 0 {
-			delete(idx.rts, rtHash)
-		}
-	}
-}
-
-// GetPathsByRT returns all indexed paths whose extended communities include rt.
-// If rt is nil (wildcard), returns nil.
-func (idx *VPNPathIndex) GetPathsByRT(rt bgp.ExtendedCommunityInterface) []*Path {
+// destinations returns the destinations that have a path with rt. The caller
+// must hold the shard lock of a destination to read it.
+func (idx *vpnRTIndex) destinations(rt bgp.ExtendedCommunityInterface) []*destination {
 	if idx == nil || rt == nil {
 		return nil
 	}
-	rtHash, err := bgp.ExtCommRouteTargetKey(rt)
+	key, err := bgp.ExtCommRouteTargetKey(rt)
 	if err != nil {
 		return nil
 	}
 	idx.mu.RLock()
 	defer idx.mu.RUnlock()
-	entry, ok := idx.rts[rtHash]
-	if !ok {
-		return nil
+	dests := make([]*destination, 0, len(idx.rts[key]))
+	for dest := range idx.rts[key] {
+		dests = append(dests, dest)
 	}
-	paths := make([]*Path, 0, len(entry.paths))
-	for _, p := range entry.paths {
-		paths = append(paths, p)
-	}
-	return paths
+	return dests
 }
 
 // RouteTargetMembershipHandler tracks Route Target membership NLRI keys learned from a

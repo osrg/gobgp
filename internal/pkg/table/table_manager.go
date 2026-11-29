@@ -444,25 +444,6 @@ func (manager *TableManager) updateMaxPathCounted(pathCount int) {
 	}
 }
 
-// GetPathsByRT returns all paths indexed under rt across all tables in rfList.
-// If rt is nil, returns nil.
-// Only tables with a VPNPathIndex (VPN, EVPN, ...) contribute results.
-func (manager *TableManager) GetPathsByRT(rt bgp.ExtendedCommunityInterface, rfList []bgp.Family) []*Path {
-	if rt == nil {
-		return nil
-	}
-	manager.mu.RLock()
-	defer manager.mu.RUnlock()
-
-	var paths []*Path
-	for _, t := range manager.getTables(rfList...) {
-		if idx := t.GetVPNIndex(); idx != nil {
-			paths = append(paths, idx.GetPathsByRT(rt)...)
-		}
-	}
-	return paths
-}
-
 func (manager *TableManager) GetBestPathList(id string, as uint32, rfList []bgp.Family) []*Path {
 	if manager.selectionOptions.DisableBestPathSelection {
 		// Note: If best path selection disabled, there is no best path.
@@ -519,6 +500,20 @@ func (manager *TableManager) GetPathListByDestination(id string, as uint32, rfLi
 	var lists [][]*Path
 	for _, t := range manager.getTables(rfList...) {
 		lists = append(lists, t.GetKnownPathListByDestination(id, as)...)
+	}
+	return lists
+}
+
+// GetPathListByRT returns the known paths of each destination in rfList that
+// has a path with the Route Target rt, as GetKnownPathListByRT does. Only the
+// tables of the families that carry Route Targets return paths.
+func (manager *TableManager) GetPathListByRT(id string, as uint32, rt bgp.ExtendedCommunityInterface, rfList []bgp.Family) [][]*Path {
+	manager.mu.RLock()
+	defer manager.mu.RUnlock()
+
+	var lists [][]*Path
+	for _, t := range manager.getTables(rfList...) {
+		lists = append(lists, t.GetKnownPathListByRT(id, as, rt)...)
 	}
 	return lists
 }

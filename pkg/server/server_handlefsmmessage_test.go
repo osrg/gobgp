@@ -4449,13 +4449,13 @@ func TestAddPathRTCSendsChosenPathOnly(t *testing.T) {
 }
 
 // rtcVPNTestPath returns a path of RD 65001:1, 10.0.1.0/24 from source, with
-// the path ID id and the Route Target 65000:100. A path with a shorter
-// AS_PATH is better, so length sets the order of the paths.
-func rtcVPNTestPath(t *testing.T, source *table.PeerInfo, id uint32, length int) *table.Path {
+// the path ID id and the Route Target rt. A path with a shorter AS_PATH is
+// better, so length sets the order of the paths.
+func rtcVPNTestPath(t *testing.T, source *table.PeerInfo, id uint32, length int, rt string) *table.Path {
 	t.Helper()
 	rd, err := bgp.ParseRouteDistinguisher("65001:1")
 	require.NoError(t, err)
-	rt, err := bgp.ParseRouteTarget("65000:100")
+	ec, err := bgp.ParseRouteTarget(rt)
 	require.NoError(t, err)
 	nlri, err := bgp.NewLabeledVPNIPAddrPrefix(netip.MustParsePrefix("10.0.1.0/24"), *bgp.NewMPLSLabelStack(100), rd)
 	require.NoError(t, err)
@@ -4469,8 +4469,20 @@ func rtcVPNTestPath(t *testing.T, source *table.PeerInfo, id uint32, length int)
 		bgp.NewPathAttributeOrigin(0),
 		bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, asPath)}),
 		nh,
-		bgp.NewPathAttributeExtendedCommunities([]bgp.ExtendedCommunityInterface{rt}),
+		bgp.NewPathAttributeExtendedCommunities([]bgp.ExtendedCommunityInterface{ec}),
 	}, time.Now(), false)
+}
+
+// rtcVPNTestMembership returns an RT membership of p for the Route Target
+// 65000:100.
+func rtcVPNTestMembership(t *testing.T, p *peer) *table.Path {
+	t.Helper()
+	nlri, err := bgp.ParseRouteTargetMembershipNLRI("65002:65000:100")
+	require.NoError(t, err)
+	nh, err := bgp.NewPathAttributeNextHop(netip.MustParseAddr(p.ID()))
+	require.NoError(t, err)
+	return table.NewPath(bgp.RF_RTC_UC, p.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false,
+		[]bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0), nh}, time.Now(), false)
 }
 
 // A destination has two paths with path IDs, both with the Route Target. A
@@ -4485,16 +4497,37 @@ func TestRTCMembershipSendsBestPathOnly(t *testing.T) {
 	})
 	src := addPathTestSources(t, s, 2)
 	for i, source := range src {
-		require.NotEmpty(t, s.globalRib.Update(rtcVPNTestPath(t, source, 1, i+1)))
+		require.NotEmpty(t, s.globalRib.Update(rtcVPNTestPath(t, source, 1, i+1, "65000:100")))
 	}
 
-	nlri, err := bgp.ParseRouteTargetMembershipNLRI("65002:65000:100")
-	require.NoError(t, err)
-	nh, err := bgp.NewPathAttributeNextHop(netip.MustParseAddr(p.ID()))
-	require.NoError(t, err)
-	rtc := table.NewPath(bgp.RF_RTC_UC, p.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false,
-		[]bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0), nh}, time.Now(), false)
-
-	s.processRTCMembership(p, rtc)
+	s.processRTCMembership(p, rtcVPNTestMembership(t, p))
 	require.Equal(t, []string{"+" + src[0].Address.String()}, addPathTestSent(t, p))
+}
+
+// The best path of a destination has another Route Target. The second path
+// has no path ID and has the Route Target of the membership. A peer with
+// ADD-PATH send gets the second path when it sends the membership, and a
+// withdrawal of it when it withdraws the membership.
+func TestRTCMembershipFindsPathThatIsNotBest(t *testing.T) {
+	s := newRTCTestServer(t)
+	p := newOutgoingTestPeer(t, s, "10.0.0.1", 65002, func(conf *oc.Neighbor) {
+		a := oc.AfiSafi{State: oc.AfiSafiState{Family: bgp.RF_IPv4_VPN}}
+		a.AddPaths.Config.SendMax = 4
+		a.AddPaths.State.SendMax = 4
+		conf.AfiSafis = append(conf.AfiSafis, a)
+	})
+	p.fsm.familyMap.Store(map[bgp.Family]bgp.BGPAddPathMode{
+		bgp.RF_RTC_UC:   bgp.BGP_ADD_PATH_NONE,
+		bgp.RF_IPv4_VPN: bgp.BGP_ADD_PATH_SEND,
+	})
+	src := addPathTestSources(t, s, 2)
+	require.NotEmpty(t, s.globalRib.Update(rtcVPNTestPath(t, src[0], 0, 1, "65000:1")))
+	require.NotEmpty(t, s.globalRib.Update(rtcVPNTestPath(t, src[1], 0, 2, "65000:100")))
+
+	rtc := rtcVPNTestMembership(t, p)
+	s.processRTCMembership(p, rtc)
+	require.Equal(t, []string{"+" + src[1].Address.String()}, addPathTestSent(t, p))
+
+	s.processRTCMembership(p, rtc.Clone(true))
+	require.Equal(t, []string{"-" + src[1].Address.String()}, addPathTestSent(t, p))
 }

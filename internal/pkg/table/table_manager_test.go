@@ -28,6 +28,7 @@ import (
 	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 var logger = slog.Default()
@@ -2520,124 +2521,81 @@ func TestVRF(t *testing.T) {
 	}
 }
 
-func TestTableVPNPathIndexPathCount(t *testing.T) {
-	rt, err := bgp.ParseRouteTarget("100:100")
-	assert.NoError(t, err)
-
-	pi1 := &PeerInfo{Address: netip.AddrFrom4([4]byte{1, 1, 1, 1}), ID: netip.AddrFrom4([4]byte{1, 1, 1, 1})}
-	pi2 := &PeerInfo{Address: netip.AddrFrom4([4]byte{2, 2, 2, 2}), ID: netip.AddrFrom4([4]byte{2, 2, 2, 2})}
+// The Route Target index finds a destination while any of its paths has the
+// Route Target, and returns all paths of the destination. It does not matter
+// which path is the best path, or whether a path has a path ID.
+func TestTableVPNRTIndex(t *testing.T) {
 	rf := bgp.RF_IPv4_VPN
-	extComm := []bgp.PathAttributeInterface{
-		bgp.NewPathAttributeExtendedCommunities([]bgp.ExtendedCommunityInterface{rt}),
+	fs := []bgp.Family{rf}
+	rd, err := bgp.ParseRouteDistinguisher("65001:1")
+	require.NoError(t, err)
+	parseRT := func(s string) bgp.ExtendedCommunityInterface {
+		rt, err := bgp.ParseRouteTarget(s)
+		require.NoError(t, err)
+		return rt
 	}
-
-	rdVPN, err := bgp.ParseRouteDistinguisher("100:1")
-	assert.NoError(t, err)
-	labels := bgp.NewMPLSLabelStack()
-	ipPrefix := netip.MustParsePrefix("10.10.10.10/32")
-
-	newVPNPath := func(t *testing.T, pi *PeerInfo, pathID uint32) *Path {
-		t.Helper()
-		nlri, err := bgp.NewLabeledVPNIPAddrPrefix(ipPrefix, *labels, rdVPN)
-		assert.NoError(t, err)
-		return NewPath(rf, pi, bgp.PathNLRI{NLRI: nlri, ID: pathID}, false, extComm, time.Now(), false)
-	}
-
-	// Without add-path two peers advertise the same NLRI -- only the best must be
-	// in vpnIdx, not both
-	t.Run("no-add-path: only best path stored per NLRI", func(t *testing.T) {
-		globalRib := NewTableManager(logger, []bgp.Family{bgp.RF_IPv4_VPN, bgp.RF_RTC_UC}, oc.RouteSelectionOptionsConfig{}, oc.UseMultiplePathsConfig{})
-
-		path1 := newVPNPath(t, pi1, 0) // pi1 is best: lower router-id
-		path2 := newVPNPath(t, pi2, 0)
-		globalRib.Update(path1)
-		globalRib.Update(path2)
-		assert.Equal(t, 1, len(globalRib.GetPathsByRT(rt, []bgp.Family{bgp.RF_IPv4_VPN})),
-			"vpnIdx must hold only the best path, not one per peer")
-
-		// Non-best (path2) withdrawn: best unchanged, vpnIdx unchanged.
-		globalRib.Update(path2.Clone(true))
-		assert.Equal(t, 1, len(globalRib.GetPathsByRT(rt, []bgp.Family{bgp.RF_IPv4_VPN})),
-			"vpnIdx must hold only the best path, not one per peer")
-
-		// Best (path1) withdrawn: path2 already gone, vpnIdx empty.
-		globalRib.Update(path1.Clone(true))
-		assert.Equal(t, 0, len(globalRib.GetPathsByRT(rt, []bgp.Family{bgp.RF_IPv4_VPN})),
-			"vpnIdx must be empty")
-	})
-
-	// With add-path each path-ID is a distinct path and all must be in vpnIdx
-	// so that RTC redistribution delivers every path to subscribing peers.
-	t.Run("add-path: all path-IDs stored per NLRI", func(t *testing.T) {
-		globalRib := NewTableManager(logger, []bgp.Family{bgp.RF_IPv4_VPN, bgp.RF_RTC_UC}, oc.RouteSelectionOptionsConfig{}, oc.UseMultiplePathsConfig{})
-
-		path1 := newVPNPath(t, pi1, 1)
-		path2 := newVPNPath(t, pi1, 2)
-		path3 := newVPNPath(t, pi1, 1)
-		globalRib.Update(path1)
-		globalRib.Update(path2)
-		assert.Equal(t, 2, len(globalRib.GetPathsByRT(rt, []bgp.Family{bgp.RF_IPv4_VPN})),
-			"vpnIdx must hold all add-path entries")
-
-		// Withdraw one path-ID: only that one is removed.
-		globalRib.Update(path2.Clone(true))
-		assert.Equal(t, 1, len(globalRib.GetPathsByRT(rt, []bgp.Family{bgp.RF_IPv4_VPN})),
-			"vpnIdx must hold only the best path, not one per peer")
-
-		// Add a new path with the same path-ID: no-op
-		globalRib.Update(path3)
-		assert.Equal(t, 1, len(globalRib.GetPathsByRT(rt, []bgp.Family{bgp.RF_IPv4_VPN})),
-			"vpnIdx must hold only the best path, not one per peer")
-
-		globalRib.Update(path1.Clone(true))
-		assert.Equal(t, 0, len(globalRib.GetPathsByRT(rt, []bgp.Family{bgp.RF_IPv4_VPN})),
-			"vpnIdx must be empty")
-	})
-}
-
-// A peer with ADD-PATH and a peer without it send the same prefix. The index
-// must keep the path of each that RTC redistributes: every ADD-PATH path, and
-// the best path when it has no path ID.
-func TestTableVPNPathIndexMixedAddPath(t *testing.T) {
-	rt, err := bgp.ParseRouteTarget("100:100")
-	assert.NoError(t, err)
-	rd, err := bgp.ParseRouteDistinguisher("100:1")
-	assert.NoError(t, err)
-	fs := []bgp.Family{bgp.RF_IPv4_VPN}
-	newVPNPath := func(addr string, pathID, localPref uint32) *Path {
-		nlri, err := bgp.NewLabeledVPNIPAddrPrefix(netip.MustParsePrefix("10.0.0.1/32"), *bgp.NewMPLSLabelStack(), rd)
-		assert.NoError(t, err)
+	rt1, rt2, rt3, rt4 := parseRT("100:1"), parseRT("100:2"), parseRT("100:3"), parseRT("100:4")
+	newVPNPath := func(prefix, addr string, pathID, localPref uint32, rts ...bgp.ExtendedCommunityInterface) *Path {
+		nlri, err := bgp.NewLabeledVPNIPAddrPrefix(netip.MustParsePrefix(prefix), *bgp.NewMPLSLabelStack(), rd)
+		require.NoError(t, err)
 		a := netip.MustParseAddr(addr)
 		attrs := []bgp.PathAttributeInterface{
 			bgp.NewPathAttributeLocalPref(localPref),
-			bgp.NewPathAttributeExtendedCommunities([]bgp.ExtendedCommunityInterface{rt}),
+			bgp.NewPathAttributeExtendedCommunities(rts),
 		}
-		return NewPath(bgp.RF_IPv4_VPN, &PeerInfo{Address: a, ID: a}, bgp.PathNLRI{NLRI: nlri, ID: pathID}, false, attrs, time.Now(), false)
+		return NewPath(rf, &PeerInfo{Address: a, ID: a}, bgp.PathNLRI{NLRI: nlri, ID: pathID}, false, attrs, time.Now(), false)
 	}
 
-	t.Run("ADD-PATH best withdrawn", func(t *testing.T) {
+	t.Run("one destination", func(t *testing.T) {
 		m := NewTableManager(logger, fs, oc.RouteSelectionOptionsConfig{}, oc.UseMultiplePathsConfig{})
-		withAddPath := newVPNPath("1.1.1.1", 1, 100) // best: lower router ID
-		withoutAddPath := newVPNPath("2.2.2.2", 0, 100)
-		m.Update(withAddPath)
-		m.Update(withoutAddPath)
-		assert.Equal(t, []*Path{withAddPath}, m.GetPathsByRT(rt, fs))
+		get := func(rt bgp.ExtendedCommunityInterface) [][]*Path {
+			return m.GetPathListByRT(GLOBAL_RIB_NAME, 0, rt, fs)
+		}
+		pa := newVPNPath("10.0.1.0/24", "10.0.0.1", 0, 200, rt1)
+		pb := newVPNPath("10.0.1.0/24", "10.0.0.2", 0, 100, rt2)
+		pc := newVPNPath("10.0.1.0/24", "10.0.0.3", 7, 50, rt2, rt3)
 
-		// withoutAddPath becomes best.
-		m.Update(withAddPath.Clone(true))
-		assert.Equal(t, []*Path{withoutAddPath}, m.GetPathsByRT(rt, fs))
+		m.Update(pa)
+		assert.Equal(t, [][]*Path{{pa}}, get(rt1))
+		assert.Empty(t, get(rt2))
+
+		// pb is not the best path and has no path ID.
+		m.Update(pb)
+		assert.Equal(t, [][]*Path{{pa, pb}}, get(rt1))
+		assert.Equal(t, [][]*Path{{pa, pb}}, get(rt2))
+
+		m.Update(pc)
+		assert.Equal(t, [][]*Path{{pa, pb, pc}}, get(rt2))
+		assert.Equal(t, [][]*Path{{pa, pb, pc}}, get(rt3))
+
+		// No path has rt1 any more.
+		m.Update(pa.Clone(true))
+		assert.Empty(t, get(rt1))
+		assert.Equal(t, [][]*Path{{pb, pc}}, get(rt2))
+
+		// pb is replaced by a path with rt4. pc still has rt2.
+		pb2 := newVPNPath("10.0.1.0/24", "10.0.0.2", 0, 100, rt4)
+		m.Update(pb2)
+		assert.Equal(t, [][]*Path{{pb2, pc}}, get(rt2))
+		assert.Equal(t, [][]*Path{{pb2, pc}}, get(rt4))
+
+		m.Update(pb2.Clone(true))
+		m.Update(pc.Clone(true))
+		for _, rt := range []bgp.ExtendedCommunityInterface{rt1, rt2, rt3, rt4} {
+			assert.Empty(t, get(rt))
+		}
+		tbl, ok := m.GetTable(rf)
+		require.True(t, ok)
+		assert.Empty(t, tbl.vpnIdx.rts)
 	})
 
-	t.Run("path without ADD-PATH becomes best", func(t *testing.T) {
+	t.Run("one list for each destination", func(t *testing.T) {
 		m := NewTableManager(logger, fs, oc.RouteSelectionOptionsConfig{}, oc.UseMultiplePathsConfig{})
-		withAddPath := newVPNPath("1.1.1.1", 1, 100)
-		withoutAddPath := newVPNPath("2.2.2.2", 0, 200) // best: higher local preference
-		m.Update(withAddPath)
-		m.Update(withoutAddPath)
-		assert.ElementsMatch(t, []*Path{withAddPath, withoutAddPath}, m.GetPathsByRT(rt, fs))
-
-		m.Update(withoutAddPath.Clone(true))
-		assert.Equal(t, []*Path{withAddPath}, m.GetPathsByRT(rt, fs))
+		p1 := newVPNPath("10.0.1.0/24", "10.0.0.1", 0, 100, rt1)
+		p2 := newVPNPath("10.0.2.0/24", "10.0.0.1", 0, 100, rt1)
+		m.Update(p1)
+		m.Update(p2)
+		assert.ElementsMatch(t, [][]*Path{{p1}, {p2}}, m.GetPathListByRT(GLOBAL_RIB_NAME, 0, rt1, fs))
 	})
 }
 
