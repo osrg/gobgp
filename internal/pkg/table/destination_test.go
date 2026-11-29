@@ -966,3 +966,52 @@ func TestGetChanges_NonKeyNlriOrNexthopOnlyChange(t *testing.T) {
 	best4, _, _ := u4.GetChanges(GLOBAL_RIB_NAME, 0, false, false)
 	assert.Nil(t, best4, "identical re-add should stay suppressed")
 }
+
+func TestUpdatePeerView(t *testing.T) {
+	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.0.0.0/24"))
+	peer1 := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("1.1.1.1")}
+	peer2 := &PeerInfo{AS: 65002, Address: netip.MustParseAddr("2.2.2.2")}
+	newPath := func(src *PeerInfo, med uint32, withdraw bool) *Path {
+		attrs := []bgp.PathAttributeInterface{
+			bgp.NewPathAttributeOrigin(0),
+			bgp.NewPathAttributeMultiExitDisc(med),
+		}
+		return NewPath(bgp.RF_IPv4_UC, src, bgp.PathNLRI{NLRI: nlri}, withdraw, attrs, time.Now(), false)
+	}
+	d := newDestination(nlri, 0)
+	opts := oc.RouteSelectionOptionsConfig{}
+
+	p1 := newPath(peer1, 10, false)
+	d.Calculate(logger, p1, opts)
+	p2 := newPath(peer2, 20, false)
+	u, _ := d.Calculate(logger, p2, opts)
+
+	// A new path is in known and nothing is gone.
+	known, gone := u.PeerView(GLOBAL_RIB_NAME, 0)
+	assert.Equal(t, []*Path{p1, p2}, known)
+	assert.Empty(t, gone)
+
+	// The path from the peer itself is removed from both lists.
+	known, gone = u.PeerView(peer1.Address.String(), 0)
+	assert.Equal(t, []*Path{p2}, known)
+	assert.Empty(t, gone)
+
+	// A replaced path keeps its local ID, so it is not gone.
+	p1b := newPath(peer1, 30, false)
+	u, _ = d.Calculate(logger, p1b, opts)
+	assert.Equal(t, p1.LocalID(), p1b.LocalID())
+	known, gone = u.PeerView(GLOBAL_RIB_NAME, 0)
+	assert.Equal(t, []*Path{p2, p1b}, known)
+	assert.Empty(t, gone)
+
+	// A withdrawn path is gone.
+	u, _ = d.Calculate(logger, newPath(peer2, 20, true), opts)
+	known, gone = u.PeerView(GLOBAL_RIB_NAME, 0)
+	assert.Equal(t, []*Path{p1b}, known)
+	assert.Equal(t, []*Path{p2}, gone)
+
+	// A gone path from the peer itself is not reported to that peer.
+	known, gone = u.PeerView(peer2.Address.String(), 0)
+	assert.Equal(t, []*Path{p1b}, known)
+	assert.Empty(t, gone)
+}

@@ -2925,3 +2925,40 @@ func TestHandleMacMobilityKeepsStickyLocalPath(t *testing.T) {
 		})
 	}
 }
+
+func TestGetPathListByDestination(t *testing.T) {
+	tm := NewTableManager(logger, []bgp.Family{bgp.RF_IPv4_UC}, oc.RouteSelectionOptionsConfig{}, oc.UseMultiplePathsConfig{})
+	peer1 := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("1.1.1.1")}
+	peer2 := &PeerInfo{AS: 65002, Address: netip.MustParseAddr("2.2.2.2")}
+	newPath := func(prefix string, src *PeerInfo, med uint32) *Path {
+		nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix(prefix))
+		attrs := []bgp.PathAttributeInterface{
+			bgp.NewPathAttributeOrigin(0),
+			bgp.NewPathAttributeMultiExitDisc(med),
+		}
+		return NewPath(bgp.RF_IPv4_UC, src, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+	}
+
+	// 10.0.0.0/24 has two paths. The path with the lower MED is the best.
+	a1 := newPath("10.0.0.0/24", peer1, 20)
+	a2 := newPath("10.0.0.0/24", peer2, 10)
+	// 10.0.1.0/24 has only a path from peer1.
+	b1 := newPath("10.0.1.0/24", peer1, 10)
+	for _, p := range []*Path{a1, a2, b1} {
+		tm.Update(p)
+	}
+	families := []bgp.Family{bgp.RF_IPv4_UC}
+
+	lists := tm.GetPathListByDestination(GLOBAL_RIB_NAME, 0, families)
+	assert.ElementsMatch(t, [][]*Path{{a2, a1}, {b1}}, lists)
+	var flat []*Path
+	for _, l := range lists {
+		flat = append(flat, l...)
+	}
+	assert.ElementsMatch(t, tm.GetPathList(GLOBAL_RIB_NAME, 0, families), flat)
+
+	// For peer1, its own paths are removed and the destination that has
+	// no other path is skipped.
+	lists = tm.GetPathListByDestination(peer1.Address.String(), 0, families)
+	assert.Equal(t, [][]*Path{{a2}}, lists)
+}

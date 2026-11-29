@@ -622,6 +622,31 @@ func (u *Update) GetWithdrawnPath() []*Path {
 	return l
 }
 
+// PeerView returns the paths of the destination as the peer with the given
+// id and AS sees them. known is KnownPathList without the paths that
+// rsFilter removes, in the same order. gone holds the paths of
+// OldKnownPathList that rsFilter keeps and that have no path with the same
+// local ID in known. A path replaced by a new path from the same source
+// keeps its local ID, so it is not in gone.
+func (u *Update) PeerView(id string, as uint32) (known, gone []*Path) {
+	for _, p := range u.KnownPathList {
+		if !rsFilter(id, as, p) {
+			known = append(known, p)
+		}
+	}
+	for _, p := range u.OldKnownPathList {
+		if rsFilter(id, as, p) {
+			continue
+		}
+		if !slices.ContainsFunc(known, func(k *Path) bool {
+			return k.localID == p.localID
+		}) {
+			gone = append(gone, p)
+		}
+	}
+	return known, gone
+}
+
 func (u *Update) GetChanges(id string, as uint32, peerDown, useMultiplePaths bool) (*Path, *Path, []*Path) {
 	best, old := func(id string) (*Path, *Path) {
 		old := getBestPath(id, as, u.OldKnownPathList)

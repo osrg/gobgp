@@ -873,6 +873,28 @@ func (t *Table) GetKnownPathList(id string, as uint32) []*Path {
 	return paths
 }
 
+// GetKnownPathListByDestination returns the known paths of each destination
+// as the peer with the given id and AS sees them, best path first.
+// Destinations with no such path are skipped.
+func (t *Table) GetKnownPathListByDestination(id string, as uint32) [][]*Path {
+	var lists [][]*Path
+
+	shards := t.destinations.loadShards()
+	for i := range shards {
+		shard := &shards[i]
+		shard.mu.RLock()
+		for _, dests := range shard.mp {
+			for _, dest := range dests {
+				if l := dest.GetKnownPathList(id, as); len(l) > 0 {
+					lists = append(lists, l)
+				}
+			}
+		}
+		shard.mu.RUnlock()
+	}
+	return lists
+}
+
 func (t *Table) GetKnownPathListWithMac(id string, as uint32, rt bgp.ExtendedCommunityInterface, mac net.HardwareAddr, onlyBest bool) []*Path {
 	var paths []*Path
 	dests := t.macIndex.Get(rt, mac)

@@ -510,6 +510,19 @@ func (manager *TableManager) GetPathList(id string, as uint32, rfList []bgp.Fami
 	return paths
 }
 
+// GetPathListByDestination returns the same paths as GetPathList, with one
+// list for each destination. Each list has the best path first.
+func (manager *TableManager) GetPathListByDestination(id string, as uint32, rfList []bgp.Family) [][]*Path {
+	manager.mu.RLock()
+	defer manager.mu.RUnlock()
+
+	var lists [][]*Path
+	for _, t := range manager.getTables(rfList...) {
+		lists = append(lists, t.GetKnownPathListByDestination(id, as)...)
+	}
+	return lists
+}
+
 func (manager *TableManager) GetPathListWithMac(id string, as uint32, rfList []bgp.Family, rt bgp.ExtendedCommunityInterface, mac net.HardwareAddr) []*Path {
 	manager.mu.RLock()
 	defer manager.mu.RUnlock()
