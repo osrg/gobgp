@@ -1798,10 +1798,28 @@ func (s *BgpServer) processRTCMembership(peer *peer, path *table.Path) {
 		peer.fsm.logger.Debug("Nothing sent in response to RT received. Waiting for RTC EOR.", slog.Any("Path", path))
 		return
 	}
+	// The VPN path index also holds paths with a path ID that are not the
+	// best path of their destination. A peer without ADD-PATH send gets
+	// only the best path of each destination.
+	candidates = slices.DeleteFunc(candidates, func(p *table.Path) bool {
+		return !peer.isAddPathSendEnabled(p.GetFamily()) && !isBestPathForPeer(peer, p)
+	})
 	// A path may have been sent through another membership already.
 	paths := slices.DeleteFunc(s.processOutgoingPaths(peer, candidates, nil), peer.hasPathAlreadyBeenSent)
 	peer.updateRoutes(paths...)
 	sendfsmOutgoingMsg(peer, paths)
+}
+
+// isBestPathForPeer reports whether path is the best path of its destination
+// as peer sees the destination. It returns false when that best path has an
+// invalid next hop, because such a path is not advertised.
+func isBestPathForPeer(peer *peer, path *table.Path) bool {
+	dst := peer.localRib.GetDestination(path)
+	if dst == nil {
+		return false
+	}
+	best := dst.GetBestPath(peer.TableID(), peer.AS())
+	return best != nil && best.LocalID() == path.LocalID()
 }
 
 // peerNonRTCFamilies returns the peer's negotiated families excluding RF_RTC_UC.

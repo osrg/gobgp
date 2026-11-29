@@ -4447,3 +4447,54 @@ func TestAddPathRTCSendsChosenPathOnly(t *testing.T) {
 	nlri := sent[0].GetNlri().(*bgp.RouteTargetMembershipNLRI)
 	require.Equal(t, "65001:200", nlri.RouteTarget.String())
 }
+
+// rtcVPNTestPath returns a path of RD 65001:1, 10.0.1.0/24 from source, with
+// the path ID id and the Route Target 65000:100. A path with a shorter
+// AS_PATH is better, so length sets the order of the paths.
+func rtcVPNTestPath(t *testing.T, source *table.PeerInfo, id uint32, length int) *table.Path {
+	t.Helper()
+	rd, err := bgp.ParseRouteDistinguisher("65001:1")
+	require.NoError(t, err)
+	rt, err := bgp.ParseRouteTarget("65000:100")
+	require.NoError(t, err)
+	nlri, err := bgp.NewLabeledVPNIPAddrPrefix(netip.MustParsePrefix("10.0.1.0/24"), *bgp.NewMPLSLabelStack(100), rd)
+	require.NoError(t, err)
+	nh, err := bgp.NewPathAttributeNextHop(source.Address)
+	require.NoError(t, err)
+	asPath := make([]uint32, length)
+	for i := range asPath {
+		asPath[i] = 65010 + uint32(i)
+	}
+	return table.NewPath(bgp.RF_IPv4_VPN, source, bgp.PathNLRI{NLRI: nlri, ID: id}, false, []bgp.PathAttributeInterface{
+		bgp.NewPathAttributeOrigin(0),
+		bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, asPath)}),
+		nh,
+		bgp.NewPathAttributeExtendedCommunities([]bgp.ExtendedCommunityInterface{rt}),
+	}, time.Now(), false)
+}
+
+// A destination has two paths with path IDs, both with the Route Target. A
+// peer without ADD-PATH sends the RT membership. It must get the best path
+// only.
+func TestRTCMembershipSendsBestPathOnly(t *testing.T) {
+	s := newRTCTestServer(t)
+	p := newOutgoingTestPeer(t, s, "10.0.0.1", 65002, nil)
+	p.fsm.familyMap.Store(map[bgp.Family]bgp.BGPAddPathMode{
+		bgp.RF_RTC_UC:   bgp.BGP_ADD_PATH_NONE,
+		bgp.RF_IPv4_VPN: bgp.BGP_ADD_PATH_NONE,
+	})
+	src := addPathTestSources(t, s, 2)
+	for i, source := range src {
+		require.NotEmpty(t, s.globalRib.Update(rtcVPNTestPath(t, source, 1, i+1)))
+	}
+
+	nlri, err := bgp.ParseRouteTargetMembershipNLRI("65002:65000:100")
+	require.NoError(t, err)
+	nh, err := bgp.NewPathAttributeNextHop(netip.MustParseAddr(p.ID()))
+	require.NoError(t, err)
+	rtc := table.NewPath(bgp.RF_RTC_UC, p.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false,
+		[]bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0), nh}, time.Now(), false)
+
+	s.processRTCMembership(p, rtc)
+	require.Equal(t, []string{"+" + src[0].Address.String()}, addPathTestSent(t, p))
+}
