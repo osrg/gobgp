@@ -4485,16 +4485,36 @@ func rtcVPNTestMembership(t *testing.T, p *peer) *table.Path {
 		[]bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0), nh}, time.Now(), false)
 }
 
+// newRTCVPNTestPeer returns an eBGP peer of AS 65002 with the RTC and the
+// IPv4 VPN families. ADD-PATH send is enabled for IPv4 VPN with sendMax, or
+// disabled when sendMax is zero.
+func newRTCVPNTestPeer(t *testing.T, s *BgpServer, sendMax uint8) *peer {
+	t.Helper()
+	var update func(*oc.Neighbor)
+	mode := bgp.BGP_ADD_PATH_NONE
+	if sendMax > 0 {
+		update = func(conf *oc.Neighbor) {
+			a := oc.AfiSafi{State: oc.AfiSafiState{Family: bgp.RF_IPv4_VPN}}
+			a.AddPaths.Config.SendMax = sendMax
+			a.AddPaths.State.SendMax = sendMax
+			conf.AfiSafis = append(conf.AfiSafis, a)
+		}
+		mode = bgp.BGP_ADD_PATH_SEND
+	}
+	p := newOutgoingTestPeer(t, s, "10.0.0.1", 65002, update)
+	p.fsm.familyMap.Store(map[bgp.Family]bgp.BGPAddPathMode{
+		bgp.RF_RTC_UC:   bgp.BGP_ADD_PATH_NONE,
+		bgp.RF_IPv4_VPN: mode,
+	})
+	return p
+}
+
 // A destination has two paths with path IDs, both with the Route Target. A
 // peer without ADD-PATH sends the RT membership. It must get the best path
 // only.
 func TestRTCMembershipSendsBestPathOnly(t *testing.T) {
 	s := newRTCTestServer(t)
-	p := newOutgoingTestPeer(t, s, "10.0.0.1", 65002, nil)
-	p.fsm.familyMap.Store(map[bgp.Family]bgp.BGPAddPathMode{
-		bgp.RF_RTC_UC:   bgp.BGP_ADD_PATH_NONE,
-		bgp.RF_IPv4_VPN: bgp.BGP_ADD_PATH_NONE,
-	})
+	p := newRTCVPNTestPeer(t, s, 0)
 	src := addPathTestSources(t, s, 2)
 	for i, source := range src {
 		require.NotEmpty(t, s.globalRib.Update(rtcVPNTestPath(t, source, 1, i+1, "65000:100")))
@@ -4510,19 +4530,45 @@ func TestRTCMembershipSendsBestPathOnly(t *testing.T) {
 // withdrawal of it when it withdraws the membership.
 func TestRTCMembershipFindsPathThatIsNotBest(t *testing.T) {
 	s := newRTCTestServer(t)
-	p := newOutgoingTestPeer(t, s, "10.0.0.1", 65002, func(conf *oc.Neighbor) {
-		a := oc.AfiSafi{State: oc.AfiSafiState{Family: bgp.RF_IPv4_VPN}}
-		a.AddPaths.Config.SendMax = 4
-		a.AddPaths.State.SendMax = 4
-		conf.AfiSafis = append(conf.AfiSafis, a)
-	})
-	p.fsm.familyMap.Store(map[bgp.Family]bgp.BGPAddPathMode{
-		bgp.RF_RTC_UC:   bgp.BGP_ADD_PATH_NONE,
-		bgp.RF_IPv4_VPN: bgp.BGP_ADD_PATH_SEND,
-	})
+	p := newRTCVPNTestPeer(t, s, 4)
 	src := addPathTestSources(t, s, 2)
 	require.NotEmpty(t, s.globalRib.Update(rtcVPNTestPath(t, src[0], 0, 1, "65000:1")))
 	require.NotEmpty(t, s.globalRib.Update(rtcVPNTestPath(t, src[1], 0, 2, "65000:100")))
+
+	rtc := rtcVPNTestMembership(t, p)
+	s.processRTCMembership(p, rtc)
+	require.Equal(t, []string{"+" + src[1].Address.String()}, addPathTestSent(t, p))
+
+	s.processRTCMembership(p, rtc.Clone(true))
+	require.Equal(t, []string{"-" + src[1].Address.String()}, addPathTestSent(t, p))
+}
+
+// Send-max is 2. A destination has three paths with the Route Target of the
+// membership. When the peer sends the membership, it gets the first two
+// paths only.
+func TestRTCMembershipAddPathObeysSendMax(t *testing.T) {
+	s := newRTCTestServer(t)
+	p := newRTCVPNTestPeer(t, s, 2)
+	src := addPathTestSources(t, s, 3)
+	for i, source := range src {
+		require.NotEmpty(t, s.globalRib.Update(rtcVPNTestPath(t, source, 0, i+1, "65000:100")))
+	}
+
+	s.processRTCMembership(p, rtcVPNTestMembership(t, p))
+	require.ElementsMatch(t, []string{"+" + src[0].Address.String(), "+" + src[1].Address.String()}, addPathTestSent(t, p))
+}
+
+// Send-max is 2. The best path has another Route Target, so RTC rejects it.
+// Its place is not given to the third path: the peer gets the second path
+// only. When the peer withdraws the membership, the second path is
+// withdrawn.
+func TestRTCMembershipAddPathRejectedPathTakesPlace(t *testing.T) {
+	s := newRTCTestServer(t)
+	p := newRTCVPNTestPeer(t, s, 2)
+	src := addPathTestSources(t, s, 3)
+	require.NotEmpty(t, s.globalRib.Update(rtcVPNTestPath(t, src[0], 0, 1, "65000:1")))
+	require.NotEmpty(t, s.globalRib.Update(rtcVPNTestPath(t, src[1], 0, 2, "65000:100")))
+	require.NotEmpty(t, s.globalRib.Update(rtcVPNTestPath(t, src[2], 0, 3, "65000:100")))
 
 	rtc := rtcVPNTestMembership(t, p)
 	s.processRTCMembership(p, rtc)

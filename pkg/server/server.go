@@ -998,13 +998,25 @@ func (s *BgpServer) addPathSelect(peer *peer, family bgp.Family, known []*table.
 
 // addPathOutgoingPaths returns what to send to peer, which has ADD-PATH send
 // enabled for family, after newPath changed the destination of u.
-//
-// A path that is gone from the destination, or that is no longer chosen by
-// addPathSelect, is withdrawn if it was advertised before. A chosen path is
-// advertised if it was not advertised before, or if it is newPath and
-// newPath changed the destination.
 func (s *BgpServer) addPathOutgoingPaths(peer *peer, family bgp.Family, newPath *table.Path, u *table.Update) []*table.Path {
 	known, gone := u.PeerView(peer.TableID(), peer.AS())
+	var changed *table.Path
+	if u.Changed {
+		changed = newPath
+	}
+	return s.addPathDiff(peer, family, known, gone, changed)
+}
+
+// addPathDiff returns what to send to peer, which has ADD-PATH send enabled
+// for family, for one destination. known is the known path list of the
+// destination as peer sees it, best path first. gone holds the paths that
+// left the destination.
+//
+// A path in gone, or a path that is no longer chosen by addPathSelect, is
+// withdrawn if it was advertised before. A chosen path is advertised if it
+// was not advertised before, or if it has the local ID of changed. changed
+// is nil when no path has to be advertised again.
+func (s *BgpServer) addPathDiff(peer *peer, family bgp.Family, known, gone []*table.Path, changed *table.Path) []*table.Path {
 	advertise, rest := s.addPathSelect(peer, family, known)
 	paths := make([]*table.Path, 0, len(gone)+len(rest)+len(advertise))
 	for _, path := range slices.Concat(gone, rest) {
@@ -1013,7 +1025,7 @@ func (s *BgpServer) addPathOutgoingPaths(peer *peer, family bgp.Family, newPath 
 		}
 	}
 	for _, path := range advertise {
-		if !peer.hasPathAlreadyBeenSent(path) || u.Changed && path.LocalID() == newPath.LocalID() {
+		if !peer.hasPathAlreadyBeenSent(path) || changed != nil && path.LocalID() == changed.LocalID() {
 			paths = append(paths, path)
 		}
 	}
@@ -1781,6 +1793,17 @@ func (s *BgpServer) processRTCMembership(peer *peer, path *table.Path) {
 		// rejected by the export policy or by RTC was never sent.
 		var withdrawals []*table.Path
 		for _, l := range lists {
+			if f := l[0].GetFamily(); peer.isAddPathSendEnabled(f) {
+				// The paths are chosen up to send-max, as for any other
+				// update. Only the withdrawals are sent: the loss of a
+				// membership does not make a path advertised.
+				for _, p := range s.addPathDiff(peer, f, l, nil, nil) {
+					if p.IsWithdraw {
+						withdrawals = append(withdrawals, p)
+					}
+				}
+				continue
+			}
 			for _, p := range l {
 				if s.filterpath(peer, p) != nil {
 					continue
@@ -1802,19 +1825,20 @@ func (s *BgpServer) processRTCMembership(peer *peer, path *table.Path) {
 	}
 	// RTC filters the paths chosen for the peer, as the export policy does.
 	// A peer without ADD-PATH send gets the best path of each destination,
-	// or nothing when RTC rejects it. A peer with ADD-PATH send gets every
-	// path that RTC and the export policy accept; send-max is not applied
-	// here.
-	var candidates []*table.Path
+	// or nothing when RTC rejects it. A peer with ADD-PATH send gets the
+	// paths that addPathSelect chooses, as for any other update.
+	var paths, candidates []*table.Path
 	for _, l := range lists {
-		if peer.isAddPathSendEnabled(l[0].GetFamily()) {
-			candidates = append(candidates, l...)
+		if f := l[0].GetFamily(); peer.isAddPathSendEnabled(f) {
+			if needToAdvertise(peer) && !s.deferred(f) {
+				paths = append(paths, s.addPathDiff(peer, f, l, nil, nil)...)
+			}
 		} else if !l[0].IsNexthopInvalid {
 			candidates = append(candidates, l[0])
 		}
 	}
 	// A path may have been sent through another membership already.
-	paths := slices.DeleteFunc(s.processOutgoingPaths(peer, candidates, nil), peer.hasPathAlreadyBeenSent)
+	paths = append(paths, slices.DeleteFunc(s.processOutgoingPaths(peer, candidates, nil), peer.hasPathAlreadyBeenSent)...)
 	peer.updateRoutes(paths...)
 	sendfsmOutgoingMsg(peer, paths)
 }
