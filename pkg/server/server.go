@@ -3688,7 +3688,7 @@ func (s *BgpServer) adjRibOutForListPath(peer *peer, family bgp.Family, enableFi
 			}
 		}
 	}
-	adjRib.Update(toUpdate)
+	adjRib.UpdateAdjRibOut(toUpdate)
 	return adjRib
 }
 

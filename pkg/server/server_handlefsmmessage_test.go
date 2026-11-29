@@ -4393,24 +4393,32 @@ func TestAddPathFullDumpObeysSendMax(t *testing.T) {
 }
 
 // The adj-out shows the paths that send-max keeps from the peer, with
-// SendMaxFiltered set, both with and without EnableFiltered.
+// SendMaxFiltered set, both with and without EnableFiltered. It shows every
+// path also when the paths were received with the same path ID, as paths
+// from peers without ADD-PATH are.
 func TestAddPathAdjRibOutSendMaxFiltered(t *testing.T) {
-	s := newRTCTestServer(t)
-	src := addPathTestSources(t, s, 5)
-	for i := range src {
-		s.propagateUpdate(nil, []*table.Path{addPathTestPath(t, src[i], i+1, 0, false)})
-	}
-	p := newAddPathTestPeer(t, s)
+	for _, sameID := range []bool{false, true} {
+		s := newRTCTestServer(t)
+		src := addPathTestSources(t, s, 5)
+		for i := range src {
+			path := addPathTestPath(t, src[i], i+1, 0, false)
+			if sameID {
+				path = table.NewPath(bgp.RF_IPv4_UC, src[i], bgp.PathNLRI{NLRI: path.GetNlri()}, false, path.GetPathAttrs(), time.Now(), false)
+			}
+			s.propagateUpdate(nil, []*table.Path{path})
+		}
+		p := newAddPathTestPeer(t, s)
 
-	for _, enableFiltered := range []bool{false, true} {
-		filtered := make(map[table.PathLocalKey]table.FilteredType)
-		adjRib := s.adjRibOutForListPath(p, bgp.RF_IPv4_UC, enableFiltered, filtered)
-		paths := adjRib.PathList([]bgp.Family{bgp.RF_IPv4_UC}, false)
-		require.Len(t, paths, 5, "enableFiltered=%v", enableFiltered)
-		for _, path := range paths {
-			isFifth := path.GetSource().Address == src[4].Address
-			require.Equal(t, isFifth, filtered[path.GetLocalKey()]&table.SendMaxFiltered != 0,
-				"enableFiltered=%v source=%s", enableFiltered, path.GetSource().Address)
+		for _, enableFiltered := range []bool{false, true} {
+			filtered := make(map[table.PathLocalKey]table.FilteredType)
+			adjRib := s.adjRibOutForListPath(p, bgp.RF_IPv4_UC, enableFiltered, filtered)
+			paths := adjRib.PathList([]bgp.Family{bgp.RF_IPv4_UC}, false)
+			require.Len(t, paths, 5, "sameID=%v enableFiltered=%v", sameID, enableFiltered)
+			for _, path := range paths {
+				isFifth := path.GetSource().Address == src[4].Address
+				require.Equal(t, isFifth, filtered[path.GetLocalKey()]&table.SendMaxFiltered != 0,
+					"sameID=%v enableFiltered=%v source=%s", sameID, enableFiltered, path.GetSource().Address)
+			}
 		}
 	}
 }
