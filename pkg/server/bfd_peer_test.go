@@ -1083,32 +1083,41 @@ func Test_ShutdownSendsAdminDown(t *testing.T) {
 	assert.Equal(int64(0), atomic.LoadInt64(&ps.bfdDownCount))
 }
 
-// Test_ShutdownWithoutRemoteSendsNothing checks that removing a session no remote
-// is bound to sends no AdminDown: there is no remote session to tell.
+// Test_ShutdownWithoutRemoteSendsNothing checks that shutdown itself sends no
+// packet when no remote session is bound to the peer.
 func Test_ShutdownWithoutRemoteSendsNothing(t *testing.T) {
-	assert := assert.New(t)
-
-	conn, err := net.ListenPacket("udp", "127.0.0.1:14702")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	conn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	require.NoError(t, err)
 	defer conn.Close()
 
-	ps := &mockPeerState{}
-	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:    14702,
-		Enabled: true,
-	}, "")
-	defer p.Stop()
+	client, err := net.DialUDP("udp4", nil, conn.LocalAddr().(*net.UDPAddr))
+	require.NoError(t, err)
+	defer client.Close()
 
-	// A Down packet on the wire means the UDP client is dialed.
-	readUntil(t, conn, bfd.StateDown)
-	sent := p.stats.txPacket.Load()
+	// Call shutdown() without the loop goroutine. With the loop, the test can
+	// read txPacket after a packet is on the wire but before sendPacket()
+	// increments it.
+	p := &bfdPeer{
+		logger:          slog.Default(),
+		peerAddress:     netip.MustParseAddr("127.0.0.1"),
+		udpClient:       client,
+		myDiscriminator: 1,
+		multiplier:      3,
+		desiredMinTx:    time.Second,
+		rxInterval:      time.Second,
+		eventStart:      time.NewTicker(time.Hour),
+		eventTx:         time.NewTimer(time.Hour),
+		eventExpiry:     time.NewTicker(time.Hour),
+	}
+	defer p.eventStart.Stop()
+	defer p.eventTx.Stop()
+	defer p.eventExpiry.Stop()
+	p.state.Store(int32(api.BfdSessionState_BFD_SESSION_STATE_DOWN))
 
-	p.Stop()
+	p.shutdown()
 
-	assert.Equal(sent, p.stats.txPacket.Load())
-	assert.Equal(api.BfdSessionState_BFD_SESSION_STATE_DOWN, p.sessionState())
+	assert.Zero(t, p.stats.txPacket.Load())
+	assert.Equal(t, api.BfdSessionState_BFD_SESSION_STATE_DOWN, p.sessionState())
 }
 
 // Test_PollReplyNeverSetsPollAndFinalTogether pins RFC 5880 Section 6.5: "A BFD Control packet
