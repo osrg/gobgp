@@ -1473,7 +1473,8 @@ func Test_BgpUpdatePeerBfdConfig(t *testing.T) {
 }
 
 func Test_BfdServer_NoGoroutineLeakAfterStop(t *testing.T) {
-	defer goleak.VerifyNone(t)
+	baseline := goleak.IgnoreCurrent()
+	defer goleak.VerifyNone(t, baseline)
 
 	assert := assert.New(t)
 	ps := &mockPeerState{}
@@ -1497,7 +1498,8 @@ func Test_BfdServer_NoGoroutineLeakAfterStop(t *testing.T) {
 }
 
 func Test_BfdServer_RepeatedLifecycleNoGoroutineLeak(t *testing.T) {
-	defer goleak.VerifyNone(t)
+	baseline := goleak.IgnoreCurrent()
+	defer goleak.VerifyNone(t, baseline)
 
 	assert := assert.New(t)
 	for i := range 8 {
@@ -1522,7 +1524,8 @@ func Test_BfdServer_RepeatedLifecycleNoGoroutineLeak(t *testing.T) {
 }
 
 func Test_BfdServer_ConcurrentPublicMethods(t *testing.T) {
-	defer goleak.VerifyNone(t)
+	baseline := goleak.IgnoreCurrent()
+	defer goleak.VerifyNone(t, baseline)
 
 	assert := assert.New(t)
 	ps := &mockPeerState{}
