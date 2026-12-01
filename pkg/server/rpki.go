@@ -423,24 +423,27 @@ func (c *roaClient) stop() {
 }
 
 func (c *roaClient) tryConnect() {
-	for {
+	dialer := net.Dialer{}
+	for c.ctx.Err() == nil {
+		conn, err := dialer.DialContext(c.ctx, "tcp", c.host)
+		if err != nil {
+			retryCtx, cancel := context.WithTimeout(c.ctx, connectRetryInterval*time.Second)
+			<-retryCtx.Done()
+			cancel()
+			continue
+		}
+
 		select {
+		case c.eventCh <- &roaEvent{
+			EventType: roaConnected,
+			Src:       c.host,
+			conn:      conn.(*net.TCPConn),
+			timestamp: time.Now(),
+		}:
 		case <-c.ctx.Done():
-			return
-		default:
+			conn.Close()
 		}
-		if conn, err := net.Dial("tcp", c.host); err != nil {
-			// better to use context with timeout
-			time.Sleep(connectRetryInterval * time.Second)
-		} else {
-			c.eventCh <- &roaEvent{
-				EventType: roaConnected,
-				Src:       c.host,
-				conn:      conn.(*net.TCPConn),
-				timestamp: time.Now(),
-			}
-			return
-		}
+		return
 	}
 }
 
