@@ -856,6 +856,38 @@ func TestNewPrefixFromApiStructRTC(t *testing.T) {
 	assert.True(t, p.Prefix.Contains(full.Prefix.Addr()))
 }
 
+func TestNewNexthopActionFromApiStruct(t *testing.T) {
+	tests := []struct {
+		in   *api.NexthopAction
+		want string
+	}{
+		{&api.NexthopAction{Self: true}, "self"},
+		{&api.NexthopAction{Unchanged: true}, "unchanged"},
+		{&api.NexthopAction{PeerAddress: true}, "peer-address"},
+		{&api.NexthopAction{Address: "192.0.2.1"}, "192.0.2.1"},
+		{&api.NexthopAction{Address: "self"}, "self"},
+	}
+	for _, tt := range tests {
+		a, err := newNexthopActionFromApiStruct(tt.in)
+		require.NoError(t, err)
+		assert.Equal(t, tt.want, a.String())
+	}
+
+	// Only one option can be applied, so a combination is rejected
+	// instead of silently dropping all but one of them.
+	for _, in := range []*api.NexthopAction{
+		{Self: true, Unchanged: true},
+		{Self: true, PeerAddress: true},
+		{Unchanged: true, PeerAddress: true},
+		{Self: true, Address: "192.0.2.1"},
+		{Unchanged: true, Address: "192.0.2.1"},
+		{PeerAddress: true, Address: "192.0.2.1"},
+	} {
+		_, err := newNexthopActionFromApiStruct(in)
+		assert.Error(t, err, "%v", in)
+	}
+}
+
 func TestNewNeighborSetFromApiStructZone(t *testing.T) {
 	ds, err := newDefinedSetFromApiStruct(&api.DefinedSet{
 		DefinedType: api.DefinedType_DEFINED_TYPE_NEIGHBOR,
