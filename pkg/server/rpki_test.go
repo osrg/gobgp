@@ -24,6 +24,7 @@ import (
 	"net"
 	"net/netip"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/osrg/gobgp/v4/api"
@@ -290,5 +291,74 @@ func TestDisableRpkiWithPort(t *testing.T) {
 		if got := records()[keep]; got != 1 {
 			t.Fatalf("disabling 192.0.2.1 port 8282 deleted the ROAs of %s", keep)
 		}
+	}
+}
+
+func TestRoaClientCancelRetryWait(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		// Fail address parsing immediately, without depending on network timeouts.
+		c := &roaClient{host: "invalid address", ctx: ctx, cancelfnc: cancel}
+		done := make(chan struct{})
+		go func() {
+			c.tryConnect()
+			close(done)
+		}()
+
+		// Wait until tryConnect is blocked on the retry interval.
+		synctest.Wait()
+		start := time.Now()
+		c.stop()
+		<-done
+		if elapsed := time.Since(start); elapsed != 0 {
+			t.Fatalf("canceled retry waited %s before returning", elapsed)
+		}
+	})
+}
+
+func TestRoaClientCancelEventSend(t *testing.T) {
+	listener, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	if err := listener.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	c := &roaClient{
+		host:      listener.Addr().String(),
+		ctx:       ctx,
+		cancelfnc: cancel,
+		eventCh:   make(chan *roaEvent),
+	}
+	done := make(chan struct{})
+	go func() {
+		c.tryConnect()
+		close(done)
+	}()
+
+	// Accept the connection without receiving its event from tryConnect.
+	conn, err := listener.AcceptTCP()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	c.stop()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("tryConnect did not return after stop")
+	}
+
+	if err := conn.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	var buf [1]byte
+	if n, err := conn.Read(buf[:]); n != 0 || err != io.EOF {
+		t.Fatalf("read after stop = (%d, %v), want (0, EOF)", n, err)
 	}
 }
