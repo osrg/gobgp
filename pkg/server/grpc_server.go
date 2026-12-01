@@ -1848,6 +1848,15 @@ func newNexthopActionFromApiStruct(a *api.NexthopAction) (*table.NexthopAction, 
 	if a == nil {
 		return nil, nil
 	}
+	n := 0
+	for _, set := range []bool{a.Self, a.Unchanged, a.PeerAddress, a.Address != ""} {
+		if set {
+			n++
+		}
+	}
+	if n > 1 {
+		return nil, fmt.Errorf("next-hop self, unchanged, peer-address and address are mutually exclusive")
+	}
 	return table.NewNexthopAction(oc.BgpNextHopType(
 		func() string {
 			switch {
