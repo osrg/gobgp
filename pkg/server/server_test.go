@@ -22,7 +22,6 @@ import (
 	"net"
 	"net/netip"
 	"os"
-	"runtime"
 	"slices"
 	"strconv"
 	"sync"
@@ -34,6 +33,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/goleak"
 
 	"github.com/osrg/gobgp/v4/api"
 	"github.com/osrg/gobgp/v4/internal/pkg/table"
@@ -1693,7 +1693,6 @@ func TestMonitor(test *testing.T) {
 }
 
 func TestNumGoroutineWithAddDeleteNeighbor(t *testing.T) {
-	assert := assert.New(t)
 	s := NewBgpServer()
 	go s.Serve()
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
@@ -1703,13 +1702,11 @@ func TestNumGoroutineWithAddDeleteNeighbor(t *testing.T) {
 			ListenPort: -1,
 		},
 	})
-	assert.NoError(err)
+	require.NoError(t, err)
 	defer s.StopBgp(context.Background(), &api.StopBgpRequest{})
 
-	// wait a few seconds to avoid taking effect from other test cases.
-	time.Sleep(time.Second * 5)
-
-	num := runtime.NumGoroutine()
+	// Ignore existing goroutines, even if they exit while this test runs.
+	baseline := goleak.IgnoreCurrent()
 
 	p := &api.Peer{
 		Conf: &api.PeerConf{
@@ -1722,19 +1719,11 @@ func TestNumGoroutineWithAddDeleteNeighbor(t *testing.T) {
 	}
 
 	err = s.AddPeer(context.Background(), &api.AddPeerRequest{Peer: p})
-	assert.NoError(err)
+	require.NoError(t, err)
 
 	err = s.DeletePeer(context.Background(), &api.DeletePeerRequest{Address: "127.0.0.1"})
-	assert.NoError(err)
-	// wait goroutines to finish (e.g. internal goroutine for
-	// InfiniteChannel)
-	time.Sleep(time.Second * 5)
-	for range 5 {
-		if num == runtime.NumGoroutine() {
-			return
-		}
-	}
-	assert.Equal(num, runtime.NumGoroutine())
+	require.NoError(t, err)
+	goleak.VerifyNone(t, baseline)
 }
 
 func newPeerandInfo(t testing.TB, myAs, as uint32, address string, rib *table.TableManager) *peer {
