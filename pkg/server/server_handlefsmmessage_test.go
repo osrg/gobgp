@@ -3956,6 +3956,75 @@ func TestVRFPeerKeepsPathOfOtherRD(t *testing.T) {
 	require.False(t, p.hasPathAlreadyBeenSent(sent[0]))
 }
 
+// A route target supplied by an eBGP VRF peer must not import its route into
+// another VRF, while non-route-target extended communities and the VRF's own
+// ExportRt remain intact.
+func TestVRFPeerRouteTargetStripped(t *testing.T) {
+	s := newRTCTestServer(t)
+	addVrf(t, s, "red", "65000:100", []string{"65000:100"}, []string{"65000:100"}, 1)
+	addVrf(t, s, "blue", "65000:200", []string{"65000:200"}, []string{"65000:200"}, 2)
+
+	redPeer := newOutgoingTestPeer(t, s, "127.0.0.2", 65001, func(conf *oc.Neighbor) {
+		conf.Config.Vrf = "red"
+		conf.State.Vrf = "red"
+	})
+	bluePeer := newOutgoingTestPeer(t, s, "127.0.0.3", 65002, func(conf *oc.Neighbor) {
+		conf.Config.Vrf = "blue"
+		conf.State.Vrf = "blue"
+	})
+
+	_, blueRT, err := parseRDRT("65000:200")
+	require.NoError(t, err)
+	soo := bgp.NewTwoOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_ORIGIN, 65001, 1, true)
+	nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix("198.18.20.0/24"))
+	require.NoError(t, err)
+	nh, err := bgp.NewPathAttributeNextHop(netip.MustParseAddr("192.0.2.10"))
+	require.NoError(t, err)
+
+	source := redPeer.peerInfo.Load()
+	path := table.NewPath(bgp.RF_IPv4_UC, source, bgp.PathNLRI{NLRI: nlri}, false, []bgp.PathAttributeInterface{
+		bgp.NewPathAttributeOrigin(0),
+		bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}),
+		nh,
+		bgp.NewPathAttributeExtendedCommunities([]bgp.ExtendedCommunityInterface{blueRT, soo}),
+	}, time.Now(), false)
+
+	s.propagateUpdate(redPeer, []*table.Path{path})
+
+	// Send a legitimate route from another peer in blue as a sentinel: if red's
+	// foreign-RT route leaked into blue, bluePeer receives 198.18.20.0/24 first.
+	blueSender := newOutgoingTestPeer(t, s, "127.0.0.4", 65003, func(conf *oc.Neighbor) {
+		conf.Config.Vrf = "blue"
+		conf.State.Vrf = "blue"
+	})
+	blueNLRI, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix("198.51.100.0/24"))
+	require.NoError(t, err)
+	bluePath := table.NewPath(bgp.RF_IPv4_UC, blueSender.peerInfo.Load(), bgp.PathNLRI{NLRI: blueNLRI}, false, []bgp.PathAttributeInterface{
+		bgp.NewPathAttributeOrigin(0),
+		bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65003})}),
+		nh,
+	}, time.Now(), false)
+	s.propagateUpdate(blueSender, []*table.Path{bluePath})
+
+	sent := recvRTCTestPaths(t, bluePeer)
+	require.Len(t, sent, 1)
+	require.Equal(t, "198.51.100.0/24", sent[0].GetPrefix())
+
+	tbl, ok := s.globalRib.GetTable(bgp.RF_IPv4_VPN)
+	require.True(t, ok)
+	var redPaths []*table.Path
+	for _, dst := range tbl.GetDestinations() {
+		if dst.GetNlri().String() == "65000:100:198.18.20.0/24" {
+			redPaths = append(redPaths, dst.GetAllKnownPathList()...)
+		}
+	}
+	require.Len(t, redPaths, 1)
+	rts := redPaths[0].GetRouteTargets()
+	require.Len(t, rts, 1)
+	require.Equal(t, "65000:100", rts[0].String())
+	require.Len(t, redPaths[0].GetExtCommunities(), 2)
+}
+
 // The local RT membership is not sent to Y while the export policy rejects
 // it. After the policy accepts it, the next change of the destination
 // leaves the local path as the best one, but Y never got it, so it is sent.

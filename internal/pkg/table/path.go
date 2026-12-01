@@ -1237,6 +1237,30 @@ func (path *Path) GetRouteTargets() []bgp.ExtendedCommunityInterface {
 	return rts
 }
 
+func (path *Path) stripRouteTargets() {
+	exts := path.GetExtCommunities()
+	if len(exts) == 0 {
+		return
+	}
+	var hasRT bool
+	for _, ec := range exts {
+		if isRouteTarget(ec) {
+			hasRT = true
+			break
+		}
+	}
+	if !hasRT {
+		return
+	}
+	kept := make([]bgp.ExtendedCommunityInterface, 0, len(exts))
+	for _, ec := range exts {
+		if !isRouteTarget(ec) {
+			kept = append(kept, ec)
+		}
+	}
+	path.SetExtCommunities(kept, true)
+}
+
 func (path *Path) GetLargeCommunities() []*bgp.LargeCommunity {
 	if a := path.getPathAttr(bgp.BGP_ATTR_TYPE_LARGE_COMMUNITY); a != nil {
 		return a.(*bgp.PathAttributeLargeCommunities).Values
@@ -1598,6 +1622,7 @@ func (p *Path) ToGlobal(vrf *Vrf) *Path {
 		return p
 	}
 	path := NewPath(newFamily, p.OriginInfo().source, bgp.PathNLRI{NLRI: nlri}, p.IsWithdraw, p.GetPathAttrs(), p.GetTimestamp(), false)
+	path.stripRouteTargets()
 	path.SetExtCommunities(vrf.ExportRt, false)
 	path.localID = p.localID
 	path.remoteID = p.remoteID
