@@ -3871,9 +3871,15 @@ type LsAttributeLink struct {
 	// Empty when the TLV is absent.
 	ExtendedAdminGroup []uint32 `protobuf:"varint,23,rep,packed,name=extended_admin_group,json=extendedAdminGroup,proto3" json:"extended_admin_group,omitempty"`
 	// Link MSD entries in TLV and entry order (RFC 8814).
-	Msds          []*LsMSDEntry `protobuf:"bytes,24,rep,name=msds,proto3" json:"msds,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Msds []*LsMSDEntry `protobuf:"bytes,24,rep,name=msds,proto3" json:"msds,omitempty"`
+	// Every SRv6 End.X SID TLV (RFC 9514 Section 4.1) in TLV order. The
+	// singular srv6_end_x_sid field above retains the last TLV.
+	Srv6EndXSids []*LsSrv6EndXSID `protobuf:"bytes,25,rep,name=srv6_end_x_sids,json=srv6EndXSids,proto3" json:"srv6_end_x_sids,omitempty"`
+	// Every IS-IS (1107) and OSPFv3 (1108) SRv6 LAN End.X SID TLV
+	// (RFC 9514 Section 4.2) in TLV order.
+	Srv6LanEndXSids []*LsSrv6LanEndXSID `protobuf:"bytes,26,rep,name=srv6_lan_end_x_sids,json=srv6LanEndXSids,proto3" json:"srv6_lan_end_x_sids,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *LsAttributeLink) Reset() {
@@ -4070,6 +4076,20 @@ func (x *LsAttributeLink) GetExtendedAdminGroup() []uint32 {
 func (x *LsAttributeLink) GetMsds() []*LsMSDEntry {
 	if x != nil {
 		return x.Msds
+	}
+	return nil
+}
+
+func (x *LsAttributeLink) GetSrv6EndXSids() []*LsSrv6EndXSID {
+	if x != nil {
+		return x.Srv6EndXSids
+	}
+	return nil
+}
+
+func (x *LsAttributeLink) GetSrv6LanEndXSids() []*LsSrv6LanEndXSID {
+	if x != nil {
+		return x.Srv6LanEndXSids
 	}
 	return nil
 }
@@ -4735,6 +4755,100 @@ func (x *LsSrv6EndXSID) GetSrv6SidStructure() *LsSrv6SIDStructure {
 	return nil
 }
 
+// neighbor_id is an IS-IS System-ID ("0000.0000.0002") or an OSPFv3
+// Router-ID ("192.0.2.2"); its form selects TLV 1107 or 1108.
+type LsSrv6LanEndXSID struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	EndpointBehavior uint32                 `protobuf:"varint,1,opt,name=endpoint_behavior,json=endpointBehavior,proto3" json:"endpoint_behavior,omitempty"`
+	Flags            uint32                 `protobuf:"varint,2,opt,name=flags,proto3" json:"flags,omitempty"`
+	Algorithm        uint32                 `protobuf:"varint,3,opt,name=algorithm,proto3" json:"algorithm,omitempty"`
+	Weight           uint32                 `protobuf:"varint,4,opt,name=weight,proto3" json:"weight,omitempty"`
+	NeighborId       string                 `protobuf:"bytes,5,opt,name=neighbor_id,json=neighborId,proto3" json:"neighbor_id,omitempty"`
+	Sid              string                 `protobuf:"bytes,6,opt,name=sid,proto3" json:"sid,omitempty"`
+	Srv6SidStructure *LsSrv6SIDStructure    `protobuf:"bytes,7,opt,name=srv6_sid_structure,json=srv6SidStructure,proto3" json:"srv6_sid_structure,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *LsSrv6LanEndXSID) Reset() {
+	*x = LsSrv6LanEndXSID{}
+	mi := &file_api_attribute_proto_msgTypes[66]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LsSrv6LanEndXSID) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LsSrv6LanEndXSID) ProtoMessage() {}
+
+func (x *LsSrv6LanEndXSID) ProtoReflect() protoreflect.Message {
+	mi := &file_api_attribute_proto_msgTypes[66]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LsSrv6LanEndXSID.ProtoReflect.Descriptor instead.
+func (*LsSrv6LanEndXSID) Descriptor() ([]byte, []int) {
+	return file_api_attribute_proto_rawDescGZIP(), []int{66}
+}
+
+func (x *LsSrv6LanEndXSID) GetEndpointBehavior() uint32 {
+	if x != nil {
+		return x.EndpointBehavior
+	}
+	return 0
+}
+
+func (x *LsSrv6LanEndXSID) GetFlags() uint32 {
+	if x != nil {
+		return x.Flags
+	}
+	return 0
+}
+
+func (x *LsSrv6LanEndXSID) GetAlgorithm() uint32 {
+	if x != nil {
+		return x.Algorithm
+	}
+	return 0
+}
+
+func (x *LsSrv6LanEndXSID) GetWeight() uint32 {
+	if x != nil {
+		return x.Weight
+	}
+	return 0
+}
+
+func (x *LsSrv6LanEndXSID) GetNeighborId() string {
+	if x != nil {
+		return x.NeighborId
+	}
+	return ""
+}
+
+func (x *LsSrv6LanEndXSID) GetSid() string {
+	if x != nil {
+		return x.Sid
+	}
+	return ""
+}
+
+func (x *LsSrv6LanEndXSID) GetSrv6SidStructure() *LsSrv6SIDStructure {
+	if x != nil {
+		return x.Srv6SidStructure
+	}
+	return nil
+}
+
 type LsSrv6SIDStructure struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	LocalBlock    uint32                 `protobuf:"varint,1,opt,name=local_block,json=localBlock,proto3" json:"local_block,omitempty"`
@@ -4747,7 +4861,7 @@ type LsSrv6SIDStructure struct {
 
 func (x *LsSrv6SIDStructure) Reset() {
 	*x = LsSrv6SIDStructure{}
-	mi := &file_api_attribute_proto_msgTypes[66]
+	mi := &file_api_attribute_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4759,7 +4873,7 @@ func (x *LsSrv6SIDStructure) String() string {
 func (*LsSrv6SIDStructure) ProtoMessage() {}
 
 func (x *LsSrv6SIDStructure) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[66]
+	mi := &file_api_attribute_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4772,7 +4886,7 @@ func (x *LsSrv6SIDStructure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrv6SIDStructure.ProtoReflect.Descriptor instead.
 func (*LsSrv6SIDStructure) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{66}
+	return file_api_attribute_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *LsSrv6SIDStructure) GetLocalBlock() uint32 {
@@ -4814,7 +4928,7 @@ type LsSrv6EndpointBehavior struct {
 
 func (x *LsSrv6EndpointBehavior) Reset() {
 	*x = LsSrv6EndpointBehavior{}
-	mi := &file_api_attribute_proto_msgTypes[67]
+	mi := &file_api_attribute_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4826,7 +4940,7 @@ func (x *LsSrv6EndpointBehavior) String() string {
 func (*LsSrv6EndpointBehavior) ProtoMessage() {}
 
 func (x *LsSrv6EndpointBehavior) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[67]
+	mi := &file_api_attribute_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4839,7 +4953,7 @@ func (x *LsSrv6EndpointBehavior) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrv6EndpointBehavior.ProtoReflect.Descriptor instead.
 func (*LsSrv6EndpointBehavior) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{67}
+	return file_api_attribute_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *LsSrv6EndpointBehavior) GetEndpointBehavior() uint32 {
@@ -4875,7 +4989,7 @@ type LsSrv6BgpPeerNodeSID struct {
 
 func (x *LsSrv6BgpPeerNodeSID) Reset() {
 	*x = LsSrv6BgpPeerNodeSID{}
-	mi := &file_api_attribute_proto_msgTypes[68]
+	mi := &file_api_attribute_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4887,7 +5001,7 @@ func (x *LsSrv6BgpPeerNodeSID) String() string {
 func (*LsSrv6BgpPeerNodeSID) ProtoMessage() {}
 
 func (x *LsSrv6BgpPeerNodeSID) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[68]
+	mi := &file_api_attribute_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4900,7 +5014,7 @@ func (x *LsSrv6BgpPeerNodeSID) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrv6BgpPeerNodeSID.ProtoReflect.Descriptor instead.
 func (*LsSrv6BgpPeerNodeSID) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{68}
+	return file_api_attribute_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *LsSrv6BgpPeerNodeSID) GetFlags() uint32 {
@@ -4942,7 +5056,7 @@ type LsAttributeSrv6SID struct {
 
 func (x *LsAttributeSrv6SID) Reset() {
 	*x = LsAttributeSrv6SID{}
-	mi := &file_api_attribute_proto_msgTypes[69]
+	mi := &file_api_attribute_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4954,7 +5068,7 @@ func (x *LsAttributeSrv6SID) String() string {
 func (*LsAttributeSrv6SID) ProtoMessage() {}
 
 func (x *LsAttributeSrv6SID) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[69]
+	mi := &file_api_attribute_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4967,7 +5081,7 @@ func (x *LsAttributeSrv6SID) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsAttributeSrv6SID.ProtoReflect.Descriptor instead.
 func (*LsAttributeSrv6SID) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{69}
+	return file_api_attribute_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *LsAttributeSrv6SID) GetSrv6SidStructure() *LsSrv6SIDStructure {
@@ -5010,7 +5124,7 @@ type LsSrBindingSIDFlags struct {
 
 func (x *LsSrBindingSIDFlags) Reset() {
 	*x = LsSrBindingSIDFlags{}
-	mi := &file_api_attribute_proto_msgTypes[70]
+	mi := &file_api_attribute_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5022,7 +5136,7 @@ func (x *LsSrBindingSIDFlags) String() string {
 func (*LsSrBindingSIDFlags) ProtoMessage() {}
 
 func (x *LsSrBindingSIDFlags) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[70]
+	mi := &file_api_attribute_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5035,7 +5149,7 @@ func (x *LsSrBindingSIDFlags) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrBindingSIDFlags.ProtoReflect.Descriptor instead.
 func (*LsSrBindingSIDFlags) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{70}
+	return file_api_attribute_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *LsSrBindingSIDFlags) GetSrv6() bool {
@@ -5088,7 +5202,7 @@ type LsSrBindingSID struct {
 
 func (x *LsSrBindingSID) Reset() {
 	*x = LsSrBindingSID{}
-	mi := &file_api_attribute_proto_msgTypes[71]
+	mi := &file_api_attribute_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5100,7 +5214,7 @@ func (x *LsSrBindingSID) String() string {
 func (*LsSrBindingSID) ProtoMessage() {}
 
 func (x *LsSrBindingSID) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[71]
+	mi := &file_api_attribute_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5113,7 +5227,7 @@ func (x *LsSrBindingSID) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrBindingSID.ProtoReflect.Descriptor instead.
 func (*LsSrBindingSID) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{71}
+	return file_api_attribute_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *LsSrBindingSID) GetFlags() *LsSrBindingSIDFlags {
@@ -5163,7 +5277,7 @@ type LsSrv6BindingSIDFlags struct {
 
 func (x *LsSrv6BindingSIDFlags) Reset() {
 	*x = LsSrv6BindingSIDFlags{}
-	mi := &file_api_attribute_proto_msgTypes[72]
+	mi := &file_api_attribute_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5175,7 +5289,7 @@ func (x *LsSrv6BindingSIDFlags) String() string {
 func (*LsSrv6BindingSIDFlags) ProtoMessage() {}
 
 func (x *LsSrv6BindingSIDFlags) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[72]
+	mi := &file_api_attribute_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5188,7 +5302,7 @@ func (x *LsSrv6BindingSIDFlags) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrv6BindingSIDFlags.ProtoReflect.Descriptor instead.
 func (*LsSrv6BindingSIDFlags) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{72}
+	return file_api_attribute_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *LsSrv6BindingSIDFlags) GetAllocated() bool {
@@ -5225,7 +5339,7 @@ type LsSrv6BindingSID struct {
 
 func (x *LsSrv6BindingSID) Reset() {
 	*x = LsSrv6BindingSID{}
-	mi := &file_api_attribute_proto_msgTypes[73]
+	mi := &file_api_attribute_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5237,7 +5351,7 @@ func (x *LsSrv6BindingSID) String() string {
 func (*LsSrv6BindingSID) ProtoMessage() {}
 
 func (x *LsSrv6BindingSID) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[73]
+	mi := &file_api_attribute_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5250,7 +5364,7 @@ func (x *LsSrv6BindingSID) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrv6BindingSID.ProtoReflect.Descriptor instead.
 func (*LsSrv6BindingSID) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{73}
+	return file_api_attribute_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *LsSrv6BindingSID) GetFlags() *LsSrv6BindingSIDFlags {
@@ -5308,7 +5422,7 @@ type LsSrCandidatePathStateFlags struct {
 
 func (x *LsSrCandidatePathStateFlags) Reset() {
 	*x = LsSrCandidatePathStateFlags{}
-	mi := &file_api_attribute_proto_msgTypes[74]
+	mi := &file_api_attribute_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5320,7 +5434,7 @@ func (x *LsSrCandidatePathStateFlags) String() string {
 func (*LsSrCandidatePathStateFlags) ProtoMessage() {}
 
 func (x *LsSrCandidatePathStateFlags) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[74]
+	mi := &file_api_attribute_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5333,7 +5447,7 @@ func (x *LsSrCandidatePathStateFlags) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrCandidatePathStateFlags.ProtoReflect.Descriptor instead.
 func (*LsSrCandidatePathStateFlags) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{74}
+	return file_api_attribute_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *LsSrCandidatePathStateFlags) GetShutdown() bool {
@@ -5424,7 +5538,7 @@ type LsSrCandidatePathState struct {
 
 func (x *LsSrCandidatePathState) Reset() {
 	*x = LsSrCandidatePathState{}
-	mi := &file_api_attribute_proto_msgTypes[75]
+	mi := &file_api_attribute_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5436,7 +5550,7 @@ func (x *LsSrCandidatePathState) String() string {
 func (*LsSrCandidatePathState) ProtoMessage() {}
 
 func (x *LsSrCandidatePathState) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[75]
+	mi := &file_api_attribute_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5449,7 +5563,7 @@ func (x *LsSrCandidatePathState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrCandidatePathState.ProtoReflect.Descriptor instead.
 func (*LsSrCandidatePathState) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{75}
+	return file_api_attribute_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *LsSrCandidatePathState) GetPriority() uint32 {
@@ -5486,7 +5600,7 @@ type LsSrSegmentFlags struct {
 
 func (x *LsSrSegmentFlags) Reset() {
 	*x = LsSrSegmentFlags{}
-	mi := &file_api_attribute_proto_msgTypes[76]
+	mi := &file_api_attribute_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5498,7 +5612,7 @@ func (x *LsSrSegmentFlags) String() string {
 func (*LsSrSegmentFlags) ProtoMessage() {}
 
 func (x *LsSrSegmentFlags) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[76]
+	mi := &file_api_attribute_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5511,7 +5625,7 @@ func (x *LsSrSegmentFlags) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrSegmentFlags.ProtoReflect.Descriptor instead.
 func (*LsSrSegmentFlags) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{76}
+	return file_api_attribute_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *LsSrSegmentFlags) GetSidPresent() bool {
@@ -5575,7 +5689,7 @@ type LsSrSegment struct {
 
 func (x *LsSrSegment) Reset() {
 	*x = LsSrSegment{}
-	mi := &file_api_attribute_proto_msgTypes[77]
+	mi := &file_api_attribute_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5587,7 +5701,7 @@ func (x *LsSrSegment) String() string {
 func (*LsSrSegment) ProtoMessage() {}
 
 func (x *LsSrSegment) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[77]
+	mi := &file_api_attribute_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5600,7 +5714,7 @@ func (x *LsSrSegment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrSegment.ProtoReflect.Descriptor instead.
 func (*LsSrSegment) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{77}
+	return file_api_attribute_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *LsSrSegment) GetSegmentType() LsSrSegmentType {
@@ -5697,7 +5811,7 @@ type LsSrSegmentListFlags struct {
 
 func (x *LsSrSegmentListFlags) Reset() {
 	*x = LsSrSegmentListFlags{}
-	mi := &file_api_attribute_proto_msgTypes[78]
+	mi := &file_api_attribute_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5709,7 +5823,7 @@ func (x *LsSrSegmentListFlags) String() string {
 func (*LsSrSegmentListFlags) ProtoMessage() {}
 
 func (x *LsSrSegmentListFlags) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[78]
+	mi := &file_api_attribute_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5722,7 +5836,7 @@ func (x *LsSrSegmentListFlags) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrSegmentListFlags.ProtoReflect.Descriptor instead.
 func (*LsSrSegmentListFlags) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{78}
+	return file_api_attribute_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *LsSrSegmentListFlags) GetSrv6() bool {
@@ -5800,7 +5914,7 @@ type LsSrSegmentListMetricFlags struct {
 
 func (x *LsSrSegmentListMetricFlags) Reset() {
 	*x = LsSrSegmentListMetricFlags{}
-	mi := &file_api_attribute_proto_msgTypes[79]
+	mi := &file_api_attribute_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5812,7 +5926,7 @@ func (x *LsSrSegmentListMetricFlags) String() string {
 func (*LsSrSegmentListMetricFlags) ProtoMessage() {}
 
 func (x *LsSrSegmentListMetricFlags) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[79]
+	mi := &file_api_attribute_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5825,7 +5939,7 @@ func (x *LsSrSegmentListMetricFlags) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrSegmentListMetricFlags.ProtoReflect.Descriptor instead.
 func (*LsSrSegmentListMetricFlags) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{79}
+	return file_api_attribute_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *LsSrSegmentListMetricFlags) GetMargin() bool {
@@ -5870,7 +5984,7 @@ type LsSrSegmentListMetric struct {
 
 func (x *LsSrSegmentListMetric) Reset() {
 	*x = LsSrSegmentListMetric{}
-	mi := &file_api_attribute_proto_msgTypes[80]
+	mi := &file_api_attribute_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5882,7 +5996,7 @@ func (x *LsSrSegmentListMetric) String() string {
 func (*LsSrSegmentListMetric) ProtoMessage() {}
 
 func (x *LsSrSegmentListMetric) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[80]
+	mi := &file_api_attribute_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5895,7 +6009,7 @@ func (x *LsSrSegmentListMetric) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrSegmentListMetric.ProtoReflect.Descriptor instead.
 func (*LsSrSegmentListMetric) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{80}
+	return file_api_attribute_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *LsSrSegmentListMetric) GetMetricType() uint32 {
@@ -5943,7 +6057,7 @@ type LsSrSegmentListBandwidth struct {
 
 func (x *LsSrSegmentListBandwidth) Reset() {
 	*x = LsSrSegmentListBandwidth{}
-	mi := &file_api_attribute_proto_msgTypes[81]
+	mi := &file_api_attribute_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5955,7 +6069,7 @@ func (x *LsSrSegmentListBandwidth) String() string {
 func (*LsSrSegmentListBandwidth) ProtoMessage() {}
 
 func (x *LsSrSegmentListBandwidth) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[81]
+	mi := &file_api_attribute_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5968,7 +6082,7 @@ func (x *LsSrSegmentListBandwidth) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrSegmentListBandwidth.ProtoReflect.Descriptor instead.
 func (*LsSrSegmentListBandwidth) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{81}
+	return file_api_attribute_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *LsSrSegmentListBandwidth) GetBandwidth() float32 {
@@ -5988,7 +6102,7 @@ type LsSrSegmentListIdentifier struct {
 
 func (x *LsSrSegmentListIdentifier) Reset() {
 	*x = LsSrSegmentListIdentifier{}
-	mi := &file_api_attribute_proto_msgTypes[82]
+	mi := &file_api_attribute_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6000,7 +6114,7 @@ func (x *LsSrSegmentListIdentifier) String() string {
 func (*LsSrSegmentListIdentifier) ProtoMessage() {}
 
 func (x *LsSrSegmentListIdentifier) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[82]
+	mi := &file_api_attribute_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6013,7 +6127,7 @@ func (x *LsSrSegmentListIdentifier) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrSegmentListIdentifier.ProtoReflect.Descriptor instead.
 func (*LsSrSegmentListIdentifier) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{82}
+	return file_api_attribute_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *LsSrSegmentListIdentifier) GetIdentifier() uint32 {
@@ -6040,7 +6154,7 @@ type LsSrSegmentList struct {
 
 func (x *LsSrSegmentList) Reset() {
 	*x = LsSrSegmentList{}
-	mi := &file_api_attribute_proto_msgTypes[83]
+	mi := &file_api_attribute_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6052,7 +6166,7 @@ func (x *LsSrSegmentList) String() string {
 func (*LsSrSegmentList) ProtoMessage() {}
 
 func (x *LsSrSegmentList) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[83]
+	mi := &file_api_attribute_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6065,7 +6179,7 @@ func (x *LsSrSegmentList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrSegmentList.ProtoReflect.Descriptor instead.
 func (*LsSrSegmentList) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{83}
+	return file_api_attribute_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *LsSrSegmentList) GetFlags() *LsSrSegmentListFlags {
@@ -6149,7 +6263,7 @@ type LsSrCandidatePathConstraintsFlags struct {
 
 func (x *LsSrCandidatePathConstraintsFlags) Reset() {
 	*x = LsSrCandidatePathConstraintsFlags{}
-	mi := &file_api_attribute_proto_msgTypes[84]
+	mi := &file_api_attribute_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6161,7 +6275,7 @@ func (x *LsSrCandidatePathConstraintsFlags) String() string {
 func (*LsSrCandidatePathConstraintsFlags) ProtoMessage() {}
 
 func (x *LsSrCandidatePathConstraintsFlags) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[84]
+	mi := &file_api_attribute_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6174,7 +6288,7 @@ func (x *LsSrCandidatePathConstraintsFlags) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use LsSrCandidatePathConstraintsFlags.ProtoReflect.Descriptor instead.
 func (*LsSrCandidatePathConstraintsFlags) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{84}
+	return file_api_attribute_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *LsSrCandidatePathConstraintsFlags) GetSrv6() bool {
@@ -6247,7 +6361,7 @@ type LsSrAffinityConstraint struct {
 
 func (x *LsSrAffinityConstraint) Reset() {
 	*x = LsSrAffinityConstraint{}
-	mi := &file_api_attribute_proto_msgTypes[85]
+	mi := &file_api_attribute_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6259,7 +6373,7 @@ func (x *LsSrAffinityConstraint) String() string {
 func (*LsSrAffinityConstraint) ProtoMessage() {}
 
 func (x *LsSrAffinityConstraint) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[85]
+	mi := &file_api_attribute_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6272,7 +6386,7 @@ func (x *LsSrAffinityConstraint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrAffinityConstraint.ProtoReflect.Descriptor instead.
 func (*LsSrAffinityConstraint) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{85}
+	return file_api_attribute_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *LsSrAffinityConstraint) GetExcludeAny() []uint32 {
@@ -6306,7 +6420,7 @@ type LsSrBandwidthConstraint struct {
 
 func (x *LsSrBandwidthConstraint) Reset() {
 	*x = LsSrBandwidthConstraint{}
-	mi := &file_api_attribute_proto_msgTypes[86]
+	mi := &file_api_attribute_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6318,7 +6432,7 @@ func (x *LsSrBandwidthConstraint) String() string {
 func (*LsSrBandwidthConstraint) ProtoMessage() {}
 
 func (x *LsSrBandwidthConstraint) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[86]
+	mi := &file_api_attribute_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6331,7 +6445,7 @@ func (x *LsSrBandwidthConstraint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrBandwidthConstraint.ProtoReflect.Descriptor instead.
 func (*LsSrBandwidthConstraint) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{86}
+	return file_api_attribute_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *LsSrBandwidthConstraint) GetBandwidth() float32 {
@@ -6354,7 +6468,7 @@ type LsSrDisjointGroupRequestFlags struct {
 
 func (x *LsSrDisjointGroupRequestFlags) Reset() {
 	*x = LsSrDisjointGroupRequestFlags{}
-	mi := &file_api_attribute_proto_msgTypes[87]
+	mi := &file_api_attribute_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6366,7 +6480,7 @@ func (x *LsSrDisjointGroupRequestFlags) String() string {
 func (*LsSrDisjointGroupRequestFlags) ProtoMessage() {}
 
 func (x *LsSrDisjointGroupRequestFlags) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[87]
+	mi := &file_api_attribute_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6379,7 +6493,7 @@ func (x *LsSrDisjointGroupRequestFlags) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrDisjointGroupRequestFlags.ProtoReflect.Descriptor instead.
 func (*LsSrDisjointGroupRequestFlags) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{87}
+	return file_api_attribute_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *LsSrDisjointGroupRequestFlags) GetSrlg() bool {
@@ -6431,7 +6545,7 @@ type LsSrDisjointGroupStatusFlags struct {
 
 func (x *LsSrDisjointGroupStatusFlags) Reset() {
 	*x = LsSrDisjointGroupStatusFlags{}
-	mi := &file_api_attribute_proto_msgTypes[88]
+	mi := &file_api_attribute_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6443,7 +6557,7 @@ func (x *LsSrDisjointGroupStatusFlags) String() string {
 func (*LsSrDisjointGroupStatusFlags) ProtoMessage() {}
 
 func (x *LsSrDisjointGroupStatusFlags) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[88]
+	mi := &file_api_attribute_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6456,7 +6570,7 @@ func (x *LsSrDisjointGroupStatusFlags) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrDisjointGroupStatusFlags.ProtoReflect.Descriptor instead.
 func (*LsSrDisjointGroupStatusFlags) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{88}
+	return file_api_attribute_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *LsSrDisjointGroupStatusFlags) GetSrlg() bool {
@@ -6516,7 +6630,7 @@ type LsSrDisjointGroupConstraint struct {
 
 func (x *LsSrDisjointGroupConstraint) Reset() {
 	*x = LsSrDisjointGroupConstraint{}
-	mi := &file_api_attribute_proto_msgTypes[89]
+	mi := &file_api_attribute_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6528,7 +6642,7 @@ func (x *LsSrDisjointGroupConstraint) String() string {
 func (*LsSrDisjointGroupConstraint) ProtoMessage() {}
 
 func (x *LsSrDisjointGroupConstraint) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[89]
+	mi := &file_api_attribute_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6541,7 +6655,7 @@ func (x *LsSrDisjointGroupConstraint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrDisjointGroupConstraint.ProtoReflect.Descriptor instead.
 func (*LsSrDisjointGroupConstraint) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{89}
+	return file_api_attribute_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *LsSrDisjointGroupConstraint) GetRequestFlags() *LsSrDisjointGroupRequestFlags {
@@ -6584,7 +6698,7 @@ type LsSrBidirectionalGroupFlags struct {
 
 func (x *LsSrBidirectionalGroupFlags) Reset() {
 	*x = LsSrBidirectionalGroupFlags{}
-	mi := &file_api_attribute_proto_msgTypes[90]
+	mi := &file_api_attribute_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6596,7 +6710,7 @@ func (x *LsSrBidirectionalGroupFlags) String() string {
 func (*LsSrBidirectionalGroupFlags) ProtoMessage() {}
 
 func (x *LsSrBidirectionalGroupFlags) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[90]
+	mi := &file_api_attribute_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6609,7 +6723,7 @@ func (x *LsSrBidirectionalGroupFlags) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrBidirectionalGroupFlags.ProtoReflect.Descriptor instead.
 func (*LsSrBidirectionalGroupFlags) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{90}
+	return file_api_attribute_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *LsSrBidirectionalGroupFlags) GetReverse() bool {
@@ -6638,7 +6752,7 @@ type LsSrBidirectionalGroupConstraint struct {
 
 func (x *LsSrBidirectionalGroupConstraint) Reset() {
 	*x = LsSrBidirectionalGroupConstraint{}
-	mi := &file_api_attribute_proto_msgTypes[91]
+	mi := &file_api_attribute_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6650,7 +6764,7 @@ func (x *LsSrBidirectionalGroupConstraint) String() string {
 func (*LsSrBidirectionalGroupConstraint) ProtoMessage() {}
 
 func (x *LsSrBidirectionalGroupConstraint) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[91]
+	mi := &file_api_attribute_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6663,7 +6777,7 @@ func (x *LsSrBidirectionalGroupConstraint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrBidirectionalGroupConstraint.ProtoReflect.Descriptor instead.
 func (*LsSrBidirectionalGroupConstraint) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{91}
+	return file_api_attribute_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *LsSrBidirectionalGroupConstraint) GetFlags() *LsSrBidirectionalGroupFlags {
@@ -6703,7 +6817,7 @@ type LsSrMetricConstraintFlags struct {
 
 func (x *LsSrMetricConstraintFlags) Reset() {
 	*x = LsSrMetricConstraintFlags{}
-	mi := &file_api_attribute_proto_msgTypes[92]
+	mi := &file_api_attribute_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6715,7 +6829,7 @@ func (x *LsSrMetricConstraintFlags) String() string {
 func (*LsSrMetricConstraintFlags) ProtoMessage() {}
 
 func (x *LsSrMetricConstraintFlags) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[92]
+	mi := &file_api_attribute_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6728,7 +6842,7 @@ func (x *LsSrMetricConstraintFlags) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrMetricConstraintFlags.ProtoReflect.Descriptor instead.
 func (*LsSrMetricConstraintFlags) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{92}
+	return file_api_attribute_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *LsSrMetricConstraintFlags) GetOptimization() bool {
@@ -6772,7 +6886,7 @@ type LsSrMetricConstraint struct {
 
 func (x *LsSrMetricConstraint) Reset() {
 	*x = LsSrMetricConstraint{}
-	mi := &file_api_attribute_proto_msgTypes[93]
+	mi := &file_api_attribute_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6784,7 +6898,7 @@ func (x *LsSrMetricConstraint) String() string {
 func (*LsSrMetricConstraint) ProtoMessage() {}
 
 func (x *LsSrMetricConstraint) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[93]
+	mi := &file_api_attribute_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6797,7 +6911,7 @@ func (x *LsSrMetricConstraint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrMetricConstraint.ProtoReflect.Descriptor instead.
 func (*LsSrMetricConstraint) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{93}
+	return file_api_attribute_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *LsSrMetricConstraint) GetMetricType() uint32 {
@@ -6847,7 +6961,7 @@ type LsSrCandidatePathConstraints struct {
 
 func (x *LsSrCandidatePathConstraints) Reset() {
 	*x = LsSrCandidatePathConstraints{}
-	mi := &file_api_attribute_proto_msgTypes[94]
+	mi := &file_api_attribute_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6859,7 +6973,7 @@ func (x *LsSrCandidatePathConstraints) String() string {
 func (*LsSrCandidatePathConstraints) ProtoMessage() {}
 
 func (x *LsSrCandidatePathConstraints) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[94]
+	mi := &file_api_attribute_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6872,7 +6986,7 @@ func (x *LsSrCandidatePathConstraints) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrCandidatePathConstraints.ProtoReflect.Descriptor instead.
 func (*LsSrCandidatePathConstraints) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{94}
+	return file_api_attribute_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *LsSrCandidatePathConstraints) GetFlags() *LsSrCandidatePathConstraintsFlags {
@@ -6954,7 +7068,7 @@ type LsAttributeSrPolicy struct {
 
 func (x *LsAttributeSrPolicy) Reset() {
 	*x = LsAttributeSrPolicy{}
-	mi := &file_api_attribute_proto_msgTypes[95]
+	mi := &file_api_attribute_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6966,7 +7080,7 @@ func (x *LsAttributeSrPolicy) String() string {
 func (*LsAttributeSrPolicy) ProtoMessage() {}
 
 func (x *LsAttributeSrPolicy) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[95]
+	mi := &file_api_attribute_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6979,7 +7093,7 @@ func (x *LsAttributeSrPolicy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsAttributeSrPolicy.ProtoReflect.Descriptor instead.
 func (*LsAttributeSrPolicy) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{95}
+	return file_api_attribute_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *LsAttributeSrPolicy) GetBindingSid() *LsSrBindingSID {
@@ -7045,7 +7159,7 @@ type LsAttribute struct {
 
 func (x *LsAttribute) Reset() {
 	*x = LsAttribute{}
-	mi := &file_api_attribute_proto_msgTypes[96]
+	mi := &file_api_attribute_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7057,7 +7171,7 @@ func (x *LsAttribute) String() string {
 func (*LsAttribute) ProtoMessage() {}
 
 func (x *LsAttribute) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[96]
+	mi := &file_api_attribute_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7070,7 +7184,7 @@ func (x *LsAttribute) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsAttribute.ProtoReflect.Descriptor instead.
 func (*LsAttribute) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{96}
+	return file_api_attribute_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *LsAttribute) GetNode() *LsAttributeNode {
@@ -7126,7 +7240,7 @@ type UnknownAttribute struct {
 
 func (x *UnknownAttribute) Reset() {
 	*x = UnknownAttribute{}
-	mi := &file_api_attribute_proto_msgTypes[97]
+	mi := &file_api_attribute_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7138,7 +7252,7 @@ func (x *UnknownAttribute) String() string {
 func (*UnknownAttribute) ProtoMessage() {}
 
 func (x *UnknownAttribute) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[97]
+	mi := &file_api_attribute_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7151,7 +7265,7 @@ func (x *UnknownAttribute) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnknownAttribute.ProtoReflect.Descriptor instead.
 func (*UnknownAttribute) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{97}
+	return file_api_attribute_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *UnknownAttribute) GetFlags() uint32 {
@@ -7190,7 +7304,7 @@ type SRv6StructureSubSubTLV struct {
 
 func (x *SRv6StructureSubSubTLV) Reset() {
 	*x = SRv6StructureSubSubTLV{}
-	mi := &file_api_attribute_proto_msgTypes[98]
+	mi := &file_api_attribute_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7202,7 +7316,7 @@ func (x *SRv6StructureSubSubTLV) String() string {
 func (*SRv6StructureSubSubTLV) ProtoMessage() {}
 
 func (x *SRv6StructureSubSubTLV) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[98]
+	mi := &file_api_attribute_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7215,7 +7329,7 @@ func (x *SRv6StructureSubSubTLV) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SRv6StructureSubSubTLV.ProtoReflect.Descriptor instead.
 func (*SRv6StructureSubSubTLV) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{98}
+	return file_api_attribute_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *SRv6StructureSubSubTLV) GetLocatorBlockLength() uint32 {
@@ -7272,7 +7386,7 @@ type SRv6SubSubTLV struct {
 
 func (x *SRv6SubSubTLV) Reset() {
 	*x = SRv6SubSubTLV{}
-	mi := &file_api_attribute_proto_msgTypes[99]
+	mi := &file_api_attribute_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7284,7 +7398,7 @@ func (x *SRv6SubSubTLV) String() string {
 func (*SRv6SubSubTLV) ProtoMessage() {}
 
 func (x *SRv6SubSubTLV) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[99]
+	mi := &file_api_attribute_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7297,7 +7411,7 @@ func (x *SRv6SubSubTLV) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SRv6SubSubTLV.ProtoReflect.Descriptor instead.
 func (*SRv6SubSubTLV) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{99}
+	return file_api_attribute_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *SRv6SubSubTLV) GetTlv() isSRv6SubSubTLV_Tlv {
@@ -7335,7 +7449,7 @@ type SRv6SubSubTLVs struct {
 
 func (x *SRv6SubSubTLVs) Reset() {
 	*x = SRv6SubSubTLVs{}
-	mi := &file_api_attribute_proto_msgTypes[100]
+	mi := &file_api_attribute_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7347,7 +7461,7 @@ func (x *SRv6SubSubTLVs) String() string {
 func (*SRv6SubSubTLVs) ProtoMessage() {}
 
 func (x *SRv6SubSubTLVs) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[100]
+	mi := &file_api_attribute_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7360,7 +7474,7 @@ func (x *SRv6SubSubTLVs) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SRv6SubSubTLVs.ProtoReflect.Descriptor instead.
 func (*SRv6SubSubTLVs) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{100}
+	return file_api_attribute_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *SRv6SubSubTLVs) GetTlvs() []*SRv6SubSubTLV {
@@ -7380,7 +7494,7 @@ type SRv6SIDFlags struct {
 
 func (x *SRv6SIDFlags) Reset() {
 	*x = SRv6SIDFlags{}
-	mi := &file_api_attribute_proto_msgTypes[101]
+	mi := &file_api_attribute_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7392,7 +7506,7 @@ func (x *SRv6SIDFlags) String() string {
 func (*SRv6SIDFlags) ProtoMessage() {}
 
 func (x *SRv6SIDFlags) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[101]
+	mi := &file_api_attribute_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7405,7 +7519,7 @@ func (x *SRv6SIDFlags) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SRv6SIDFlags.ProtoReflect.Descriptor instead.
 func (*SRv6SIDFlags) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{101}
+	return file_api_attribute_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *SRv6SIDFlags) GetFlag_1() bool {
@@ -7428,7 +7542,7 @@ type SRv6InformationSubTLV struct {
 
 func (x *SRv6InformationSubTLV) Reset() {
 	*x = SRv6InformationSubTLV{}
-	mi := &file_api_attribute_proto_msgTypes[102]
+	mi := &file_api_attribute_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7440,7 +7554,7 @@ func (x *SRv6InformationSubTLV) String() string {
 func (*SRv6InformationSubTLV) ProtoMessage() {}
 
 func (x *SRv6InformationSubTLV) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[102]
+	mi := &file_api_attribute_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7453,7 +7567,7 @@ func (x *SRv6InformationSubTLV) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SRv6InformationSubTLV.ProtoReflect.Descriptor instead.
 func (*SRv6InformationSubTLV) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{102}
+	return file_api_attribute_proto_rawDescGZIP(), []int{103}
 }
 
 func (x *SRv6InformationSubTLV) GetSid() []byte {
@@ -7496,7 +7610,7 @@ type SRv6SubTLV struct {
 
 func (x *SRv6SubTLV) Reset() {
 	*x = SRv6SubTLV{}
-	mi := &file_api_attribute_proto_msgTypes[103]
+	mi := &file_api_attribute_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7508,7 +7622,7 @@ func (x *SRv6SubTLV) String() string {
 func (*SRv6SubTLV) ProtoMessage() {}
 
 func (x *SRv6SubTLV) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[103]
+	mi := &file_api_attribute_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7521,7 +7635,7 @@ func (x *SRv6SubTLV) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SRv6SubTLV.ProtoReflect.Descriptor instead.
 func (*SRv6SubTLV) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{103}
+	return file_api_attribute_proto_rawDescGZIP(), []int{104}
 }
 
 func (x *SRv6SubTLV) GetTlv() isSRv6SubTLV_Tlv {
@@ -7559,7 +7673,7 @@ type SRv6SubTLVs struct {
 
 func (x *SRv6SubTLVs) Reset() {
 	*x = SRv6SubTLVs{}
-	mi := &file_api_attribute_proto_msgTypes[104]
+	mi := &file_api_attribute_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7571,7 +7685,7 @@ func (x *SRv6SubTLVs) String() string {
 func (*SRv6SubTLVs) ProtoMessage() {}
 
 func (x *SRv6SubTLVs) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[104]
+	mi := &file_api_attribute_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7584,7 +7698,7 @@ func (x *SRv6SubTLVs) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SRv6SubTLVs.ProtoReflect.Descriptor instead.
 func (*SRv6SubTLVs) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{104}
+	return file_api_attribute_proto_rawDescGZIP(), []int{105}
 }
 
 func (x *SRv6SubTLVs) GetTlvs() []*SRv6SubTLV {
@@ -7604,7 +7718,7 @@ type SRv6L3ServiceTLV struct {
 
 func (x *SRv6L3ServiceTLV) Reset() {
 	*x = SRv6L3ServiceTLV{}
-	mi := &file_api_attribute_proto_msgTypes[105]
+	mi := &file_api_attribute_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7616,7 +7730,7 @@ func (x *SRv6L3ServiceTLV) String() string {
 func (*SRv6L3ServiceTLV) ProtoMessage() {}
 
 func (x *SRv6L3ServiceTLV) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[105]
+	mi := &file_api_attribute_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7629,7 +7743,7 @@ func (x *SRv6L3ServiceTLV) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SRv6L3ServiceTLV.ProtoReflect.Descriptor instead.
 func (*SRv6L3ServiceTLV) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{105}
+	return file_api_attribute_proto_rawDescGZIP(), []int{106}
 }
 
 func (x *SRv6L3ServiceTLV) GetSubTlvs() map[uint32]*SRv6SubTLVs {
@@ -7649,7 +7763,7 @@ type SRv6L2ServiceTLV struct {
 
 func (x *SRv6L2ServiceTLV) Reset() {
 	*x = SRv6L2ServiceTLV{}
-	mi := &file_api_attribute_proto_msgTypes[106]
+	mi := &file_api_attribute_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7661,7 +7775,7 @@ func (x *SRv6L2ServiceTLV) String() string {
 func (*SRv6L2ServiceTLV) ProtoMessage() {}
 
 func (x *SRv6L2ServiceTLV) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[106]
+	mi := &file_api_attribute_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7674,7 +7788,7 @@ func (x *SRv6L2ServiceTLV) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SRv6L2ServiceTLV.ProtoReflect.Descriptor instead.
 func (*SRv6L2ServiceTLV) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{106}
+	return file_api_attribute_proto_rawDescGZIP(), []int{107}
 }
 
 func (x *SRv6L2ServiceTLV) GetSubTlvs() map[uint32]*SRv6SubTLVs {
@@ -7694,7 +7808,7 @@ type PrefixSID struct {
 
 func (x *PrefixSID) Reset() {
 	*x = PrefixSID{}
-	mi := &file_api_attribute_proto_msgTypes[107]
+	mi := &file_api_attribute_proto_msgTypes[108]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7706,7 +7820,7 @@ func (x *PrefixSID) String() string {
 func (*PrefixSID) ProtoMessage() {}
 
 func (x *PrefixSID) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[107]
+	mi := &file_api_attribute_proto_msgTypes[108]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7719,7 +7833,7 @@ func (x *PrefixSID) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrefixSID.ProtoReflect.Descriptor instead.
 func (*PrefixSID) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{107}
+	return file_api_attribute_proto_rawDescGZIP(), []int{108}
 }
 
 func (x *PrefixSID) GetTlvs() []*PrefixSID_TLV {
@@ -7742,7 +7856,7 @@ type TunnelEncapSubTLVSRSegmentList_Segment struct {
 
 func (x *TunnelEncapSubTLVSRSegmentList_Segment) Reset() {
 	*x = TunnelEncapSubTLVSRSegmentList_Segment{}
-	mi := &file_api_attribute_proto_msgTypes[108]
+	mi := &file_api_attribute_proto_msgTypes[109]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7754,7 +7868,7 @@ func (x *TunnelEncapSubTLVSRSegmentList_Segment) String() string {
 func (*TunnelEncapSubTLVSRSegmentList_Segment) ProtoMessage() {}
 
 func (x *TunnelEncapSubTLVSRSegmentList_Segment) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[108]
+	mi := &file_api_attribute_proto_msgTypes[109]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7834,7 +7948,7 @@ type TunnelEncapTLV_TLV struct {
 
 func (x *TunnelEncapTLV_TLV) Reset() {
 	*x = TunnelEncapTLV_TLV{}
-	mi := &file_api_attribute_proto_msgTypes[109]
+	mi := &file_api_attribute_proto_msgTypes[110]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7846,7 +7960,7 @@ func (x *TunnelEncapTLV_TLV) String() string {
 func (*TunnelEncapTLV_TLV) ProtoMessage() {}
 
 func (x *TunnelEncapTLV_TLV) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[109]
+	mi := &file_api_attribute_proto_msgTypes[110]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8067,7 +8181,7 @@ type IP6ExtendedCommunitiesAttribute_Community struct {
 
 func (x *IP6ExtendedCommunitiesAttribute_Community) Reset() {
 	*x = IP6ExtendedCommunitiesAttribute_Community{}
-	mi := &file_api_attribute_proto_msgTypes[110]
+	mi := &file_api_attribute_proto_msgTypes[111]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8079,7 +8193,7 @@ func (x *IP6ExtendedCommunitiesAttribute_Community) String() string {
 func (*IP6ExtendedCommunitiesAttribute_Community) ProtoMessage() {}
 
 func (x *IP6ExtendedCommunitiesAttribute_Community) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[110]
+	mi := &file_api_attribute_proto_msgTypes[111]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8167,7 +8281,7 @@ type AigpAttribute_TLV struct {
 
 func (x *AigpAttribute_TLV) Reset() {
 	*x = AigpAttribute_TLV{}
-	mi := &file_api_attribute_proto_msgTypes[111]
+	mi := &file_api_attribute_proto_msgTypes[112]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8179,7 +8293,7 @@ func (x *AigpAttribute_TLV) String() string {
 func (*AigpAttribute_TLV) ProtoMessage() {}
 
 func (x *AigpAttribute_TLV) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[111]
+	mi := &file_api_attribute_proto_msgTypes[112]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8250,7 +8364,7 @@ type PrefixSID_TLV struct {
 
 func (x *PrefixSID_TLV) Reset() {
 	*x = PrefixSID_TLV{}
-	mi := &file_api_attribute_proto_msgTypes[115]
+	mi := &file_api_attribute_proto_msgTypes[116]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8262,7 +8376,7 @@ func (x *PrefixSID_TLV) String() string {
 func (*PrefixSID_TLV) ProtoMessage() {}
 
 func (x *PrefixSID_TLV) ProtoReflect() protoreflect.Message {
-	mi := &file_api_attribute_proto_msgTypes[115]
+	mi := &file_api_attribute_proto_msgTypes[116]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8275,7 +8389,7 @@ func (x *PrefixSID_TLV) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrefixSID_TLV.ProtoReflect.Descriptor instead.
 func (*PrefixSID_TLV) Descriptor() ([]byte, []int) {
-	return file_api_attribute_proto_rawDescGZIP(), []int{107, 0}
+	return file_api_attribute_proto_rawDescGZIP(), []int{108, 0}
 }
 
 func (x *PrefixSID_TLV) GetTlv() isPrefixSID_TLV_Tlv {
@@ -8588,7 +8702,8 @@ const file_api_attribute_proto_rawDesc = "" +
 	"\x14include_all_affinity\x18\b \x03(\rR\x12includeAllAffinity\x12)\n" +
 	"\x10definition_flags\x18\t \x01(\fR\x0fdefinitionFlags\x12!\n" +
 	"\fexclude_srlg\x18\n" +
-	" \x03(\rR\vexcludeSrlg\"\xad\t\n" +
+	" \x03(\rR\vexcludeSrlg\"\xad\n" +
+	"\n" +
 	"\x0fLsAttributeLink\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12&\n" +
 	"\x0flocal_router_id\x18\x02 \x01(\tR\rlocalRouterId\x12+\n" +
@@ -8616,7 +8731,9 @@ const file_api_attribute_proto_rawDesc = "" +
 	"\x1eunidirectional_delay_variation\x18\x15 \x01(\rR\x1cunidirectionalDelayVariation\x12L\n" +
 	"\x11sr_adjacency_sids\x18\x16 \x03(\v2 .api.LsAttributeLinkAdjacencySIDR\x0fsrAdjacencySids\x120\n" +
 	"\x14extended_admin_group\x18\x17 \x03(\rR\x12extendedAdminGroup\x12#\n" +
-	"\x04msds\x18\x18 \x03(\v2\x0f.api.LsMSDEntryR\x04msds\"]\n" +
+	"\x04msds\x18\x18 \x03(\v2\x0f.api.LsMSDEntryR\x04msds\x129\n" +
+	"\x0fsrv6_end_x_sids\x18\x19 \x03(\v2\x12.api.LsSrv6EndXSIDR\fsrv6EndXSids\x12C\n" +
+	"\x13srv6_lan_end_x_sids\x18\x1a \x03(\v2\x15.api.LsSrv6LanEndXSIDR\x0fsrv6LanEndXSids\"]\n" +
 	"\x1bLsAttributeLinkAdjacencySID\x12\x14\n" +
 	"\x05flags\x18\x01 \x01(\rR\x05flags\x12\x16\n" +
 	"\x06weight\x18\x02 \x01(\rR\x06weight\x12\x10\n" +
@@ -8668,6 +8785,15 @@ const file_api_attribute_proto_rawDesc = "" +
 	"\x06weight\x18\x04 \x01(\rR\x06weight\x12\x1a\n" +
 	"\breserved\x18\x05 \x01(\rR\breserved\x12\x12\n" +
 	"\x04sids\x18\x06 \x03(\tR\x04sids\x12E\n" +
+	"\x12srv6_sid_structure\x18\a \x01(\v2\x17.api.LsSrv6SIDStructureR\x10srv6SidStructure\"\x85\x02\n" +
+	"\x10LsSrv6LanEndXSID\x12+\n" +
+	"\x11endpoint_behavior\x18\x01 \x01(\rR\x10endpointBehavior\x12\x14\n" +
+	"\x05flags\x18\x02 \x01(\rR\x05flags\x12\x1c\n" +
+	"\talgorithm\x18\x03 \x01(\rR\talgorithm\x12\x16\n" +
+	"\x06weight\x18\x04 \x01(\rR\x06weight\x12\x1f\n" +
+	"\vneighbor_id\x18\x05 \x01(\tR\n" +
+	"neighborId\x12\x10\n" +
+	"\x03sid\x18\x06 \x01(\tR\x03sid\x12E\n" +
 	"\x12srv6_sid_structure\x18\a \x01(\v2\x17.api.LsSrv6SIDStructureR\x10srv6SidStructure\"\x90\x01\n" +
 	"\x12LsSrv6SIDStructure\x12\x1f\n" +
 	"\vlocal_block\x18\x01 \x01(\rR\n" +
@@ -9003,7 +9129,7 @@ func file_api_attribute_proto_rawDescGZIP() []byte {
 }
 
 var file_api_attribute_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_api_attribute_proto_msgTypes = make([]protoimpl.MessageInfo, 116)
+var file_api_attribute_proto_msgTypes = make([]protoimpl.MessageInfo, 117)
 var file_api_attribute_proto_goTypes = []any{
 	(SRV6Behavior)(0),                                 // 0: api.SRV6Behavior
 	(ENLPType)(0),                                     // 1: api.ENLPType
@@ -9075,63 +9201,64 @@ var file_api_attribute_proto_goTypes = []any{
 	(*LsBgpPeerSegmentSID)(nil),                       // 67: api.LsBgpPeerSegmentSID
 	(*LsAttributeBgpPeerSegment)(nil),                 // 68: api.LsAttributeBgpPeerSegment
 	(*LsSrv6EndXSID)(nil),                             // 69: api.LsSrv6EndXSID
-	(*LsSrv6SIDStructure)(nil),                        // 70: api.LsSrv6SIDStructure
-	(*LsSrv6EndpointBehavior)(nil),                    // 71: api.LsSrv6EndpointBehavior
-	(*LsSrv6BgpPeerNodeSID)(nil),                      // 72: api.LsSrv6BgpPeerNodeSID
-	(*LsAttributeSrv6SID)(nil),                        // 73: api.LsAttributeSrv6SID
-	(*LsSrBindingSIDFlags)(nil),                       // 74: api.LsSrBindingSIDFlags
-	(*LsSrBindingSID)(nil),                            // 75: api.LsSrBindingSID
-	(*LsSrv6BindingSIDFlags)(nil),                     // 76: api.LsSrv6BindingSIDFlags
-	(*LsSrv6BindingSID)(nil),                          // 77: api.LsSrv6BindingSID
-	(*LsSrCandidatePathStateFlags)(nil),               // 78: api.LsSrCandidatePathStateFlags
-	(*LsSrCandidatePathState)(nil),                    // 79: api.LsSrCandidatePathState
-	(*LsSrSegmentFlags)(nil),                          // 80: api.LsSrSegmentFlags
-	(*LsSrSegment)(nil),                               // 81: api.LsSrSegment
-	(*LsSrSegmentListFlags)(nil),                      // 82: api.LsSrSegmentListFlags
-	(*LsSrSegmentListMetricFlags)(nil),                // 83: api.LsSrSegmentListMetricFlags
-	(*LsSrSegmentListMetric)(nil),                     // 84: api.LsSrSegmentListMetric
-	(*LsSrSegmentListBandwidth)(nil),                  // 85: api.LsSrSegmentListBandwidth
-	(*LsSrSegmentListIdentifier)(nil),                 // 86: api.LsSrSegmentListIdentifier
-	(*LsSrSegmentList)(nil),                           // 87: api.LsSrSegmentList
-	(*LsSrCandidatePathConstraintsFlags)(nil),         // 88: api.LsSrCandidatePathConstraintsFlags
-	(*LsSrAffinityConstraint)(nil),                    // 89: api.LsSrAffinityConstraint
-	(*LsSrBandwidthConstraint)(nil),                   // 90: api.LsSrBandwidthConstraint
-	(*LsSrDisjointGroupRequestFlags)(nil),             // 91: api.LsSrDisjointGroupRequestFlags
-	(*LsSrDisjointGroupStatusFlags)(nil),              // 92: api.LsSrDisjointGroupStatusFlags
-	(*LsSrDisjointGroupConstraint)(nil),               // 93: api.LsSrDisjointGroupConstraint
-	(*LsSrBidirectionalGroupFlags)(nil),               // 94: api.LsSrBidirectionalGroupFlags
-	(*LsSrBidirectionalGroupConstraint)(nil),          // 95: api.LsSrBidirectionalGroupConstraint
-	(*LsSrMetricConstraintFlags)(nil),                 // 96: api.LsSrMetricConstraintFlags
-	(*LsSrMetricConstraint)(nil),                      // 97: api.LsSrMetricConstraint
-	(*LsSrCandidatePathConstraints)(nil),              // 98: api.LsSrCandidatePathConstraints
-	(*LsAttributeSrPolicy)(nil),                       // 99: api.LsAttributeSrPolicy
-	(*LsAttribute)(nil),                               // 100: api.LsAttribute
-	(*UnknownAttribute)(nil),                          // 101: api.UnknownAttribute
-	(*SRv6StructureSubSubTLV)(nil),                    // 102: api.SRv6StructureSubSubTLV
-	(*SRv6SubSubTLV)(nil),                             // 103: api.SRv6SubSubTLV
-	(*SRv6SubSubTLVs)(nil),                            // 104: api.SRv6SubSubTLVs
-	(*SRv6SIDFlags)(nil),                              // 105: api.SRv6SIDFlags
-	(*SRv6InformationSubTLV)(nil),                     // 106: api.SRv6InformationSubTLV
-	(*SRv6SubTLV)(nil),                                // 107: api.SRv6SubTLV
-	(*SRv6SubTLVs)(nil),                               // 108: api.SRv6SubTLVs
-	(*SRv6L3ServiceTLV)(nil),                          // 109: api.SRv6L3ServiceTLV
-	(*SRv6L2ServiceTLV)(nil),                          // 110: api.SRv6L2ServiceTLV
-	(*PrefixSID)(nil),                                 // 111: api.PrefixSID
-	(*TunnelEncapSubTLVSRSegmentList_Segment)(nil),    // 112: api.TunnelEncapSubTLVSRSegmentList.Segment
-	(*TunnelEncapTLV_TLV)(nil),                        // 113: api.TunnelEncapTLV.TLV
-	(*IP6ExtendedCommunitiesAttribute_Community)(nil), // 114: api.IP6ExtendedCommunitiesAttribute.Community
-	(*AigpAttribute_TLV)(nil),                         // 115: api.AigpAttribute.TLV
-	nil,                                               // 116: api.SRv6InformationSubTLV.SubSubTlvsEntry
-	nil,                                               // 117: api.SRv6L3ServiceTLV.SubTlvsEntry
-	nil,                                               // 118: api.SRv6L2ServiceTLV.SubTlvsEntry
-	(*PrefixSID_TLV)(nil),                             // 119: api.PrefixSID.TLV
-	(*Family)(nil),                                    // 120: api.Family
-	(*NLRI)(nil),                                      // 121: api.NLRI
-	(*ExtendedCommunity)(nil),                         // 122: api.ExtendedCommunity
-	(*FlowSpecRedirectToIPv6Extended)(nil),            // 123: api.FlowSpecRedirectToIPv6Extended
+	(*LsSrv6LanEndXSID)(nil),                          // 70: api.LsSrv6LanEndXSID
+	(*LsSrv6SIDStructure)(nil),                        // 71: api.LsSrv6SIDStructure
+	(*LsSrv6EndpointBehavior)(nil),                    // 72: api.LsSrv6EndpointBehavior
+	(*LsSrv6BgpPeerNodeSID)(nil),                      // 73: api.LsSrv6BgpPeerNodeSID
+	(*LsAttributeSrv6SID)(nil),                        // 74: api.LsAttributeSrv6SID
+	(*LsSrBindingSIDFlags)(nil),                       // 75: api.LsSrBindingSIDFlags
+	(*LsSrBindingSID)(nil),                            // 76: api.LsSrBindingSID
+	(*LsSrv6BindingSIDFlags)(nil),                     // 77: api.LsSrv6BindingSIDFlags
+	(*LsSrv6BindingSID)(nil),                          // 78: api.LsSrv6BindingSID
+	(*LsSrCandidatePathStateFlags)(nil),               // 79: api.LsSrCandidatePathStateFlags
+	(*LsSrCandidatePathState)(nil),                    // 80: api.LsSrCandidatePathState
+	(*LsSrSegmentFlags)(nil),                          // 81: api.LsSrSegmentFlags
+	(*LsSrSegment)(nil),                               // 82: api.LsSrSegment
+	(*LsSrSegmentListFlags)(nil),                      // 83: api.LsSrSegmentListFlags
+	(*LsSrSegmentListMetricFlags)(nil),                // 84: api.LsSrSegmentListMetricFlags
+	(*LsSrSegmentListMetric)(nil),                     // 85: api.LsSrSegmentListMetric
+	(*LsSrSegmentListBandwidth)(nil),                  // 86: api.LsSrSegmentListBandwidth
+	(*LsSrSegmentListIdentifier)(nil),                 // 87: api.LsSrSegmentListIdentifier
+	(*LsSrSegmentList)(nil),                           // 88: api.LsSrSegmentList
+	(*LsSrCandidatePathConstraintsFlags)(nil),         // 89: api.LsSrCandidatePathConstraintsFlags
+	(*LsSrAffinityConstraint)(nil),                    // 90: api.LsSrAffinityConstraint
+	(*LsSrBandwidthConstraint)(nil),                   // 91: api.LsSrBandwidthConstraint
+	(*LsSrDisjointGroupRequestFlags)(nil),             // 92: api.LsSrDisjointGroupRequestFlags
+	(*LsSrDisjointGroupStatusFlags)(nil),              // 93: api.LsSrDisjointGroupStatusFlags
+	(*LsSrDisjointGroupConstraint)(nil),               // 94: api.LsSrDisjointGroupConstraint
+	(*LsSrBidirectionalGroupFlags)(nil),               // 95: api.LsSrBidirectionalGroupFlags
+	(*LsSrBidirectionalGroupConstraint)(nil),          // 96: api.LsSrBidirectionalGroupConstraint
+	(*LsSrMetricConstraintFlags)(nil),                 // 97: api.LsSrMetricConstraintFlags
+	(*LsSrMetricConstraint)(nil),                      // 98: api.LsSrMetricConstraint
+	(*LsSrCandidatePathConstraints)(nil),              // 99: api.LsSrCandidatePathConstraints
+	(*LsAttributeSrPolicy)(nil),                       // 100: api.LsAttributeSrPolicy
+	(*LsAttribute)(nil),                               // 101: api.LsAttribute
+	(*UnknownAttribute)(nil),                          // 102: api.UnknownAttribute
+	(*SRv6StructureSubSubTLV)(nil),                    // 103: api.SRv6StructureSubSubTLV
+	(*SRv6SubSubTLV)(nil),                             // 104: api.SRv6SubSubTLV
+	(*SRv6SubSubTLVs)(nil),                            // 105: api.SRv6SubSubTLVs
+	(*SRv6SIDFlags)(nil),                              // 106: api.SRv6SIDFlags
+	(*SRv6InformationSubTLV)(nil),                     // 107: api.SRv6InformationSubTLV
+	(*SRv6SubTLV)(nil),                                // 108: api.SRv6SubTLV
+	(*SRv6SubTLVs)(nil),                               // 109: api.SRv6SubTLVs
+	(*SRv6L3ServiceTLV)(nil),                          // 110: api.SRv6L3ServiceTLV
+	(*SRv6L2ServiceTLV)(nil),                          // 111: api.SRv6L2ServiceTLV
+	(*PrefixSID)(nil),                                 // 112: api.PrefixSID
+	(*TunnelEncapSubTLVSRSegmentList_Segment)(nil),    // 113: api.TunnelEncapSubTLVSRSegmentList.Segment
+	(*TunnelEncapTLV_TLV)(nil),                        // 114: api.TunnelEncapTLV.TLV
+	(*IP6ExtendedCommunitiesAttribute_Community)(nil), // 115: api.IP6ExtendedCommunitiesAttribute.Community
+	(*AigpAttribute_TLV)(nil),                         // 116: api.AigpAttribute.TLV
+	nil,                                               // 117: api.SRv6InformationSubTLV.SubSubTlvsEntry
+	nil,                                               // 118: api.SRv6L3ServiceTLV.SubTlvsEntry
+	nil,                                               // 119: api.SRv6L2ServiceTLV.SubTlvsEntry
+	(*PrefixSID_TLV)(nil),                             // 120: api.PrefixSID.TLV
+	(*Family)(nil),                                    // 121: api.Family
+	(*NLRI)(nil),                                      // 122: api.NLRI
+	(*ExtendedCommunity)(nil),                         // 123: api.ExtendedCommunity
+	(*FlowSpecRedirectToIPv6Extended)(nil),            // 124: api.FlowSpecRedirectToIPv6Extended
 }
 var file_api_attribute_proto_depIdxs = []int32{
-	101, // 0: api.Attribute.unknown:type_name -> api.UnknownAttribute
+	102, // 0: api.Attribute.unknown:type_name -> api.UnknownAttribute
 	5,   // 1: api.Attribute.origin:type_name -> api.OriginAttribute
 	7,   // 2: api.Attribute.as_path:type_name -> api.AsPathAttribute
 	8,   // 3: api.Attribute.next_hop:type_name -> api.NextHopAttribute
@@ -9152,15 +9279,15 @@ var file_api_attribute_proto_depIdxs = []int32{
 	45,  // 18: api.Attribute.ip6_extended_communities:type_name -> api.IP6ExtendedCommunitiesAttribute
 	48,  // 19: api.Attribute.aigp:type_name -> api.AigpAttribute
 	50,  // 20: api.Attribute.large_communities:type_name -> api.LargeCommunitiesAttribute
-	100, // 21: api.Attribute.ls:type_name -> api.LsAttribute
-	111, // 22: api.Attribute.prefix_sid:type_name -> api.PrefixSID
+	101, // 21: api.Attribute.ls:type_name -> api.LsAttribute
+	112, // 22: api.Attribute.prefix_sid:type_name -> api.PrefixSID
 	3,   // 23: api.AsSegment.type:type_name -> api.AsSegment.Type
 	6,   // 24: api.AsPathAttribute.segments:type_name -> api.AsSegment
-	120, // 25: api.MpReachNLRIAttribute.family:type_name -> api.Family
-	121, // 26: api.MpReachNLRIAttribute.nlris:type_name -> api.NLRI
-	120, // 27: api.MpUnreachNLRIAttribute.family:type_name -> api.Family
-	121, // 28: api.MpUnreachNLRIAttribute.nlris:type_name -> api.NLRI
-	122, // 29: api.ExtendedCommunitiesAttribute.communities:type_name -> api.ExtendedCommunity
+	121, // 25: api.MpReachNLRIAttribute.family:type_name -> api.Family
+	122, // 26: api.MpReachNLRIAttribute.nlris:type_name -> api.NLRI
+	121, // 27: api.MpUnreachNLRIAttribute.family:type_name -> api.Family
+	122, // 28: api.MpUnreachNLRIAttribute.nlris:type_name -> api.NLRI
+	123, // 29: api.ExtendedCommunitiesAttribute.communities:type_name -> api.ExtendedCommunity
 	6,   // 30: api.As4PathAttribute.segments:type_name -> api.AsSegment
 	29,  // 31: api.TunnelEncapSubTLVSRBindingSID.sr_binding_sid:type_name -> api.SRBindingSID
 	31,  // 32: api.TunnelEncapSubTLVSRBindingSID.srv6_binding_sid:type_name -> api.SRv6BindingSID
@@ -9171,11 +9298,11 @@ var file_api_attribute_proto_depIdxs = []int32{
 	34,  // 37: api.SegmentTypeB.flags:type_name -> api.SegmentFlags
 	30,  // 38: api.SegmentTypeB.endpoint_behavior_structure:type_name -> api.SRv6EndPointBehavior
 	33,  // 39: api.TunnelEncapSubTLVSRSegmentList.weight:type_name -> api.SRWeight
-	112, // 40: api.TunnelEncapSubTLVSRSegmentList.segments:type_name -> api.TunnelEncapSubTLVSRSegmentList.Segment
-	113, // 41: api.TunnelEncapTLV.tlvs:type_name -> api.TunnelEncapTLV.TLV
+	113, // 40: api.TunnelEncapSubTLVSRSegmentList.segments:type_name -> api.TunnelEncapSubTLVSRSegmentList.Segment
+	114, // 41: api.TunnelEncapTLV.tlvs:type_name -> api.TunnelEncapTLV.TLV
 	41,  // 42: api.TunnelEncapAttribute.tlvs:type_name -> api.TunnelEncapTLV
-	114, // 43: api.IP6ExtendedCommunitiesAttribute.communities:type_name -> api.IP6ExtendedCommunitiesAttribute.Community
-	115, // 44: api.AigpAttribute.tlvs:type_name -> api.AigpAttribute.TLV
+	115, // 43: api.IP6ExtendedCommunitiesAttribute.communities:type_name -> api.IP6ExtendedCommunitiesAttribute.Community
+	116, // 44: api.AigpAttribute.tlvs:type_name -> api.AigpAttribute.TLV
 	49,  // 45: api.LargeCommunitiesAttribute.communities:type_name -> api.LargeCommunity
 	53,  // 46: api.LsSrCapabilities.ranges:type_name -> api.LsSrRange
 	53,  // 47: api.LsSrLocalBlock.ranges:type_name -> api.LsSrRange
@@ -9188,92 +9315,95 @@ var file_api_attribute_proto_depIdxs = []int32{
 	69,  // 54: api.LsAttributeLink.srv6_end_x_sid:type_name -> api.LsSrv6EndXSID
 	61,  // 55: api.LsAttributeLink.sr_adjacency_sids:type_name -> api.LsAttributeLinkAdjacencySID
 	56,  // 56: api.LsAttributeLink.msds:type_name -> api.LsMSDEntry
-	52,  // 57: api.LsAttributePrefix.igp_flags:type_name -> api.LsIGPFlags
-	64,  // 58: api.LsAttributePrefix.sr_prefix_sids:type_name -> api.LsAttributePrefixSID
-	65,  // 59: api.LsAttributePrefix.fad_prefix_metrics:type_name -> api.LsAttributeFADPrefixMetric
-	63,  // 60: api.LsAttributePrefix.srv6_locator:type_name -> api.LsSrv6Locator
-	66,  // 61: api.LsBgpPeerSegmentSID.flags:type_name -> api.LsBgpPeerSegmentSIDFlags
-	67,  // 62: api.LsAttributeBgpPeerSegment.bgp_peer_node_sid:type_name -> api.LsBgpPeerSegmentSID
-	67,  // 63: api.LsAttributeBgpPeerSegment.bgp_peer_adjacency_sid:type_name -> api.LsBgpPeerSegmentSID
-	67,  // 64: api.LsAttributeBgpPeerSegment.bgp_peer_set_sid:type_name -> api.LsBgpPeerSegmentSID
-	70,  // 65: api.LsSrv6EndXSID.srv6_sid_structure:type_name -> api.LsSrv6SIDStructure
-	70,  // 66: api.LsAttributeSrv6SID.srv6_sid_structure:type_name -> api.LsSrv6SIDStructure
-	71,  // 67: api.LsAttributeSrv6SID.srv6_endpoint_behavior:type_name -> api.LsSrv6EndpointBehavior
-	72,  // 68: api.LsAttributeSrv6SID.srv6_bgp_peer_node_sid:type_name -> api.LsSrv6BgpPeerNodeSID
-	74,  // 69: api.LsSrBindingSID.flags:type_name -> api.LsSrBindingSIDFlags
-	76,  // 70: api.LsSrv6BindingSID.flags:type_name -> api.LsSrv6BindingSIDFlags
-	71,  // 71: api.LsSrv6BindingSID.endpoint_behavior:type_name -> api.LsSrv6EndpointBehavior
-	70,  // 72: api.LsSrv6BindingSID.sid_structure:type_name -> api.LsSrv6SIDStructure
-	78,  // 73: api.LsSrCandidatePathState.flags:type_name -> api.LsSrCandidatePathStateFlags
-	2,   // 74: api.LsSrSegment.segment_type:type_name -> api.LsSrSegmentType
-	80,  // 75: api.LsSrSegment.flags:type_name -> api.LsSrSegmentFlags
-	71,  // 76: api.LsSrSegment.endpoint_behavior:type_name -> api.LsSrv6EndpointBehavior
-	70,  // 77: api.LsSrSegment.sid_structure:type_name -> api.LsSrv6SIDStructure
-	83,  // 78: api.LsSrSegmentListMetric.flags:type_name -> api.LsSrSegmentListMetricFlags
-	82,  // 79: api.LsSrSegmentList.flags:type_name -> api.LsSrSegmentListFlags
-	81,  // 80: api.LsSrSegmentList.segments:type_name -> api.LsSrSegment
-	84,  // 81: api.LsSrSegmentList.metrics:type_name -> api.LsSrSegmentListMetric
-	85,  // 82: api.LsSrSegmentList.bandwidth:type_name -> api.LsSrSegmentListBandwidth
-	86,  // 83: api.LsSrSegmentList.identifier:type_name -> api.LsSrSegmentListIdentifier
-	91,  // 84: api.LsSrDisjointGroupConstraint.request_flags:type_name -> api.LsSrDisjointGroupRequestFlags
-	92,  // 85: api.LsSrDisjointGroupConstraint.status_flags:type_name -> api.LsSrDisjointGroupStatusFlags
-	94,  // 86: api.LsSrBidirectionalGroupConstraint.flags:type_name -> api.LsSrBidirectionalGroupFlags
-	96,  // 87: api.LsSrMetricConstraint.flags:type_name -> api.LsSrMetricConstraintFlags
-	88,  // 88: api.LsSrCandidatePathConstraints.flags:type_name -> api.LsSrCandidatePathConstraintsFlags
-	89,  // 89: api.LsSrCandidatePathConstraints.affinity:type_name -> api.LsSrAffinityConstraint
-	90,  // 90: api.LsSrCandidatePathConstraints.bandwidth:type_name -> api.LsSrBandwidthConstraint
-	93,  // 91: api.LsSrCandidatePathConstraints.disjoint_group:type_name -> api.LsSrDisjointGroupConstraint
-	95,  // 92: api.LsSrCandidatePathConstraints.bidirectional_group:type_name -> api.LsSrBidirectionalGroupConstraint
-	97,  // 93: api.LsSrCandidatePathConstraints.metrics:type_name -> api.LsSrMetricConstraint
-	75,  // 94: api.LsAttributeSrPolicy.binding_sid:type_name -> api.LsSrBindingSID
-	77,  // 95: api.LsAttributeSrPolicy.srv6_binding_sids:type_name -> api.LsSrv6BindingSID
-	79,  // 96: api.LsAttributeSrPolicy.state:type_name -> api.LsSrCandidatePathState
-	87,  // 97: api.LsAttributeSrPolicy.segment_lists:type_name -> api.LsSrSegmentList
-	98,  // 98: api.LsAttributeSrPolicy.constraints:type_name -> api.LsSrCandidatePathConstraints
-	57,  // 99: api.LsAttribute.node:type_name -> api.LsAttributeNode
-	60,  // 100: api.LsAttribute.link:type_name -> api.LsAttributeLink
-	62,  // 101: api.LsAttribute.prefix:type_name -> api.LsAttributePrefix
-	68,  // 102: api.LsAttribute.bgp_peer_segment:type_name -> api.LsAttributeBgpPeerSegment
-	73,  // 103: api.LsAttribute.srv6_sid:type_name -> api.LsAttributeSrv6SID
-	99,  // 104: api.LsAttribute.sr_policy:type_name -> api.LsAttributeSrPolicy
-	102, // 105: api.SRv6SubSubTLV.structure:type_name -> api.SRv6StructureSubSubTLV
-	103, // 106: api.SRv6SubSubTLVs.tlvs:type_name -> api.SRv6SubSubTLV
-	105, // 107: api.SRv6InformationSubTLV.flags:type_name -> api.SRv6SIDFlags
-	116, // 108: api.SRv6InformationSubTLV.sub_sub_tlvs:type_name -> api.SRv6InformationSubTLV.SubSubTlvsEntry
-	106, // 109: api.SRv6SubTLV.information:type_name -> api.SRv6InformationSubTLV
-	107, // 110: api.SRv6SubTLVs.tlvs:type_name -> api.SRv6SubTLV
-	117, // 111: api.SRv6L3ServiceTLV.sub_tlvs:type_name -> api.SRv6L3ServiceTLV.SubTlvsEntry
-	118, // 112: api.SRv6L2ServiceTLV.sub_tlvs:type_name -> api.SRv6L2ServiceTLV.SubTlvsEntry
-	119, // 113: api.PrefixSID.tlvs:type_name -> api.PrefixSID.TLV
-	35,  // 114: api.TunnelEncapSubTLVSRSegmentList.Segment.a:type_name -> api.SegmentTypeA
-	36,  // 115: api.TunnelEncapSubTLVSRSegmentList.Segment.b:type_name -> api.SegmentTypeB
-	40,  // 116: api.TunnelEncapTLV.TLV.unknown:type_name -> api.TunnelEncapSubTLVUnknown
-	22,  // 117: api.TunnelEncapTLV.TLV.encapsulation:type_name -> api.TunnelEncapSubTLVEncapsulation
-	23,  // 118: api.TunnelEncapTLV.TLV.protocol:type_name -> api.TunnelEncapSubTLVProtocol
-	24,  // 119: api.TunnelEncapTLV.TLV.color:type_name -> api.TunnelEncapSubTLVColor
-	38,  // 120: api.TunnelEncapTLV.TLV.egress_endpoint:type_name -> api.TunnelEncapSubTLVEgressEndpoint
-	39,  // 121: api.TunnelEncapTLV.TLV.udp_dest_port:type_name -> api.TunnelEncapSubTLVUDPDestPort
-	25,  // 122: api.TunnelEncapTLV.TLV.sr_preference:type_name -> api.TunnelEncapSubTLVSRPreference
-	27,  // 123: api.TunnelEncapTLV.TLV.sr_priority:type_name -> api.TunnelEncapSubTLVSRPriority
-	26,  // 124: api.TunnelEncapTLV.TLV.sr_candidate_path_name:type_name -> api.TunnelEncapSubTLVSRCandidatePathName
-	32,  // 125: api.TunnelEncapTLV.TLV.sr_enlp:type_name -> api.TunnelEncapSubTLVSRENLP
-	28,  // 126: api.TunnelEncapTLV.TLV.sr_binding_sid:type_name -> api.TunnelEncapSubTLVSRBindingSID
-	37,  // 127: api.TunnelEncapTLV.TLV.sr_segment_list:type_name -> api.TunnelEncapSubTLVSRSegmentList
-	43,  // 128: api.IP6ExtendedCommunitiesAttribute.Community.ipv6_address_specific:type_name -> api.IPv6AddressSpecificExtended
-	44,  // 129: api.IP6ExtendedCommunitiesAttribute.Community.redirect_ipv6_address_specific:type_name -> api.RedirectIPv6AddressSpecificExtended
-	123, // 130: api.IP6ExtendedCommunitiesAttribute.Community.flow_spec_redirect_to_ipv6:type_name -> api.FlowSpecRedirectToIPv6Extended
-	47,  // 131: api.AigpAttribute.TLV.unknown:type_name -> api.AigpTLVUnknown
-	46,  // 132: api.AigpAttribute.TLV.igp_metric:type_name -> api.AigpTLVIGPMetric
-	104, // 133: api.SRv6InformationSubTLV.SubSubTlvsEntry.value:type_name -> api.SRv6SubSubTLVs
-	108, // 134: api.SRv6L3ServiceTLV.SubTlvsEntry.value:type_name -> api.SRv6SubTLVs
-	108, // 135: api.SRv6L2ServiceTLV.SubTlvsEntry.value:type_name -> api.SRv6SubTLVs
-	109, // 136: api.PrefixSID.TLV.l3_service:type_name -> api.SRv6L3ServiceTLV
-	110, // 137: api.PrefixSID.TLV.l2_service:type_name -> api.SRv6L2ServiceTLV
-	138, // [138:138] is the sub-list for method output_type
-	138, // [138:138] is the sub-list for method input_type
-	138, // [138:138] is the sub-list for extension type_name
-	138, // [138:138] is the sub-list for extension extendee
-	0,   // [0:138] is the sub-list for field type_name
+	69,  // 57: api.LsAttributeLink.srv6_end_x_sids:type_name -> api.LsSrv6EndXSID
+	70,  // 58: api.LsAttributeLink.srv6_lan_end_x_sids:type_name -> api.LsSrv6LanEndXSID
+	52,  // 59: api.LsAttributePrefix.igp_flags:type_name -> api.LsIGPFlags
+	64,  // 60: api.LsAttributePrefix.sr_prefix_sids:type_name -> api.LsAttributePrefixSID
+	65,  // 61: api.LsAttributePrefix.fad_prefix_metrics:type_name -> api.LsAttributeFADPrefixMetric
+	63,  // 62: api.LsAttributePrefix.srv6_locator:type_name -> api.LsSrv6Locator
+	66,  // 63: api.LsBgpPeerSegmentSID.flags:type_name -> api.LsBgpPeerSegmentSIDFlags
+	67,  // 64: api.LsAttributeBgpPeerSegment.bgp_peer_node_sid:type_name -> api.LsBgpPeerSegmentSID
+	67,  // 65: api.LsAttributeBgpPeerSegment.bgp_peer_adjacency_sid:type_name -> api.LsBgpPeerSegmentSID
+	67,  // 66: api.LsAttributeBgpPeerSegment.bgp_peer_set_sid:type_name -> api.LsBgpPeerSegmentSID
+	71,  // 67: api.LsSrv6EndXSID.srv6_sid_structure:type_name -> api.LsSrv6SIDStructure
+	71,  // 68: api.LsSrv6LanEndXSID.srv6_sid_structure:type_name -> api.LsSrv6SIDStructure
+	71,  // 69: api.LsAttributeSrv6SID.srv6_sid_structure:type_name -> api.LsSrv6SIDStructure
+	72,  // 70: api.LsAttributeSrv6SID.srv6_endpoint_behavior:type_name -> api.LsSrv6EndpointBehavior
+	73,  // 71: api.LsAttributeSrv6SID.srv6_bgp_peer_node_sid:type_name -> api.LsSrv6BgpPeerNodeSID
+	75,  // 72: api.LsSrBindingSID.flags:type_name -> api.LsSrBindingSIDFlags
+	77,  // 73: api.LsSrv6BindingSID.flags:type_name -> api.LsSrv6BindingSIDFlags
+	72,  // 74: api.LsSrv6BindingSID.endpoint_behavior:type_name -> api.LsSrv6EndpointBehavior
+	71,  // 75: api.LsSrv6BindingSID.sid_structure:type_name -> api.LsSrv6SIDStructure
+	79,  // 76: api.LsSrCandidatePathState.flags:type_name -> api.LsSrCandidatePathStateFlags
+	2,   // 77: api.LsSrSegment.segment_type:type_name -> api.LsSrSegmentType
+	81,  // 78: api.LsSrSegment.flags:type_name -> api.LsSrSegmentFlags
+	72,  // 79: api.LsSrSegment.endpoint_behavior:type_name -> api.LsSrv6EndpointBehavior
+	71,  // 80: api.LsSrSegment.sid_structure:type_name -> api.LsSrv6SIDStructure
+	84,  // 81: api.LsSrSegmentListMetric.flags:type_name -> api.LsSrSegmentListMetricFlags
+	83,  // 82: api.LsSrSegmentList.flags:type_name -> api.LsSrSegmentListFlags
+	82,  // 83: api.LsSrSegmentList.segments:type_name -> api.LsSrSegment
+	85,  // 84: api.LsSrSegmentList.metrics:type_name -> api.LsSrSegmentListMetric
+	86,  // 85: api.LsSrSegmentList.bandwidth:type_name -> api.LsSrSegmentListBandwidth
+	87,  // 86: api.LsSrSegmentList.identifier:type_name -> api.LsSrSegmentListIdentifier
+	92,  // 87: api.LsSrDisjointGroupConstraint.request_flags:type_name -> api.LsSrDisjointGroupRequestFlags
+	93,  // 88: api.LsSrDisjointGroupConstraint.status_flags:type_name -> api.LsSrDisjointGroupStatusFlags
+	95,  // 89: api.LsSrBidirectionalGroupConstraint.flags:type_name -> api.LsSrBidirectionalGroupFlags
+	97,  // 90: api.LsSrMetricConstraint.flags:type_name -> api.LsSrMetricConstraintFlags
+	89,  // 91: api.LsSrCandidatePathConstraints.flags:type_name -> api.LsSrCandidatePathConstraintsFlags
+	90,  // 92: api.LsSrCandidatePathConstraints.affinity:type_name -> api.LsSrAffinityConstraint
+	91,  // 93: api.LsSrCandidatePathConstraints.bandwidth:type_name -> api.LsSrBandwidthConstraint
+	94,  // 94: api.LsSrCandidatePathConstraints.disjoint_group:type_name -> api.LsSrDisjointGroupConstraint
+	96,  // 95: api.LsSrCandidatePathConstraints.bidirectional_group:type_name -> api.LsSrBidirectionalGroupConstraint
+	98,  // 96: api.LsSrCandidatePathConstraints.metrics:type_name -> api.LsSrMetricConstraint
+	76,  // 97: api.LsAttributeSrPolicy.binding_sid:type_name -> api.LsSrBindingSID
+	78,  // 98: api.LsAttributeSrPolicy.srv6_binding_sids:type_name -> api.LsSrv6BindingSID
+	80,  // 99: api.LsAttributeSrPolicy.state:type_name -> api.LsSrCandidatePathState
+	88,  // 100: api.LsAttributeSrPolicy.segment_lists:type_name -> api.LsSrSegmentList
+	99,  // 101: api.LsAttributeSrPolicy.constraints:type_name -> api.LsSrCandidatePathConstraints
+	57,  // 102: api.LsAttribute.node:type_name -> api.LsAttributeNode
+	60,  // 103: api.LsAttribute.link:type_name -> api.LsAttributeLink
+	62,  // 104: api.LsAttribute.prefix:type_name -> api.LsAttributePrefix
+	68,  // 105: api.LsAttribute.bgp_peer_segment:type_name -> api.LsAttributeBgpPeerSegment
+	74,  // 106: api.LsAttribute.srv6_sid:type_name -> api.LsAttributeSrv6SID
+	100, // 107: api.LsAttribute.sr_policy:type_name -> api.LsAttributeSrPolicy
+	103, // 108: api.SRv6SubSubTLV.structure:type_name -> api.SRv6StructureSubSubTLV
+	104, // 109: api.SRv6SubSubTLVs.tlvs:type_name -> api.SRv6SubSubTLV
+	106, // 110: api.SRv6InformationSubTLV.flags:type_name -> api.SRv6SIDFlags
+	117, // 111: api.SRv6InformationSubTLV.sub_sub_tlvs:type_name -> api.SRv6InformationSubTLV.SubSubTlvsEntry
+	107, // 112: api.SRv6SubTLV.information:type_name -> api.SRv6InformationSubTLV
+	108, // 113: api.SRv6SubTLVs.tlvs:type_name -> api.SRv6SubTLV
+	118, // 114: api.SRv6L3ServiceTLV.sub_tlvs:type_name -> api.SRv6L3ServiceTLV.SubTlvsEntry
+	119, // 115: api.SRv6L2ServiceTLV.sub_tlvs:type_name -> api.SRv6L2ServiceTLV.SubTlvsEntry
+	120, // 116: api.PrefixSID.tlvs:type_name -> api.PrefixSID.TLV
+	35,  // 117: api.TunnelEncapSubTLVSRSegmentList.Segment.a:type_name -> api.SegmentTypeA
+	36,  // 118: api.TunnelEncapSubTLVSRSegmentList.Segment.b:type_name -> api.SegmentTypeB
+	40,  // 119: api.TunnelEncapTLV.TLV.unknown:type_name -> api.TunnelEncapSubTLVUnknown
+	22,  // 120: api.TunnelEncapTLV.TLV.encapsulation:type_name -> api.TunnelEncapSubTLVEncapsulation
+	23,  // 121: api.TunnelEncapTLV.TLV.protocol:type_name -> api.TunnelEncapSubTLVProtocol
+	24,  // 122: api.TunnelEncapTLV.TLV.color:type_name -> api.TunnelEncapSubTLVColor
+	38,  // 123: api.TunnelEncapTLV.TLV.egress_endpoint:type_name -> api.TunnelEncapSubTLVEgressEndpoint
+	39,  // 124: api.TunnelEncapTLV.TLV.udp_dest_port:type_name -> api.TunnelEncapSubTLVUDPDestPort
+	25,  // 125: api.TunnelEncapTLV.TLV.sr_preference:type_name -> api.TunnelEncapSubTLVSRPreference
+	27,  // 126: api.TunnelEncapTLV.TLV.sr_priority:type_name -> api.TunnelEncapSubTLVSRPriority
+	26,  // 127: api.TunnelEncapTLV.TLV.sr_candidate_path_name:type_name -> api.TunnelEncapSubTLVSRCandidatePathName
+	32,  // 128: api.TunnelEncapTLV.TLV.sr_enlp:type_name -> api.TunnelEncapSubTLVSRENLP
+	28,  // 129: api.TunnelEncapTLV.TLV.sr_binding_sid:type_name -> api.TunnelEncapSubTLVSRBindingSID
+	37,  // 130: api.TunnelEncapTLV.TLV.sr_segment_list:type_name -> api.TunnelEncapSubTLVSRSegmentList
+	43,  // 131: api.IP6ExtendedCommunitiesAttribute.Community.ipv6_address_specific:type_name -> api.IPv6AddressSpecificExtended
+	44,  // 132: api.IP6ExtendedCommunitiesAttribute.Community.redirect_ipv6_address_specific:type_name -> api.RedirectIPv6AddressSpecificExtended
+	124, // 133: api.IP6ExtendedCommunitiesAttribute.Community.flow_spec_redirect_to_ipv6:type_name -> api.FlowSpecRedirectToIPv6Extended
+	47,  // 134: api.AigpAttribute.TLV.unknown:type_name -> api.AigpTLVUnknown
+	46,  // 135: api.AigpAttribute.TLV.igp_metric:type_name -> api.AigpTLVIGPMetric
+	105, // 136: api.SRv6InformationSubTLV.SubSubTlvsEntry.value:type_name -> api.SRv6SubSubTLVs
+	109, // 137: api.SRv6L3ServiceTLV.SubTlvsEntry.value:type_name -> api.SRv6SubTLVs
+	109, // 138: api.SRv6L2ServiceTLV.SubTlvsEntry.value:type_name -> api.SRv6SubTLVs
+	110, // 139: api.PrefixSID.TLV.l3_service:type_name -> api.SRv6L3ServiceTLV
+	111, // 140: api.PrefixSID.TLV.l2_service:type_name -> api.SRv6L2ServiceTLV
+	141, // [141:141] is the sub-list for method output_type
+	141, // [141:141] is the sub-list for method input_type
+	141, // [141:141] is the sub-list for extension type_name
+	141, // [141:141] is the sub-list for extension extendee
+	0,   // [0:141] is the sub-list for field type_name
 }
 
 func init() { file_api_attribute_proto_init() }
@@ -9314,18 +9444,18 @@ func file_api_attribute_proto_init() {
 		(*TunnelEncapSubTLVSRBindingSID_Srv6BindingSid)(nil),
 	}
 	file_api_attribute_proto_msgTypes[58].OneofWrappers = []any{}
-	file_api_attribute_proto_msgTypes[95].OneofWrappers = []any{}
-	file_api_attribute_proto_msgTypes[99].OneofWrappers = []any{
+	file_api_attribute_proto_msgTypes[96].OneofWrappers = []any{}
+	file_api_attribute_proto_msgTypes[100].OneofWrappers = []any{
 		(*SRv6SubSubTLV_Structure)(nil),
 	}
-	file_api_attribute_proto_msgTypes[103].OneofWrappers = []any{
+	file_api_attribute_proto_msgTypes[104].OneofWrappers = []any{
 		(*SRv6SubTLV_Information)(nil),
 	}
-	file_api_attribute_proto_msgTypes[108].OneofWrappers = []any{
+	file_api_attribute_proto_msgTypes[109].OneofWrappers = []any{
 		(*TunnelEncapSubTLVSRSegmentList_Segment_A)(nil),
 		(*TunnelEncapSubTLVSRSegmentList_Segment_B)(nil),
 	}
-	file_api_attribute_proto_msgTypes[109].OneofWrappers = []any{
+	file_api_attribute_proto_msgTypes[110].OneofWrappers = []any{
 		(*TunnelEncapTLV_TLV_Unknown)(nil),
 		(*TunnelEncapTLV_TLV_Encapsulation)(nil),
 		(*TunnelEncapTLV_TLV_Protocol)(nil),
@@ -9339,16 +9469,16 @@ func file_api_attribute_proto_init() {
 		(*TunnelEncapTLV_TLV_SrBindingSid)(nil),
 		(*TunnelEncapTLV_TLV_SrSegmentList)(nil),
 	}
-	file_api_attribute_proto_msgTypes[110].OneofWrappers = []any{
+	file_api_attribute_proto_msgTypes[111].OneofWrappers = []any{
 		(*IP6ExtendedCommunitiesAttribute_Community_Ipv6AddressSpecific)(nil),
 		(*IP6ExtendedCommunitiesAttribute_Community_RedirectIpv6AddressSpecific)(nil),
 		(*IP6ExtendedCommunitiesAttribute_Community_FlowSpecRedirectToIpv6)(nil),
 	}
-	file_api_attribute_proto_msgTypes[111].OneofWrappers = []any{
+	file_api_attribute_proto_msgTypes[112].OneofWrappers = []any{
 		(*AigpAttribute_TLV_Unknown)(nil),
 		(*AigpAttribute_TLV_IgpMetric)(nil),
 	}
-	file_api_attribute_proto_msgTypes[115].OneofWrappers = []any{
+	file_api_attribute_proto_msgTypes[116].OneofWrappers = []any{
 		(*PrefixSID_TLV_L3Service)(nil),
 		(*PrefixSID_TLV_L2Service)(nil),
 	}
@@ -9358,7 +9488,7 @@ func file_api_attribute_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_attribute_proto_rawDesc), len(file_api_attribute_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   116,
+			NumMessages:   117,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

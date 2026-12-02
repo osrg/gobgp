@@ -6333,6 +6333,9 @@ const (
 	LS_TLV_RTM_CAPABILITY = 1105 // RFC8169, TODO
 	LS_TLV_SRV6_END_X_SID = 1106 // RFC9514
 
+	LS_TLV_ISIS_SRV6_LAN_END_X_SID   = 1107 // RFC9514
+	LS_TLV_OSPFV3_SRV6_LAN_END_X_SID = 1108 // RFC9514
+
 	LS_TLV_UNIDIRECTIONAL_LINK_DELAY         = 1114 // RFC8571
 	LS_TLV_MIN_MAX_UNIDIRECTIONAL_LINK_DELAY = 1115 // RFC8571
 	LS_TLV_UNIDIRECTIONAL_DELAY_VARIATION    = 1116 // RFC8571
@@ -6478,8 +6481,14 @@ func NewLsAttributeTLVs(lsAttr *LsAttribute) []LsTLVInterface {
 	if lsAttr.Link.SrAdjacencySID != nil {
 		tlvs = append(tlvs, NewLsTLVAdjacencySID(lsAttr.Link.SrAdjacencySID))
 	}
-	if lsAttr.Link.Srv6EndXSID != nil && len(lsAttr.Link.Srv6EndXSID.SIDs) > 0 {
+	for i := range lsAttr.Link.Srv6EndXSIDs {
+		tlvs = append(tlvs, newLsTLVSrv6EndXSIDFromAttribute(&lsAttr.Link.Srv6EndXSIDs[i]))
+	}
+	if len(lsAttr.Link.Srv6EndXSIDs) == 0 && lsAttr.Link.Srv6EndXSID != nil && len(lsAttr.Link.Srv6EndXSID.SIDs) > 0 {
 		tlvs = append(tlvs, NewLsTLVSrv6EndXSID(lsAttr.Link.Srv6EndXSID))
+	}
+	for i := range lsAttr.Link.Srv6LanEndXSIDs {
+		tlvs = append(tlvs, NewLsTLVSrv6LanEndXSID(&lsAttr.Link.Srv6LanEndXSIDs[i]))
 	}
 
 	if lsAttr.Prefix.IGPFlags != nil {
@@ -9905,12 +9914,65 @@ func (l *LsTLVSrv6EndXSID) GetLsTLV() LsTLV {
 }
 
 func (l *LsTLVSrv6EndXSID) sidStructure() LsTLVSrv6SIDStructure {
-	for _, sub := range l.SubTLVs {
-		if structure, ok := sub.(*LsTLVSrv6SIDStructure); ok {
-			return *structure
-		}
+	if structure := lsSrv6SIDStructure(l.SubTLVs); structure != nil {
+		return *structure
 	}
 	return LsTLVSrv6SIDStructure{}
+}
+
+// lsSrv6SIDStructure returns the first SID Structure sub-TLV, or nil if absent.
+func lsSrv6SIDStructure(subTLVs []LsTLVInterface) *LsTLVSrv6SIDStructure {
+	for _, sub := range subTLVs {
+		if structure, ok := sub.(*LsTLVSrv6SIDStructure); ok {
+			return structure
+		}
+	}
+	return nil
+}
+
+// LsAttributeLinkSrv6EndXSID is one End.X SID TLV. Unlike LsSrv6EndXSID it
+// keeps whether the SID Structure sub-TLV was advertised.
+type LsAttributeLinkSrv6EndXSID struct {
+	EndpointBehavior uint16              `json:"endpoint_behavior"`
+	Flags            uint8               `json:"flags"`
+	Algorithm        uint8               `json:"algorithm"`
+	Weight           uint8               `json:"weight"`
+	SID              netip.Addr          `json:"sid"`
+	Srv6SIDStructure *LsSrv6SIDStructure `json:"sid_structure,omitempty"`
+}
+
+func (l *LsTLVSrv6EndXSID) extractAttribute() LsAttributeLinkSrv6EndXSID {
+	attr := LsAttributeLinkSrv6EndXSID{
+		EndpointBehavior: l.EndpointBehavior,
+		Flags:            l.Flags,
+		Algorithm:        l.Algorithm,
+		Weight:           l.Weight,
+	}
+	if len(l.SIDs) > 0 {
+		attr.SID = l.SIDs[0]
+	}
+	if structure := lsSrv6SIDStructure(l.SubTLVs); structure != nil {
+		attr.Srv6SIDStructure = structure.Extract()
+	}
+	return attr
+}
+
+func newLsTLVSrv6EndXSIDFromAttribute(l *LsAttributeLinkSrv6EndXSID) *LsTLVSrv6EndXSID {
+	var subTLVs []LsTLVInterface
+	if l.Srv6SIDStructure != nil {
+		subTLVs = append(subTLVs, NewLsTLVSrv6SIDStructure(l.Srv6SIDStructure))
+	}
+	tlv := &LsTLVSrv6EndXSID{
+		LsTLV:            LsTLV{Type: LS_TLV_SRV6_END_X_SID},
+		EndpointBehavior: l.EndpointBehavior,
+		Flags:            l.Flags,
+		Algorithm:        l.Algorithm,
+		Weight:           l.Weight,
+		SIDs:             []netip.Addr{l.SID},
+		SubTLVs:          subTLVs,
+	}
+	tlv.Length = uint16(tlv.valueLen())
+	return tlv
 }
 
 type LsSrv6EndXSID struct {
@@ -10016,6 +10078,185 @@ func (l *LsTLVSrv6EndXSID) MarshalJSON() ([]byte, error) {
 		EndpointBehavior: l.EndpointBehavior,
 		SIDs:             l.SIDs,
 		Srv6SIDStructure: l.sidStructure(),
+	})
+}
+
+// The Neighbor ID is an IS-IS System-ID (1107) or an OSPFv3 Router-ID (1108).
+func lsSrv6LanEndXSIDNeighborIDLen(typ LsTLVType) int {
+	switch typ {
+	case LS_TLV_ISIS_SRV6_LAN_END_X_SID:
+		return 6
+	case LS_TLV_OSPFV3_SRV6_LAN_END_X_SID:
+		return 4
+	}
+	return 0
+}
+
+type LsTLVSrv6LanEndXSID struct {
+	LsTLV
+	EndpointBehavior uint16
+	Flags            uint8
+	Algorithm        uint8
+	Weight           uint8
+	NeighborID       []byte
+	SID              netip.Addr
+	SubTLVs          []LsTLVInterface
+}
+
+type LsSrv6LanEndXSID struct {
+	EndpointBehavior uint16              `json:"endpoint_behavior"`
+	Flags            uint8               `json:"flags"`
+	Algorithm        uint8               `json:"algorithm"`
+	Weight           uint8               `json:"weight"`
+	NeighborID       string              `json:"neighbor_id"`
+	SID              netip.Addr          `json:"sid"`
+	Srv6SIDStructure *LsSrv6SIDStructure `json:"sid_structure,omitempty"`
+}
+
+// NewLsTLVSrv6LanEndXSID picks the IS-IS or OSPFv3 TLV from the form of the
+// Neighbor ID. An ID that is neither leaves NeighborID empty, so Serialize fails.
+func NewLsTLVSrv6LanEndXSID(l *LsSrv6LanEndXSID) *LsTLVSrv6LanEndXSID {
+	typ := LsTLVType(LS_TLV_OSPFV3_SRV6_LAN_END_X_SID)
+	neighborID := igpRouterIDStringToBytes(l.NeighborID)
+	if s, _ := parseIGPRouterID(neighborID); !strings.EqualFold(s, l.NeighborID) {
+		neighborID = nil
+	}
+	if len(neighborID) == lsSrv6LanEndXSIDNeighborIDLen(LS_TLV_ISIS_SRV6_LAN_END_X_SID) {
+		typ = LS_TLV_ISIS_SRV6_LAN_END_X_SID
+	}
+	var subTLVs []LsTLVInterface
+	if l.Srv6SIDStructure != nil {
+		subTLVs = append(subTLVs, NewLsTLVSrv6SIDStructure(l.Srv6SIDStructure))
+	}
+	tlv := &LsTLVSrv6LanEndXSID{
+		LsTLV:            LsTLV{Type: typ},
+		EndpointBehavior: l.EndpointBehavior,
+		Flags:            l.Flags,
+		Algorithm:        l.Algorithm,
+		Weight:           l.Weight,
+		NeighborID:       neighborID,
+		SID:              l.SID,
+		SubTLVs:          subTLVs,
+	}
+	tlv.Length = uint16(tlv.valueLen())
+	return tlv
+}
+
+func (l *LsTLVSrv6LanEndXSID) Extract() *LsSrv6LanEndXSID {
+	neighborID, _ := parseIGPRouterID(l.NeighborID)
+	lan := &LsSrv6LanEndXSID{
+		EndpointBehavior: l.EndpointBehavior,
+		Flags:            l.Flags,
+		Algorithm:        l.Algorithm,
+		Weight:           l.Weight,
+		NeighborID:       neighborID,
+		SID:              l.SID,
+	}
+	if structure := lsSrv6SIDStructure(l.SubTLVs); structure != nil {
+		lan.Srv6SIDStructure = structure.Extract()
+	}
+	return lan
+}
+
+func (l *LsTLVSrv6LanEndXSID) fixedLen() int {
+	return 6 + lsSrv6LanEndXSIDNeighborIDLen(l.Type) + 16
+}
+
+func (l *LsTLVSrv6LanEndXSID) valueLen() int {
+	return l.fixedLen() + lsSubTLVsLen(l.SubTLVs)
+}
+
+func (l *LsTLVSrv6LanEndXSID) Len() int {
+	return tlvHdrLen + l.valueLen()
+}
+
+func (l *LsTLVSrv6LanEndXSID) GetLsTLV() LsTLV {
+	header := l.LsTLV
+	header.Length = uint16(l.valueLen())
+	return header
+}
+
+func (l *LsTLVSrv6LanEndXSID) DecodeFromBytes(data []byte) error {
+	value, err := l.LsTLV.DecodeFromBytes(data)
+	if err != nil {
+		return err
+	}
+
+	idLen := lsSrv6LanEndXSIDNeighborIDLen(l.Type)
+	if idLen == 0 {
+		return malformedAttrListErr("Unexpected TLV type")
+	}
+
+	if len(value) < l.fixedLen() {
+		return malformedAttrListErr("Incorrect SRv6 LAN End.X SID length")
+	}
+
+	l.EndpointBehavior = binary.BigEndian.Uint16(value[:2])
+	l.Flags = value[2]
+	l.Algorithm = value[3]
+	l.Weight = value[4]
+	// value[5] is Reserved.
+	l.NeighborID = bytes.Clone(value[6 : 6+idLen])
+	l.SID, _ = netip.AddrFromSlice(value[6+idLen : l.fixedLen()])
+	l.SubTLVs, err = lsWalkSubTLVs(value[l.fixedLen():], lsSrv6EndXSubTLVAlloc)
+	return err
+}
+
+func (l *LsTLVSrv6LanEndXSID) Serialize() ([]byte, error) {
+	idLen := lsSrv6LanEndXSIDNeighborIDLen(l.Type)
+	if idLen == 0 || len(l.NeighborID) != idLen {
+		return nil, malformedAttrListErr("SRv6 LAN End.X SID TLV requires an IS-IS System-ID or an OSPFv3 Router-ID")
+	}
+	if !l.SID.Is6() {
+		return nil, malformedAttrListErr("SRv6 LAN End.X SID TLV requires an IPv6 SID")
+	}
+
+	length := l.valueLen()
+	if length > math.MaxUint16 {
+		return nil, malformedAttrListErr("SRv6 LAN End.X SID TLV is too long")
+	}
+
+	buf := make([]byte, 0, length)
+	buf = binary.BigEndian.AppendUint16(buf, l.EndpointBehavior)
+	buf = append(buf, l.Flags, l.Algorithm, l.Weight, 0)
+	buf = append(buf, l.NeighborID...)
+	buf = append(buf, l.SID.AsSlice()...)
+	subTLVs, err := lsSerializeSubTLVs(l.SubTLVs)
+	if err != nil {
+		return nil, err
+	}
+	buf = append(buf, subTLVs...)
+
+	header := l.LsTLV
+	header.Length = uint16(length)
+	return header.Serialize(buf)
+}
+
+func (l *LsTLVSrv6LanEndXSID) String() string {
+	neighborID, _ := parseIGPRouterID(l.NeighborID)
+	return fmt.Sprintf("{SRv6 LAN End.X SID: EndpointBehavior:%d Flags:0x%02x Algorithm:%d Weight:%d Neighbor:%s SID:%s}", l.EndpointBehavior, l.Flags, l.Algorithm, l.Weight, neighborID, l.SID)
+}
+
+func (l *LsTLVSrv6LanEndXSID) MarshalJSON() ([]byte, error) {
+	neighborID, _ := parseIGPRouterID(l.NeighborID)
+	return json.Marshal(struct {
+		Type             LsTLVType        `json:"type"`
+		EndpointBehavior uint16           `json:"endpoint_behavior"`
+		Flags            uint8            `json:"flags"`
+		Algorithm        uint8            `json:"algorithm"`
+		Weight           uint8            `json:"weight"`
+		NeighborID       string           `json:"neighbor_id"`
+		SID              netip.Addr       `json:"sid"`
+		SubTLVs          []LsTLVInterface `json:"sub_tlvs,omitempty"`
+	}{
+		Type:             l.Type,
+		EndpointBehavior: l.EndpointBehavior,
+		Flags:            l.Flags,
+		Algorithm:        l.Algorithm,
+		Weight:           l.Weight,
+		NeighborID:       neighborID,
+		SID:              l.SID,
+		SubTLVs:          l.SubTLVs,
 	})
 }
 
@@ -11517,7 +11758,11 @@ type LsAttributeLink struct {
 	// Retained for API compatibility; mirrors the last Adjacency-SID TLV.
 	SrAdjacencySID  *uint32                       `json:"adjacency_sid,omitempty"`
 	SrAdjacencySIDs []LsAttributeLinkAdjacencySID `json:"sr_adjacency_sids,omitempty"`
-	Srv6EndXSID     *LsSrv6EndXSID                `json:"srv6_end_x_sid,omitempty"`
+	// Retained for API compatibility; mirrors the last SRv6 End.X SID TLV.
+	Srv6EndXSID  *LsSrv6EndXSID               `json:"srv6_end_x_sid,omitempty"`
+	Srv6EndXSIDs []LsAttributeLinkSrv6EndXSID `json:"srv6_end_x_sids,omitempty"`
+
+	Srv6LanEndXSIDs []LsSrv6LanEndXSID `json:"srv6_lan_end_x_sids,omitempty"`
 }
 
 type LsAttributeLinkAdjacencySID struct {
@@ -11713,6 +11958,10 @@ func (p *PathAttributeLs) Extract() *LsAttribute {
 
 		case *LsTLVSrv6EndXSID:
 			l.Link.Srv6EndXSID = v.Extract()
+			l.Link.Srv6EndXSIDs = append(l.Link.Srv6EndXSIDs, v.extractAttribute())
+
+		case *LsTLVSrv6LanEndXSID:
+			l.Link.Srv6LanEndXSIDs = append(l.Link.Srv6LanEndXSIDs, *v.Extract())
 
 		case *LsTLVIGPFlags:
 			l.Prefix.IGPFlags = v.Extract()
@@ -11984,6 +12233,9 @@ func (p *PathAttributeLs) DecodeFromBytes(data []byte, options ...*MarshallingOp
 
 		case LS_TLV_SRV6_END_X_SID:
 			tlv = &LsTLVSrv6EndXSID{}
+
+		case LS_TLV_ISIS_SRV6_LAN_END_X_SID, LS_TLV_OSPFV3_SRV6_LAN_END_X_SID:
+			tlv = &LsTLVSrv6LanEndXSID{}
 
 		case LS_TLV_SRV6_SID_STRUCTURE:
 			tlv = &LsTLVSrv6SIDStructure{}
