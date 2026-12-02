@@ -2752,8 +2752,8 @@ func (s *BgpServer) ListBmp(ctx context.Context, req *api.ListBmpRequest, fn fun
 					Port:    s.c.Port,
 				},
 				State: &api.ListBmpResponse_BmpStation_State{
-					Uptime:   oc.ProtoTimestamp(atomic.LoadInt64(&s.uptime)),
-					Downtime: oc.ProtoTimestamp(atomic.LoadInt64(&s.downtime)),
+					Uptime:   oc.ProtoTimestamp(s.uptime.Load()),
+					Downtime: oc.ProtoTimestamp(s.downtime.Load()),
 				},
 			})
 		}

@@ -186,11 +186,11 @@ func (b *bmpClient) loop() {
 		if conn == nil {
 			break
 		}
-		atomic.StoreInt64(&b.uptime, time.Now().Unix())
+		b.uptime.Store(time.Now().Unix())
 
 		if func() bool {
 			defer func() {
-				atomic.StoreInt64(&b.downtime, time.Now().Unix())
+				b.downtime.Store(time.Now().Unix())
 				conn.Close()
 			}()
 			ops := []WatchOption{WatchPeer()}
@@ -439,8 +439,8 @@ type bmpClient struct {
 	dead     chan struct{}
 	host     netip.AddrPort
 	c        *oc.BmpServerConfig
-	uptime   int64
-	downtime int64
+	uptime   atomic.Int64
+	downtime atomic.Int64
 }
 
 func bmpPeerUp(ev *watchEventPeer, t uint8, policy bool, pd uint64) *bmp.BMPMessage {
