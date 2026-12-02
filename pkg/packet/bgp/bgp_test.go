@@ -2647,6 +2647,27 @@ func Test_IsEndOfRibMpUnreach(t *testing.T) {
 	assert.False(t, ok)
 }
 
+func TestIsEndOfRibRejectsDiscardedAttributes(t *testing.T) {
+	for _, family := range []Family{RF_IPv4_UC, RF_EVPN} {
+		t.Run(family.String(), func(t *testing.T) {
+			msg := NewEndOfRib(family)
+			update := msg.Body.(*BGPUpdate)
+			attr, err := NewPathAttributeAs4Aggregator(0, netip.MustParseAddr("192.0.2.1"))
+			require.NoError(t, err)
+			update.PathAttributes = append([]PathAttributeInterface{attr}, update.PathAttributes...)
+			wire, err := msg.Serialize()
+			require.NoError(t, err)
+			parsed, err := ParseBGPMessage(wire)
+			require.NoError(t, err)
+			update = parsed.Body.(*BGPUpdate)
+			// UPDATE validation can discard the optional AS4_AGGREGATOR.
+			update.PathAttributes = update.PathAttributes[1:]
+			ok, _ := update.IsEndOfRib()
+			require.False(t, ok, "the original UPDATE carried another attribute")
+		})
+	}
+}
+
 func Test_MpReachNLRIWithIPv6PrefixWithLinkLocalNexthop(t *testing.T) {
 	assert := assert.New(t)
 	bufin := []byte{

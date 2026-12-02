@@ -17827,8 +17827,10 @@ func (msg *BGPUpdate) Serialize(options ...*MarshallingOption) ([]byte, error) {
 }
 
 func (msg *BGPUpdate) IsEndOfRib() (bool, Family) {
-	if len(msg.WithdrawnRoutes) == 0 && len(msg.NLRI) == 0 {
-		if len(msg.PathAttributes) == 0 {
+	if msg.WithdrawnRoutesLen == 0 && len(msg.WithdrawnRoutes) == 0 && len(msg.NLRI) == 0 {
+		// UPDATE validation can discard an attribute. The original wire
+		// length distinguishes that UPDATE from an EOR with no attributes.
+		if len(msg.PathAttributes) == 0 && msg.TotalPathAttributeLen == 0 {
 			return true, RF_IPv4_UC
 		} else if len(msg.PathAttributes) == 1 && msg.PathAttributes[0].GetType() == BGP_ATTR_TYPE_MP_UNREACH_NLRI {
 			unreach := msg.PathAttributes[0].(*PathAttributeMpUnreachNLRI)
@@ -17839,7 +17841,9 @@ func (msg *BGPUpdate) IsEndOfRib() (bool, Family) {
 			// length too. The decoder drops an NLRI of an unknown
 			// route type, so Value can be empty when the attribute
 			// carried withdrawn routes.
-			if len(unreach.Value) == 0 && unreach.Length <= 3 {
+			// A newly built EOR has no recorded wire length until serialization.
+			if len(unreach.Value) == 0 && unreach.Length <= 3 &&
+				(msg.TotalPathAttributeLen == 0 || int(msg.TotalPathAttributeLen) == unreach.Len()) {
 				return true, NewFamily(unreach.AFI, unreach.SAFI)
 			}
 		}
