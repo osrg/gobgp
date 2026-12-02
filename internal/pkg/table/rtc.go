@@ -300,6 +300,9 @@ func routeTargetChanges(dest *destination, newPath, oldPath *Path, keyFor func(b
 	return add, remove
 }
 
+// update changes the sets that dest is in after newPath was applied to dest
+// and oldPath, if any, was removed from it. The caller must hold the shard
+// lock of dest.
 func (idx *vpnRTIndex) update(dest *destination, newPath, oldPath *Path) {
 	if idx == nil {
 		return
