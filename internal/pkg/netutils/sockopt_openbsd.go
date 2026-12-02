@@ -376,7 +376,7 @@ func SetTCPMD5SigSockopt(l *net.TCPListener, bindInterface string, address strin
 
 func SetTCPTTLSockopt(conn net.Conn, ttl int) error {
 	family := extractFamilyFromConn(conn)
-	sc, err := conn.(syscall.Conn).SyscallConn()
+	sc, err := rawConn(conn)
 	if err != nil {
 		return err
 	}
@@ -385,7 +385,7 @@ func SetTCPTTLSockopt(conn net.Conn, ttl int) error {
 
 func SetTCPMinTTLSockopt(conn net.Conn, ttl int) error {
 	family := extractFamilyFromConn(conn)
-	sc, err := conn.(syscall.Conn).SyscallConn()
+	sc, err := rawConn(conn)
 	if err != nil {
 		return err
 	}
@@ -400,7 +400,7 @@ func SetTCPMinTTLSockopt(conn net.Conn, ttl int) error {
 
 func SetTCPMSSSockopt(conn net.Conn, mss uint16) error {
 	family := extractFamilyFromConn(conn)
-	sc, err := conn.(syscall.Conn).SyscallConn()
+	sc, err := rawConn(conn)
 	if err != nil {
 		return err
 	}
@@ -413,7 +413,7 @@ func SetBindToDevSockopt(sc syscall.RawConn, device string) error {
 
 func SetIPTOSSockopt(conn net.Conn, tos uint8) error {
 	family := extractFamilyFromConn(conn)
-	sc, err := conn.(syscall.Conn).SyscallConn()
+	sc, err := rawConn(conn)
 	if err != nil {
 		return err
 	}
@@ -422,7 +422,7 @@ func SetIPTOSSockopt(conn net.Conn, tos uint8) error {
 
 func SetUDPTTLSockopt(conn net.Conn, ttl int) error {
 	family := extractFamilyFromConn(conn)
-	sc, err := conn.(syscall.Conn).SyscallConn()
+	sc, err := rawConn(conn)
 	if err != nil {
 		return err
 	}
