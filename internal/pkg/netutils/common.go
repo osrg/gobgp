@@ -16,6 +16,7 @@
 package netutils
 
 import (
+	"fmt"
 	"net"
 	"strings"
 	"syscall"
@@ -27,6 +28,14 @@ func extractFamilyFromConn(conn net.Conn) int {
 		family = syscall.AF_INET6
 	}
 	return family
+}
+
+func rawConn(conn net.Conn) (syscall.RawConn, error) {
+	sc, ok := conn.(syscall.Conn)
+	if !ok {
+		return nil, fmt.Errorf("%T is not a syscall.Conn", conn)
+	}
+	return sc.SyscallConn()
 }
 
 func extractProtoFromAddress(address string) string {

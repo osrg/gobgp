@@ -38,7 +38,7 @@ func SetTcpMD5SigSockopt(l *net.TCPListener, bindInterface string, address strin
 
 func SetTcpTTLSockopt(conn net.Conn, ttl int) error {
 	family := extractFamilyFromConn(conn)
-	sc, err := conn.(syscall.Conn).SyscallConn()
+	sc, err := rawConn(conn)
 	if err != nil {
 		return err
 	}
@@ -47,7 +47,7 @@ func SetTcpTTLSockopt(conn net.Conn, ttl int) error {
 
 func SetTcpMinTTLSockopt(conn net.Conn, ttl int) error {
 	family := extractFamilyFromConn(conn)
-	sc, err := conn.(syscall.Conn).SyscallConn()
+	sc, err := rawConn(conn)
 	if err != nil {
 		return err
 	}
@@ -62,7 +62,7 @@ func SetTcpMinTTLSockopt(conn net.Conn, ttl int) error {
 
 func SetTcpMSSSockopt(conn net.Conn, mss uint16) error {
 	family := extractFamilyFromConn(conn)
-	sc, err := conn.(syscall.Conn).SyscallConn()
+	sc, err := rawConn(conn)
 	if err != nil {
 		return err
 	}
@@ -71,7 +71,7 @@ func SetTcpMSSSockopt(conn net.Conn, mss uint16) error {
 
 func SetIpTOSSockopt(conn net.Conn, tos uint8) error {
 	family := extractFamilyFromConn(conn)
-	sc, err := conn.(syscall.Conn).SyscallConn()
+	sc, err := rawConn(conn)
 	if err != nil {
 		return err
 	}
@@ -80,7 +80,7 @@ func SetIpTOSSockopt(conn net.Conn, tos uint8) error {
 
 func SetUdpTTLSockopt(conn net.Conn, ttl int) error {
 	family := extractFamilyFromConn(conn)
-	sc, err := conn.(syscall.Conn).SyscallConn()
+	sc, err := rawConn(conn)
 	if err != nil {
 		return err
 	}

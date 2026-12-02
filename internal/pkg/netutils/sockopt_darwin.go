@@ -33,7 +33,7 @@ func SetTcpTTLSockopt(conn net.Conn, ttl int) error {
 	if strings.Contains(conn.RemoteAddr().String(), "[") {
 		family = syscall.AF_INET6
 	}
-	sc, err := conn.(syscall.Conn).SyscallConn()
+	sc, err := rawConn(conn)
 	if err != nil {
 		return err
 	}
@@ -46,7 +46,7 @@ func SetTcpMinTTLSockopt(conn net.Conn, ttl int) error {
 
 func SetTcpMSSSockopt(conn net.Conn, mss uint16) error {
 	family := extractFamilyFromConn(conn)
-	sc, err := conn.(syscall.Conn).SyscallConn()
+	sc, err := rawConn(conn)
 	if err != nil {
 		return err
 	}
@@ -55,7 +55,7 @@ func SetTcpMSSSockopt(conn net.Conn, mss uint16) error {
 
 func SetIpTOSSockopt(conn net.Conn, tos uint8) error {
 	family := extractFamilyFromConn(conn)
-	sc, err := conn.(syscall.Conn).SyscallConn()
+	sc, err := rawConn(conn)
 	if err != nil {
 		return err
 	}
@@ -67,7 +67,7 @@ func SetUdpTTLSockopt(conn net.Conn, ttl int) error {
 	if strings.Contains(conn.RemoteAddr().String(), "[") {
 		family = syscall.AF_INET6
 	}
-	sc, err := conn.(syscall.Conn).SyscallConn()
+	sc, err := rawConn(conn)
 	if err != nil {
 		return err
 	}
