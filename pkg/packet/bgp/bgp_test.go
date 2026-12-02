@@ -2647,6 +2647,35 @@ func Test_IsEndOfRibMpUnreach(t *testing.T) {
 	assert.False(t, ok)
 }
 
+func TestIsEndOfRibRejectsDiscardedAttributes(t *testing.T) {
+	for _, family := range []Family{RF_IPv4_UC, RF_EVPN} {
+		t.Run(family.String(), func(t *testing.T) {
+			msg := NewEndOfRib(family)
+			update := msg.Body.(*BGPUpdate)
+			attr, err := NewPathAttributeAs4Aggregator(0, netip.MustParseAddr("192.0.2.1"))
+			require.NoError(t, err)
+			update.PathAttributes = append([]PathAttributeInterface{attr}, update.PathAttributes...)
+			wire, err := msg.Serialize()
+			require.NoError(t, err)
+			parsed, err := ParseBGPMessage(wire)
+			require.NoError(t, err)
+			update = parsed.Body.(*BGPUpdate)
+			// AS4_AGGREGATOR with AS 0 is handled as attribute-discard,
+			// so validation removes it. The decoded UPDATE then has the
+			// same attributes as an EOR.
+			rfs := map[Family]BGPAddPathMode{family: BGP_ADD_PATH_NONE}
+			_, err = ValidateUpdateMsg(update, rfs, true, false, false)
+			require.Error(t, err)
+			require.Equal(t, ERROR_HANDLING_ATTRIBUTE_DISCARD, err.(*MessageError).ErrorHandling)
+			require.False(t, slices.ContainsFunc(update.PathAttributes, func(a PathAttributeInterface) bool {
+				return a.GetType() == BGP_ATTR_TYPE_AS4_AGGREGATOR
+			}))
+			ok, _ := update.IsEndOfRib()
+			require.False(t, ok, "the original UPDATE carried another attribute")
+		})
+	}
+}
+
 func Test_MpReachNLRIWithIPv6PrefixWithLinkLocalNexthop(t *testing.T) {
 	assert := assert.New(t)
 	bufin := []byte{
