@@ -17,6 +17,7 @@ package table
 
 import (
 	"bytes"
+	"encoding/binary"
 	"fmt"
 	"log/slog"
 	"math/bits"
@@ -241,7 +242,7 @@ func (d *Destinations) Get(nlri bgp.NLRI) *destination {
 	return nil
 }
 
-func (d *Destinations) InsertUpdate(dest *destination) (collision bool) {
+func (d *Destinations) InsertUpdate(dest *destination) (collision bool, replaced *destination) {
 	shard := d.getShardForInsert(dest.nlri)
 	shard.mu.Lock()
 	defer shard.mu.Unlock()
@@ -256,7 +257,7 @@ func (d *Destinations) InsertUpdate(dest *destination) (collision bool) {
 	for i, v := range shard.mp[key] {
 		if AddrPrefixOnlyCompare(v.nlri, nlri) == 0 {
 			shard.mp[key][i] = dest
-			return collision
+			return collision, v
 		}
 	}
 	if !new {
@@ -264,13 +265,37 @@ func (d *Destinations) InsertUpdate(dest *destination) (collision bool) {
 		collision = true
 	}
 	shard.mp[key] = append(shard.mp[key], dest)
-	return collision
+	return collision, nil
 }
 
-func macKeyHash(rt bgp.ExtendedCommunityInterface, mac net.HardwareAddr) macKey {
-	b, _ := rt.Serialize()
-	b = append(b, mac...)
-	return macKey(fnv1a.HashBytes64(b))
+func macRouteTargetKey(rt bgp.ExtendedCommunityInterface) (uint64, error) {
+	key, err := bgp.ExtCommRouteTargetKey(rt)
+	if err == nil || rt == nil {
+		return key, err
+	}
+	// Raw extended communities supplied by the API can encode the same
+	// Route Target as a typed community.
+	wire, err := rt.Serialize()
+	if err != nil {
+		return 0, err
+	}
+	if len(wire) != 8 {
+		return 0, bgp.ErrInvalidRouteTarget
+	}
+	return binary.BigEndian.Uint64(wire), nil
+}
+
+func macKeyHash(rt uint64, mac net.HardwareAddr) macKey {
+	return macKey(fnv1a.AddBytes64(fnv1a.HashUint64(rt), mac))
+}
+
+func evpnMACAddress(nlri bgp.NLRI) net.HardwareAddr {
+	if evpn, ok := nlri.(*bgp.EVPNNLRI); ok {
+		if mac, ok := evpn.RouteTypeData.(*bgp.EVPNMacIPAdvertisementRoute); ok {
+			return mac.MacAddress
+		}
+	}
+	return nil
 }
 
 type EVPNMacNLRIs struct {
@@ -282,11 +307,19 @@ func NewEVPNMacNLRIs() *EVPNMacNLRIs {
 	return &EVPNMacNLRIs{mp: make(map[macKey]map[*destination]struct{}), mu: &sync.RWMutex{}}
 }
 
-func (e *EVPNMacNLRIs) Get(rt bgp.ExtendedCommunityInterface, mac net.HardwareAddr) (d []*destination) {
+func (e *EVPNMacNLRIs) Get(rt bgp.ExtendedCommunityInterface, mac net.HardwareAddr) []*destination {
+	key, err := macRouteTargetKey(rt)
+	if err != nil {
+		return nil
+	}
+	return e.destinations(macKeyHash(key, mac))
+}
+
+func (e *EVPNMacNLRIs) destinations(key macKey) (d []*destination) {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 
-	if dests, ok := e.mp[macKeyHash(rt, mac)]; ok {
+	if dests, ok := e.mp[key]; ok {
 		d = make([]*destination, len(dests))
 		i := 0
 		for dest := range dests {
@@ -297,27 +330,35 @@ func (e *EVPNMacNLRIs) Get(rt bgp.ExtendedCommunityInterface, mac net.HardwareAd
 	return d
 }
 
-func (e *EVPNMacNLRIs) Insert(rt bgp.ExtendedCommunityInterface, mac net.HardwareAddr, dest *destination) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-
-	macKey := macKeyHash(rt, mac)
-	if _, ok := e.mp[macKey]; !ok {
-		e.mp[macKey] = make(map[*destination]struct{})
-	}
-	e.mp[macKey][dest] = struct{}{}
+func (e *EVPNMacNLRIs) contains(key macKey, dest *destination) bool {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	_, ok := e.mp[key][dest]
+	return ok
 }
 
-func (e *EVPNMacNLRIs) Remove(rt bgp.ExtendedCommunityInterface, mac net.HardwareAddr, dest *destination) {
+func (e *EVPNMacNLRIs) update(dest *destination, mac net.HardwareAddr, add, remove []uint64) {
+	if len(add) == 0 && len(remove) == 0 {
+		return
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
-	macKey := macKeyHash(rt, mac)
-	if dests, ok := e.mp[macKey]; ok {
-		delete(dests, dest)
-		if len(dests) == 0 {
-			delete(e.mp, macKey)
+	for _, rt := range remove {
+		key := macKeyHash(rt, mac)
+		if dests, ok := e.mp[key]; ok {
+			delete(dests, dest)
+			if len(dests) == 0 {
+				delete(e.mp, key)
+			}
 		}
+	}
+	for _, rt := range add {
+		key := macKeyHash(rt, mac)
+		if e.mp[key] == nil {
+			e.mp[key] = make(map[*destination]struct{})
+		}
+		e.mp[key][dest] = struct{}{}
 	}
 }
 
@@ -531,17 +572,6 @@ func (t *Table) deleteDest(shard *destinationShard, dest *destination) {
 			break
 		}
 	}
-
-	// Clean up EVPN mac index
-	if evpnNlri, ok := nlri.(*bgp.EVPNNLRI); ok {
-		if macadv, ok := evpnNlri.RouteTypeData.(*bgp.EVPNMacIPAdvertisementRoute); ok {
-			for _, path := range dest.knownPathList {
-				for _, ec := range path.GetRouteTargets() {
-					t.macIndex.Remove(ec, macadv.MacAddress, dest)
-				}
-			}
-		}
-	}
 }
 
 func (t *Table) update(newPath *Path, selectionOptions oc.RouteSelectionOptionsConfig) *Update {
@@ -572,12 +602,9 @@ func (t *Table) update(newPath *Path, selectionOptions oc.RouteSelectionOptionsC
 	// far did remove a path, so it is always a change.
 	u.Changed = newPath.IsWithdraw || oldPath == nil || !newPath.Equal(oldPath)
 
-	if evpnNlri, ok := nlri.(*bgp.EVPNNLRI); ok {
-		if macadv, ok := evpnNlri.RouteTypeData.(*bgp.EVPNMacIPAdvertisementRoute); ok {
-			for _, ec := range newPath.GetRouteTargets() {
-				t.macIndex.Insert(ec, macadv.MacAddress, dst)
-			}
-		}
+	if mac := evpnMACAddress(nlri); mac != nil {
+		add, remove := routeTargetChanges(dst, newPath, oldPath, macRouteTargetKey)
+		t.macIndex.update(dst, mac, add, remove)
 	}
 
 	t.vpnIdx.update(dst, newPath, oldPath)
@@ -742,7 +769,8 @@ func (t *Table) GetMUPDestinationsWithRouteType(p string) ([]*destination, error
 }
 
 func (t *Table) setDestination(dst *destination) {
-	if collision := t.destinations.InsertUpdate(dst); collision {
+	collision, replaced := t.destinations.InsertUpdate(dst)
+	if collision {
 		// Get the first prefix in this collision bucket
 		firstPrefix := ""
 		if shard := t.destinations.getShard(dst.GetNlri()); shard != nil {
@@ -762,14 +790,11 @@ func (t *Table) setDestination(dst *destination) {
 		)
 	}
 
-	if nlri, ok := dst.nlri.(*bgp.EVPNNLRI); ok {
-		if macadv, ok := nlri.RouteTypeData.(*bgp.EVPNMacIPAdvertisementRoute); ok {
-			for _, path := range dst.knownPathList {
-				for _, ec := range path.GetRouteTargets() {
-					t.macIndex.Insert(ec, macadv.MacAddress, dst)
-				}
-			}
+	if mac := evpnMACAddress(dst.nlri); mac != nil {
+		if replaced != nil {
+			t.macIndex.update(replaced, mac, nil, routeTargetKeys(macRouteTargetKey, replaced.knownPathList...))
 		}
+		t.macIndex.update(dst, mac, routeTargetKeys(macRouteTargetKey, dst.knownPathList...), nil)
 	}
 }
 
@@ -874,8 +899,13 @@ func (t *Table) GetKnownPathListByRT(id string, as uint32, rt bgp.ExtendedCommun
 }
 
 func (t *Table) GetKnownPathListWithMac(id string, as uint32, rt bgp.ExtendedCommunityInterface, mac net.HardwareAddr, onlyBest bool) []*Path {
+	rtKey, err := macRouteTargetKey(rt)
+	if err != nil {
+		return nil
+	}
+	key := macKeyHash(rtKey, mac)
 	var paths []*Path
-	dests := t.macIndex.Get(rt, mac)
+	dests := t.macIndex.destinations(key)
 
 	// For each destination, lock its shard before accessing
 	for _, dst := range dests {
@@ -884,6 +914,12 @@ func (t *Table) GetKnownPathListWithMac(id string, as uint32, rt bgp.ExtendedCom
 			continue
 		}
 		shard.mu.RLock()
+		// A path may have lost the requested RT while the lookup waited for
+		// the shard lock. Recheck the membership before reading its paths.
+		if !t.macIndex.contains(key, dst) {
+			shard.mu.RUnlock()
+			continue
+		}
 		if onlyBest {
 			path := dst.GetBestPath(id, as)
 			if path != nil {

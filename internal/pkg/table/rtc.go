@@ -248,14 +248,14 @@ func newVPNRTIndex() *vpnRTIndex {
 
 // routeTargetKeys returns the sorted keys of the Route Targets of paths,
 // without duplicates.
-func routeTargetKeys(paths ...*Path) []uint64 {
+func routeTargetKeys(keyFor func(bgp.ExtendedCommunityInterface) (uint64, error), paths ...*Path) []uint64 {
 	var keys []uint64
 	for _, path := range paths {
 		for _, ext := range path.GetExtCommunities() {
 			if !isRouteTarget(ext) {
 				continue
 			}
-			if key, err := bgp.ExtCommRouteTargetKey(ext); err == nil {
+			if key, err := keyFor(ext); err == nil {
 				keys = append(keys, key)
 			}
 		}
@@ -264,27 +264,21 @@ func routeTargetKeys(paths ...*Path) []uint64 {
 	return slices.Compact(keys)
 }
 
-// update changes the sets that dest is in after newPath was applied to dest
-// and oldPath, if any, was removed from it. One update changes only these two
-// paths. A Route Target of newPath is added. A Route Target of oldPath is
-// removed only when no path left in dest has it. A withdrawal received from a
-// peer has no attributes, so the Route Targets to remove are taken from
-// oldPath, not from newPath. The caller must hold the shard lock of dest.
-func (idx *vpnRTIndex) update(dest *destination, newPath, oldPath *Path) {
-	if idx == nil {
-		return
-	}
+// routeTargetChanges reports the membership changes after newPath was applied
+// to dest and oldPath, if any, was removed. It uses oldPath's attributes for
+// removals and keeps targets still present on other installed paths.
+// The caller must hold the shard lock of dest.
+func routeTargetChanges(dest *destination, newPath, oldPath *Path, keyFor func(bgp.ExtendedCommunityInterface) (uint64, error)) (add, remove []uint64) {
 	var newKeys, oldKeys []uint64
 	if !newPath.IsWithdraw {
-		newKeys = routeTargetKeys(newPath)
+		newKeys = routeTargetKeys(keyFor, newPath)
 	}
 	if oldPath != nil {
-		oldKeys = routeTargetKeys(oldPath)
+		oldKeys = routeTargetKeys(keyFor, oldPath)
 	}
 	if slices.Equal(newKeys, oldKeys) {
-		return
+		return nil, nil
 	}
-	var add, remove []uint64
 	for _, key := range newKeys {
 		if _, ok := slices.BinarySearch(oldKeys, key); !ok {
 			add = append(add, key)
@@ -297,12 +291,23 @@ func (idx *vpnRTIndex) update(dest *destination, newPath, oldPath *Path) {
 	}
 	if len(remove) > 0 {
 		// Keep the Route Targets that another path of dest still has.
-		left := routeTargetKeys(dest.knownPathList...)
+		left := routeTargetKeys(keyFor, dest.knownPathList...)
 		remove = slices.DeleteFunc(remove, func(key uint64) bool {
 			_, ok := slices.BinarySearch(left, key)
 			return ok
 		})
 	}
+	return add, remove
+}
+
+// update changes the sets that dest is in after newPath was applied to dest
+// and oldPath, if any, was removed from it. The caller must hold the shard
+// lock of dest.
+func (idx *vpnRTIndex) update(dest *destination, newPath, oldPath *Path) {
+	if idx == nil {
+		return
+	}
+	add, remove := routeTargetChanges(dest, newPath, oldPath, bgp.ExtCommRouteTargetKey)
 	if len(add) == 0 && len(remove) == 0 {
 		return
 	}
