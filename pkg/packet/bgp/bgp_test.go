@@ -1616,7 +1616,9 @@ func Test_UnknownIP6FlowSpecExtended_RoundTrip(t *testing.T) {
 
 func Test_FlowSpecNlriv6(t *testing.T) {
 	cmp := make([]FlowSpecComponentInterface, 0)
-	nlri, _ := NewIPAddrPrefix(netip.MustParsePrefix("2001::/64"))
+	// The 12 bits that the offset skips are not on the wire, so they have
+	// to be zero in the prefix.
+	nlri, _ := NewIPAddrPrefix(netip.MustParsePrefix("0:0:db8::/64"))
 	cmp = append(cmp, NewFlowSpecDestinationPrefix6(nlri, 12))
 	cmp = append(cmp, NewFlowSpecSourcePrefix6(nlri, 12))
 	item1 := NewFlowSpecComponentItem(DEC_NUM_OP_EQ, TCP)
@@ -1649,6 +1651,72 @@ func Test_FlowSpecNlriv6(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, n1, n2)
+}
+
+func Test_FlowSpecPrefix6Offset(t *testing.T) {
+	// RFC 8956 Section 3.8 Example 1. Table 1 prints the last octet of the
+	// destination pattern as 0xbb, while Table 2, which decodes the same
+	// component, and both tables of Example 2 have 0xb8.
+	t.Run("Example 1", func(t *testing.T) {
+		assertFlowSpecPrefix6(t, []byte{
+			0x12,
+			0x01, 0x20, 0x00, 0x20, 0x01, 0x0d, 0xb8,
+			0x02, 0x68, 0x40, 0x12, 0x34, 0x56, 0x78, 0x9a,
+			0x03, 0x81, 0x06,
+		}, "2001:db8::/32", "::1234:5678:9a00:0/104", 64)
+	})
+	// RFC 8956 Section 3.8 Example 2 matches the same source prefix with the
+	// offset moved on by one bit.
+	t.Run("Example 2", func(t *testing.T) {
+		assertFlowSpecPrefix6(t, []byte{
+			0x0f,
+			0x01, 0x20, 0x00, 0x20, 0x01, 0x0d, 0xb8,
+			0x02, 0x68, 0x41, 0x24, 0x68, 0xac, 0xf1, 0x34,
+		}, "2001:db8::/32", "::1234:5678:9a00:0/104", 65)
+	})
+}
+
+func assertFlowSpecPrefix6(t *testing.T, nlri []byte, dst, src string, offset uint8) {
+	t.Helper()
+
+	n, err := NLRIFromSlice(RF_FS_IPv6_UC, nlri)
+	require.NoError(t, err)
+	fs, ok := n.(*FlowSpecNLRI)
+	require.True(t, ok)
+	require.GreaterOrEqual(t, len(fs.Value), 2)
+
+	d, ok := fs.Value[0].(*FlowSpecDestinationPrefix6)
+	require.True(t, ok, "destination: %s", fs.Value[0])
+	assert.Equal(t, netip.MustParsePrefix(dst), d.Prefix.Prefix)
+	assert.Equal(t, uint8(0), d.Offset)
+
+	s, ok := fs.Value[1].(*FlowSpecSourcePrefix6)
+	require.True(t, ok, "source: %s", fs.Value[1])
+	assert.Equal(t, netip.MustParsePrefix(src), s.Prefix.Prefix)
+	assert.Equal(t, offset, s.Offset)
+
+	buf, err := n.Serialize()
+	require.NoError(t, err)
+	assert.Equal(t, nlri, buf)
+}
+
+func Test_FlowSpecPrefix6OffsetRejected(t *testing.T) {
+	// The offset is not below the prefix length.
+	_, err := ParseFlowSpecComponents(RF_FS_IPv6_UC, "destination 2001:db8::/32 32")
+	assert.Error(t, err)
+
+	// The prefix sets a bit that the offset skips, so it cannot be encoded
+	// without widening the rule.
+	_, err = ParseFlowSpecComponents(RF_FS_IPv6_UC, "destination 2001:db8:1::/64 32")
+	assert.Error(t, err)
+
+	// The same prefix with the skipped bits clear.
+	cmp, err := ParseFlowSpecComponents(RF_FS_IPv6_UC, "destination 0:0:1::/64 32")
+	require.NoError(t, err)
+	require.Len(t, cmp, 1)
+	buf, err := cmp[0].Serialize()
+	require.NoError(t, err)
+	assert.Equal(t, []byte{0x01, 0x40, 0x20, 0x00, 0x01, 0x00, 0x00}, buf)
 }
 
 func Test_Aigp(t *testing.T) {
