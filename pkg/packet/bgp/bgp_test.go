@@ -7338,6 +7338,50 @@ func TestLsTLVSrv6EndXSIDChildRoundTrip(t *testing.T) {
 	}
 }
 
+func Test_PathAttributeLs_MultiSrv6EndXSID(t *testing.T) {
+	in := []byte{
+		0x80, 0x1d, 0x5e, // Optional attribute, BGP_ATTR_TYPE_LS (29), length 94
+		0x04, 0x52, 0x00, 0x16, // SRv6 End.X SID, length 22
+		0x00, 0x39, 0xa0, 0x00, 0x0a, 0x00, // behavior 57, flags B|P, algorithm 0, weight 10, reserved
+		0x20, 0x01, 0x0d, 0xb8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, // 2001:db8::1
+		0x04, 0x52, 0x00, 0x1e, // SRv6 End.X SID, length 30
+		0x00, 0x39, 0x40, 0x80, 0x14, 0x00, // behavior 57, flags S, algorithm 128, weight 20, reserved
+		0x20, 0x01, 0x0d, 0xb8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, // 2001:db8::2
+		0x04, 0xe4, 0x00, 0x04, 0x20, 0x10, 0x18, 0x00, // SID Structure 32/16/24/0
+		0x04, 0x52, 0x00, 0x1e, // SRv6 End.X SID, length 30
+		0x00, 0x39, 0x00, 0x00, 0x01, 0x00, // behavior 57, flags 0, algorithm 0, weight 1, reserved
+		0x20, 0x01, 0x0d, 0xb8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, // 2001:db8::3
+		0x04, 0xe4, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, // SID Structure, all zero
+	}
+	want := []LsAttributeLinkSrv6EndXSID{
+		{EndpointBehavior: 57, Flags: 0xa0, Weight: 10, SID: netip.MustParseAddr("2001:db8::1")},
+		{
+			EndpointBehavior: 57,
+			Flags:            0x40,
+			Algorithm:        128,
+			Weight:           20,
+			SID:              netip.MustParseAddr("2001:db8::2"),
+			Srv6SIDStructure: &LsSrv6SIDStructure{LocalBlock: 32, LocalNode: 16, LocalFunc: 24},
+		},
+		{EndpointBehavior: 57, Weight: 1, SID: netip.MustParseAddr("2001:db8::3"), Srv6SIDStructure: &LsSrv6SIDStructure{}},
+	}
+
+	attr := PathAttributeLs{}
+	require.NoError(t, attr.DecodeFromBytes(in))
+	ls := attr.Extract()
+	assert.Equal(t, want, ls.Link.Srv6EndXSIDs)
+	require.NotNil(t, ls.Link.Srv6EndXSID)
+	assert.Equal(t, []netip.Addr{netip.MustParseAddr("2001:db8::3")}, ls.Link.Srv6EndXSID.SIDs)
+
+	built := PathAttributeLs{
+		PathAttribute: PathAttribute{Flags: attr.Flags, Type: BGP_ATTR_TYPE_LS},
+		TLVs:          NewLsAttributeTLVs(ls),
+	}
+	wire, err := built.Serialize()
+	require.NoError(t, err)
+	assert.Equal(t, in, wire)
+}
+
 func TestLsTLVSrv6EndXSIDConstructedLength(t *testing.T) {
 	sid := netip.MustParseAddr("2001:db8::1")
 	tlv := NewLsTLVSrv6EndXSID(&LsSrv6EndXSID{SIDs: []netip.Addr{sid}})

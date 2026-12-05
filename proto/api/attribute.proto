@@ -497,6 +497,10 @@ message LsAttributeLink {
 
   // Link MSD entries in TLV and entry order (RFC 8814).
   repeated LsMSDEntry msds = 24;
+
+  // Every SRv6 End.X SID TLV (RFC 9514 Section 4.1) in TLV order. The
+  // singular srv6_end_x_sid field above retains the last TLV.
+  repeated LsSrv6EndXSID srv6_end_x_sids = 25;
 }
 
 message LsAttributeLinkAdjacencySID {
