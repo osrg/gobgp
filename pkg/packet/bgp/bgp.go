@@ -3936,6 +3936,12 @@ func flowSpecPrefixParser(rf Family, typ BGPFlowSpecType, args []string) (FlowSp
 		}
 		// validated above
 		nlri, _ := NewIPAddrPrefix(netip.MustParsePrefix(fmt.Sprintf("%s/%d", prefix.String(), prefixLen)))
+		if !validFlowSpecPrefix6(int(prefixLen), int(offset)) {
+			return nil, fmt.Errorf("ipv6 prefix offset %d is not below the prefix length %d", offset, prefixLen)
+		}
+		if flowSpecPrefix6SkipsSetBits(nlri.Prefix, int(offset)) {
+			return nil, fmt.Errorf("ipv6 prefix %s sets a bit that the offset %d skips", nlri.Prefix, offset)
+		}
 		switch typ {
 		case FLOW_SPEC_TYPE_DST_PREFIX:
 			return NewFlowSpecDestinationPrefix6(nlri, uint8(offset)), nil
@@ -4349,33 +4355,96 @@ type flowSpecPrefix6 struct {
 	typ    BGPFlowSpecType
 }
 
-// draft-ietf-idr-flow-spec-v6-06
-// <type (1 octet), prefix length (1 octet), prefix offset(1 octet), prefix>
+// copyBits copies the n bits that start at the srcOff-th bit of src to the n
+// bits that start at the dstOff-th bit of dst. dst is expected to be zero.
+func copyBits(dst []byte, dstOff int, src []byte, srcOff, n int) {
+	for i := range n {
+		s := srcOff + i
+		d := dstOff + i
+		if src[s/8]&(0x80>>(s%8)) != 0 {
+			dst[d/8] |= 0x80 >> (d % 8)
+		}
+	}
+}
+
+// validFlowSpecPrefix6 reports whether length and offset name a pattern that
+// RFC 8956 Section 3.1 can encode.
+func validFlowSpecPrefix6(length, offset int) bool {
+	// RFC 8956 Section 3.1:
+	//
+	//   If length = 0 and offset = 0, this component matches every
+	//   address; otherwise, length MUST be in the range offset < length <
+	//   129 or the component is malformed.
+	if length == 0 && offset == 0 {
+		return true
+	}
+	return offset < length && length < 129
+}
+
+// flowSpecPrefix6SkipsSetBits reports whether the address of prefix sets one
+// of the bits that offset skips. RFC 8956 Section 3.1 keeps those bits off
+// the wire, so such a prefix cannot be encoded.
+func flowSpecPrefix6SkipsSetBits(prefix netip.Prefix, offset int) bool {
+	addr := prefix.Addr().As16()
+	for i := range offset {
+		if addr[i/8]&(0x80>>(i%8)) != 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// RFC 8956 Section 3.1
+// <type (1 octet), length (1 octet), offset (1 octet), pattern (variable),
+// padding (variable)>
 func (p *flowSpecPrefix6) DecodeFromBytes(data []byte, options ...*MarshallingOption) error {
 	if len(data) < 3 {
 		return malformedAttrListErr("not all flowSpecPrefix6 bits available")
 	}
-	p.typ = BGPFlowSpecType(data[0])
-	p.Offset = data[2]
-	prefix := append([]byte{data[1]}, data[3:]...)
 	if p.Prefix == nil {
 		return malformedAttrListErr("flowSpecPrefix6: Prefix is nil")
 	}
-	return p.Prefix.decodeFromBytes(prefix, net.IPv6len, options...)
+	p.typ = BGPFlowSpecType(data[0])
+	length, offset := int(data[1]), int(data[2])
+	if !validFlowSpecPrefix6(length, offset) {
+		return malformedAttrListErr("invalid flowSpecPrefix6 length and offset")
+	}
+	p.Offset = data[2]
+	// RFC 8956 Section 3.1: "The encoded pattern contains enough octets
+	// for the bits used in matching (length minus offset bits)." The
+	// padding bits after them "MUST be ignored on decoding", and the bits
+	// that offset skips are not on the wire at all, so they decode as
+	// zero.
+	patternLen := (length - offset + 7) / 8
+	if len(data) < 3+patternLen {
+		return malformedAttrListErr("not all flowSpecPrefix6 bits available")
+	}
+	var prefix [1 + net.IPv6len]byte
+	prefix[0] = byte(length)
+	copyBits(prefix[1:], offset, data[3:3+patternLen], 0, length-offset)
+	return p.Prefix.decodeFromBytes(prefix[:1+(length+7)/8], net.IPv6len, options...)
 }
 
 func (p *flowSpecPrefix6) Serialize(options ...*MarshallingOption) ([]byte, error) {
 	if p.Prefix == nil {
 		return nil, malformedAttrListErr("flowSpecPrefix6: Prefix is nil")
 	}
+	length, offset := p.Prefix.Prefix.Bits(), int(p.Offset)
+	if !validFlowSpecPrefix6(length, offset) || flowSpecPrefix6SkipsSetBits(p.Prefix.Prefix, offset) {
+		return nil, malformedAttrListErr("invalid flowSpecPrefix6 length and offset")
+	}
 	bbuf, err := p.Prefix.Serialize(options...)
 	if err != nil {
 		return nil, err
 	}
-	buf := []byte{byte(p.Type())}
-	buf = append(buf, bbuf[0])
-	buf = append(buf, p.Offset)
-	return append(buf, bbuf[1:]...), nil
+	// The pattern starts at the offset-th bit of the address, and RFC 8956
+	// Section 3.1 says the padding bits after it "MUST be 0 on encoding".
+	buf := make([]byte, 3+(length-offset+7)/8)
+	buf[0] = byte(p.Type())
+	buf[1] = bbuf[0]
+	buf[2] = p.Offset
+	copyBits(buf[3:], 0, bbuf[1:], offset, length-offset)
+	return buf, nil
 }
 
 func (p *flowSpecPrefix6) Len(options ...*MarshallingOption) int {
