@@ -2790,9 +2790,6 @@ func (s *BgpServer) StopBgp(ctx context.Context, r *api.StopBgpRequest) error {
 				return err
 			}
 		}
-		for _, l := range s.listeners {
-			l.Close()
-		}
 		s.keychainStore.clearAllKeychains()
 		s.bgpConfig.Global = oc.Global{}
 		return nil
@@ -2802,6 +2799,9 @@ func (s *BgpServer) StopBgp(ctx context.Context, r *api.StopBgpRequest) error {
 	}
 
 	s.shutdownWG.Wait()
+	for _, l := range s.listeners {
+		l.Close()
+	}
 	return nil
 }
 

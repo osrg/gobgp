@@ -7186,3 +7186,63 @@ func TestFilterpathConfederationLocalPref(t *testing.T) {
 		})
 	}
 }
+
+// StopBgp sends a Cease to a peer whose connection the listener accepted:
+// closing the listener also closes this connection, so it must not happen
+// before the FSM sends the NOTIFICATION. Without this order the Cease was lost
+// only when the listener won the race, so the test runs several times.
+func TestStopBgpSendsCeaseOnAcceptedConnection(test *testing.T) {
+	for range 10 {
+		testStopBgpSendsCeaseOnAcceptedConnection(test)
+	}
+}
+
+func testStopBgpSendsCeaseOnAcceptedConnection(test *testing.T) {
+	s := NewBgpServer()
+	go s.Serve()
+	// A second StopBgp returns an error, which is ignored.
+	defer s.StopBgp(context.Background(), &api.StopBgpRequest{})
+	require.NoError(test, s.StartBgp(context.Background(), &api.StartBgpRequest{
+		Global: &api.Global{Asn: 1, RouterId: "1.1.1.1", ListenPort: 10180, ListenAddresses: []string{"127.0.0.1"}},
+	}))
+	require.NoError(test, s.AddPeer(context.Background(), &api.AddPeerRequest{Peer: &api.Peer{
+		Conf:      &api.PeerConf{NeighborAddress: "127.0.0.1", PeerAsn: 2},
+		Transport: &api.Transport{PassiveMode: true},
+	}}))
+
+	t := NewBgpServer()
+	go t.Serve()
+	require.NoError(test, t.StartBgp(context.Background(), &api.StartBgpRequest{
+		Global: &api.Global{Asn: 2, RouterId: "2.2.2.2", ListenPort: -1},
+	}))
+	defer t.StopBgp(context.Background(), &api.StopBgpRequest{})
+	w, err := t.watch(WatchPeer())
+	require.NoError(test, err)
+	defer w.Stop()
+
+	established := newPeerStateWaiter(s, api.PeerState_SESSION_STATE_ESTABLISHED)
+	require.NoError(test, t.AddPeer(context.Background(), &api.AddPeerRequest{Peer: &api.Peer{
+		Conf:      &api.PeerConf{NeighborAddress: "127.0.0.1", PeerAsn: 1},
+		Transport: &api.Transport{RemotePort: 10180},
+		Timers:    &api.Timers{Config: &api.TimersConfig{ConnectRetry: 1}},
+	}}))
+	established.Wait(test, 10*time.Second)
+
+	require.NoError(test, s.StopBgp(context.Background(), &api.StopBgpRequest{}))
+
+	var reason *fsmStateReason
+	timeout := time.After(10 * time.Second)
+	for reason == nil {
+		select {
+		case ev := <-w.Event():
+			if p, ok := ev.(*watchEventPeer); ok && p.OldState == bgp.BGP_FSM_ESTABLISHED {
+				reason = p.StateReason
+			}
+		case <-timeout:
+			test.Fatal("peer did not go down")
+		}
+	}
+	require.Equal(test, fsmNotificationRecv, reason.Type, "reason %s", reason)
+	require.Equal(test, uint8(bgp.BGP_ERROR_CEASE), reason.BGPNotification.ErrorCode)
+	require.Equal(test, uint8(bgp.BGP_ERROR_SUB_PEER_DECONFIGURED), reason.BGPNotification.ErrorSubcode)
+}
