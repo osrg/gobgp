@@ -5008,6 +5008,45 @@ func TestUpdatePeer(t *testing.T) {
 	}, time.Second, 10*time.Millisecond)
 }
 
+func TestUpdatePeerPrefixLimitWithRTMAdvertiseDefault(t *testing.T) {
+	const address = "127.0.0.1"
+	ctx := t.Context()
+	s := newRTCTestServer(t)
+	rtc := apiutil.ToApiFamily(bgp.AFI_IP, bgp.SAFI_ROUTE_TARGET_CONSTRAINTS)
+	afi := &api.AfiSafi{Config: &api.AfiSafiConfig{Family: rtc, Enabled: true}}
+	neighbor := &api.Peer{
+		Conf:      &api.PeerConf{NeighborAddress: address, PeerAsn: 65001},
+		Transport: &api.Transport{PassiveMode: true},
+		AfiSafis:  []*api.AfiSafi{afi},
+	}
+	conn := establishRTCConnection(t, s, neighbor, 65001)
+	requireRTCEndOfRib(t, conn)
+
+	reach, err := bgp.NewPathAttributeMpReachNLRI(bgp.RF_RTC_UC, []bgp.PathNLRI{
+		{NLRI: bgp.NewRouteTargetMembershipNLRI(65001, nil)},
+		{NLRI: bgp.NewRouteTargetMembershipNLRI(65002, nil)},
+	}, netip.MustParseAddr("192.0.2.42"))
+	require.NoError(t, err)
+	writeMessage(t, conn, bgp.NewBGPUpdateMessage(nil, []bgp.PathAttributeInterface{
+		bgp.NewPathAttributeOrigin(0), bgp.NewPathAttributeAsPath(nil), reach,
+	}, nil))
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		rib, err := s.GetTable(ctx, &api.GetTableRequest{Name: address, TableType: api.TableType_TABLE_TYPE_ADJ_IN, Family: rtc})
+		if assert.NoError(c, err) {
+			assert.EqualValues(c, 2, rib.NumPath)
+		}
+	}, 5*time.Second, 10*time.Millisecond)
+
+	afi.PrefixLimits = &api.PrefixLimit{MaxPrefixes: 1}
+	afi.RouteTargetMembership = &api.RouteTargetMembership{Config: &api.RouteTargetMembershipConfig{AdvertiseDefault: true}}
+	_, err = s.UpdatePeer(ctx, &api.UpdatePeerRequest{Peer: neighbor})
+	require.NoError(t, err)
+	notification, ok := readMessage(t, conn).Body.(*bgp.BGPNotification)
+	require.True(t, ok, "expected the prefix-limit NOTIFICATION")
+	require.EqualValues(t, bgp.BGP_ERROR_CEASE, notification.ErrorCode)
+	require.EqualValues(t, bgp.BGP_ERROR_SUB_MAXIMUM_NUMBER_OF_PREFIXES_REACHED, notification.ErrorSubcode)
+}
+
 // TestRTCDeferralTimerRaceCondition tests that RTC deferral timer works correctly
 // and doesn't cause race conditions when multiple families are involved
 func TestRTCDeferralTimerRaceCondition(t *testing.T) {
@@ -5974,6 +6013,311 @@ func TestRTCShouldNotWithdrawVPNRouteAfterOneRTCWithdraw(t *testing.T) {
 	time.Sleep(1 * time.Second)
 
 	assert.True(t, assertVpnRouteCountS2AdjIn(1), "VPN path should still be present at s2 adj-in from s1 after one RTC withdraw")
+}
+
+func establishRTCConnection(t *testing.T, s *BgpServer, neighbor *api.Peer, asn uint16, caps ...bgp.ParameterCapabilityInterface) net.Conn {
+	t.Helper()
+
+	wait := newPeerStateWaiter(s, api.PeerState_SESSION_STATE_ACTIVE)
+	require.NoError(t, s.AddPeer(t.Context(), &api.AddPeerRequest{Peer: neighbor}))
+	wait.Wait(t, 10*time.Second)
+
+	address := neighbor.Conf.NeighborAddress
+	listener, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	require.NoError(t, err)
+	defer listener.Close()
+	dialer := net.Dialer{LocalAddr: &net.TCPAddr{IP: net.ParseIP(address)}, Timeout: 5 * time.Second}
+	conn, err := dialer.DialContext(t.Context(), "tcp4", listener.Addr().String())
+	require.NoError(t, err)
+	t.Cleanup(func() { conn.Close() })
+	require.NoError(t, listener.SetDeadline(time.Now().Add(5*time.Second)))
+	incoming, err := listener.AcceptTCP()
+	require.NoError(t, err)
+	t.Cleanup(func() { incoming.Close() })
+	require.NoError(t, s.mgmtOperation(func() error {
+		s.passConnToPeer(incoming)
+		return nil
+	}, true))
+
+	caps = append(caps, bgp.NewCapMultiProtocol(bgp.RF_RTC_UC), bgp.NewCapRouteRefresh(), bgp.NewCapFourOctetASNumber(uint32(asn)))
+	open, err := bgp.NewBGPOpenMessage(asn, 90, netip.MustParseAddr(address),
+		[]bgp.OptionParameterInterface{bgp.NewOptionParameterCapability(caps)})
+	require.NoError(t, err)
+	require.EqualValues(t, bgp.BGP_MSG_OPEN, readMessage(t, conn).Header.Type)
+	writeMessage(t, conn, open)
+	require.EqualValues(t, bgp.BGP_MSG_KEEPALIVE, readMessage(t, conn).Header.Type)
+	writeMessage(t, conn, bgp.NewBGPKeepAliveMessage())
+	return conn
+}
+
+func requireRTCEndOfRib(t *testing.T, conn net.Conn) {
+	t.Helper()
+	update, ok := readMessage(t, conn).Body.(*bgp.BGPUpdate)
+	require.True(t, ok, "expected an UPDATE")
+	eor, family := update.IsEndOfRib()
+	require.True(t, eor)
+	require.Equal(t, bgp.RF_RTC_UC, family)
+}
+
+func readRTCPaths(t *testing.T, conn net.Conn, count int, opts ...*bgp.MarshallingOption) []*table.Path {
+	t.Helper()
+	var paths []*table.Path
+	for len(paths) < count {
+		msg := readMessage(t, conn, opts...)
+		require.EqualValues(t, bgp.BGP_MSG_UPDATE, msg.Header.Type)
+		got := table.ProcessMessage(msg, nil, time.Now(), false)
+		require.NotEmpty(t, got, "expected RT memberships before EOR")
+		paths = append(paths, got...)
+	}
+	require.Len(t, paths, count)
+	for _, p := range paths {
+		require.IsType(t, &bgp.RouteTargetMembershipNLRI{}, p.GetNlri())
+	}
+	return paths
+}
+
+func TestRTMAdvertiseDefault(t *testing.T) {
+	for _, addPath := range []bool{false, true} {
+		t.Run(fmt.Sprintf("add-path=%t", addPath), func(t *testing.T) {
+			const client, ordinary = "127.0.0.1", "127.0.0.2"
+			ctx := t.Context()
+			s := newRTCTestServer(t)
+			rtc := apiutil.ToApiFamily(bgp.AFI_IP, bgp.SAFI_ROUTE_TARGET_CONSTRAINTS)
+			afi := &api.AfiSafi{
+				Config:                &api.AfiSafiConfig{Family: rtc, Enabled: true},
+				RouteTargetMembership: &api.RouteTargetMembership{Config: &api.RouteTargetMembershipConfig{AdvertiseDefault: true}},
+			}
+			var caps []bgp.ParameterCapabilityInterface
+			opts := &bgp.MarshallingOption{}
+			if addPath {
+				afi.AddPaths = &api.AddPaths{Config: &api.AddPathsConfig{SendMax: 1}}
+				caps = append(caps, bgp.NewCapAddPath([]*bgp.CapAddPathTuple{bgp.NewCapAddPathTuple(bgp.RF_RTC_UC, bgp.BGP_ADD_PATH_RECEIVE)}))
+				opts.AddPath = map[bgp.Family]bgp.BGPAddPathMode{bgp.RF_RTC_UC: bgp.BGP_ADD_PATH_RECEIVE}
+			}
+			group := &api.PeerGroup{
+				Conf:           &api.PeerGroupConf{PeerGroupName: "clients", PeerAsn: 65001},
+				AfiSafis:       []*api.AfiSafi{afi},
+				RouteReflector: &api.RouteReflector{RouteReflectorClient: true, RouteReflectorClusterId: "1.1.1.1"},
+			}
+			require.NoError(t, s.AddPeerGroup(ctx, &api.AddPeerGroupRequest{PeerGroup: group}))
+			conn := establishRTCConnection(t, s, &api.Peer{
+				Conf:      &api.PeerConf{NeighborAddress: client, PeerGroup: "clients"},
+				Transport: &api.Transport{PassiveMode: true},
+			}, 65001, caps...)
+			initial := readRTCPaths(t, conn, 1, opts)[0]
+			require.False(t, initial.IsWithdraw)
+			require.Zero(t, initial.GetNlri().(*bgp.RouteTargetMembershipNLRI).Length)
+			require.Equal(t, netip.MustParseAddr("1.1.1.1"), initial.GetOriginatorID())
+			requireRTCEndOfRib(t, conn)
+
+			rib, err := s.GetTable(ctx, &api.GetTableRequest{TableType: api.TableType_TABLE_TYPE_GLOBAL, Family: rtc})
+			require.NoError(t, err)
+			require.Zero(t, rib.NumPath)
+			var advertised []bgp.NLRI
+			require.NoError(t, s.ListPath(apiutil.ListPathRequest{TableType: api.TableType_TABLE_TYPE_ADJ_OUT, Family: bgp.RF_RTC_UC, Name: client}, func(nlri bgp.NLRI, _ []*apiutil.Path) {
+				advertised = append(advertised, nlri)
+			}))
+			require.Equal(t, []bgp.NLRI{initial.GetNlri()}, advertised)
+
+			otherConn := establishRTCConnection(t, s, &api.Peer{
+				Conf:      &api.PeerConf{NeighborAddress: ordinary, PeerAsn: 65001},
+				Transport: &api.Transport{PassiveMode: true},
+				AfiSafis:  []*api.AfiSafi{{Config: &api.AfiSafiConfig{Family: rtc, Enabled: true}}},
+			}, 65001)
+			requireRTCEndOfRib(t, otherConn)
+
+			nh, err := bgp.NewPathAttributeNextHop(netip.IPv4Unspecified())
+			require.NoError(t, err)
+			for _, asn := range []uint32{0, 65001} {
+				nlri := bgp.NewRouteTargetMembershipNLRI(asn, nil)
+				_, err := s.AddPath(apiutil.AddPathRequest{Paths: []*apiutil.Path{{
+					Family: bgp.RF_RTC_UC, Nlri: nlri,
+					Attrs: []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0), bgp.NewPathAttributeLocalPref(50), nh},
+				}}})
+				require.NoError(t, err)
+				path := readRTCPaths(t, otherConn, 1)[0]
+				require.Equal(t, nlri, path.GetNlri())
+				require.False(t, path.IsWithdraw)
+				require.Contains(t, path.GetPathAttrs(), bgp.NewPathAttributeLocalPref(50))
+			}
+
+			// A refresh also checks that the two API routes did not trigger an
+			// incremental update to the client.
+			writeMessage(t, conn, bgp.NewBGPRouteRefreshMessage(bgp.RF_RTC_UC.Afi(), 0, bgp.RF_RTC_UC.Safi()))
+			refreshed := readRTCPaths(t, conn, 1, opts)[0]
+			require.Equal(t, initial.GetNlri(), refreshed.GetNlri())
+			require.False(t, refreshed.IsWithdraw)
+			require.Equal(t, initial.RemoteID(), refreshed.RemoteID())
+			requireRTCEndOfRib(t, conn)
+
+			updateGroup := func() {
+				t.Helper()
+				_, err := s.UpdatePeerGroup(ctx, &api.UpdatePeerGroupRequest{PeerGroup: group})
+				require.NoError(t, err)
+			}
+			setDefault := func(enabled bool) {
+				t.Helper()
+				afi.RouteTargetMembership.Config.AdvertiseDefault = enabled
+				updateGroup()
+				var peers []*api.Peer
+				require.NoError(t, s.ListPeer(ctx, &api.ListPeerRequest{Address: client}, func(p *api.Peer) {
+					peers = append(peers, p)
+				}))
+				require.Len(t, peers, 1)
+				require.Len(t, peers[0].AfiSafis, 1)
+				require.Equal(t, enabled, peers[0].AfiSafis[0].GetRouteTargetMembership().GetConfig().GetAdvertiseDefault())
+			}
+
+			count := 2
+			if addPath {
+				count++
+			}
+			type membership struct {
+				length   uint8
+				withdraw bool
+			}
+			readChange := func() (map[membership]uint32, *table.Path) {
+				t.Helper()
+				ids := make(map[membership]uint32, count)
+				var defaultPath *table.Path
+				for _, path := range readRTCPaths(t, conn, count, opts) {
+					length := path.GetNlri().(*bgp.RouteTargetMembershipNLRI).Length
+					ids[membership{length, path.IsWithdraw}] = path.RemoteID()
+					if length == 0 && !path.IsWithdraw {
+						defaultPath = path
+					}
+				}
+				require.Len(t, ids, count)
+				require.NotNil(t, defaultPath)
+				return ids, defaultPath
+			}
+			// A soft reset without a family skips RTC. The next updates
+			// must be the ones from disabling advertise-default.
+			require.NoError(t, s.ResetPeer(ctx, &api.ResetPeerRequest{Address: client, Soft: true, Direction: api.ResetPeerRequest_DIRECTION_OUT}))
+			setDefault(false)
+			sent, apiDefault := readChange()
+			require.Contains(t, apiDefault.GetPathAttrs(), bgp.NewPathAttributeLocalPref(50))
+			require.Contains(t, sent, membership{32, false})
+			if addPath {
+				require.Contains(t, sent, membership{0, true})
+				require.Equal(t, initial.RemoteID(), sent[membership{0, true}])
+				require.NotEqual(t, initial.RemoteID(), apiDefault.RemoteID())
+			}
+
+			setDefault(true)
+			sentBack, generated := readChange()
+			require.Equal(t, initial.GetOriginatorID(), generated.GetOriginatorID())
+			require.NotContains(t, generated.GetPathAttrs(), bgp.NewPathAttributeLocalPref(50))
+			require.Contains(t, sentBack, membership{32, true})
+			require.Equal(t, sent[membership{32, false}], sentBack[membership{32, true}])
+			if addPath {
+				require.Contains(t, sentBack, membership{0, true})
+				require.Equal(t, apiDefault.RemoteID(), sentBack[membership{0, true}])
+			}
+
+			readDefault := func(withdraw bool) *table.Path {
+				t.Helper()
+				path := readRTCPaths(t, conn, 1, opts)[0]
+				require.Equal(t, generated.GetNlri(), path.GetNlri())
+				require.Equal(t, generated.RemoteID(), path.RemoteID())
+				require.Equal(t, withdraw, path.IsWithdraw)
+				return path
+			}
+
+			// The import change must send nothing. The first update is
+			// the withdrawal when the export policy rejects the default.
+			group.ApplyPolicy = &api.ApplyPolicy{
+				ImportPolicy: &api.PolicyAssignment{DefaultAction: api.RouteAction_ROUTE_ACTION_REJECT},
+			}
+			updateGroup()
+			group.ApplyPolicy.ExportPolicy = &api.PolicyAssignment{DefaultAction: api.RouteAction_ROUTE_ACTION_REJECT}
+			updateGroup()
+			readDefault(true)
+
+			group.ApplyPolicy.ExportPolicy.DefaultAction = api.RouteAction_ROUTE_ACTION_ACCEPT
+			updateGroup()
+			readDefault(false)
+
+			// Changing only the attributes replaces the default in one announcement.
+			policy := &api.Policy{Name: "mark-rtc", Statements: []*api.Statement{{
+				Name: "mark-rtc",
+				Actions: &api.Actions{
+					Community:   &api.CommunityAction{Type: api.CommunityAction_TYPE_ADD, Communities: []string{"65001:100"}},
+					RouteAction: api.RouteAction_ROUTE_ACTION_ACCEPT,
+				},
+			}}}
+			require.NoError(t, s.AddPolicy(ctx, &api.AddPolicyRequest{Policy: policy}))
+			group.ApplyPolicy.ExportPolicy.Policies = []*api.Policy{policy}
+			updateGroup()
+			require.Contains(t, readDefault(false).GetCommunities(), uint32(65001<<16|100))
+
+			require.NoError(t, s.SetPolicyAssignment(ctx, &api.SetPolicyAssignmentRequest{Assignment: &api.PolicyAssignment{
+				Name: client, Direction: api.PolicyDirection_POLICY_DIRECTION_EXPORT, DefaultAction: api.RouteAction_ROUTE_ACTION_REJECT,
+			}}))
+			require.NoError(t, s.mgmtOperation(func() error {
+				return s.softResetOut(client, bgp.RF_RTC_UC, false)
+			}, true))
+			readDefault(true)
+			requireRTCEndOfRib(t, conn)
+		})
+	}
+}
+
+func TestRTMAdvertiseDefaultToExternalPeer(t *testing.T) {
+	for _, tt := range []struct {
+		name                     string
+		routeServer              bool
+		exportAction             api.RouteAction
+		disableBestPathSelection bool
+	}{
+		{name: "accept", exportAction: api.RouteAction_ROUTE_ACTION_ACCEPT},
+		{name: "reject", exportAction: api.RouteAction_ROUTE_ACTION_REJECT},
+		{name: "route server", routeServer: true, exportAction: api.RouteAction_ROUTE_ACTION_ACCEPT},
+		{name: "best path selection disabled", disableBestPathSelection: true, exportAction: api.RouteAction_ROUTE_ACTION_ACCEPT},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			const address = "127.0.0.1"
+			ctx := t.Context()
+			s := NewBgpServer()
+			go s.Serve()
+			t.Cleanup(s.Stop)
+			require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{Global: &api.Global{
+				Asn: 65001, RouterId: "1.1.1.1", ListenPort: -1,
+				RouteSelectionOptions: &api.RouteSelectionOptionsConfig{DisableBestPathSelection: tt.disableBestPathSelection},
+			}}))
+			rtc := apiutil.ToApiFamily(bgp.AFI_IP, bgp.SAFI_ROUTE_TARGET_CONSTRAINTS)
+			policy := &api.Policy{Name: "rtc-export", Statements: []*api.Statement{{
+				Name:       "local-rtc",
+				Conditions: &api.Conditions{AfiSafiIn: []*api.Family{rtc}, RouteType: api.Conditions_ROUTE_TYPE_LOCAL},
+				Actions:    &api.Actions{LocalPref: &api.LocalPrefAction{Value: 200}, RouteAction: tt.exportAction},
+			}}}
+			require.NoError(t, s.AddPolicy(ctx, &api.AddPolicyRequest{Policy: policy}))
+			conn := establishRTCConnection(t, s, &api.Peer{
+				Conf:        &api.PeerConf{NeighborAddress: address, PeerAsn: 65002},
+				Transport:   &api.Transport{PassiveMode: true},
+				RouteServer: &api.RouteServer{RouteServerClient: tt.routeServer},
+				AfiSafis: []*api.AfiSafi{{
+					Config:                &api.AfiSafiConfig{Family: rtc, Enabled: true},
+					RouteTargetMembership: &api.RouteTargetMembership{Config: &api.RouteTargetMembershipConfig{AdvertiseDefault: true}},
+				}},
+				ApplyPolicy: &api.ApplyPolicy{ExportPolicy: &api.PolicyAssignment{
+					Policies: []*api.Policy{policy}, DefaultAction: api.RouteAction_ROUTE_ACTION_ACCEPT,
+				}},
+			}, 65002)
+			if !tt.routeServer && tt.exportAction == api.RouteAction_ROUTE_ACTION_ACCEPT {
+				path := readRTCPaths(t, conn, 1)[0]
+				require.False(t, path.IsWithdraw)
+				require.Zero(t, path.GetNlri().(*bgp.RouteTargetMembershipNLRI).Length)
+				require.Equal(t, []uint32{65001}, path.GetAsList())
+				require.Equal(t, netip.MustParseAddr(address), path.GetNexthop())
+				require.NotContains(t, path.GetCommunities(), uint32(bgp.COMMUNITY_NO_ADVERTISE))
+				for _, attr := range path.GetPathAttrs() {
+					require.NotEqual(t, bgp.BGP_ATTR_TYPE_LOCAL_PREF, attr.GetType())
+				}
+			}
+			requireRTCEndOfRib(t, conn)
+		})
+	}
 }
 
 func newPolicyTestServer(t *testing.T) *BgpServer {
