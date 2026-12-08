@@ -64,6 +64,14 @@ func (h *BMPHeader) DecodeFromBytes(data []byte) error {
 		return fmt.Errorf("error version")
 	}
 	h.Length = binary.BigEndian.Uint32(data[1:5])
+	if h.Length < BMP_HEADER_SIZE {
+		// RFC 7854, Section 4.1: "Message Length (4 bytes): Length of the message in bytes (including headers, data, and encapsulated messages, if any)."
+		// The RFC does not state a minimum value for this field.  We read the
+		// sentence above as implying BMP_HEADER_SIZE (6): the length includes
+		// the 6-octet Common Header, so a smaller value cannot describe a
+		// complete message and would desynchronize the stream.
+		return fmt.Errorf("invalid BMP message length: %d", h.Length)
+	}
 	h.Type = data[5]
 	return nil
 }
@@ -1233,7 +1241,8 @@ func ParseBMPMessageWithOptions(data []byte, options func(BMPPeerHeader) []*bgp.
 func parseBMPMessage(data []byte, optionsFunc func(BMPPeerHeader) []*bgp.MarshallingOption) (msg *BMPMessage, err error) {
 	defer func() {
 		if r := recover(); r != nil {
-			err = fmt.Errorf("not all data bytes are available")
+			msg = nil
+			err = fmt.Errorf("not all data bytes are available: %v", r)
 		}
 	}()
 
@@ -1242,6 +1251,10 @@ func parseBMPMessage(data []byte, optionsFunc func(BMPPeerHeader) []*bgp.Marshal
 	if err != nil {
 		return nil, err
 	}
+	if uint64(msg.Header.Length) > uint64(len(data)) {
+		return nil, fmt.Errorf("not all data bytes are available: %d bytes (%d bytes expected)", len(data), msg.Header.Length)
+	}
+	// DecodeFromBytes guarantees BMP_HEADER_SIZE <= Length <= len(data) here.
 	data = data[BMP_HEADER_SIZE:msg.Header.Length]
 
 	switch msg.Header.Type {
@@ -1286,15 +1299,26 @@ func parseBMPMessage(data []byte, optionsFunc func(BMPPeerHeader) []*bgp.Marshal
 }
 
 func SplitBMP(data []byte, atEOF bool) (advance int, token []byte, err error) {
-	if atEOF && len(data) == 0 || len(data) < BMP_HEADER_SIZE {
+	if len(data) < BMP_HEADER_SIZE {
+		if atEOF && len(data) > 0 {
+			return 0, nil, errors.New("truncated BMP header")
+		}
 		return 0, nil, nil
 	}
 	tmpHdr := &BMPHeader{}
 	if err = tmpHdr.DecodeFromBytes(data[:BMP_HEADER_SIZE]); err != nil {
+		return 0, nil, err
+	}
+	if uint64(tmpHdr.Length) > uint64(math.MaxInt) {
+		// Only reachable on 32-bit builds; every uint32 value fits in int on 64-bit.
+		return 0, nil, fmt.Errorf("BMP message length %d exceeds maximum addressable size", tmpHdr.Length)
+	}
+	msgLen := int(tmpHdr.Length)
+	if len(data) < msgLen {
+		if atEOF {
+			return 0, nil, fmt.Errorf("truncated BMP message: %d bytes (%d bytes expected)", len(data), msgLen)
+		}
 		return 0, nil, nil
 	}
-	if len(data) < int(tmpHdr.Length) {
-		return 0, nil, nil
-	}
-	return int(tmpHdr.Length), data[:tmpHdr.Length], nil
+	return msgLen, data[:msgLen], nil
 }
