@@ -213,6 +213,7 @@ type BgpServer struct {
 	peerGroupMap  map[string]*peerGroup
 	globalRib     *table.TableManager
 	rsRib         *table.TableManager
+	rtmDefault    *table.Path
 	roaManager    *roaManager
 	watcherMap    map[watchEventType][]*watcher // guarded by watcherMu
 	watcherMu     sync.RWMutex
@@ -788,7 +789,15 @@ func rtcPathForNonClient(peer *peer, known []*table.Path) *table.Path {
 func (s *BgpServer) prePolicyFilterpath(peer *peer, path *table.Path) (*table.Path, *table.PolicyOptions, bool) {
 	// Special handling for RTM NLRI.
 	if path != nil && path.GetFamily() == bgp.RF_RTC_UC && !path.IsWithdraw {
-		if peer.isRouteReflectorClient() {
+		if peer.rtmAdvertiseDefault {
+			// We send only the generated default to this peer.
+			if path != s.rtmDefault {
+				return nil, nil, true
+			}
+		} else if path == s.rtmDefault {
+			// We skip the generated default when advertise-default is disabled.
+			return nil, nil, true
+		} else if peer.isRouteReflectorClient() {
 			// We need to send the path even if the peer is originator of the
 			// path in order to signal that the client should distribute route
 			// with the given RT.
@@ -1048,7 +1057,7 @@ func (s *BgpServer) addPathDiff(peer *peer, family bgp.Family, known, gone []*ta
 // each destination. It returns nil when peer does not have ADD-PATH send
 // enabled for family.
 func (s *BgpServer) addPathOverflow(peer *peer, family bgp.Family) []*table.Path {
-	if !peer.isAddPathSendEnabled(family) || s.deferred(family) {
+	if !peer.isAddPathSendEnabled(family) || peer.isDefaultRTMOnly(family) || s.deferred(family) {
 		return nil
 	}
 	n := int(peer.getAddPathSendMax(family))
@@ -1130,6 +1139,9 @@ func (s *BgpServer) toConfig(peer *peer, getAdvertised bool) *oc.Neighbor {
 	confAfiSafis := make([]oc.AfiSafi, len(conf.AfiSafis))
 	for i, af := range conf.AfiSafis {
 		confAfiSafis[i] = af
+		if af.State.Family == bgp.RF_RTC_UC {
+			confAfiSafis[i].RouteTargetMembership.State.AdvertiseDefault = rtmAdvertiseDefaultFromConfig(&conf)
+		}
 		confAfiSafis[i].AddPaths.State.Receive = peer.isAddPathReceiveEnabled(af.State.Family)
 		if peer.isAddPathSendEnabled(af.State.Family) {
 			confAfiSafis[i].AddPaths.State.SendMax = af.AddPaths.State.SendMax
@@ -1389,6 +1401,9 @@ func (s *BgpServer) notifyRecvMessageWatcher(peer *peer, timestamp time.Time, pa
 }
 
 func (s *BgpServer) getPossibleBest(peer *peer, family bgp.Family) []*table.Path {
+	if peer.isDefaultRTMOnly(family) {
+		return []*table.Path{s.rtmDefault}
+	}
 	if peer.isAddPathSendEnabled(family) {
 		return peer.localRib.GetPathList(peer.TableID(), peer.AS(), []bgp.Family{family})
 	}
@@ -1415,6 +1430,15 @@ func (s *BgpServer) getBestFromLocalCallbackLocked(peer *peer, rfList []bgp.Fami
 	// are released.
 	rfList = slices.DeleteFunc(slices.Clone(rfList), s.deferred)
 
+	if peer.rtmAdvertiseDefault && slices.Contains(rfList, bgp.RF_RTC_UC) {
+		path := s.rtmDefault
+		if p := s.filterpath(peer, path); p != nil {
+			pathList = append(pathList, p)
+		} else {
+			filtered = append(filtered, path)
+		}
+	}
+
 	if peer.isSecondaryRouteEnabled() {
 		for _, family := range peer.toGlobalFamilies(rfList) {
 			tbl, ok := s.rsRib.GetTable(family)
@@ -1435,6 +1459,9 @@ func (s *BgpServer) getBestFromLocalCallbackLocked(peer *peer, rfList []bgp.Fami
 		}
 	} else {
 		for _, family := range rfList {
+			if peer.isDefaultRTMOnly(family) {
+				continue
+			}
 			globalFamilies := peer.toGlobalFamilies([]bgp.Family{family})
 			if peer.isAddPathSendEnabled(family) {
 				for _, known := range peer.localRib.GetPathListByDestination(peer.TableID(), peer.AS(), globalFamilies) {
@@ -1765,6 +1792,24 @@ func (s *BgpServer) propagateUpdate(peer *peer, pathList []*table.Path) {
 	}
 }
 
+func (s *BgpServer) updatePeerDefaultRTM(peer *peer, enabled, refreshExport bool) {
+	if !refreshExport || !needToAdvertise(peer) || !peer.IsFamilyEnabled(bgp.RF_RTC_UC) {
+		peer.rtmAdvertiseDefault = enabled
+		return
+	}
+	peer.routeRefreshInProgress.Lock()
+	defer peer.routeRefreshInProgress.Unlock()
+	// Collect the old advertisements before switching export candidates.
+	withdrawals := sentWithdrawals(peer, s.getPossibleBest(peer, bgp.RF_RTC_UC))
+	peer.rtmAdvertiseDefault = enabled
+	s.getBestFromLocalCallbackLocked(peer, []bgp.Family{bgp.RF_RTC_UC}, false, func(paths, _ []*table.Path) {
+		if outgoing := append(withdrawals, paths...); len(outgoing) > 0 {
+			peer.updateRoutes(outgoing...)
+			sendfsmOutgoingMsg(peer, outgoing)
+		}
+	})
+}
+
 // processRTCMembership handles a single RTC NLRI path (announce or withdraw) received
 // from peer, updating the membership index and sending the minimum necessary VPN route
 // updates to the peer.
@@ -1930,6 +1975,9 @@ func (s *BgpServer) propagateUpdateToNeighbors(rib *table.TableManager, source *
 	}
 	family := newPath.GetFamily()
 	for _, targetPeer := range s.neighborMap {
+		if targetPeer.isDefaultRTMOnly(family) {
+			continue
+		}
 		if source == nil && targetPeer.isRouteServerClient() || source != nil && source.isRouteServerClient() != targetPeer.isRouteServerClient() {
 			continue
 		}
@@ -3310,6 +3358,7 @@ func (s *BgpServer) StartBgp(ctx context.Context, r *api.StartBgpRequest) error 
 			return err
 		}
 		s.bgpConfig.Global = *c
+		s.rtmDefault = table.NewDefaultRTMPath(c.Config.As, c.Config.RouterId)
 		if s.bfdServer != nil {
 			s.bfdServer.listenInterface = g.BindToDevice
 			if err := s.bfdServer.Start(ctx, oc.BfdConfig{Port: BfdServerPort}); err != nil {
@@ -3488,6 +3537,10 @@ func (s *BgpServer) softResetOutPeer(peer *peer, family bgp.Family, deferral boo
 		return
 	}
 	families := familiesForSoftreset(peer, family)
+	if !deferral && family == 0 && peer.rtmAdvertiseDefault && peer.IsFamilyEnabled(bgp.RF_RTC_UC) {
+		// Reapply export policy to the configured default on an outbound reset.
+		families = append(families, bgp.RF_RTC_UC)
+	}
 
 	if deferral {
 		conf := peer.fsm.pConf.ReadOnly()
@@ -4827,6 +4880,8 @@ func (s *BgpServer) updateNeighbor(c *oc.Neighbor) (needsSoftResetIn bool, err e
 
 	isLimit, err := peer.updatePrefixLimitConfig(&conf, c.AfiSafis)
 	if err == nil {
+		rtmAdvertiseDefault := rtmAdvertiseDefaultFromConfig(&conf)
+		rtmAdvertiseDefaultChanged := rtmAdvertiseDefault != peer.rtmAdvertiseDefault
 		peer.fsm.pConf.Update(&conf)
 		peer.fsm.lock.Unlock()
 		peer.configuredConf = configuredConf
@@ -4840,10 +4895,13 @@ func (s *BgpServer) updateNeighbor(c *oc.Neighbor) (needsSoftResetIn bool, err e
 				bfdMinTTL(c),
 			)
 		}
-		if isLimit {
-			if err == nil {
-				err = s.setAdminState(addr, "", adminStatePfxCt)
-			}
+		shutdownQueued := false
+		if isLimit && err == nil {
+			err = s.setAdminState(addr, "", adminStatePfxCt)
+			shutdownQueued = err == nil
+		}
+		if rtmAdvertiseDefaultChanged {
+			s.updatePeerDefaultRTM(peer, rtmAdvertiseDefault, !shutdownQueued)
 		}
 	} else {
 		// rollback to original ApplyPolicy

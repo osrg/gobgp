@@ -291,10 +291,7 @@ func (manager *TableManager) AddVrf(name string, id uint32, rd bgp.RouteDistingu
 	msgs := make([]*Path, 0, len(importRt))
 	for _, target := range importRt {
 		nlri := bgp.NewRouteTargetMembershipNLRI(info.AS, target)
-		pattr := make([]bgp.PathAttributeInterface, 0, 2)
-		pattr = append(pattr, bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP))
-		path := NewPath(bgp.RF_RTC_UC, info, bgp.PathNLRI{NLRI: nlri}, false, pattr, time.Now(), false)
-		path.setNexthops(Nexthops{global: netip.IPv4Unspecified()})
+		path := newRTMPath(info, nlri)
 		msgs = append(msgs, path)
 	}
 	return msgs, nil

@@ -210,6 +210,8 @@ func setDefaultNeighborConfigValuesWithViper(v *viper.Viper, n *Neighbor, g *Glo
 				n.AfiSafis[i].Config.Enabled = true
 			}
 			n.AfiSafis[i].MpGracefulRestart.State.Enabled = n.AfiSafis[i].MpGracefulRestart.Config.Enabled
+			n.AfiSafis[i].RouteTargetMembership.State.DeferralTime = n.AfiSafis[i].RouteTargetMembership.Config.DeferralTime
+			n.AfiSafis[i].RouteTargetMembership.State.AdvertiseDefault = n.AfiSafis[i].RouteTargetMembership.Config.AdvertiseDefault
 			if !vv.IsSet("afi-safi.add-paths.config.receive") {
 				if n.AddPaths.Config.Receive {
 					n.AfiSafis[i].AddPaths.Config.Receive = n.AddPaths.Config.Receive
