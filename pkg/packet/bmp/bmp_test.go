@@ -16,6 +16,8 @@
 package bmp
 
 import (
+	"bufio"
+	"bytes"
 	"encoding/binary"
 	"net/netip"
 	"strconv"
@@ -469,4 +471,216 @@ func Test_RouteMirroringIsParsedWithTheSessionOptions(t *testing.T) {
 	require.Len(t, update.NLRI, 1)
 	require.Equal(t, uint32(7), update.NLRI[0].ID)
 	require.Equal(t, "10.3.0.0/24", update.NLRI[0].NLRI.String())
+}
+
+func Test_BMPHeaderRejectsShortLength(t *testing.T) {
+	// RFC 7854, Section 4.1: "Message Length (4 bytes): Length of the message in bytes (including headers, data, and encapsulated messages, if any)."
+	// The RFC does not state a minimum value for this field.  We read the
+	// sentence above as requiring BMP_HEADER_SIZE (6) or more, because the
+	// length includes the 6-octet Common Header.
+	for msgLen := range uint32(BMP_HEADER_SIZE) {
+		wire := make([]byte, BMP_HEADER_SIZE)
+		wire[0] = BMP_VERSION
+		binary.BigEndian.PutUint32(wire[1:5], msgLen)
+		wire[5] = BMP_MSG_INITIATION
+
+		var h BMPHeader
+		require.Error(t, h.DecodeFromBytes(wire), "length=%d", msgLen)
+
+		msg, err := ParseBMPMessage(wire)
+		require.Error(t, err, "length=%d", msgLen)
+		require.Nil(t, msg, "length=%d", msgLen)
+	}
+
+	t.Run("length exceeds available data", func(t *testing.T) {
+		// A well-formed Common Header announcing more bytes than the buffer
+		// holds.  Both the largest possible length and one just above the
+		// header size must fail cleanly instead of slicing out of bounds.
+		// maxInt is math.MaxInt for the build's int width.
+		maxInt := uint64(^uint(0) >> 1)
+		for _, msgLen := range []uint32{BMP_HEADER_SIZE + 1, ^uint32(0)} {
+			wire := make([]byte, BMP_HEADER_SIZE)
+			wire[0] = BMP_VERSION
+			binary.BigEndian.PutUint32(wire[1:5], msgLen)
+			wire[5] = BMP_MSG_INITIATION
+
+			require.NoError(t, (&BMPHeader{}).DecodeFromBytes(wire), "length=%d", msgLen)
+
+			msg, err := ParseBMPMessage(wire)
+			require.Error(t, err, "length=%d", msgLen)
+			require.Nil(t, msg, "length=%d", msgLen)
+
+			// SplitBMP must not emit a short token either.  A stream that may
+			// still grow waits for more bytes, except for a length that cannot
+			// be represented as int.  At EOF it reports truncation on either
+			// build.
+			adv, tok, err := SplitBMP(wire, false)
+			require.Zero(t, adv, "length=%d", msgLen)
+			require.Nil(t, tok, "length=%d", msgLen)
+			if uint64(msgLen) > maxInt {
+				// Only the largest length is rejected before buffering, and only
+				// on 32-bit builds where it cannot be represented as int.
+				require.ErrorContains(t, err, "exceeds maximum addressable size", "length=%d", msgLen)
+			} else {
+				require.NoError(t, err, "length=%d", msgLen)
+			}
+
+			adv, tok, err = SplitBMP(wire, true)
+			require.Error(t, err, "length=%d", msgLen)
+			require.Zero(t, adv, "length=%d", msgLen)
+			require.Nil(t, tok, "length=%d", msgLen)
+		}
+	})
+}
+
+func Test_SplitBMP(t *testing.T) {
+	t.Run("valid concatenated frames", func(t *testing.T) {
+		m1, err := NewBMPInitiation([]BMPInfoTLVInterface{
+			NewBMPInfoTLVString(BMP_INIT_TLV_TYPE_SYS_NAME, "r1"),
+		}).Serialize()
+		require.NoError(t, err)
+		m2, err := NewBMPTermination([]BMPTermTLVInterface{
+			NewBMPTermTLV16(BMP_TERM_TLV_TYPE_REASON, BMP_TERM_REASON_ADMIN),
+		}).Serialize()
+		require.NoError(t, err)
+
+		stream := append(append([]byte(nil), m1...), m2...)
+		scanner := bufio.NewScanner(bytes.NewReader(stream))
+		scanner.Split(SplitBMP)
+
+		var frames [][]byte
+		for scanner.Scan() {
+			frames = append(frames, append([]byte(nil), scanner.Bytes()...))
+		}
+		require.NoError(t, scanner.Err())
+		require.Equal(t, [][]byte{m1, m2}, frames)
+	})
+
+	t.Run("zero length does not infinite loop scanner", func(t *testing.T) {
+		wire := []byte{BMP_VERSION, 0, 0, 0, 0, BMP_MSG_INITIATION}
+		adv, tok, err := SplitBMP(wire, false)
+		require.Error(t, err)
+		require.Zero(t, adv)
+		require.Nil(t, tok)
+
+		scanner := bufio.NewScanner(bytes.NewReader(wire))
+		scanner.Split(SplitBMP)
+		// The direct assertions above reject any zero-advance token first, so
+		// this call cannot loop.  With the frame rejected before a token is
+		// returned, Scanner takes the error on its first call and stops.
+		require.False(t, scanner.Scan())
+		require.Error(t, scanner.Err())
+	})
+
+	t.Run("sub-header length rejected", func(t *testing.T) {
+		// Lengths 1..BMP_HEADER_SIZE-1 leave the Common Header incomplete.
+		for _, msgLen := range []uint32{1, 2, 3, 4, 5} {
+			wire := make([]byte, BMP_HEADER_SIZE)
+			wire[0] = BMP_VERSION
+			binary.BigEndian.PutUint32(wire[1:5], msgLen)
+			wire[5] = BMP_MSG_INITIATION
+
+			adv, tok, err := SplitBMP(wire, false)
+			require.Error(t, err, "length=%d", msgLen)
+			require.Zero(t, adv)
+			require.Nil(t, tok)
+		}
+	})
+
+	t.Run("invalid version returns error immediately", func(t *testing.T) {
+		wire := []byte{0x02, 0, 0, 0, BMP_HEADER_SIZE, BMP_MSG_INITIATION}
+		adv, tok, err := SplitBMP(wire, false)
+		require.Error(t, err)
+		require.Zero(t, adv)
+		require.Nil(t, tok)
+	})
+
+	t.Run("truncated frame at EOF returns error", func(t *testing.T) {
+		adv, tok, err := SplitBMP([]byte{BMP_VERSION, 0, 0}, true)
+		require.Error(t, err)
+		require.Zero(t, adv)
+		require.Nil(t, tok)
+
+		wire := []byte{BMP_VERSION, 0, 0, 0, 12, BMP_MSG_INITIATION, 0xaa}
+		adv, tok, err = SplitBMP(wire, false)
+		require.NoError(t, err)
+		require.Zero(t, adv)
+		require.Nil(t, tok)
+
+		adv, tok, err = SplitBMP(wire, true)
+		require.Error(t, err)
+		require.Zero(t, adv)
+		require.Nil(t, tok)
+	})
+
+	t.Run("empty input at EOF terminates cleanly", func(t *testing.T) {
+		adv, tok, err := SplitBMP(nil, true)
+		require.NoError(t, err)
+		require.Zero(t, adv)
+		require.Nil(t, tok)
+	})
+}
+
+func FuzzSplitBMP(f *testing.F) {
+	f.Add([]byte{BMP_VERSION, 0, 0, 0, BMP_HEADER_SIZE, BMP_MSG_INITIATION})
+	f.Add([]byte{BMP_VERSION, 0, 0, 0, 0, BMP_MSG_INITIATION})
+	f.Add([]byte{BMP_VERSION, 0, 0, 0, 3, BMP_MSG_INITIATION})
+	f.Add([]byte{0x02, 0, 0, 0, BMP_HEADER_SIZE, BMP_MSG_INITIATION})
+	f.Add([]byte{BMP_VERSION, 0xff, 0xff, 0xff, 0xff, BMP_MSG_INITIATION})
+
+	f.Fuzz(func(t *testing.T, data []byte) {
+		for _, atEOF := range []bool{false, true} {
+			adv, tok, err := SplitBMP(data, atEOF)
+			if adv < 0 || adv > len(data) {
+				t.Fatalf("advance %d out of bounds for len %d", adv, len(data))
+			}
+			if err == nil {
+				if tok != nil {
+					// SplitFunc contract: a non-nil token advances the input by
+					// its own length and by a positive amount.  For BMP, the
+					// token must also be exactly the frame its header declares.
+					if adv <= 0 || len(tok) != adv {
+						t.Fatalf("invalid token framing: adv=%d len(tok)=%d", adv, len(tok))
+					}
+					var hdr BMPHeader
+					if err := hdr.DecodeFromBytes(tok); err != nil {
+						t.Fatalf("emitted token has invalid header: %v", err)
+					}
+					if int(hdr.Length) != len(tok) {
+						t.Fatalf("token length %d != header length %d", len(tok), hdr.Length)
+					}
+				} else if atEOF && len(data) > 0 {
+					// With no error reported, EOF must not leave framed bytes behind.
+					t.Fatalf("silently dropped %d trailing bytes at EOF", len(data))
+				}
+			} else if tok != nil {
+				t.Fatalf("returned both token and error: %v", err)
+			}
+		}
+
+		scanner := bufio.NewScanner(bytes.NewReader(data))
+		scanner.Split(SplitBMP)
+		// Every emitted token consumes at least BMP_HEADER_SIZE bytes, so the
+		// token count is bounded by len(data)/BMP_HEADER_SIZE; the extra two
+		// iterations cover the terminating Scan call.
+		maxSteps := len(data)/BMP_HEADER_SIZE + 2
+		steps := 0
+		for scanner.Scan() {
+			steps++
+			if steps > maxSteps {
+				t.Fatalf("scanner exceeded max steps %d for %d-byte input", maxSteps, len(data))
+			}
+			tok := scanner.Bytes()
+			if len(tok) < BMP_HEADER_SIZE {
+				t.Fatalf("scanner emitted short token of length %d", len(tok))
+			}
+			var hdr BMPHeader
+			if err := hdr.DecodeFromBytes(tok); err != nil {
+				t.Fatalf("emitted token has invalid header: %v", err)
+			}
+			if int(hdr.Length) != len(tok) {
+				t.Fatalf("emitted token length %d != header length %d", len(tok), hdr.Length)
+			}
+		}
+	})
 }
