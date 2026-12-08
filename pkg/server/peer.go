@@ -98,7 +98,7 @@ func newDynamicPeer(g *oc.Global, neighborAddress string, pg *oc.PeerGroup, loc 
 
 // pathIDSet is the set of path identifiers advertised for a destination
 // to a peer with ADD-PATH. A destination in the RIB never gives local ID
-// 0 to a path, so a peer with ADD-PATH does not get ID 0.
+// 0 to a path. The locally originated default RT membership uses that ID.
 //
 // peer.sentPaths stores a *pathIDSet for each destination sent to the
 // peer. A peer without ADD-PATH sends only ID 0, so the value is nil. For
@@ -214,6 +214,8 @@ type peer struct {
 	grLLGRTimers   map[bgp.Family]*time.Timer
 	// Route Target Membership handler after import policy (for constrained VPN distribution).
 	rtmHandler *table.RouteTargetMembershipHandler
+	// Effective RTC export mode, protected by the server lock.
+	rtmAdvertiseDefault bool
 	// Route refresh in progress, during an established session or route refresh, this need to be atomic to avoid out of order updates
 	routeRefreshInProgress sync.RWMutex
 	// deferralCancel stops the deferral timer of the current session.
@@ -228,6 +230,14 @@ func cloneNeighborConfig(c *oc.Neighbor) oc.Neighbor {
 	conf := *c
 	conf.AfiSafis = slices.Clone(c.AfiSafis)
 	return conf
+}
+
+func rtmAdvertiseDefaultFromConfig(conf *oc.Neighbor) bool {
+	if conf.RouteServer.Config.RouteServerClient {
+		return false
+	}
+	c := conf.GetAfiSafi(bgp.RF_RTC_UC)
+	return c != nil && c.RouteTargetMembership.Config.AdvertiseDefault
 }
 
 func newPeer(g *oc.Global, conf *oc.Neighbor, state bgp.FSMState, loc *table.TableManager, policy *table.RoutingPolicy, tcpAo *tcpAoKeyBinding, logger *slog.Logger) *peer {
@@ -247,6 +257,7 @@ func newPeer(g *oc.Global, conf *oc.Neighbor, state bgp.FSMState, loc *table.Tab
 	rfs, _ := oc.AfiSafis(conf.AfiSafis).ToRfList()
 	peer.adjRibIn = table.NewAdjRib(logger, rfs)
 	peer.rtmHandler = table.NewRouteTargetMembershipHandler()
+	peer.rtmAdvertiseDefault = rtmAdvertiseDefaultFromConfig(conf)
 	peer.fsm.tcpAoKeyBinding.Store(tcpAo)
 	return peer
 }
@@ -328,6 +339,10 @@ func (peer *peer) isSecondaryRouteEnabled() bool {
 func (peer *peer) isRouteReflectorClient() bool {
 	conf := peer.fsm.pConf.ReadOnly()
 	return conf.RouteReflector.Config.RouteReflectorClient
+}
+
+func (peer *peer) isDefaultRTMOnly(family bgp.Family) bool {
+	return family == bgp.RF_RTC_UC && peer.rtmAdvertiseDefault
 }
 
 func (peer *peer) isGracefulRestartEnabled() bool {
@@ -421,7 +436,7 @@ func (peer *peer) addSentPathID(key table.PathDestLocalKey, id uint32) bool {
 	v, ok := peer.sentPaths.Load(key)
 	if !ok {
 		var s *pathIDSet
-		if id != 0 {
+		if id != 0 || key.Family == bgp.RF_RTC_UC && peer.isAddPathSendEnabled(key.Family) {
 			s = newPathIDSet(id)
 		}
 		peer.sentPaths.Store(key, s)
