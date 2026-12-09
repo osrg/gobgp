@@ -596,7 +596,7 @@ func getPathAttributeString(nlri bgp.NLRI, attrs []bgp.PathAttributeInterface) s
 	return fmt.Sprint(s)
 }
 
-func makeShowRouteArgs(p *api.Path, idx int, now time.Time, showAge, showBest, showLabel, showMUP, showSendMaxFiltered bool, showIdentifier bgp.BGPAddPathMode) []any {
+func makeShowRouteArgs(p *api.Path, idx int, now time.Time, showAge, showBest, showLabel, showMUP, showFiltered bool, showIdentifier bgp.BGPAddPathMode) []any {
 	nlri, err := apiutil.GetNativeNlri(p)
 	// nlri is nil when the NLRI cannot be decoded; avoid a nil dereference below.
 	nlriStr := "?"
@@ -667,13 +667,13 @@ func makeShowRouteArgs(p *api.Path, idx int, now time.Time, showAge, showBest, s
 	pattrstr := getPathAttributeString(nlri, attrs)
 	args = append(args, pattrstr)
 
-	if showSendMaxFiltered {
+	if showFiltered {
 		if p.SendMaxFiltered {
 			args = append(args, "send-max-filtered")
 		} else if p.Filtered {
 			args = append(args, "policy-filtered")
 		} else {
-			args = append(args, "not filtered")
+			args = append(args, "")
 		}
 	}
 
@@ -682,12 +682,12 @@ func makeShowRouteArgs(p *api.Path, idx int, now time.Time, showAge, showBest, s
 	return args
 }
 
-func showRoute(dsts []*api.Destination, showAge, showBest, showLabel, showMUP, showSendMaxFiltered bool, showIdentifier bgp.BGPAddPathMode) {
+func showRoute(dsts []*api.Destination, showAge, showBest, showLabel, showMUP, showFiltered bool, showIdentifier bgp.BGPAddPathMode) {
 	pathStrs := make([][]any, 0, len(dsts))
 	now := time.Now()
 	for _, dst := range dsts {
 		for idx, p := range dst.Paths {
-			pathStrs = append(pathStrs, makeShowRouteArgs(p, idx, now, showAge, showBest, showLabel, showMUP, showSendMaxFiltered, showIdentifier))
+			pathStrs = append(pathStrs, makeShowRouteArgs(p, idx, now, showAge, showBest, showLabel, showMUP, showFiltered, showIdentifier))
 		}
 	}
 
@@ -698,34 +698,34 @@ func showRoute(dsts []*api.Destination, showAge, showBest, showLabel, showMUP, s
 	switch showIdentifier {
 	case bgp.BGP_ADD_PATH_BOTH:
 		headers = append(headers, "ID", "LocalID")
-		format += "%-5s %-8s "
+		format += " %-5s %-8s"
 	case bgp.BGP_ADD_PATH_NONE:
 	default:
 		headers = append(headers, "ID")
-		format += "%-3s "
+		format += " %-3s"
 	}
 	headers = append(headers, "Network")
-	format += fmt.Sprintf("%%-%ds ", columnWidthPrefix)
+	format += fmt.Sprintf(" %%-%ds", columnWidthPrefix)
 	if showLabel {
 		headers = append(headers, "Labels")
-		format += fmt.Sprintf("%%-%ds ", columnWidthLabel)
+		format += fmt.Sprintf(" %%-%ds", columnWidthLabel)
 	}
 	if showMUP {
 		headers = append(headers, "TEID", "QFI", "Endpoint")
-		format += fmt.Sprintf("%%-%ds %%-%ds %%-%ds ", columnWidthTEID, columnWidthQFI, columnWidthEndpoint)
+		format += fmt.Sprintf(" %%-%ds %%-%ds %%-%ds", columnWidthTEID, columnWidthQFI, columnWidthEndpoint)
 	}
 	headers = append(headers, "Next Hop", "AS_PATH")
-	format += fmt.Sprintf("%%-%ds %%-%ds ", columnWidthNextHop, columnWidthAsPath)
+	format += fmt.Sprintf(" %%-%ds %%-%ds", columnWidthNextHop, columnWidthAsPath)
 	if showAge {
 		headers = append(headers, "Age")
-		format += "%-10s "
+		format += " %-10s"
 	}
 	headers = append(headers, "Attrs")
-	format += "%-s"
+	format += " %-s"
 
-	if showSendMaxFiltered {
+	if showFiltered {
 		headers = append(headers, "Filtered")
-		format += "%-s"
+		format += " %-s"
 	}
 	format += "\n"
 
@@ -879,7 +879,7 @@ func showNeighborRib(r string, name string, args []string) error {
 	showAge := true
 	showLabel := false
 	showMUP := false
-	showSendMaxFiltered := false
+	showFiltered := false
 	showIdentifier := bgp.BGP_ADD_PATH_NONE
 	validationTarget := ""
 	rd := ""
@@ -900,7 +900,7 @@ func showNeighborRib(r string, name string, args []string) error {
 		showBest = true
 	case cmdAdjOut:
 		showAge = false
-		showSendMaxFiltered = true
+		showFiltered = true
 	case cmdVRF:
 		def = ipv4UC
 		showBest = true
@@ -1113,7 +1113,7 @@ func showNeighborRib(r string, name string, args []string) error {
 			}
 		}
 		if len(dsts) > 0 {
-			showRoute(dsts, showAge, showBest, showLabel, showMUP, showSendMaxFiltered, showIdentifier)
+			showRoute(dsts, showAge, showBest, showLabel, showMUP, showFiltered, showIdentifier)
 		} else {
 			fmt.Println("Network not in table")
 		}
