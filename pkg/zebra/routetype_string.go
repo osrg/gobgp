@@ -40,12 +40,18 @@ func _() {
 	_ = x[routeSRTE-29]
 	_ = x[routeAll-30]
 	_ = x[routeMax-31]
+	_ = x[routeLocal-32]
+	_ = x[routeTableDirect-33]
 	_ = x[zapi5Frr4RouteAll-24]
 	_ = x[zapi5Frr5RouteAll-25]
 	_ = x[zapi6Frr6RouteAll-26]
 	_ = x[zapi6Frr7RouteAll-27]
 	_ = x[zapi6Frr7dot2RouteAll-28]
 	_ = x[zapi6Frr7dot3RouteAll-29]
+	_ = x[zapi6Frr10RouteLocal-3]
+	_ = x[zapi6Frr10RouteTableDirect-31]
+	_ = x[zapi6Frr10RouteAll-32]
+	_ = x[zapi6Frr10RouteMax-33]
 	_ = x[zapi4RouteNHRP-11]
 	_ = x[zapi4RouteHSLS-12]
 	_ = x[zapi4RouteOLSR-13]
@@ -63,13 +69,14 @@ func _() {
 	_ = x[zapi3RouteNHRP-14]
 }
 
-const _RouteType_name = "routeSystemrouteKernelrouteConnectRouteStaticrouteRIProuteRIPNGrouteOSPFrouteOSPF6routeISISRouteBGProutePIMrouteEIGRProuteNHRProuteHSLSrouteOLSRrouteTABLErouteLDProuteVNCrouteVNCDirectrouteVNCDirectRHrouteBGPDirectrouteBGPDirectEXTrouteBABELrouteSHARProutePBRrouteBFDrouteOpenfabricrouteVRRProuteNHGrouteSRTErouteAllrouteMax"
+const _RouteType_name = "routeSystemrouteKernelrouteConnectRouteStaticrouteRIProuteRIPNGrouteOSPFrouteOSPF6routeISISRouteBGProutePIMrouteEIGRProuteNHRProuteHSLSrouteOLSRrouteTABLErouteLDProuteVNCrouteVNCDirectrouteVNCDirectRHrouteBGPDirectrouteBGPDirectEXTrouteBABELrouteSHARProutePBRrouteBFDrouteOpenfabricrouteVRRProuteNHGrouteSRTErouteAllrouteMaxrouteLocalrouteTableDirect"
 
-var _RouteType_index = [...]uint16{0, 11, 22, 34, 45, 53, 63, 72, 82, 91, 99, 107, 117, 126, 135, 144, 154, 162, 170, 184, 200, 214, 231, 241, 251, 259, 267, 282, 291, 299, 308, 316, 324}
+var _RouteType_index = [...]uint16{0, 11, 22, 34, 45, 53, 63, 72, 82, 91, 99, 107, 117, 126, 135, 144, 154, 162, 170, 184, 200, 214, 231, 241, 251, 259, 267, 282, 291, 299, 308, 316, 324, 334, 350}
 
 func (i RouteType) String() string {
-	if i >= RouteType(len(_RouteType_index)-1) {
+	idx := int(i) - 0
+	if i < 0 || idx >= len(_RouteType_index)-1 {
 		return "RouteType(" + strconv.FormatInt(int64(i), 10) + ")"
 	}
-	return _RouteType_name[_RouteType_index[i]:_RouteType_index[i+1]]
+	return _RouteType_name[_RouteType_index[idx]:_RouteType_index[idx+1]]
 }

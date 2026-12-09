@@ -150,6 +150,7 @@ func _() {
 	_ = x[_GreSourceSet-139]
 	_ = x[BackwardIPv6RouteAdd-140]
 	_ = x[BackwardIPv6RouteDelete-141]
+	_ = x[zapi6Frr10MinDifferentAPIType-7]
 	_ = x[zapi6Frr8dot2MinDifferentAPIType-26]
 	_ = x[zapi6Frr7dot3MinDifferentAPIType-49]
 	_ = x[zapi6Frr7dot2MinDifferentAPIType-48]
@@ -158,6 +159,34 @@ func _() {
 	_ = x[zapi5MinDifferentAPIType-7]
 	_ = x[zapi4MinDifferentAPIType-6]
 	_ = x[zapi3MinDifferentAPIType-0]
+	_ = x[zapi6Frr10RouteAdd-9]
+	_ = x[zapi6Frr10RouteDelete-10]
+	_ = x[zapi6Frr10RedistributeAdd-12]
+	_ = x[zapi6Frr10RouterIDAdd-16]
+	_ = x[zapi6Frr10RouterIDUpdate-18]
+	_ = x[zapi6Frr10Hello-19]
+	_ = x[zapi6Frr10NexthopRegister-21]
+	_ = x[zapi6Frr10NexthopUnregister-22]
+	_ = x[zapi6Frr10NexthopUpdate-23]
+	_ = x[zapi6Frr10RedistributeRouteAdd-31]
+	_ = x[zapi6Frr10RedistributeRouteDel-32]
+	_ = x[zapi6Frr10VrfLabel-36]
+	_ = x[zapi6Frr10Ipv4NexthopLookupMRIB-41]
+	_ = x[zapi6Frr10LabelManagerConnect-50]
+	_ = x[zapi6Frr10LabelManagerConnectAsync-51]
+	_ = x[zapi6Frr10GetLabelChunk-52]
+	_ = x[zapi6Frr10ReleaseLabelChunk-53]
+	_ = x[zapi6Frr10dot2VrfLabel-35]
+	_ = x[zapi6Frr10dot2Ipv4NexthopLookupMRIB-40]
+	_ = x[zapi6Frr10dot2LabelManagerConnect-49]
+	_ = x[zapi6Frr10dot2LabelManagerConnectAsync-50]
+	_ = x[zapi6Frr10dot2GetLabelChunk-51]
+	_ = x[zapi6Frr10dot2ReleaseLabelChunk-52]
+	_ = x[zapi6Frr9dot1Ipv4NexthopLookupMRIB-40]
+	_ = x[zapi6Frr9dot1LabelManagerConnect-49]
+	_ = x[zapi6Frr9dot1LabelManagerConnectAsync-50]
+	_ = x[zapi6Frr9dot1GetLabelChunk-51]
+	_ = x[zapi6Frr9dot1ReleaseLabelChunk-52]
 	_ = x[zapi6Frr8dot2RedistributeRouteAdd-30]
 	_ = x[zapi6Frr8dot2RedistributeRouteDel-31]
 	_ = x[zapi6Frr8dot2VrfLabel-35]
@@ -265,8 +294,9 @@ const _APIType_name = "interfaceAddinterfaceDeleteinterfaceAddressAddinterfaceAd
 var _APIType_index = [...]uint16{0, 12, 27, 46, 68, 79, 92, 111, 133, 141, 152, 169, 184, 203, 226, 252, 263, 278, 292, 297, 310, 325, 342, 355, 378, 404, 427, 447, 469, 487, 503, 521, 535, 549, 569, 589, 603, 610, 620, 628, 647, 665, 685, 705, 726, 747, 767, 781, 798, 816, 828, 843, 864, 879, 898, 922, 935, 952, 964, 978, 988, 1007, 1025, 1041, 1057, 1068, 1079, 1095, 1111, 1125, 1139, 1146, 1153, 1162, 1171, 1185, 1199, 1208, 1217, 1234, 1251, 1266, 1281, 1304, 1310, 1319, 1325, 1333, 1348, 1356, 1367, 1383, 1403, 1417, 1435, 1447, 1460, 1474, 1491, 1508, 1530, 1541, 1555, 1574, 1592, 1603, 1614, 1628, 1642, 1658, 1677, 1698, 1719, 1726, 1733, 1748, 1767, 1786, 1801, 1819, 1846, 1877, 1887, 1906, 1920, 1935, 1952, 1966, 1985, 2003, 2018, 2035, 2048, 2066, 2086, 2097, 2108, 2121, 2128, 2138, 2151, 2171, 2194}
 
 func (i APIType) String() string {
-	if i >= APIType(len(_APIType_index)-1) {
+	idx := int(i) - 0
+	if i < 0 || idx >= len(_APIType_index)-1 {
 		return "APIType(" + strconv.FormatInt(int64(i), 10) + ")"
 	}
-	return _APIType_name[_APIType_index[i]:_APIType_index[i+1]]
+	return _APIType_name[_APIType_index[idx]:_APIType_index[idx+1]]
 }
