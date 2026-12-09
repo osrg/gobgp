@@ -406,6 +406,7 @@ const (
 
 // Difference default version (frr8.1) and older version
 const (
+	zapi6Frr10MinDifferentAPIType    APIType = 7  // frr10(zapi6)
 	zapi6Frr8dot2MinDifferentAPIType APIType = 26 // frr8.2(zapi6)
 	zapi6Frr7dot3MinDifferentAPIType APIType = 49 // frr7.3(zapi6)
 	zapi6Frr7dot2MinDifferentAPIType APIType = 48 // frr7.2(zapi6)
@@ -430,8 +431,100 @@ func minDifferentAPIType(version uint8, software Software) APIType {
 		return zapi6Frr7dot2MinDifferentAPIType
 	} else if version == 6 && software.name == "frr" && software.version < 7.5 {
 		return zapi6Frr7dot3MinDifferentAPIType
+	} else if version == 6 && software.name == "frr" && software.version >= 10 {
+		return zapi6Frr10MinDifferentAPIType
 	}
 	return zapi6Frr8dot2MinDifferentAPIType
+}
+
+// frr10.0 adds ZEBRA_INTERFACE_SET_ARP after ZEBRA_INTERFACE_SET_PROTODOWN,
+// so the value of each later message type is one more than in frr9.1.
+// frr10.2 deletes ZEBRA_VRF_UNREGISTER.
+const (
+	zapi6Frr10RouteAdd                     APIType = 9
+	zapi6Frr10RouteDelete                  APIType = 10
+	zapi6Frr10RedistributeAdd              APIType = 12
+	zapi6Frr10RouterIDAdd                  APIType = 16
+	zapi6Frr10RouterIDUpdate               APIType = 18
+	zapi6Frr10Hello                        APIType = 19
+	zapi6Frr10NexthopRegister              APIType = 21
+	zapi6Frr10NexthopUnregister            APIType = 22
+	zapi6Frr10NexthopUpdate                APIType = 23
+	zapi6Frr10RedistributeRouteAdd         APIType = 31
+	zapi6Frr10RedistributeRouteDel         APIType = 32
+	zapi6Frr10VrfLabel                     APIType = 36 // frr10.0, 10.1
+	zapi6Frr10Ipv4NexthopLookupMRIB        APIType = 41 // frr10.0, 10.1
+	zapi6Frr10LabelManagerConnect          APIType = 50 // frr10.0, 10.1
+	zapi6Frr10LabelManagerConnectAsync     APIType = 51 // frr10.0, 10.1
+	zapi6Frr10GetLabelChunk                APIType = 52 // frr10.0, 10.1
+	zapi6Frr10ReleaseLabelChunk            APIType = 53 // frr10.0, 10.1
+	zapi6Frr10dot2VrfLabel                 APIType = 35
+	zapi6Frr10dot2Ipv4NexthopLookupMRIB    APIType = 40
+	zapi6Frr10dot2LabelManagerConnect      APIType = 49
+	zapi6Frr10dot2LabelManagerConnectAsync APIType = 50
+	zapi6Frr10dot2GetLabelChunk            APIType = 51
+	zapi6Frr10dot2ReleaseLabelChunk        APIType = 52
+)
+
+var apiTypeZapi6Frr10dot2Map = map[APIType]APIType{ // frr10.2 and later
+	RouteAdd:                 zapi6Frr10RouteAdd,
+	RouteDelete:              zapi6Frr10RouteDelete,
+	redistributeAdd:          zapi6Frr10RedistributeAdd,
+	routerIDAdd:              zapi6Frr10RouterIDAdd,
+	routerIDUpdate:           zapi6Frr10RouterIDUpdate,
+	Hello:                    zapi6Frr10Hello,
+	nexthopRegister:          zapi6Frr10NexthopRegister,
+	nexthopUnregister:        zapi6Frr10NexthopUnregister,
+	nexthopUpdate:            zapi6Frr10NexthopUpdate,
+	RedistributeRouteAdd:     zapi6Frr10RedistributeRouteAdd,
+	RedistributeRouteDel:     zapi6Frr10RedistributeRouteDel,
+	vrfLabel:                 zapi6Frr10dot2VrfLabel,
+	ipv4NexthopLookupMRIB:    zapi6Frr10dot2Ipv4NexthopLookupMRIB,
+	labelManagerConnect:      zapi6Frr10dot2LabelManagerConnect,
+	labelManagerConnectAsync: zapi6Frr10dot2LabelManagerConnectAsync,
+	getLabelChunk:            zapi6Frr10dot2GetLabelChunk,
+	releaseLabelChunk:        zapi6Frr10dot2ReleaseLabelChunk,
+}
+
+var apiTypeZapi6Frr10Map = map[APIType]APIType{ // frr10.0, 10.1
+	RouteAdd:                 zapi6Frr10RouteAdd,
+	RouteDelete:              zapi6Frr10RouteDelete,
+	redistributeAdd:          zapi6Frr10RedistributeAdd,
+	routerIDAdd:              zapi6Frr10RouterIDAdd,
+	routerIDUpdate:           zapi6Frr10RouterIDUpdate,
+	Hello:                    zapi6Frr10Hello,
+	nexthopRegister:          zapi6Frr10NexthopRegister,
+	nexthopUnregister:        zapi6Frr10NexthopUnregister,
+	nexthopUpdate:            zapi6Frr10NexthopUpdate,
+	RedistributeRouteAdd:     zapi6Frr10RedistributeRouteAdd,
+	RedistributeRouteDel:     zapi6Frr10RedistributeRouteDel,
+	vrfLabel:                 zapi6Frr10VrfLabel,
+	ipv4NexthopLookupMRIB:    zapi6Frr10Ipv4NexthopLookupMRIB,
+	labelManagerConnect:      zapi6Frr10LabelManagerConnect,
+	labelManagerConnectAsync: zapi6Frr10LabelManagerConnectAsync,
+	getLabelChunk:            zapi6Frr10GetLabelChunk,
+	releaseLabelChunk:        zapi6Frr10ReleaseLabelChunk,
+}
+
+// frr9.1 deletes ZEBRA_INTERFACE_VRF_UPDATE, so the value of each later
+// message type is one less than in frr8.2.
+const (
+	zapi6Frr9dot1Ipv4NexthopLookupMRIB    APIType = 40
+	zapi6Frr9dot1LabelManagerConnect      APIType = 49
+	zapi6Frr9dot1LabelManagerConnectAsync APIType = 50
+	zapi6Frr9dot1GetLabelChunk            APIType = 51
+	zapi6Frr9dot1ReleaseLabelChunk        APIType = 52
+)
+
+var apiTypeZapi6Frr9dot1Map = map[APIType]APIType{ // frr9.1
+	RedistributeRouteAdd:     zapi6Frr8dot2RedistributeRouteAdd, // same as frr8.2
+	RedistributeRouteDel:     zapi6Frr8dot2RedistributeRouteDel, // same as frr8.2
+	vrfLabel:                 zapi6Frr8dot2VrfLabel,             // same as frr8.2
+	ipv4NexthopLookupMRIB:    zapi6Frr9dot1Ipv4NexthopLookupMRIB,
+	labelManagerConnect:      zapi6Frr9dot1LabelManagerConnect,
+	labelManagerConnectAsync: zapi6Frr9dot1LabelManagerConnectAsync,
+	getLabelChunk:            zapi6Frr9dot1GetLabelChunk,
+	releaseLabelChunk:        zapi6Frr9dot1ReleaseLabelChunk,
 }
 
 const (
@@ -726,7 +819,13 @@ func (t APIType) doesNeedConversion(version uint8, software Software) bool {
 }
 
 func apiTypeMap(version uint8, software Software) map[APIType]APIType {
-	if version == 6 && software.name == "frr" && software.version >= 7.3 && software.version < 7.5 {
+	if version == 6 && software.name == "frr" && software.version >= 10.2 {
+		return apiTypeZapi6Frr10dot2Map
+	} else if version == 6 && software.name == "frr" && software.version >= 10 {
+		return apiTypeZapi6Frr10Map
+	} else if version == 6 && software.name == "frr" && software.version >= 9.1 {
+		return apiTypeZapi6Frr9dot1Map
+	} else if version == 6 && software.name == "frr" && software.version >= 7.3 && software.version < 7.5 {
 		return apiTypeZapi6Frr7dot3Map
 	} else if version == 6 && software.name == "frr" && software.version == 7.2 {
 		return apiTypeZapi6Frr7dot2Map
@@ -832,7 +931,9 @@ const (
 	routeNHG        // FRRRouting version 7.3 (Zapi6) adds.
 	routeSRTE       // FRRRouting version 7.5 (Zapi6) adds.
 	routeAll
-	routeMax // max value for error
+	routeMax         // max value for error
+	routeLocal       // FRRouting version 10.0 (Zapi6) adds.
+	routeTableDirect // FRRouting version 10.0 (Zapi6) adds.
 )
 
 const (
@@ -843,6 +944,62 @@ const (
 	zapi6Frr7dot2RouteAll RouteType = 28
 	zapi6Frr7dot3RouteAll RouteType = 29
 )
+
+// frr10.0 adds ZEBRA_ROUTE_LOCAL after ZEBRA_ROUTE_CONNECT and
+// ZEBRA_ROUTE_TABLE_DIRECT after ZEBRA_ROUTE_SRTE. The value of each route
+// type after ZEBRA_ROUTE_CONNECT is different from the value in frr9.1.
+const (
+	zapi6Frr10RouteLocal       RouteType = 3
+	zapi6Frr10RouteTableDirect RouteType = 31
+	zapi6Frr10RouteAll         RouteType = 32
+	zapi6Frr10RouteMax         RouteType = 33
+)
+
+func hasRouteLocal(version uint8, software Software) bool {
+	return version == 6 && software.name == "frr" && software.version >= 10
+}
+
+// toFrr10 converts the common route type to the value that frr10 uses in
+// a message. It does not change the route type for other software.
+func (t RouteType) toFrr10(version uint8, software Software) RouteType {
+	if !hasRouteLocal(version, software) {
+		return t
+	}
+	switch {
+	case t <= routeConnect:
+		return t
+	case t <= routeSRTE:
+		return t + 1
+	case t == routeAll:
+		return zapi6Frr10RouteAll
+	case t == routeLocal:
+		return zapi6Frr10RouteLocal
+	case t == routeTableDirect:
+		return zapi6Frr10RouteTableDirect
+	}
+	return zapi6Frr10RouteMax
+}
+
+// fromFrr10 converts the route type in a message of frr10 to the common
+// route type. It does not change the route type for other software.
+func (t RouteType) fromFrr10(version uint8, software Software) RouteType {
+	if !hasRouteLocal(version, software) {
+		return t
+	}
+	switch {
+	case t <= routeConnect:
+		return t
+	case t == zapi6Frr10RouteLocal:
+		return routeLocal
+	case t < zapi6Frr10RouteTableDirect:
+		return t - 1
+	case t == zapi6Frr10RouteTableDirect:
+		return routeTableDirect
+	case t == zapi6Frr10RouteAll:
+		return routeAll
+	}
+	return routeMax
+}
 
 func getRouteAll(version uint8, software Software) RouteType {
 	switch version {
@@ -860,6 +1017,8 @@ func getRouteAll(version uint8, software Software) RouteType {
 			return zapi6Frr7dot2RouteAll
 		} else if software.name == "frr" && software.version >= 7.3 && software.version < 7.5 {
 			return zapi6Frr7dot3RouteAll
+		} else if hasRouteLocal(version, software) {
+			return zapi6Frr10RouteAll
 		}
 	}
 	return routeAll
@@ -1695,7 +1854,7 @@ func (c *Client) SendGetLabelChunk(body *GetLabelChunkBody) error {
 		return fmt.Errorf("GetLabelChunk is not supported in version: %d", c.Version)
 	}
 	body.instance = 0
-	body.proto = uint8(RouteBGP)
+	body.proto = uint8(RouteBGP.toFrr10(c.Version, c.Software))
 	c.sendCommand(getLabelChunk, 0, body)
 	return nil
 }
@@ -1840,13 +1999,20 @@ func (b *HelloBody) decodeFromBytes(data []byte, version uint8, software Softwar
 	if len(data) < 1 {
 		return errors.New("not all ZAPI message body")
 	}
-	b.redistDefault = RouteType(data[0])
+	b.redistDefault = RouteType(data[0]).fromFrr10(version, software)
 	if version > 3 { // frr
 		if len(data) < 3+1 {
 			return errors.New("not all ZAPI message body")
 		}
 		b.instance = binary.BigEndian.Uint16(data[1:3])
-		if version == 6 && software.name == "frr" && software.version >= 7.4 {
+		if version == 6 && software.name == "frr" && software.version >= 10 {
+			// frr10.0 deletes receive_notify
+			if len(data) < 8 {
+				return errors.New("not all ZAPI message body")
+			}
+			b.sessionID = binary.BigEndian.Uint32(data[3:7])
+			b.synchronous = data[7]
+		} else if version == 6 && software.name == "frr" && software.version >= 7.4 {
 			if len(data) < 9 {
 				return errors.New("not all ZAPI message body")
 			}
@@ -1867,16 +2033,22 @@ func (b *HelloBody) serialize(version uint8, software Software) ([]byte, error) 
 		return []byte{uint8(b.redistDefault)}, nil
 	}
 	var buf []byte
-	if version == 6 && software.name == "frr" && software.version >= 7.4 {
+	if version == 6 && software.name == "frr" && software.version >= 10 {
+		buf = make([]byte, 8)
+	} else if version == 6 && software.name == "frr" && software.version >= 7.4 {
 		buf = make([]byte, 9)
 	} else if version > 4 {
 		buf = make([]byte, 4)
 	} else if version == 4 {
 		buf = make([]byte, 3)
 	}
-	buf[0] = uint8(b.redistDefault)
+	buf[0] = uint8(b.redistDefault.toFrr10(version, software))
 	binary.BigEndian.PutUint16(buf[1:3], b.instance)
-	if version == 6 && software.name == "frr" && software.version >= 7.4 {
+	if version == 6 && software.name == "frr" && software.version >= 10 {
+		// frr10.0 deletes receive_notify
+		binary.BigEndian.PutUint32(buf[3:7], b.sessionID)
+		buf[7] = b.synchronous
+	} else if version == 6 && software.name == "frr" && software.version >= 7.4 {
 		binary.BigEndian.PutUint32(buf[3:7], b.sessionID)
 		buf[7] = b.receiveNotify
 		buf[8] = b.synchronous
@@ -1910,7 +2082,7 @@ func (b *redistributeBody) decodeFromBytes(data []byte, version uint8, software 
 			return errors.New("not all ZAPI message body")
 		}
 		b.afi = afi(data[0])
-		b.redist = RouteType(data[1])
+		b.redist = RouteType(data[1]).fromFrr10(version, software)
 		b.instance = binary.BigEndian.Uint16(data[2:4])
 	}
 	return nil
@@ -1923,7 +2095,7 @@ func (b *redistributeBody) serialize(version uint8, software Software) ([]byte, 
 	}
 	buf := make([]byte, 4)
 	buf[0] = uint8(b.afi)
-	buf[1] = uint8(b.redist)
+	buf[1] = uint8(b.redist.toFrr10(version, software))
 	binary.BigEndian.PutUint16(buf[2:4], b.instance)
 	return buf, nil
 }
@@ -1968,6 +2140,8 @@ type interfaceUpdateBody struct {
 	bandwidth    uint32
 	linkIfindex  uint32
 	linktype     linkType
+	txqlen       uint32 // added in frr9.1
+	zifType      uint32 // added in frr10.6
 	hardwareAddr net.HardwareAddr
 	linkParam    linkParam
 }
@@ -1989,6 +2163,14 @@ func (b *interfaceUpdateBody) decodeFromBytes(data []byte, version uint8, softwa
 	if version == 6 && software.name == "frr" && software.version >= 7.2 {
 		necessaryDataSize += 4 // add linkIfIndex(4)
 	}
+	hasTxqlen := version == 6 && software.name == "frr" && software.version >= 9.1
+	if hasTxqlen {
+		necessaryDataSize += 4 // add txqlen(4)
+	}
+	hasZifType := version == 6 && software.name == "frr" && software.version >= 10.6
+	if hasZifType {
+		necessaryDataSize += 4 // add zif_type(4)
+	}
 	if len(data) < necessaryDataSize {
 		return fmt.Errorf("lack of bytes. need %d but %d", necessaryDataSize, len(data))
 	}
@@ -2004,6 +2186,10 @@ func (b *interfaceUpdateBody) decodeFromBytes(data []byte, version uint8, softwa
 		b.metric = binary.BigEndian.Uint32(data[15:19])
 		b.speed = binary.BigEndian.Uint32(data[19:23])
 		data = data[23:]
+		if hasTxqlen { // frr: stream_putl(s, ifp->txqlen);
+			b.txqlen = binary.BigEndian.Uint32(data[:4])
+			data = data[4:]
+		}
 	} else {
 		b.metric = binary.BigEndian.Uint32(data[13:17])
 		data = data[17:]
@@ -2016,6 +2202,10 @@ func (b *interfaceUpdateBody) decodeFromBytes(data []byte, version uint8, softwa
 	// frr 7.2 and later versions have link Ifindex
 	if version == 6 && software.name == "frr" && software.version >= 7.2 {
 		b.linkIfindex = binary.BigEndian.Uint32(data[:4])
+		data = data[4:]
+	}
+	if hasZifType { // frr: stream_putl(s, ifp->zif_type);
+		b.zifType = binary.BigEndian.Uint32(data[:4])
 		data = data[4:]
 	}
 	if version > 2 {
@@ -2168,7 +2358,36 @@ const (
 	zapiNexthopFlagHasBackup uint8 = 0x08 // frr7.4, 7.5, 8.0
 	zapiNexthopFlagSeg6      uint8 = 0x10 // frr8.1
 	zapiNexthopFlagSeg6Local uint8 = 0x20 // frr8.1
+	zapiNexthopFlagEvpn      uint8 = 0x40 // frr8.4
 )
+
+// hasNexthopLabelType reports whether a nexthop with labels has label_type.
+// frr9.0 adds it.
+func hasNexthopLabelType(version uint8, software Software) bool {
+	return version == 6 && software.name == "frr" && software.version >= 9
+}
+
+// hasNexthopWeight64 reports whether the weight of a nexthop has 64 bits.
+// It has 32 bits until frr10.0.
+func hasNexthopWeight64(version uint8, software Software) bool {
+	return version == 6 && software.name == "frr" && software.version >= 10.1
+}
+
+// hasNexthopNum16 reports whether the number of nexthops in NEXTHOP_UPDATE
+// has 16 bits. It has 8 bits until frr10.2.
+func hasNexthopNum16(version uint8, software Software) bool {
+	return version == 6 && software.name == "frr" && software.version >= 10.3
+}
+
+// hasRmac reports whether the nexthop has the router MAC of an EVPN route.
+// Since frr8.4, ZAPI_NEXTHOP_FLAG_EVPN in the flags of the nexthop shows it.
+// Until frr8.3, ZEBRA_FLAG_EVPN_ROUTE in the flags of the route shows it.
+func (n *Nexthop) hasRmac(version uint8, software Software, apiFlag Flag) bool {
+	if version == 6 && software.name == "frr" && software.version >= 8.4 {
+		return n.flags&zapiNexthopFlagEvpn > 0
+	}
+	return apiFlag&flagEvpnRoute.ToEach(version, software) > 0
+}
 
 // Flag for nexthop processing. It is gobgp's internal flag.
 type nexthopProcessFlag uint8
@@ -2239,6 +2458,7 @@ type Nexthop struct {
 	blackholeType   uint8            //        enum blackhole_type bh_type;}
 	LabelNum        uint8            // FRR5, FRR6, FRR7.x, FRR8, FRR8.1
 	MplsLabels      []uint32         // FRR5, FRR6, FRR7.x, FRR8, FRR8.1
+	labelType       lspTYPE          // FRR9.0
 	rmac            [6]byte          // FRR6, FRR7.x, FRR8, FRR8.1
 	Weight          uint32           // FRR7.3, FRR7.4, FRR7.5, FRR8, FRR8.1
 	backupNum       uint8            // FRR7.4, FRR7.5, FRR8, FRR8.1
@@ -2343,23 +2563,31 @@ func (n Nexthop) encode(version uint8, software Software, processFlag nexthopPro
 	if n.flags&zapiNexthopFlagLabel > 0 || message&MessageLabel > 0 &&
 		(version == 5 || version == 6 && software.name == "frr" &&
 			software.version >= 6 && software.version < 7.3) {
-		tmpbuf := make([]byte, 1+4*n.LabelNum)
-		tmpbuf[0] = n.LabelNum // frr: stream_putc(s, api_nh->label_num);
+		buf = append(buf, n.LabelNum) // frr: stream_putc(s, api_nh->label_num);
+		if hasNexthopLabelType(version, software) {
+			// frr: stream_putc(s, api_nh->label_type);
+			buf = append(buf, uint8(n.labelType))
+		}
+		tmpbuf := make([]byte, 4*n.LabelNum)
 		for i := range n.LabelNum {
 			// frr uses stream_put for mpls label array.
 			// stream_put is unaware of byteorder coversion.
 			// Therefore LittleEndian is used instead of BigEndian.
-			binary.LittleEndian.PutUint32(tmpbuf[i*4+1:], n.MplsLabels[i])
+			binary.LittleEndian.PutUint32(tmpbuf[i*4:], n.MplsLabels[i])
 		}
 		// frr: stream_put(s, &api_nh->labels[0], api_nh->label_num * sizeof(mpls_label_t));
 		buf = append(buf, tmpbuf...)
 	}
 	if n.flags&zapiNexthopFlagWeight > 0 && n.Weight > 0 {
-		tmpbuf := make([]byte, 4)
-		binary.BigEndian.PutUint32(tmpbuf, n.Weight)
-		buf = append(buf, tmpbuf...) // frr: stream_putl(s, api_nh->Weight);
+		if hasNexthopWeight64(version, software) {
+			// frr: stream_putq(s, api_nh->weight);
+			buf = binary.BigEndian.AppendUint64(buf, uint64(n.Weight))
+		} else {
+			// frr: stream_putl(s, api_nh->Weight);
+			buf = binary.BigEndian.AppendUint32(buf, n.Weight)
+		}
 	}
-	if apiFlag&flagEvpnRoute.ToEach(version, software) > 0 {
+	if n.hasRmac(version, software, apiFlag) {
 		// frr: stream_put(s, &(api_nh->rmac), sizeof(struct ethaddr));
 		buf = append(buf, n.rmac[:]...)
 	}
@@ -2479,6 +2707,13 @@ func (n *Nexthop) decode(data []byte, version uint8, software Software, family u
 		}
 		n.LabelNum = data[offset] // frr: STREAM_GETC(s, api_nh->label_num);
 		offset++
+		if hasNexthopLabelType(version, software) {
+			if len(data) < offset+1 {
+				return 0, errors.New("lack of bytes for label_type. need 1")
+			}
+			n.labelType = lspTYPE(data[offset]) // frr: STREAM_GETC(s, api_nh->label_type);
+			offset++
+		}
 		// frr rejects label_num > MPLS_MAX_LABELS instead of decoding the
 		// nexthop. Clamping the count here left the extra label octets in the
 		// buffer, so the reader resumed (label_num-maxMplsLabel)*4 bytes early
@@ -2500,7 +2735,15 @@ func (n *Nexthop) decode(data []byte, version uint8, software Software, family u
 			}
 		}
 	}
-	if n.flags&zapiNexthopFlagWeight > 0 {
+	if n.flags&zapiNexthopFlagWeight > 0 && hasNexthopWeight64(version, software) {
+		if len(data) < offset+8 {
+			return 0, fmt.Errorf("lack of bytes for weight. need 8 but %d", len(data)-offset)
+		}
+		// frr: STREAM_GETQ(s, api_nh->weight);
+		// Nexthop.Weight has 32 bits. A larger weight becomes the maximum.
+		n.Weight = uint32(min(binary.BigEndian.Uint64(data[offset:]), math.MaxUint32))
+		offset += 8
+	} else if n.flags&zapiNexthopFlagWeight > 0 {
 		if len(data) < offset+4 {
 			return 0, fmt.Errorf("lack of bytes for weight. need 4 but %d", len(data)-offset)
 		}
@@ -2508,7 +2751,7 @@ func (n *Nexthop) decode(data []byte, version uint8, software Software, family u
 		n.Weight = binary.BigEndian.Uint32(data[offset:])
 		offset += 4
 	}
-	if apiFlag&flagEvpnRoute.ToEach(version, software) > 0 {
+	if n.hasRmac(version, software, apiFlag) {
 		if len(data) < offset+6 {
 			return 0, fmt.Errorf("lack of bytes for eVPN route. need 6 but %d", len(data)-offset)
 		}
@@ -2706,7 +2949,7 @@ func (b *IPRouteBody) IsWithdraw(version uint8, software Software) bool {
 func (b *IPRouteBody) serialize(version uint8, software Software) ([]byte, error) {
 	numNexthop := len(b.Nexthops)
 	buf := make([]byte, 0, 12)
-	buf = append(buf, uint8(b.Type.toEach(version)))
+	buf = append(buf, uint8(b.Type.toEach(version).toFrr10(version, software)))
 	if version < 4 {
 		buf = append(buf, uint8(b.Flags), uint8(b.Message))
 		buf = binary.BigEndian.AppendUint16(buf, uint16(b.Safi))
@@ -2878,6 +3121,7 @@ func (b *IPRouteBody) decodeFromBytes(data []byte, version uint8, software Softw
 	if b.Type > getRouteAll(version, software) { // ver5 and later work, fix for older
 		return fmt.Errorf("unknown route type: %d in version: %d (%s)", b.Type, version, software.string())
 	}
+	b.Type = b.Type.fromFrr10(version, software)
 
 	if version <= 3 {
 		if len(data) < 2 {
@@ -3388,7 +3632,7 @@ func (b *NexthopUpdateBody) serialize(version uint8, software Software) ([]byte,
 	if version >= 5 {
 		// Type (1 byte) (if version>=5)
 		// instance (2 bytes) (if version>=5)
-		buf = append(buf, byte(b.Type))
+		buf = append(buf, byte(b.Type.toFrr10(version, software)))
 		tmpbuf := make([]byte, 2)
 		binary.BigEndian.PutUint16(tmpbuf, b.instance)
 		buf = append(buf, tmpbuf...)
@@ -3401,8 +3645,11 @@ func (b *NexthopUpdateBody) serialize(version uint8, software Software) ([]byte,
 	tmpbuf := make([]byte, 4)
 	binary.BigEndian.PutUint32(tmpbuf, b.Metric)
 	buf = append(buf, tmpbuf...)
-	// Number of Nexthops (1 byte)
+	// Number of Nexthops (1 byte, or 2 bytes since frr10.3)
 	buf = append(buf, uint8(0)) // Temporary code
+	if hasNexthopNum16(version, software) {
+		buf = append(buf, uint8(0))
+	}
 	// ToDo Processing Route Entry
 	return buf, nil
 }
@@ -3469,7 +3716,7 @@ func (b *NexthopUpdateBody) decodeFromBytes(data []byte, version uint8, software
 			return errors.New("invalid message length: missing type(1 byte) and instance(2 bytes)")
 		}
 		// Route Type (1 byte) and insrance (2 bytes)
-		b.Type = RouteType(data[offset])
+		b.Type = RouteType(data[offset]).fromFrr10(version, software)
 		b.instance = binary.BigEndian.Uint16(data[offset+1 : offset+3])
 		offset += 3
 	}
@@ -3490,6 +3737,14 @@ func (b *NexthopUpdateBody) decodeFromBytes(data []byte, version uint8, software
 
 	numNexthop := uint16(data[offset])
 	offset++
+	if hasNexthopNum16(version, software) {
+		// frr10.3: STREAM_GETW(s, nhr->nexthop_num);
+		if len(data) < offset+1 {
+			return errors.New("invalid message length: missing nexthops(2 bytes)")
+		}
+		numNexthop = binary.BigEndian.Uint16(data[offset-1 : offset+1])
+		offset++
+	}
 	// List of Nexthops
 	b.Nexthops = []Nexthop{}
 
@@ -3542,7 +3797,7 @@ type labelManagerConnectBody struct {
 // Ref: lm_label_manager_connect in lib/zclient.c of FRR
 func (b *labelManagerConnectBody) serialize(version uint8, software Software) ([]byte, error) {
 	buf := make([]byte, 3)
-	buf[0] = uint8(b.redistDefault)
+	buf[0] = uint8(b.redistDefault.toFrr10(version, software))
 	binary.BigEndian.PutUint16(buf[1:3], b.instance)
 	return buf, nil
 }
@@ -3557,7 +3812,7 @@ func (b *labelManagerConnectBody) decodeFromBytes(data []byte, version uint8, so
 			len(data), size)
 	}
 	if version > 4 && !(software.name == "frr" && software.version == 4) {
-		b.redistDefault = RouteType(data[0])
+		b.redistDefault = RouteType(data[0]).fromFrr10(version, software)
 		b.instance = binary.BigEndian.Uint16(data[1:3])
 		data = data[3:]
 	}
