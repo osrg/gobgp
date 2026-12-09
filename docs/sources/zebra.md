@@ -64,6 +64,12 @@ You need to enable the zebra feature in the Global configuration as follows.
   Cumulus Linux please specify `5` as `version` and `cumulus` as
   `software-name`. GoBGP is tested with Cumulus Linux VX 3.7.7 whose
   zebra version is 4.0+cl3u13 and its Zebra API version is 5.
+  For connecting to FRRouting 8.4.x or later, please specify `6` as
+  `version` and `frr` followed by the major and minor version of
+  FRRouting as `software-name`. For example, specify `frr8.4` for
+  FRRouting 8.4.x and `frr10.5` for FRRouting 10.5.x. FRRouting
+  changes the Zebra API between these versions without changing the
+  Zebra API version, so GoBGP cannot detect the version of FRRouting.
 
 ### Summary of combination of version and software-name configrations
 
@@ -76,6 +82,10 @@ You need to enable the zebra feature in the Global configuration as follows.
 |5      |cumulus      |Cumulus Linux VX 3.7.7          |(deprecated)                                |
 |5      |frr4         |FRRouting 4.0.x                 |(deprecated)                                |
 |6      |             |FRRouting 8.0.x, 8.1x, and 7.5.x|Ubunut 22.04 (FRR8.1), AlmaLinux8.5 (FRR7.5)|
+|6      |frr10.7      |FRRouting 10.7.x                |Alpine Linux 3.25                           |
+|6      |frr10.5      |FRRouting 10.5.x                |Ubuntu 26.04                                |
+|6      |frr9.0 - 10.7|FRRouting 9.0.x - 10.7.x        |`frr` and the major and minor version       |
+|6      |frr8.4       |FRRouting 8.4.x and 8.5.x       |Ubuntu 24.04 (FRR8.4)                       |
 |6      |frr7.3       |FRRouting 7.3.x                 |(deprecated)                                |
 |6      |frr7.2       |FRRouting 7.2.x                 |Ubuntu 20.04                                |
 |6      |frr7         |FRRouting 7.0.x and 7.1.x       |(deprecated)                                |
