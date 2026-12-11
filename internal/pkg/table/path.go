@@ -847,6 +847,11 @@ func (path *Path) getPathAttr(typ bgp.BGPAttrType) bgp.PathAttributeInterface {
 
 func (path *Path) setPathAttr(a bgp.PathAttributeInterface) {
 	path.attrsHash.Store(0)
+	// An attribute set after delPathAttr must be visible again: getPathAttr
+	// and GetPathAttrs check dels before pathAttrs.
+	if slices.Contains(path.dels, a.GetType()) {
+		path.dels = slices.DeleteFunc(path.dels, func(t bgp.BGPAttrType) bool { return t == a.GetType() })
+	}
 	if len(path.pathAttrs) == 0 {
 		path.pathAttrs = []bgp.PathAttributeInterface{a}
 	} else {
