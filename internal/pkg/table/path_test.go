@@ -951,6 +951,70 @@ func TestNlriToPrefix(t *testing.T) {
 	}
 }
 
+// An attribute that is deleted and then set again on the same path must be
+// returned again by getPathAttr and GetPathAttrs, with the new value.
+func TestSetPathAttrAfterDelete(t *testing.T) {
+	oldRT := bgp.NewTwoOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, 65000, 100, true)
+	newRT := bgp.NewTwoOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, 65000, 200, true)
+	newPath := func() *Path {
+		nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("198.18.20.0/24"))
+		nh, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("192.0.2.1"))
+		return NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, []bgp.PathAttributeInterface{
+			bgp.NewPathAttributeOrigin(0),
+			nh,
+			bgp.NewPathAttributeExtendedCommunities([]bgp.ExtendedCommunityInterface{oldRT}),
+		}, time.Now(), false)
+	}
+	for _, tt := range []struct {
+		name string
+		path func() *Path
+	}{
+		{"path", newPath},
+		{"clone", func() *Path { return newPath().Clone(false) }},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			p := tt.path()
+			p.SetExtCommunities(nil, true)
+			p.SetExtCommunities(nil, true)
+			assert.Empty(t, p.GetExtCommunities())
+
+			p.SetExtCommunities([]bgp.ExtendedCommunityInterface{newRT}, false)
+			assert.Equal(t, []bgp.ExtendedCommunityInterface{newRT}, p.GetExtCommunities())
+			var got []bgp.ExtendedCommunityInterface
+			for _, a := range p.GetPathAttrs() {
+				if e, ok := a.(*bgp.PathAttributeExtendedCommunities); ok {
+					got = append(got, e.Value...)
+				}
+			}
+			assert.Equal(t, []bgp.ExtendedCommunityInterface{newRT}, got)
+		})
+	}
+}
+
+// When every extended community of a VRF path is a route target,
+// stripRouteTargets in ToGlobal deletes the attribute and SetExtCommunities
+// sets it again; the VPN path must carry exactly the VRF's export route targets.
+func TestToGlobalPeerRouteTargetsOnly(t *testing.T) {
+	peerRT := bgp.NewTwoOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, 65000, 200, true)
+	exportRT := bgp.NewTwoOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, 65000, 100, true)
+	vrf := &Vrf{
+		Name:     "red",
+		Rd:       bgp.NewRouteDistinguisherTwoOctetAS(65000, 100),
+		ExportRt: []bgp.ExtendedCommunityInterface{exportRT},
+	}
+	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("198.18.20.0/24"))
+	nh, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("192.0.2.1"))
+	p := NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, []bgp.PathAttributeInterface{
+		bgp.NewPathAttributeOrigin(0),
+		nh,
+		bgp.NewPathAttributeExtendedCommunities([]bgp.ExtendedCommunityInterface{peerRT}),
+	}, time.Now(), false)
+
+	g := p.ToGlobal(vrf)
+	assert.Equal(t, []bgp.ExtendedCommunityInterface{exportRT}, g.GetRouteTargets())
+	assert.Equal(t, []bgp.ExtendedCommunityInterface{exportRT}, g.GetExtCommunities())
+}
+
 // Two VRFs with the same prefix give two VPN routes that differ only in the
 // RD. After ToGlobalPath, their destination keys have to differ too.
 // Otherwise one hides the other wherever the key is used, for example when
