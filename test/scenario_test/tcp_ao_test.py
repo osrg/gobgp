@@ -15,7 +15,9 @@
 
 import base64
 import collections
+import errno
 import ipaddress
+import socket
 import sys
 import time
 import unittest
@@ -238,6 +240,22 @@ class _TCPAOEndpoint:
 
 
 class GoBGPTCPAOTest(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        if sys.platform != 'linux':
+            raise unittest.SkipTest('GoBGP supports TCP-AO only on Linux')
+
+        tcp_ao_get_keys = 41  # Linux TCP_AO_GET_KEYS
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            try:
+                sock.getsockopt(socket.IPPROTO_TCP, tcp_ao_get_keys)
+            except OSError as exc:
+                if exc.errno in (errno.ENOPROTOOPT, errno.EOPNOTSUPP):
+                    raise unittest.SkipTest('kernel does not support TCP-AO') from exc
+                # A fresh TCP-AO socket has no keys.
+                if exc.errno != errno.ENOENT:
+                    raise
 
     def setUp(self):
         base.TEST_PREFIX = parser_option.test_prefix
