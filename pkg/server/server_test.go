@@ -1800,6 +1800,15 @@ func TestFilterpathWitheBGP(t *testing.T) {
 	assert.Nil(t, sendForTest(s, p1, new))
 	assert.NotNil(t, sendForTest(s, p2, new))
 
+	// An iBGP session using p1's AS can receive a transparent route
+	// from p1, but not a route with that AS in its AS_PATH.
+	ibgp := newPeerandInfo(t, p1As, p1As, "192.168.0.3", rib)
+	assert.Nil(t, sendForTest(s, ibgp, path1))
+	transparent := table.NewPath(bgp.RF_IPv4_UC, p1.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false, pa2, time.Now(), false)
+	sent := sendForTest(s, ibgp, transparent)
+	require.NotNil(t, sent)
+	assert.Equal(t, []uint32{p2As}, sent.GetAsList())
+
 	new, _ = process(rib, []*table.Path{path1.Clone(true)})
 	assert.Equal(t, new, path2)
 	// p1 and p2 advertized the same prefix and p1's was best. Then p1 withdraw it, so p2 must get withdawal.
@@ -1888,6 +1897,10 @@ func TestFilterpathWithiBGP(t *testing.T) {
 	assert.Nil(t, path)
 	path = sendForTest(s, p2, new)
 	assert.Nil(t, path)
+
+	// Split horizon also applies to an iBGP session using another local AS.
+	p3 := newPeerandInfo(t, 65001, 65001, "192.168.0.3", rib)
+	assert.Nil(t, sendForTest(s, p3, new))
 
 	new, _ = process(rib, []*table.Path{path1.Clone(true)})
 	path = sendForTest(s, p1, new)

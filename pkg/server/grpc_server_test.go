@@ -733,6 +733,43 @@ func TestApi2PathSourceAndAge(t *testing.T) {
 	}
 }
 
+func TestGRPCAddPathReflectionToClient(t *testing.T) {
+	s := newRTCTestServer(t)
+	client := newRTCTestPeer(t, s, "192.0.2.2", true)
+	client.fsm.familyMap.Store(map[bgp.Family]bgp.BGPAddPathMode{bgp.RF_IPv4_UC: bgp.BGP_ADD_PATH_NONE})
+	g := &server{bgpServer: s, shared: s.shared}
+	routerID := netip.MustParseAddr("1.1.1.1")
+	sourceID := netip.MustParseAddr("192.0.2.10")
+	cluster := []netip.Addr{routerID}
+	for i, tc := range []struct {
+		name       string
+		as         uint32
+		neighborIP string
+		originator netip.Addr
+		clusters   []netip.Addr
+	}{
+		{"local", 0, "", routerID, cluster},
+		{"foreign AS without address", 65002, "", routerID, cluster},
+		{"same AS", 65001, "192.0.2.1", sourceID, cluster},
+		{"foreign AS", 65002, "192.0.2.1", netip.Addr{}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			prefix := fmt.Sprintf("10.0.%d.0/24", i)
+			path := contextTestPath(t, prefix)
+			path.SourceAsn = tc.as
+			path.SourceId = sourceID.String()
+			path.NeighborIp = tc.neighborIP
+			_, err := g.AddPath(context.Background(), &api.AddPathRequest{Path: path})
+			require.NoError(t, err)
+			sent := recvRTCTestPaths(t, client)
+			require.Len(t, sent, 1)
+			require.Equal(t, prefix, sent[0].GetPrefix())
+			assert.Equal(t, tc.originator, sent[0].GetOriginatorID())
+			assert.Equal(t, tc.clusters, sent[0].GetClusterList())
+		})
+	}
+}
+
 func TestToOcAttributeComparison(t *testing.T) {
 	tests := []struct {
 		in   api.Comparison
