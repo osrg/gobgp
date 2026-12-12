@@ -92,11 +92,11 @@ class QuaggaBGPContainer(BGPContainer):
 
         for line in out.split('\n')[6:-2]:
             line = line[3:]
-
-            parts = line.split()
-            if not parts:
+            # Long IPv6 prefixes and next hops wrap onto continuation lines.
+            # Additional paths also leave the Network column empty.
+            if not line or line[0].isspace():
                 continue
-            p = parts[0]
+            p = line.split()[0]
 
             rib.extend(self.get_global_rib_with_prefix(p, rf))
 
