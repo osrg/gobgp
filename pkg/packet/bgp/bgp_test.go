@@ -1683,6 +1683,25 @@ func Test_FlowSpecNlriL2(t *testing.T) {
 	assert.Equal(n1, n2)
 }
 
+func Test_ParseFlowSpecEtherTypeName(t *testing.T) {
+	// "arp" is a part of "rarp" and "aarp". The names are kept in a map,
+	// so parse each one many times to try more than one iteration order.
+	for typ, name := range EthernetTypeNameMap {
+		for range 200 {
+			cs, err := ParseFlowSpecComponents(RF_FS_L2_VPN, "ether-type "+name+" !="+name)
+			require.NoError(t, err)
+			require.Len(t, cs, 1)
+			c, ok := cs[0].(*FlowSpecComponent)
+			require.True(t, ok)
+			require.Len(t, c.Items, 2)
+			require.Equal(t, uint64(typ), c.Items[0].Value, name)
+			require.Equal(t, uint8(DEC_NUM_OP_EQ), c.Items[0].Op&0x7, name)
+			require.Equal(t, uint64(typ), c.Items[1].Value, name)
+			require.Equal(t, uint8(DEC_NUM_OP_NOT_EQ), c.Items[1].Op&0x7, name)
+		}
+	}
+}
+
 func Test_NotificationErrorCode(t *testing.T) {
 	// boundary check
 	t.Log(NewNotificationErrorCode(BGP_ERROR_MESSAGE_HEADER_ERROR, BGP_ERROR_SUB_BAD_MESSAGE_TYPE).String())

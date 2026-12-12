@@ -4101,11 +4101,17 @@ func flowSpecEtherTypeParser(rf Family, typ BGPFlowSpecType, args []string) (Flo
 	}
 
 	args = normalizeFlowSpecOpValues(args)
-	s := strings.Join(args, " ")
-	for i, name := range EthernetTypeNameMap {
-		s = strings.ReplaceAll(s, name, fmt.Sprintf("%d", i))
+	// Replace only a value that is a whole name. "arp" is a part of "rarp"
+	// and "aarp", so a substring replacement depends on the map order.
+	for idx, arg := range args {
+		value := strings.TrimLeft(arg, "&=<>!")
+		for i, name := range EthernetTypeNameMap {
+			if value == name {
+				args[idx] = arg[:len(arg)-len(value)] + strconv.Itoa(int(i))
+				break
+			}
+		}
 	}
-	args = strings.Split(s, " ")
 
 	f := func(i uint64) error {
 		if i <= 0xffff { // 2 bytes
