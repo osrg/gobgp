@@ -555,6 +555,7 @@ type fsm struct {
 	// config state messages statistics and timers state UpdateRecvTime are atomic
 	pConf pConfAccess
 
+	eorSet   map[bgp.Family]struct{} // protected by fsm.lock
 	capMap   map[bgp.BGPCapabilityCode][]bgp.ParameterCapabilityInterface
 	recvOpen *bgp.BGPMessage
 
@@ -747,6 +748,7 @@ func newFSM(gConf *oc.Global, pConf *oc.Neighbor, state bgp.FSMState, logger *sl
 		opensentHoldTime:         float64(holdtimeOpensent),
 		idleHoldBackoff:          idleHoldTimeInitial,
 		adminStateCh:             make(chan adminStateOperation, adminStateChLen),
+		eorSet:                   make(map[bgp.Family]struct{}, len(pConf.AfiSafis)),
 		capMap:                   make(map[bgp.BGPCapabilityCode][]bgp.ParameterCapabilityInterface),
 		notification:             make(chan *bgp.BGPMessage, 1),
 		deconfiguredNotification: make(chan *bgp.BGPMessage, 1),
@@ -2115,6 +2117,13 @@ func (h *fsmHandler) openconfirm(ctx context.Context) (bgp.FSMState, *fsmStateRe
 	}
 }
 
+func (fsm *fsm) recordEORSent(family bgp.Family) {
+	fsm.lock.Lock()
+	fsm.eorSet[family] = struct{}{}
+	fsm.lock.Unlock()
+	debuglog.Log(fsm.logger, "Sending EOR", slog.Any("AddressFamily", debuglog.Lazy(family)))
+}
+
 func (h *fsmHandler) sendMessageloop(ctx context.Context, conn net.Conn, stateReasonCh chan<- fsmStateReason, wg *sync.WaitGroup) error {
 	defer wg.Done()
 	fsm := h.fsm
@@ -2176,6 +2185,9 @@ func (h *fsmHandler) sendMessageloop(ctx context.Context, conn net.Conn, stateRe
 		switch m.Header.Type {
 		case bgp.BGP_MSG_UPDATE:
 			update := m.Body.(*bgp.BGPUpdate)
+			if eor, family := update.IsEndOfRib(); eor {
+				fsm.recordEORSent(family)
+			}
 			debuglog.Log(fsm.logger, "sent update",
 				slog.Any("State", debuglog.Lazy(fsm.state.Load())),
 				slog.Any("nlri", update.NLRI),

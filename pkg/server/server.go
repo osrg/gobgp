@@ -1145,6 +1145,10 @@ func (s *BgpServer) toConfig(peer *peer, getAdvertised bool) *oc.Neighbor {
 	conf.AfiSafis = confAfiSafis
 
 	peer.fsm.lock.Lock()
+	for i := range conf.AfiSafis {
+		af := &conf.AfiSafis[i]
+		_, af.MpGracefulRestart.State.EndOfRibSent = peer.fsm.eorSet[af.State.Family]
+	}
 	peerCapMap := peer.fsm.capMap
 	remoteCap := make([]bgp.ParameterCapabilityInterface, 0, len(peerCapMap))
 	for _, caps := range peerCapMap {
@@ -2400,8 +2404,9 @@ func (s *BgpServer) handleFSMMessage(peer *peer, e *fsmMsg) {
 			// removed below.
 			_, dropFamilies := classifyFamilies(peer.configuredRFlist(), a.MarkStale)
 
-			// Always clear EndOfRibReceived state on PeerDown
+			// Clear sent and received EORs when the session ends.
 			peer.fsm.lock.Lock()
+			clear(peer.fsm.eorSet)
 			conf = peer.fsm.pConf.ReadCopy()
 			for i := range conf.AfiSafis {
 				conf.AfiSafis[i].MpGracefulRestart.State.EndOfRibReceived = false
