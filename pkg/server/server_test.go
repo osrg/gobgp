@@ -2799,6 +2799,21 @@ func TestListPeerEndOfRibSent(t *testing.T) {
 	check(false)
 }
 
+func TestListPeerQueuedEOR(t *testing.T) {
+	s := newRTCTestServer(t)
+	p := newOutgoingTestPeer(t, s, "192.0.2.1", 65002, nil)
+	p.fsm.recvOpen = grOpen(t)
+	p.fsm.outgoingCh.In() <- &fsmOutgoingMsg{Paths: []*table.Path{table.NewEOR(bgp.RF_IPv4_UC)}}
+
+	var got *api.Peer
+	require.NoError(t, s.ListPeer(t.Context(), &api.ListPeerRequest{Address: p.ID()}, func(peer *api.Peer) { got = peer }))
+	require.NotNil(t, got)
+	assert.Equal(t, uint32(1), got.State.Queues.Output)
+	assert.Zero(t, got.State.Queues.Input)
+	require.Len(t, got.AfiSafis, 1)
+	assert.False(t, got.AfiSafis[0].MpGracefulRestart.State.EndOfRibSent)
+}
+
 func TestGracefulRestartTimerExpired(t *testing.T) {
 	afiSafis := []*api.AfiSafi{
 		{

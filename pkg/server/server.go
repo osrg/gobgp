@@ -4129,6 +4129,7 @@ func (s *BgpServer) ListPeer(ctx context.Context, r *api.ListPeerRequest, fn fun
 			}
 			// FIXME: should remove toConfig() conversion
 			p := oc.NewPeerFromConfigStruct(s.toConfig(peer, getAdvertised))
+			p.State.Queues.Output = uint32(peer.fsm.outgoingCh.Len())
 			if peer.fsm.tcpAoKeyBinding.Load() != nil {
 				peer.fsm.lock.Lock()
 				if peer.fsm.conn != nil {
