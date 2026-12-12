@@ -654,6 +654,49 @@ func Test_MUPTLVsMalformed(t *testing.T) {
 	})
 }
 
+func Test_MUPRouteKeyPaddingIsMasked(t *testing.T) {
+	rd, err := ParseRouteDistinguisher("100:100")
+	require.NoError(t, err)
+	sa := netip.MustParseAddr("10.10.10.2")
+	// Wire layout: ArchitectureType(1) + RouteType(2) + Length(1) + RD(8),
+	// so the route type specific fields start at index 12.
+	const route = 4 + 8
+	tests := []struct {
+		name  string
+		n     *MUPNLRI
+		rf    Family
+		index int
+		value byte
+	}{
+		// PrefixLength(1) + Prefix: the third octet of a /20.
+		{"ISD_IPv4", NewMUPInterworkSegmentDiscoveryRoute(rd, netip.MustParsePrefix("10.10.0.0/20")), RF_MUP_IPv4, route + 1 + 2, 0x0a},
+		// PrefixLength(1) + Prefix: the eighth octet of a /60.
+		{"ISD_IPv6", NewMUPInterworkSegmentDiscoveryRoute(rd, netip.MustParsePrefix("2001::/60")), RF_MUP_IPv6, route + 1 + 7, 0x0f},
+		// PrefixLength(1) + Prefix: the third octet of a /20.
+		{"T1ST_IPv4", NewMUPType1SessionTransformedRoute(rd, netip.MustParsePrefix("192.100.0.0/20"), netip.MustParseAddr("0.0.0.100"), 9, netip.MustParseAddr("10.10.10.1"), &sa), RF_MUP_IPv4, route + 1 + 2, 0x0a},
+		// EndpointAddressLength(1) + EndpointAddress(4) + TEID: the
+		// second octet of a 12 bit TEID.
+		{"T2ST_IPv4", NewMUPType2SessionTransformedRoute(rd, 44, netip.MustParseAddr("10.10.10.1"), netip.MustParseAddr("171.192.0.0")), RF_MUP_IPv4, route + 1 + 4 + 1, 0xcf},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			want, err := tt.n.Serialize()
+			require.NoError(t, err)
+			// Set bits of the last octet of the field that its length
+			// does not cover.
+			padded := append([]byte{}, want...)
+			padded[tt.index] = tt.value
+
+			n, err := NLRIFromSlice(tt.rf, padded)
+			require.NoError(t, err)
+			assert.Equal(t, tt.n.String(), n.String())
+			got, err := n.Serialize()
+			require.NoError(t, err)
+			assert.Equal(t, want, got)
+		})
+	}
+}
+
 func Test_MUPNLRILengthOverflow(t *testing.T) {
 	assert := assert.New(t)
 	rd, _ := ParseRouteDistinguisher("100:100")

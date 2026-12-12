@@ -3225,7 +3225,13 @@ func (er *EVPNIPPrefixRoute) DecodeFromBytes(data []byte) error {
 	}
 
 	offset := 23 // RD(8) + ESI(10) + ETag(4) + IPPrefixLength(1)
-	er.IPPrefix, _ = netip.AddrFromSlice(data[offset : offset+addrLen])
+	prefix, _ := netip.AddrFromSlice(data[offset : offset+addrLen])
+	// RFC 9136 Section 3.1: "The RD, Ethernet Tag ID, IP prefix length,
+	// and IP prefix are part of the route key used by BGP to compare
+	// routes." The IP Prefix field is a fixed 4 or 16 octets, so the bits
+	// that the prefix length does not cover have to be cleared to get
+	// that key.
+	er.IPPrefix = netip.PrefixFrom(prefix, int(er.IPPrefixLength)).Masked().Addr()
 	offset += addrLen
 
 	er.GWIPAddress, _ = netip.AddrFromSlice(data[offset : offset+addrLen])

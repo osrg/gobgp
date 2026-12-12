@@ -435,7 +435,12 @@ func (r *MUPInterworkSegmentDiscoveryRoute) DecodeFromBytes(data []byte, afi uin
 	if !ok {
 		return NewMessageError(BGP_ERROR_UPDATE_MESSAGE_ERROR, BGP_ERROR_SUB_MALFORMED_ATTRIBUTE_LIST, nil, fmt.Sprintf("Invalid Prefix: %x", data[p:]))
 	}
-	r.Prefix = netip.PrefixFrom(addr, bits)
+	// draft-ietf-bess-mup-safi-01 Section 3.1.1: "For the purpose of BGP
+	// route key processing, only the RD, Prefix Length and Prefix are
+	// considered to be part of the prefix in the NLRI." The last octet of
+	// the Prefix field carries the bits that the prefix length does not
+	// cover, so clear them to get that key.
+	r.Prefix = netip.PrefixFrom(addr, bits).Masked()
 	if r.Prefix.Bits() == -1 {
 		return NewMessageError(BGP_ERROR_UPDATE_MESSAGE_ERROR, BGP_ERROR_SUB_MALFORMED_ATTRIBUTE_LIST, nil, fmt.Sprintf("Invalid Prefix: %s", r.Prefix))
 	}
@@ -655,7 +660,10 @@ func (r *MUPType1SessionTransformedRoute) DecodeFromBytes(data []byte, afi uint1
 	if !ok {
 		return malformedAttrListErr(fmt.Sprintf("Invalid Prefix: %x", b))
 	}
-	r.Prefix = netip.PrefixFrom(addr, prefixLength)
+	// As in the Interwork Segment Discovery route, the Prefix is part of
+	// the route key (draft-ietf-bess-mup-safi-01 Section 3.1.3), so the
+	// bits that the prefix length does not cover are cleared.
+	r.Prefix = netip.PrefixFrom(addr, prefixLength).Masked()
 	p += byteLen
 	if len(data) < p+4+1+1 {
 		return malformedAttrListErr("invalid 3GPP 5G specific Type 1 Session Transformed Route length")
@@ -875,7 +883,12 @@ func (r *MUPType2SessionTransformedRoute) DecodeFromBytes(data []byte, afi uint1
 		if !ok {
 			return malformedAttrListErr(fmt.Sprintf("Invalid TEID: %x", data[p:p+l]))
 		}
-		r.TEID = a
+		// draft-ietf-bess-mup-safi-01 Section 3.1.4: "For the purpose of
+		// BGP route key processing, only the RD, Endpoint Address and
+		// Architecture specific Endpoint Identifier are considered to be
+		// part of the prefix in the NLRI." The TEID is teidLen bits, so
+		// clear the bits of its last octet that it does not cover.
+		r.TEID = netip.PrefixFrom(a, teidLen).Masked().Addr()
 		p += l
 	} else {
 		r.TEID = netip.AddrFrom4([4]byte{0, 0, 0, 0})

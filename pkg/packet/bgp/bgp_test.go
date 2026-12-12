@@ -1797,6 +1797,52 @@ func Test_EVPNIPPrefixRouteRejectsOversizedPrefixLength(t *testing.T) {
 	assert.Error(err)
 }
 
+func Test_EVPNIPPrefixRouteMasksPrefix(t *testing.T) {
+	rd, err := ParseRouteDistinguisher("100:100")
+	require.NoError(t, err)
+	esi := EthernetSegmentIdentifier{Type: ESI_ARBITRARY, Value: make([]byte, 9)}
+	route := func(prefixLength uint8, prefix, gw string) *EVPNNLRI {
+		return NewEVPNNLRI(EVPN_IP_PREFIX, &EVPNIPPrefixRoute{
+			RD:             rd,
+			ESI:            esi,
+			ETag:           10,
+			IPPrefixLength: prefixLength,
+			IPPrefix:       netip.MustParseAddr(prefix),
+			GWIPAddress:    netip.MustParseAddr(gw),
+			Label:          1000,
+		})
+	}
+	// Wire layout: RouteType(1) + Length(1) + RD(8) + ESI(10) + ETag(4)
+	// + IPPrefixLength(1) + IPPrefix, so the prefix starts at index 25.
+	const prefixOffset = 2 + 23
+	tests := []struct {
+		name  string
+		nlri  *EVPNNLRI
+		index int
+		value byte
+	}{
+		{"IPv4", route(24, "10.10.10.0", "10.10.10.10"), prefixOffset + 3, 0x07},
+		{"IPv6", route(64, "2001:db8::", "2001:db8::1"), prefixOffset + 15, 0x01},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			want, err := tt.nlri.Serialize()
+			require.NoError(t, err)
+			// Set a bit of the IP Prefix field that the prefix length
+			// does not cover.
+			padded := append([]byte{}, want...)
+			padded[tt.index] = tt.value
+
+			n, err := NLRIFromSlice(RF_EVPN, padded)
+			require.NoError(t, err)
+			assert.Equal(t, tt.nlri.String(), n.String())
+			got, err := n.Serialize()
+			require.NoError(t, err)
+			assert.Equal(t, want, got)
+		})
+	}
+}
+
 func Test_GetRouteDistinguisherUnknownPreservesValue(t *testing.T) {
 	assert := assert.New(t)
 	// 8-byte RD with an unrecognized type (0x0003) and a nonzero value.
