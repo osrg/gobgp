@@ -2656,6 +2656,41 @@ func TestDynamicNeighborBfd(t *testing.T) {
 		"expected the BFD peer removed when the dynamic neighbor goes away")
 }
 
+func TestListPeerEndOfRibSent(t *testing.T) {
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	require.NoError(t, err)
+	port := listener.Addr().(*net.TCPAddr).Port
+	require.NoError(t, listener.Close())
+
+	sender := runNewServer(t, 65001, "192.0.2.1", int32(port))
+	t.Cleanup(sender.Stop)
+	receiver := runNewServer(t, 65002, "192.0.2.2", -1)
+	t.Cleanup(receiver.Stop)
+	families := []oc.AfiSafiType{oc.AFI_SAFI_TYPE_IPV4_UNICAST, oc.AFI_SAFI_TYPE_IPV6_UNICAST}
+	enableGR := func(_ *BgpServer, _ *oc.Global, n *oc.Neighbor) { n.GracefulRestart.Config.Enabled = true }
+	ctx := t.Context()
+	require.NoError(t, peerTwoServers(t, ctx, sender, receiver, families, true, enableGR))
+
+	check := func(established bool) {
+		t.Helper()
+		require.EventuallyWithT(t, func(c *assert.CollectT) {
+			var p *api.Peer
+			require.NoError(c, sender.ListPeer(ctx, &api.ListPeerRequest{}, func(peer *api.Peer) { p = peer }))
+			require.NotNil(c, p)
+			assert.Equal(c, established, p.State.SessionState == api.PeerState_SESSION_STATE_ESTABLISHED)
+			require.Len(c, p.AfiSafis, len(families))
+			for _, af := range p.AfiSafis {
+				assert.Equal(c, established, af.MpGracefulRestart.State.EndOfRibSent, af.State.Family)
+			}
+		}, 10*time.Second, 10*time.Millisecond)
+	}
+	check(false)
+	require.NoError(t, peerTwoServers(t, ctx, receiver, sender, families, false, enableGR))
+	check(true)
+	require.NoError(t, receiver.DisablePeer(ctx, &api.DisablePeerRequest{Address: "127.0.0.1"}))
+	check(false)
+}
+
 func TestGracefulRestartTimerExpired(t *testing.T) {
 	afiSafis := []*api.AfiSafi{
 		{
