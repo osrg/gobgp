@@ -825,10 +825,10 @@ func (lhs *singleAsPathMatch) String() string {
 	return ""
 }
 
-// Match reports whether the AS path matches. aspath is the list from
-// GetAsSeqList and segments are the segments of the AS_PATH attribute.
-func (m *singleAsPathMatch) Match(aspath []uint32, segments []bgp.AsPathParamInterface) bool {
-	if len(aspath) == 0 {
+// Match uses the original segments because GetAsSeqList represents each
+// non-sequence segment as a zero, which would match an anchored ASN 0.
+func (m *singleAsPathMatch) Match(segments []bgp.AsPathParamInterface) bool {
+	if len(segments) == 0 {
 		return false
 	}
 	switch m.mode {
@@ -841,18 +841,23 @@ func (m *singleAsPathMatch) Match(aspath []uint32, segments []bgp.AsPathParamInt
 				return true
 			}
 		}
-	case LEFT_MOST:
-		if m.asn == aspath[0] {
-			return true
+	case LEFT_MOST, ONLY:
+		first := segments[0]
+		if first.GetType() != bgp.BGP_ASPATH_ATTR_TYPE_SEQ {
+			return false
 		}
+		asns := first.GetAS()
+		if m.mode == ONLY && (len(segments) != 1 || len(asns) != 1) {
+			return false
+		}
+		return len(asns) > 0 && asns[0] == m.asn
 	case ORIGIN:
-		if m.asn == aspath[len(aspath)-1] {
-			return true
+		last := segments[len(segments)-1]
+		if last.GetType() != bgp.BGP_ASPATH_ATTR_TYPE_SEQ {
+			return false
 		}
-	case ONLY:
-		if len(aspath) == 1 && m.asn == aspath[0] {
-			return true
-		}
+		asns := last.GetAS()
+		return len(asns) > 0 && asns[len(asns)-1] == m.asn
 	}
 	return false
 }
@@ -2274,13 +2279,12 @@ func (c *AsPathCondition) Option() MatchOption {
 
 func (c *AsPathCondition) Evaluate(path *Path, _ *PolicyOptions) bool {
 	if len(c.set.singleList) > 0 {
-		aspath := path.GetAsSeqList()
 		var segments []bgp.AsPathParamInterface
 		if a := path.GetAsPath(); a != nil {
 			segments = a.Value
 		}
 		for _, m := range c.set.singleList {
-			result := m.Match(aspath, segments)
+			result := m.Match(segments)
 			if c.option == MATCH_OPTION_ALL && !result {
 				return false
 			}

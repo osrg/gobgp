@@ -4841,6 +4841,42 @@ func TestSingleAsPathMatchIncludeSegments(t *testing.T) {
 	}
 }
 
+func TestSingleAsPathMatchAnchors(t *testing.T) {
+	seq := bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001})
+	set := bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SET, []uint32{65010})
+	confedSeq := bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ, []uint32{65020})
+	confedSet := bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SET, []uint32{65030})
+	zero := bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{0})
+
+	for _, tt := range []struct {
+		pattern  string
+		segments []bgp.AsPathParamInterface
+		want     bool
+	}{
+		{"^0$", []bgp.AsPathParamInterface{set}, false},
+		{"^0_", []bgp.AsPathParamInterface{set, seq}, false},
+		{"_0$", []bgp.AsPathParamInterface{seq, set}, false},
+		{"^0_", []bgp.AsPathParamInterface{confedSeq, seq}, false},
+		{"_0$", []bgp.AsPathParamInterface{seq, confedSet}, false},
+		{"^0$", []bgp.AsPathParamInterface{zero}, true},
+		{"^65001_", []bgp.AsPathParamInterface{seq, set}, true},
+		{"_65001$", []bgp.AsPathParamInterface{confedSeq, seq}, true},
+		{"^65001$", []bgp.AsPathParamInterface{seq, set}, false},
+		{"^65001$", []bgp.AsPathParamInterface{seq}, true},
+		{"^0$", nil, false},
+	} {
+		attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath(tt.segments)}
+		path := NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{}, false, attrs, time.Time{}, false)
+		// Parentheses force the regular expression implementation.
+		for _, pattern := range []string{tt.pattern, "(" + tt.pattern + ")"} {
+			s, err := NewAsPathSet(oc.AsPathSet{AsPathSetName: "s", AsPathList: []string{pattern}})
+			require.NoError(t, err)
+			c := &AsPathCondition{set: s, option: MATCH_OPTION_ANY}
+			assert.Equal(t, tt.want, c.Evaluate(path, nil), "%s on %q", pattern, path.GetAsString())
+		}
+	}
+}
+
 func BenchmarkPrefixConditionEvaluate(b *testing.B) {
 	rt, _ := bgp.ParseRouteTarget("65000:100")
 	cases := []struct {
