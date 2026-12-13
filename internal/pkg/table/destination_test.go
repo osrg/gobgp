@@ -132,6 +132,8 @@ func TestNeighAddrTieBreak(t *testing.T) {
 func TestMedTieBreaker(t *testing.T) {
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.0/24"))
 
+	opts := oc.RouteSelectionOptionsConfig{}
+
 	p0 := func() *Path {
 		aspath := bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001, 65002}), bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65003, 65004})})
 		attrs := []bgp.PathAttributeInterface{aspath, bgp.NewPathAttributeMultiExitDisc(0)}
@@ -145,7 +147,14 @@ func TestMedTieBreaker(t *testing.T) {
 	}()
 
 	// same AS
-	assert.Equal(t, compareByMED(p0, p1, oc.RouteSelectionOptionsConfig{}), p0)
+	assert.Same(t, p0, compareByMED(p0, p1, opts))
+
+	// A missing MED ties with zero and wins over a positive MED in the same AS.
+	missing := NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, []bgp.PathAttributeInterface{p0.GetAsPath()}, time.Now(), false)
+	alsoMissing := NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, []bgp.PathAttributeInterface{p1.GetAsPath()}, time.Now(), false)
+	assert.Nil(t, compareByMED(missing, alsoMissing, opts))
+	assert.Nil(t, compareByMED(missing, p0, opts))
+	assert.Same(t, missing, compareByMED(p1, missing, opts))
 
 	p2 := func() *Path {
 		aspath := bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65003})})
@@ -154,7 +163,7 @@ func TestMedTieBreaker(t *testing.T) {
 	}()
 
 	// different AS
-	assert.Equal(t, compareByMED(p0, p2, oc.RouteSelectionOptionsConfig{}), (*Path)(nil))
+	assert.Nil(t, compareByMED(p0, p2, opts))
 
 	p3 := func() *Path {
 		aspath := bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ, []uint32{65003, 65004}), bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001, 65003})})
@@ -169,7 +178,7 @@ func TestMedTieBreaker(t *testing.T) {
 	}()
 
 	// ignore confed
-	assert.Equal(t, compareByMED(p3, p4, oc.RouteSelectionOptionsConfig{}), p3)
+	assert.Same(t, p3, compareByMED(p3, p4, opts))
 
 	p5 := func() *Path {
 		attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeMultiExitDisc(0)}
@@ -182,7 +191,43 @@ func TestMedTieBreaker(t *testing.T) {
 	}()
 
 	// no aspath
-	assert.Equal(t, compareByMED(p5, p6, oc.RouteSelectionOptionsConfig{}), p5)
+	assert.Same(t, p5, compareByMED(p5, p6, opts))
+
+	// An empty sequence or a leading AS 0 leaves the neighboring AS unknown.
+	seq := p0.GetAsPath().Value[0]
+	for _, asns := range [][]uint32{nil, {0}} {
+		first := bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, asns)
+		attrs := []bgp.PathAttributeInterface{
+			bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{first, seq}),
+			bgp.NewPathAttributeMultiExitDisc(0),
+		}
+		malformed := NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+		assert.Nil(t, compareByMED(malformed, p1, opts), "first sequence %v", asns)
+		assert.Nil(t, compareByMED(malformed, p6, opts), "first sequence %v", asns)
+	}
+
+	// A leading AS_SET is unordered. An iBGP aggregate compares with internal paths.
+	internal := &PeerInfo{AS: 65000, LocalAS: 65000, Address: netip.MustParseAddr("192.0.2.1")}
+	set := bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SET, []uint32{65001, 65002})
+	reversed := bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SET, []uint32{65002, 65001})
+	attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{set}), bgp.NewPathAttributeMultiExitDisc(0)}
+	aggregate := NewPath(bgp.RF_IPv4_UC, internal, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+	attrs = []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{reversed}), bgp.NewPathAttributeMultiExitDisc(10)}
+	other := NewPath(bgp.RF_IPv4_UC, internal, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+	assert.Same(t, aggregate, compareByMED(aggregate, other, opts))
+	assert.Same(t, aggregate, compareByMED(aggregate, p6, opts))
+	assert.Nil(t, compareByMED(aggregate, p1, opts))
+
+	// A sequence after a leading AS_SET does not make 65003 the neighboring AS.
+	attrs = []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{set, p2.GetAsPath().Value[0]}), bgp.NewPathAttributeMultiExitDisc(0)}
+	setThenSeq := NewPath(bgp.RF_IPv4_UC, internal, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+	assert.Same(t, setThenSeq, compareByMED(setThenSeq, p6, opts))
+	assert.Nil(t, compareByMED(setThenSeq, p2, opts))
+
+	// A later set does not override the leading sequence.
+	attrs = []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{seq, reversed}), bgp.NewPathAttributeMultiExitDisc(10)}
+	viaIBGP := NewPath(bgp.RF_IPv4_UC, internal, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+	assert.Same(t, p0, compareByMED(p0, viaIBGP, opts))
 }
 
 func TestTimeTieBreaker(t *testing.T) {
