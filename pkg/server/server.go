@@ -2781,14 +2781,25 @@ func (s *BgpServer) StopBgp(ctx context.Context, r *api.StopBgpRequest) error {
 	err := s.mgmtOperation(func() error {
 		defer s.runningCancel()
 
+		finalizers := make([]func(), 0, len(s.neighborMap))
+		defer func() {
+			// Stop every session before removing routes, so peers do not
+			// receive withdrawals ahead of their shutdown notification.
+			for _, finalize := range finalizers {
+				finalize()
+			}
+		}()
+
 		for address, neighbor := range s.neighborMap {
 			c := &oc.Neighbor{Config: oc.NeighborConfig{
 				NeighborAddress: address,
 			}}
 			sendNotification := !r.AllowGracefulRestart || !neighbor.isGracefulRestartEnabled()
-			if err := s.deleteNeighbor(c, bgp.BGP_ERROR_CEASE, bgp.BGP_ERROR_SUB_PEER_DECONFIGURED, sendNotification); err != nil {
+			finalize, err := s.deleteNeighborStart(c, bgp.BGP_ERROR_CEASE, bgp.BGP_ERROR_SUB_PEER_DECONFIGURED, sendNotification)
+			if err != nil {
 				return err
 			}
+			finalizers = append(finalizers, finalize)
 		}
 		for _, l := range s.listeners {
 			l.Close()
@@ -4497,25 +4508,34 @@ func (s *BgpServer) deletePeerGroup(name string) error {
 }
 
 func (s *BgpServer) deleteNeighbor(c *oc.Neighbor, code, subcode uint8, sendNotification bool) error {
-	addr, err := c.ExtractNeighborAddress()
+	finalize, err := s.deleteNeighborStart(c, code, subcode, sendNotification)
 	if err != nil {
 		return err
+	}
+	finalize()
+	return nil
+}
+
+func (s *BgpServer) deleteNeighborStart(c *oc.Neighbor, code, subcode uint8, sendNotification bool) (func(), error) {
+	addr, err := c.ExtractNeighborAddress()
+	if err != nil {
+		return nil, err
 	}
 
 	if intf := c.Config.NeighborInterface; intf != "" {
 		var err error
 		addr, err = oc.GetIPv6LinkLocalNeighborAddress(intf)
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
 	ipAddr, err := netip.ParseAddr(addr)
 	if err != nil {
-		return fmt.Errorf("failed to parse IP address: %v", err)
+		return nil, fmt.Errorf("failed to parse IP address: %v", err)
 	}
 	n, y := s.neighborMap[ipAddr]
 	if !y {
-		return fmt.Errorf("can't delete a peer configuration for %s", addr)
+		return nil, fmt.Errorf("can't delete a peer configuration for %s", addr)
 	}
 
 	configured := n.fsm.pConf.ReadOnly()
@@ -4523,7 +4543,7 @@ func (s *BgpServer) deleteNeighbor(c *oc.Neighbor, code, subcode uint8, sendNoti
 	if keyBinding := n.fsm.tcpAoKeyBinding.Load(); keyBinding != nil {
 		tcpAoKeys, err := keyBinding.socketKeys()
 		if err != nil {
-			return err
+			return nil, err
 		}
 		for _, err := range deleteTcpAoKeysFromListeners(listeners, ipAddr, s.tcpAoBindInterface(configured.Transport.Config), tcpAoKeys) {
 			n.fsm.logger.Warn("failed to unset TCP-AO", slog.String("Err", err.Error()))
@@ -4541,13 +4561,14 @@ func (s *BgpServer) deleteNeighbor(c *oc.Neighbor, code, subcode uint8, sendNoti
 	if sendNotification {
 		n.fsm.deconfiguredNotification <- bgp.NewBGPNotificationMessage(code, subcode, nil)
 	}
-	s.dropAdjRIBIn(n, n.configuredRFlist())
 	// Stopping the FSM bypasses its state-change callback. Supply the
 	// deconfiguration reason and previous state for the final peer event.
 	s.stopNeighbor(n, n.State(), &fsmMsg{
 		StateReason: newfsmStateReason(fsmDeConfigured, nil, nil),
 	})
-	return nil
+	return func() {
+		s.dropAdjRIBIn(n, n.configuredRFlist())
+	}, nil
 }
 
 func (s *BgpServer) DeletePeerGroup(ctx context.Context, r *api.DeletePeerGroupRequest) error {
