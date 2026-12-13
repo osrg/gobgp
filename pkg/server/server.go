@@ -1733,6 +1733,15 @@ func (s *BgpServer) propagateUpdate(peer *peer, pathList []*table.Path) {
 				}
 			}
 
+			// Apply cached state after import policy has selected the next hop.
+			// This also covers peer reannouncements and inbound soft resets.
+			if !rs && s.zclient != nil {
+				s.zclient.cacheLock.Lock()
+				if next := s.zclient.nexthopCache.updatedPath(path); next != nil {
+					path = next
+				}
+				s.zclient.cacheLock.Unlock()
+			}
 			if dsts := rib.Update(path); len(dsts) > 0 {
 				// Report the path to the post-policy watchers only when it is
 				// not the one the table already held. An inbound soft reset
@@ -3030,11 +3039,6 @@ func pathTokey(path *table.Path) string {
 func (s *BgpServer) addPathList(vrfId string, pathList []*table.Path) error {
 	err := s.fixupApiPath(vrfId, pathList)
 	if err == nil {
-		if s.zclient != nil {
-			s.zclient.cacheLock.Lock()
-			s.zclient.nexthopCache.applyToNewPathList(pathList)
-			s.zclient.cacheLock.Unlock()
-		}
 		s.propagateUpdate(nil, pathList)
 	}
 	return err

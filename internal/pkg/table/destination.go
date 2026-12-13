@@ -517,6 +517,10 @@ func (dest *destination) insertSort(newPath *Path, selectionOptions oc.RouteSele
 			return false
 		}
 
+		if path1.NexthopMetric != path2.NexthopMetric {
+			return path1.NexthopMetric < path2.NexthopMetric
+		}
+
 		if b := compareByAge(path1, path2, selectionOptions); b == path1 {
 			return true
 		} else if b == path2 {
