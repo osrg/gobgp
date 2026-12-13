@@ -638,6 +638,24 @@ func Test_MalformedUpdateMsg(t *testing.T) {
 	assert.Error(err)
 	assert.Equal(ERROR_HANDLING_TREAT_AS_WITHDRAW, err.(*MessageError).ErrorHandling)
 
+	// AS_PATH with an empty AS_SEQUENCE followed by a valid one
+	bufin = []byte{
+		0x00, 0x00, // Withdraws(0)
+		0x00, 0x14, // Attrs Len(20)
+		0x40, 0x01, 0x01, 0x00, // Attr(ORIGIN)
+		0x40, 0x03, 0x04, 0xc0, 0xa8, 0x01, 0x64, // Attr(NEXT_HOP)
+		0x40, 0x02, 0x06, // Attr(AS_PATH)
+		0x02, 0x00, // empty AS_SEQUENCE
+		0x02, 0x01, 0xfd, 0xe8, // AS_SEQUENCE: 65000
+		0x08, 0x0a, // NLRI
+	}
+
+	u = &BGPUpdate{}
+	err = u.DecodeFromBytes(bufin, &MarshallingOption{Use2ByteAS: true})
+	require.Error(t, err)
+	assert.Equal(uint8(BGP_ERROR_SUB_MALFORMED_AS_PATH), err.(*MessageError).SubTypeCode)
+	assert.Equal(ERROR_HANDLING_TREAT_AS_WITHDRAW, err.(*MessageError).ErrorHandling)
+
 	// Invalid AGGREGATOR
 	bufin = []byte{
 		0x00, 0x00, // Withdraws(0)
@@ -728,6 +746,9 @@ func Test_MalformedAs4AttrsAreDiscarded(t *testing.T) {
 	}{
 		// a segment of two ASes with room for one
 		{"AS4_PATH", BGP_ATTR_TYPE_AS4_PATH, []byte{0xc0, 0x11, 0x06, 0x02, 0x02, 0x00, 0x00, 0xfd, 0xeb}},
+		// an empty AS_SEQUENCE followed by a valid one
+		{"empty AS4_PATH segment", BGP_ATTR_TYPE_AS4_PATH, []byte{0xc0, 0x11, 0x08, 0x02, 0x00, 0x02, 0x01, 0x00, 0x00, 0xfd, 0xeb}},
+		{"empty AS4_PATH", BGP_ATTR_TYPE_AS4_PATH, []byte{0xc0, 0x11, 0x00}},
 		// length 7 instead of 8
 		{"AS4_AGGREGATOR", BGP_ATTR_TYPE_AS4_AGGREGATOR, []byte{0xc0, 0x12, 0x07, 0x00, 0x00, 0xfd, 0xed, 0x0a, 0x00, 0x00}},
 	} {
@@ -7514,8 +7535,9 @@ func TestAsPathDecoding2Byte(t *testing.T) {
 	}
 
 	// Decode with Use2ByteAS=true (2-byte AS)
+	opt := &MarshallingOption{Use2ByteAS: true}
 	asPath := &PathAttributeAsPath{}
-	err := asPath.DecodeFromBytes(data, &MarshallingOption{Use2ByteAS: true})
+	err := asPath.DecodeFromBytes(data, opt)
 	if err != nil {
 		t.Fatalf("Failed to decode 2-byte AS_PATH: %v", err)
 	}
@@ -7535,6 +7557,11 @@ func TestAsPathDecoding2Byte(t *testing.T) {
 			t.Errorf("AS[%d]: expected %d, got %d", i, as, actualAS[i])
 		}
 	}
+
+	// An empty AS_PATH decodes to zero segments.
+	empty := &PathAttributeAsPath{}
+	require.NoError(t, empty.DecodeFromBytes([]byte{0x40, 0x02, 0x00}, opt))
+	assert.Empty(t, empty.Value)
 }
 
 // Test for issue #3292: 4-byte AS_PATH decoding with explicit option
@@ -7549,8 +7576,9 @@ func TestAsPathDecoding4Byte(t *testing.T) {
 	}
 
 	// Decode with Use2ByteAS=false (4-byte AS, or use default)
+	opt := &MarshallingOption{Use2ByteAS: false}
 	asPath := &PathAttributeAsPath{}
-	err := asPath.DecodeFromBytes(data, &MarshallingOption{Use2ByteAS: false})
+	err := asPath.DecodeFromBytes(data, opt)
 	if err != nil {
 		t.Fatalf("Failed to decode 4-byte AS_PATH: %v", err)
 	}
@@ -7570,6 +7598,11 @@ func TestAsPathDecoding4Byte(t *testing.T) {
 			t.Errorf("AS[%d]: expected %d, got %d", i, as, actualAS[i])
 		}
 	}
+
+	// An empty AS_PATH decodes to zero segments.
+	empty := &PathAttributeAsPath{}
+	require.NoError(t, empty.DecodeFromBytes([]byte{0x40, 0x02, 0x00}, opt))
+	assert.Empty(t, empty.Value)
 }
 
 // --- BGP-LS sub-TLV decoding bugfix tests ---

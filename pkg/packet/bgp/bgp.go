@@ -16055,12 +16055,14 @@ func (p *PathAttributeAs4Path) DecodeFromBytes(data []byte, options ...*Marshall
 	if err != nil {
 		return err
 	}
-	if p.Length == 0 {
-		// ibgp or something
-		return nil
-	}
 	eCode := uint8(BGP_ERROR_UPDATE_MESSAGE_ERROR)
 	eSubCode := uint8(BGP_ERROR_SUB_MALFORMED_ATTRIBUTE_LIST)
+	if p.Length == 0 {
+		// RFC 6793, Section 6 considers AS4_PATH malformed if its length is
+		// "too small (i.e., less than 6) for the attribute to carry at least
+		// one AS number".
+		return NewMessageError(eCode, eSubCode, nil, "AS4_PATH is empty")
+	}
 	isAs4, err := validateAsPathValueBytes(value)
 	if err != nil {
 		return err
