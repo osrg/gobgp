@@ -209,6 +209,115 @@ func TestWatchBestPathNexthopOnlyChange(t *testing.T) {
 	assert.Equal(t, "2001:db8::2", ev.PathList[0].GetNexthop().String())
 }
 
+func TestStopBgpWithdrawals(t *testing.T) {
+	hardReset := &bgp.BGPNotification{
+		ErrorCode:    bgp.BGP_ERROR_CEASE,
+		ErrorSubcode: bgp.BGP_ERROR_SUB_HARD_RESET,
+		Data:         []byte{bgp.BGP_ERROR_CEASE, bgp.BGP_ERROR_SUB_PEER_DECONFIGURED},
+	}
+	for _, tt := range []struct {
+		name             string
+		allowGR          bool
+		wantNotification *bgp.BGPNotification
+		wantPaths        int
+	}{
+		{"hard reset", false, hardReset, 1},
+		{"graceful restart", true, nil, 3},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := t.Context()
+			middle := runNewServer(t, 65001, "192.0.2.1", -1)
+			t.Cleanup(func() {
+				select {
+				case <-middle.closeCh:
+				default:
+					middle.Stop()
+				}
+			})
+			servers := []*BgpServer{middle}
+			for i, addr := range []string{"127.0.0.1", "127.0.0.2"} {
+				l, err := net.Listen("tcp4", net.JoinHostPort(addr, "0"))
+				require.NoError(t, err)
+				port := l.Addr().(*net.TCPAddr).Port
+				require.NoError(t, l.Close())
+				neighbor := runNewServer(t, 65002+uint32(i), fmt.Sprintf("192.0.2.%d", i+2), int32(port))
+				t.Cleanup(neighbor.Stop)
+				servers = append(servers, neighbor)
+				configure := func(_ *BgpServer, _ *oc.Global, n *oc.Neighbor) {
+					n.Config.NeighborAddress = netip.MustParseAddr(addr)
+					n.Transport.Config.LocalAddress = n.Config.NeighborAddress
+					n.GracefulRestart.Config = oc.GracefulRestartConfig{Enabled: true, NotificationEnabled: true, RestartTime: 120}
+					n.AfiSafis = []oc.AfiSafi{grAfiSafi(oc.AFI_SAFI_TYPE_IPV4_UNICAST, bgp.RF_IPv4_UC)}
+				}
+				require.NoError(t, peerTwoServers(t, ctx, neighbor, middle, nil, true, configure))
+				require.NoError(t, peerTwoServers(t, ctx, middle, neighbor, nil, false, configure))
+			}
+
+			// Both eBGP peers learn routes from each other through the middle AS.
+			// Either shutdown order can expose an unwanted withdrawal.
+			for i, s := range servers {
+				addWatchTestPath(t, s, fmt.Sprintf("10.%d.0.0/24", i))
+			}
+
+			checkPaths := func(c *assert.CollectT, s *BgpServer, want int) {
+				info, err := s.getRibInfo("", bgp.RF_IPv4_UC)
+				require.NoError(c, err)
+				assert.Equal(c, want, info.NumPath, "%s", s.bgpConfig.Global.Config.RouterId)
+			}
+			require.EventuallyWithT(t, func(c *assert.CollectT) {
+				for _, s := range servers {
+					require.NoError(c, s.ListPeer(ctx, &api.ListPeerRequest{}, func(p *api.Peer) {
+						assert.Equal(c, api.PeerState_SESSION_STATE_ESTABLISHED, p.State.SessionState)
+						assert.True(c, p.GracefulRestart.NotificationEnabled)
+						require.Len(c, p.AfiSafis, 1)
+						gr := p.AfiSafis[0].MpGracefulRestart.State
+						assert.True(c, gr.Enabled)
+						assert.True(c, gr.EndOfRibReceived)
+					}))
+					checkPaths(c, s, 3)
+				}
+			}, 10*time.Second, time.Millisecond)
+
+			// The first event after the initial dump must be the session
+			// going down. Any preceding UPDATE is a spurious withdrawal.
+			var watchers []*watcher
+			for _, neighbor := range servers[1:] {
+				w, err := neighbor.watch(WatchPeer(), watchRecvMessage())
+				require.NoError(t, err)
+				defer w.Stop()
+				watchers = append(watchers, w)
+			}
+			require.NoError(t, middle.StopBgp(ctx, &api.StopBgpRequest{AllowGracefulRestart: tt.allowGR}))
+			for _, w := range watchers {
+				timeout := time.After(5 * time.Second)
+				var event *watchEventPeer
+				for event == nil {
+					select {
+					case ev := <-w.Event():
+						e, ok := ev.(*watchEventPeer)
+						require.True(t, ok, "unexpected message before shutdown: %T", ev)
+						if e.Type == apiutil.PEER_EVENT_STATE {
+							event = e
+						}
+					case <-timeout:
+						t.Fatal("no session shutdown event")
+					}
+				}
+				require.Equal(t, bgp.BGP_FSM_ESTABLISHED, event.OldState)
+				require.NotNil(t, event.StateReason)
+				assert.Equal(t, tt.wantNotification, event.StateReason.BGPNotification)
+				assert.Equal(t, tt.allowGR, event.Graceful)
+				require.EventuallyWithT(t, func(c *assert.CollectT) {
+					checkPaths(c, w.s, tt.wantPaths)
+				}, 5*time.Second, time.Millisecond)
+			}
+			rib, ok := middle.globalRib.GetTable(bgp.RF_IPv4_UC)
+			require.True(t, ok)
+			assert.Equal(t, 1, rib.Info().NumPath, "only the local route should remain")
+		})
+	}
+}
+
 func TestStop(t *testing.T) {
 	assert := assert.New(t)
 	s := NewBgpServer()
