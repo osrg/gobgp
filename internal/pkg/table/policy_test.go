@@ -2985,6 +2985,34 @@ func TestExtCommunityActionSplitsByAttribute(t *testing.T) {
 	assert.Equal(t, "2001:db8::1:100", path.GetIP6ExtCommunities()[0].String())
 }
 
+func TestExtCommunityActionRemoveKeepsNonTransitive(t *testing.T) {
+	rt := bgp.NewTwoOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, 65001, 100, true)
+	soo := bgp.NewTwoOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_ORIGIN, 65001, 200, false)
+	other := bgp.NewTwoOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, 65001, 300, true)
+	for _, tt := range []struct {
+		remove string
+		want   []bgp.ExtendedCommunityInterface
+	}{
+		{"rt:65001:400", []bgp.ExtendedCommunityInterface{rt, soo, other}},
+		{"rt:65001:100", []bgp.ExtendedCommunityInterface{soo, other}},
+	} {
+		t.Run(tt.remove, func(t *testing.T) {
+			a, err := NewExtCommunityAction(oc.SetExtCommunity{
+				Options: "remove",
+				SetExtCommunityMethod: oc.SetExtCommunityMethod{
+					CommunitiesList: []string{tt.remove},
+				},
+			})
+			require.NoError(t, err)
+			attr := bgp.NewPathAttributeExtendedCommunities([]bgp.ExtendedCommunityInterface{rt, soo, other})
+			path := NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{}, false, []bgp.PathAttributeInterface{attr}, time.Time{}, false)
+			got, err := a.Apply(path, nil)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got.GetExtCommunities())
+		})
+	}
+}
+
 func TestExtCommunityActionReplaceKeepsAttributesSeparate(t *testing.T) {
 	// Each list replaces only its own attribute. Replacing with 8-octet
 	// communities alone must not leave a stale IPv6 attribute behind, and
