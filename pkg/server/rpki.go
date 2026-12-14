@@ -262,6 +262,26 @@ func (m *roaManager) handleRTRMsg(client *roaClient, state *oc.RpkiServerState, 
 				family = bgp.AFI_IP6
 				received.Ipv6Prefix++
 			}
+			// The ROA trees key a network on its address followed by
+			// its prefix length, and a lookup masks the octet the
+			// prefix length ends in while the stored key keeps that
+			// octet as the cache sent it. A VRP whose prefix has a bit
+			// set past its prefix length is keyed on that bit, so it
+			// would be stored, counted and listed while covering no
+			// route at all and leaving origin validation for the prefix
+			// it covers at not-found. Ignore such a VRP as a bogus
+			// prefix and keep the session up, as BIRD does.
+			prefix := netip.PrefixFrom(msg.Prefix, int(msg.PrefixLen))
+			if prefix != prefix.Masked() {
+				m.logger.Warn("Ignored a VRP whose prefix has bits set past its prefix length",
+					slog.String("Topic", "rpki"),
+					slog.String("Host", client.host),
+					slog.String("Prefix", prefix.String()),
+					slog.Int("MaxLen", int(msg.MaxLen)),
+					slog.Uint64("AS", uint64(msg.AS)),
+				)
+				break
+			}
 			roa := table.NewROA(family, msg.Prefix.AsSlice(), msg.PrefixLen, msg.MaxLen, msg.AS, client.host)
 			if msg.Flags&1 == 1 {
 				if client.endOfData {
