@@ -160,6 +160,53 @@ func TestROAManagerResetQueryReplacesROAs(t *testing.T) {
 	}
 }
 
+func TestROAManagerIgnoresBogusPrefix(t *testing.T) {
+	rt := table.NewROATable(slog.Default())
+	serverKey := net.JoinHostPort("192.0.2.1", "323")
+	client := &roaClient{host: serverKey}
+	m := &roaManager{
+		clientMap: map[string]*roaClient{serverKey: client},
+		table:     rt,
+		logger:    slog.Default(),
+	}
+	recv := func(msg rtr.RTRMessage) {
+		data, err := msg.Serialize()
+		if err != nil {
+			t.Fatal(err)
+		}
+		m.handleRTRMsg(client, &client.state, data)
+	}
+	records := func(family bgp.Family) uint32 {
+		r, _ := rt.Info(family)
+		return r[serverKey]
+	}
+
+	recv(rtr.NewRTRCacheResponse(1))
+	// 10.0.8.0/20 and 2001:db8:8::/44 both set a bit in the octet their
+	// prefix length ends in. 10.0.0.0/24 is canonical.
+	recv(rtr.NewRTRIPPrefix(netip.MustParseAddr("10.0.8.0"), 20, 24, 65000, 1))
+	recv(rtr.NewRTRIPPrefix(netip.MustParseAddr("2001:db8:8::"), 44, 48, 65000, 1))
+	recv(rtr.NewRTRIPPrefix(netip.MustParseAddr("10.0.0.0"), 24, 24, 65000, 1))
+	recv(rtr.NewRTREndOfData(1, 1))
+
+	if got := records(bgp.RF_IPv4_UC); got != 1 {
+		t.Fatalf("expected only the canonical IPv4 VRP to be stored, got %d", got)
+	}
+	if got := records(bgp.RF_IPv6_UC); got != 0 {
+		t.Fatalf("expected the bogus IPv6 VRP to be ignored, got %d", got)
+	}
+
+	// The session stays up and the PDUs are still counted as received.
+	received := client.state.RpkiMessages.RpkiReceived
+	if received.Ipv4Prefix != 2 || received.Ipv6Prefix != 1 {
+		t.Fatalf("expected 2 IPv4 and 1 IPv6 Prefix PDUs, got %d and %d",
+			received.Ipv4Prefix, received.Ipv6Prefix)
+	}
+	if received.EndOfData != 1 {
+		t.Fatalf("expected the End of Data PDU to be processed, got %d", received.EndOfData)
+	}
+}
+
 func TestROAManagerEndOfDataStopsLifetimeTimer(t *testing.T) {
 	// A canceled context keeps tryConnect from dialing.
 	ctx, cancel := context.WithCancel(context.Background())
