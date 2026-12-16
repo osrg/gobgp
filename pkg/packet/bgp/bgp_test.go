@@ -8890,17 +8890,99 @@ func TestParseBodyMessageLengthErrorData(t *testing.T) {
 // TestParseBodyRouteRefreshLengthError pins RFC 7313 Section 5: a ROUTE-REFRESH
 // of the wrong length is a ROUTE-REFRESH Message Error with the subcode Invalid
 // Message Length, not a header error, so parseBody leaves that check to the
-// body decoder.
+// body decoder. A body longer than the one <AFI, SAFI> of RFC 2918 Section 3
+// used to be accepted with the surplus octets dropped.
 func TestParseBodyRouteRefreshLengthError(t *testing.T) {
-	buf := append(bgpMessageHeader(BGP_MSG_ROUTE_REFRESH, BGP_HEADER_LENGTH+3), make([]byte, 3)...)
+	t.Run("exactly four octets accepted", func(t *testing.T) {
+		buf := append(bgpMessageHeader(BGP_MSG_ROUTE_REFRESH, BGP_HEADER_LENGTH+4),
+			0x00, 0x01, 0x00, 0x01)
+		m, err := ParseBGPMessage(buf)
+		require.NoError(t, err)
+		require.Equal(t, uint8(BGP_MSG_ROUTE_REFRESH), m.Header.Type)
+	})
 
-	_, err := ParseBGPMessage(buf)
-	require.Error(t, err)
+	for _, bodyLen := range []int{3, 5, 8, BGP_MAX_MESSAGE_LENGTH - BGP_HEADER_LENGTH} {
+		t.Run(fmt.Sprintf("body of %d octets rejected", bodyLen), func(t *testing.T) {
+			buf := append(bgpMessageHeader(BGP_MSG_ROUTE_REFRESH, uint16(BGP_HEADER_LENGTH+bodyLen)),
+				make([]byte, bodyLen)...)
 
-	var me *MessageError
-	require.ErrorAs(t, err, &me)
-	require.Equal(t, uint8(BGP_ERROR_ROUTE_REFRESH_MESSAGE_ERROR), me.TypeCode)
-	require.Equal(t, uint8(BGP_ERROR_SUB_INVALID_MESSAGE_LENGTH), me.SubTypeCode)
+			_, err := ParseBGPMessage(buf)
+			require.Error(t, err)
+
+			var me *MessageError
+			require.ErrorAs(t, err, &me)
+			require.Equal(t, uint8(BGP_ERROR_ROUTE_REFRESH_MESSAGE_ERROR), me.TypeCode)
+			require.Equal(t, uint8(BGP_ERROR_SUB_INVALID_MESSAGE_LENGTH), me.SubTypeCode)
+		})
+	}
+}
+
+// bgpOpenBody builds the body of an OPEN whose Optional Parameters Length
+// covers optParams, then appends padding past them. The caller declares the
+// message length from the body it gets back.
+func bgpOpenBody(optParams, padding []byte) []byte {
+	body := make([]byte, 10)
+	body[0] = 4
+	binary.BigEndian.PutUint16(body[1:3], 65000)
+	binary.BigEndian.PutUint16(body[3:5], 90)
+	copy(body[5:9], []byte{10, 0, 0, 1})
+	body[9] = uint8(len(optParams))
+	body = append(body, optParams...)
+	return append(body, padding...)
+}
+
+// TestParseBGPMessageOpenPadding pins RFC 4271 Section 4.1 on the OPEN message:
+// the Length field must have the smallest value required, so nothing may follow
+// the optional parameters and a parameter holds whole capabilities only. Both
+// kinds of surplus used to be dropped, leaving a peer free to declare a length
+// that did not describe what it sent.
+func TestParseBGPMessageOpenPadding(t *testing.T) {
+	// Parameter type 2 holding one Route Refresh capability, which is a
+	// capability code and a zero length.
+	capParam := []byte{BGP_OPT_CAPABILITY, 2, byte(BGP_CAP_ROUTE_REFRESH), 0x00}
+
+	tests := []struct {
+		name string
+		body []byte
+	}{
+		{
+			name: "no optional parameters and trailing octets",
+			body: bgpOpenBody(nil, []byte{0xde, 0xad, 0xbe, 0xef}),
+		},
+		{
+			name: "trailing octets after a capability parameter",
+			body: bgpOpenBody(capParam, []byte{0x7f}),
+		},
+		{
+			// The parameter length covers an octet past the
+			// capability it holds.
+			name: "surplus octet inside a capability parameter",
+			body: bgpOpenBody([]byte{BGP_OPT_CAPABILITY, 3, byte(BGP_CAP_ROUTE_REFRESH), 0x00, 0x7f}, nil),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			buf := append(bgpMessageHeader(BGP_MSG_OPEN, uint16(BGP_HEADER_LENGTH+len(tt.body))), tt.body...)
+
+			_, err := ParseBGPMessage(buf)
+			require.Error(t, err)
+
+			var me *MessageError
+			require.ErrorAs(t, err, &me)
+		})
+	}
+
+	t.Run("a capability parameter that ends the message is accepted", func(t *testing.T) {
+		body := bgpOpenBody(capParam, nil)
+		buf := append(bgpMessageHeader(BGP_MSG_OPEN, uint16(BGP_HEADER_LENGTH+len(body))), body...)
+
+		m, err := ParseBGPMessage(buf)
+		require.NoError(t, err)
+		open := m.Body.(*BGPOpen)
+		require.Len(t, open.OptParams, 1)
+		require.Len(t, open.OptParams[0].(*OptionParameterCapability).Capability, 1)
+	})
 }
 
 type layoutTestCommunity struct {

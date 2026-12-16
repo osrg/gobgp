@@ -1323,7 +1323,10 @@ func (o *OptionParameterCapability) DecodeFromBytes(data []byte) error {
 	if uint8(len(data)) < o.ParamLen {
 		return NewMessageError(BGP_ERROR_OPEN_MESSAGE_ERROR, BGP_ERROR_SUB_UNSUPPORTED_OPTIONAL_PARAMETER, nil, "Not all OptionParameterCapability bytes available")
 	}
-	for len(data) >= 2 {
+	// A parameter holds whole capabilities and nothing else, so an octet
+	// left over once the last one has been read is not padding to skip.
+	// DecodeCapability reports it as a capability that is cut short.
+	for len(data) > 0 {
 		c, err := DecodeCapability(data)
 		if err != nil {
 			return err
@@ -1412,8 +1415,13 @@ func (msg *BGPOpen) DecodeFromBytes(data []byte, options ...*MarshallingOption) 
 	msg.ID, _ = netip.AddrFromSlice(data[5:9])
 	msg.OptParamLen = data[9]
 	data = data[10:]
-	if len(data) < int(msg.OptParamLen) {
-		return NewMessageError(BGP_ERROR_MESSAGE_HEADER_ERROR, BGP_ERROR_SUB_BAD_MESSAGE_LENGTH, nil, "Not all BGP Open message bytes available")
+	// RFC 4271 Section 4.1: ""padding" of extra data after the message is
+	// not allowed.  Therefore, the Length field MUST have the smallest
+	// value required, given the rest of the message." The optional
+	// parameters end the OPEN, so their length accounts for the rest of it
+	// and an octet past them is such padding.
+	if len(data) != int(msg.OptParamLen) {
+		return NewMessageError(BGP_ERROR_MESSAGE_HEADER_ERROR, BGP_ERROR_SUB_BAD_MESSAGE_LENGTH, nil, "BGP Open message length does not match its optional parameters length")
 	}
 
 	msg.OptParams = []OptionParameterInterface{}
@@ -17966,8 +17974,14 @@ type BGPRouteRefresh struct {
 }
 
 func (msg *BGPRouteRefresh) DecodeFromBytes(data []byte, options ...*MarshallingOption) error {
-	if len(data) < 4 {
-		return NewMessageError(BGP_ERROR_ROUTE_REFRESH_MESSAGE_ERROR, BGP_ERROR_SUB_INVALID_MESSAGE_LENGTH, nil, "Not all RouteRefresh bytes available")
+	// RFC 2918 Section 3 gives the message one <AFI, SAFI>, which is the
+	// four octets below, and GoBGP advertises neither the Outbound Route
+	// Filtering capability nor the Enhanced Route Refresh capability, so
+	// nothing follows them. RFC 4271 Section 4.1: ""padding" of extra data
+	// after the message is not allowed.  Therefore, the Length field MUST
+	// have the smallest value required, given the rest of the message."
+	if len(data) != 4 {
+		return NewMessageError(BGP_ERROR_ROUTE_REFRESH_MESSAGE_ERROR, BGP_ERROR_SUB_INVALID_MESSAGE_LENGTH, nil, "RouteRefresh is not four octets")
 	}
 	msg.AFI = binary.BigEndian.Uint16(data[:2])
 	msg.Demarcation = data[2]
