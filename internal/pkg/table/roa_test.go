@@ -256,3 +256,46 @@ func TestValidate10(t *testing.T) {
 	r = validateOne(table, "10.0.0.0/24", "65001")
 	assert.Equal(r, oc.RPKI_VALIDATION_RESULT_TYPE_VALID)
 }
+
+func TestSortROAs(t *testing.T) {
+	assert := assert.New(t)
+
+	table := NewROATable(logger)
+	add := func(prefix string, prefixLen, maxLen uint8, as uint32, src string) {
+		ip := net.ParseIP(prefix)
+		family := bgp.AFI_IP6
+		if ip.To4() != nil {
+			ip = ip.To4()
+			family = bgp.AFI_IP
+		}
+		table.Add(NewROA(family, ip, prefixLen, maxLen, as, src))
+	}
+	// Add the ROAs of each prefix out of order.
+	add("10.0.0.0", 24, 25, 65001, "b")
+	add("10.0.0.0", 24, 24, 65002, "a")
+	add("10.0.0.0", 24, 25, 65001, "a")
+	add("10.0.0.0", 24, 24, 65001, "a")
+	add("10.0.0.0", 16, 24, 65003, "a")
+	add("10.0.0.0", 16, 16, 65003, "a")
+	add("2001:db8::", 32, 48, 65001, "a")
+	add("2001:db8::", 32, 32, 65002, "a")
+
+	l, err := table.List(bgp.Family(0))
+	assert.NoError(err)
+	SortROAs(l)
+
+	got := make([]string, 0, len(l))
+	for _, r := range l {
+		got = append(got, fmt.Sprintf("%s %d %d %s", r.Network, r.MaxLen, r.AS, r.Src))
+	}
+	assert.Equal([]string{
+		"10.0.0.0/16 16 65003 a",
+		"10.0.0.0/16 24 65003 a",
+		"10.0.0.0/24 24 65001 a",
+		"10.0.0.0/24 24 65002 a",
+		"10.0.0.0/24 25 65001 a",
+		"10.0.0.0/24 25 65001 b",
+		"2001:db8::/32 32 65002 a",
+		"2001:db8::/32 48 65001 a",
+	}, got)
+}

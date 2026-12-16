@@ -16,9 +16,11 @@
 package table
 
 import (
+	"cmp"
 	"log/slog"
 	"net"
-	"sort"
+	"slices"
+	"strings"
 
 	"github.com/k-sone/critbitgo"
 	"github.com/osrg/gobgp/v4/pkg/config/oc"
@@ -121,22 +123,10 @@ func (rt *ROATable) Add(roa *ROA) {
 			return
 		}
 	}
+	// Do not sort the bucket here. Sorting all the entries on every insert
+	// is slow when a cache sends many VRPs for one prefix. SortROAs sorts
+	// a list for display instead.
 	b.entries = append(b.entries, roa)
-	sort.Slice(b.entries, func(i, j int) bool {
-		r1 := b.entries[i]
-		r2 := b.entries[j]
-
-		if r1.MaxLen < r2.MaxLen {
-			return true
-		} else if r1.MaxLen > r2.MaxLen {
-			return false
-		}
-
-		if r1.AS < r2.AS {
-			return true
-		}
-		return false
-	})
 }
 
 func (rt *ROATable) Delete(roa *ROA) {
@@ -289,6 +279,36 @@ func (rt *ROATable) Info(family bgp.Family) (map[string]uint32, map[string]uint3
 		})
 	}
 	return records, prefixes
+}
+
+func samePrefix(r1, r2 *ROA) bool {
+	l1, _ := r1.Network.Mask.Size()
+	l2, _ := r2.Network.Mask.Size()
+	return r1.Family == r2.Family && l1 == l2 && r1.Network.IP.Equal(r2.Network.IP)
+}
+
+// SortROAs sorts each run of ROAs for the same prefix in a list returned by
+// List by MaxLen, AS and Src. The order of the prefixes is kept. List returns
+// the ROAs of one prefix next to each other, so this gives a stable order for
+// display. A ROA is not changed after it is added to the table, so the caller
+// can sort the list without holding the lock that protects the table.
+func SortROAs(l []*ROA) {
+	for start := 0; start < len(l); {
+		end := start + 1
+		for end < len(l) && samePrefix(l[start], l[end]) {
+			end++
+		}
+		slices.SortFunc(l[start:end], func(r1, r2 *ROA) int {
+			if c := cmp.Compare(r1.MaxLen, r2.MaxLen); c != 0 {
+				return c
+			}
+			if c := cmp.Compare(r1.AS, r2.AS); c != 0 {
+				return c
+			}
+			return strings.Compare(r1.Src, r2.Src)
+		})
+		start = end
+	}
 }
 
 func (rt *ROATable) List(family bgp.Family) ([]*ROA, error) {

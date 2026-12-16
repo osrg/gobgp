@@ -5499,23 +5499,23 @@ func (s *BgpServer) ListRpkiTable(ctx context.Context, r *api.ListRpkiTableReque
 	if r == nil {
 		return fmt.Errorf("nil request")
 	}
-	var l []*api.Roa
+	var roas []*table.ROA
 	err := s.mgmtOperation(func() error {
 		family := bgp.Family(0)
 		if r.Family != nil {
 			family = bgp.NewFamily(uint16(r.Family.Afi), uint8(r.Family.Safi))
 		}
-		roas, err := s.roaTable.List(family)
-		if err != nil {
-			return err
-		}
-		l = append(l, newRoaListFromTableStructList(roas)...)
-		return nil
+		var err error
+		roas, err = s.roaTable.List(family)
+		return err
 	}, false)
 	if err != nil {
 		return err
 	}
-	for _, roa := range l {
+	// List copies the ROA pointers and a ROA is never changed, so sort and
+	// convert the list here, outside the server loop.
+	table.SortROAs(roas)
+	for _, roa := range newRoaListFromTableStructList(roas) {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
