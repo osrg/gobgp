@@ -4180,11 +4180,6 @@ func flowSpecVlanIDParser(rf Family, typ BGPFlowSpecType, args []string) (FlowSp
 	}
 
 	args = normalizeFlowSpecOpValues(args)
-	s := strings.Join(args, " ")
-	for i, name := range EthernetTypeNameMap {
-		s = strings.ReplaceAll(s, name, fmt.Sprintf("%d", i))
-	}
-	args = strings.Split(s, " ")
 
 	f := func(i uint64) error {
 		if i <= 4095 { // 12 bits
@@ -4202,11 +4197,6 @@ func flowSpecVlanCosParser(rf Family, typ BGPFlowSpecType, args []string) (FlowS
 	}
 
 	args = normalizeFlowSpecOpValues(args)
-	s := strings.Join(args, " ")
-	for i, name := range EthernetTypeNameMap {
-		s = strings.ReplaceAll(s, name, fmt.Sprintf("%d", i))
-	}
-	args = strings.Split(s, " ")
 
 	f := func(i uint64) error {
 		if i <= 7 { // 3 bits

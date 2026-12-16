@@ -1702,6 +1702,23 @@ func Test_ParseFlowSpecEtherTypeName(t *testing.T) {
 	}
 }
 
+func Test_ParseFlowSpecVlanName(t *testing.T) {
+	// VLAN ID and CoS take only numbers. An Ethernet type name is not a
+	// valid value.
+	for _, typ := range []string{"vid", "cos", "inner-vid", "inner-cos"} {
+		_, err := ParseFlowSpecComponents(RF_FS_L2_VPN, typ+" arp")
+		require.Error(t, err, typ)
+
+		cs, err := ParseFlowSpecComponents(RF_FS_L2_VPN, typ+" ==3")
+		require.NoError(t, err, typ)
+		require.Len(t, cs, 1)
+		c, ok := cs[0].(*FlowSpecComponent)
+		require.True(t, ok)
+		require.Len(t, c.Items, 1)
+		require.Equal(t, uint64(3), c.Items[0].Value, typ)
+	}
+}
+
 func Test_NotificationErrorCode(t *testing.T) {
 	// boundary check
 	t.Log(NewNotificationErrorCode(BGP_ERROR_MESSAGE_HEADER_ERROR, BGP_ERROR_SUB_BAD_MESSAGE_TYPE).String())
