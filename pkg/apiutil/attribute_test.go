@@ -207,6 +207,56 @@ func TestLsAttributeEndXSIDValidation(t *testing.T) {
 	}
 }
 
+func Test_LsAttributeMultiSrv6EndXSIDRoundTrip(t *testing.T) {
+	structure := &api.LsSrv6SIDStructure{LocalBlock: 32, LocalNode: 16, LocalFunc: 24}
+	sids := []*api.LsSrv6EndXSID{
+		{EndpointBehavior: 57, Flags: 0xa0, Weight: 10, Sids: []string{"2001:db8::1"}},
+		{EndpointBehavior: 57, Weight: 1, Sids: []string{"2001:db8::3"}, Srv6SidStructure: &api.LsSrv6SIDStructure{}},
+		{EndpointBehavior: 57, Flags: 0x40, Algorithm: 128, Weight: 20, Sids: []string{"2001:db8::2"}, Srv6SidStructure: structure},
+	}
+	ls := &api.LsAttribute{Link: &api.LsAttributeLink{Srv6EndXSids: sids}}
+	attrs, err := GetNativePathAttributes(&api.Path{Pattrs: []*api.Attribute{{Attr: &api.Attribute_Ls{Ls: ls}}}})
+	require.NoError(t, err)
+	require.Len(t, attrs, 1)
+	wire, err := attrs[0].Serialize()
+	require.NoError(t, err)
+	var decoded bgp.PathAttributeLs
+	require.NoError(t, decoded.DecodeFromBytes(wire))
+	require.Len(t, decoded.TLVs, 3)
+
+	output, err := NewLsAttributeFromNative(&decoded)
+	require.NoError(t, err)
+	require.Len(t, output.Link.Srv6EndXSids, 3)
+	for i := range sids {
+		assert.True(t, proto.Equal(sids[i], output.Link.Srv6EndXSids[i]), "entry %d: %v", i, output.Link.Srv6EndXSids[i])
+	}
+	assert.True(t, proto.Equal(sids[2], output.Link.Srv6EndXSid))
+
+	for _, test := range []struct {
+		name string
+		sid  *api.LsSrv6EndXSID
+		err  string
+	}{
+		{name: "IPv4 SID", sid: &api.LsSrv6EndXSID{Sids: []string{"192.0.2.1"}}, err: "must be an IPv6 address"},
+		{name: "endpoint behavior", sid: &api.LsSrv6EndXSID{EndpointBehavior: 0x10000, Sids: []string{"2001:db8::1"}}, err: "SRv6 SID field out of range"},
+		{name: "flags", sid: &api.LsSrv6EndXSID{Flags: 0x100, Sids: []string{"2001:db8::1"}}, err: "SRv6 SID field out of range"},
+		{name: "algorithm", sid: &api.LsSrv6EndXSID{Algorithm: 0x100, Sids: []string{"2001:db8::1"}}, err: "SRv6 SID field out of range"},
+		{name: "weight", sid: &api.LsSrv6EndXSID{Weight: 0x100, Sids: []string{"2001:db8::1"}}, err: "SRv6 SID field out of range"},
+		{name: "reserved", sid: &api.LsSrv6EndXSID{Reserved: 0x100, Sids: []string{"2001:db8::1"}}, err: "SRv6 SID field out of range"},
+		{name: "SID structure", sid: &api.LsSrv6EndXSID{Sids: []string{"2001:db8::1"}, Srv6SidStructure: &api.LsSrv6SIDStructure{LocalArg: 0x100}}, err: "SRv6 SID structure field out of range"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			for _, ls := range []*api.LsAttribute{
+				{Link: &api.LsAttributeLink{Srv6EndXSids: []*api.LsSrv6EndXSID{sids[0], test.sid}}},
+				{Link: &api.LsAttributeLink{Srv6EndXSid: test.sid}},
+			} {
+				_, err := GetNativePathAttributes(&api.Path{Pattrs: []*api.Attribute{{Attr: &api.Attribute_Ls{Ls: ls}}}})
+				assert.ErrorContains(t, err, test.err)
+			}
+		})
+	}
+}
+
 func Test_LsAttributePrefixMetricRoundTrip(t *testing.T) {
 	assert := assert.New(t)
 

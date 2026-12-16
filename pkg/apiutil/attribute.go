@@ -1199,6 +1199,66 @@ func marshalLsMSDs(entries []bgp.LsMSDEntry) []*api.LsMSDEntry {
 	return result
 }
 
+// validateLsSrv6SIDFields checks the API fields of an End.X or LAN End.X SID
+// against their wire widths: a 16-bit endpoint behavior and 8-bit octets.
+func validateLsSrv6SIDFields(endpointBehavior uint32, octets ...uint32) error {
+	if endpointBehavior > 0xffff {
+		return fmt.Errorf("SRv6 SID field out of range")
+	}
+	for _, octet := range octets {
+		if octet > 0xff {
+			return fmt.Errorf("SRv6 SID field out of range")
+		}
+	}
+	return nil
+}
+
+func unmarshalLsAttributeLinkSrv6EndXSID(endX *api.LsSrv6EndXSID) (bgp.LsAttributeLinkSrv6EndXSID, error) {
+	if err := validateLsSrv6SIDFields(endX.EndpointBehavior, endX.Flags, endX.Algorithm, endX.Weight, endX.Reserved); err != nil {
+		return bgp.LsAttributeLinkSrv6EndXSID{}, err
+	}
+	if err := validateLsSrv6SubTLVs(nil, endX.Srv6SidStructure); err != nil {
+		return bgp.LsAttributeLinkSrv6EndXSID{}, err
+	}
+	if len(endX.Sids) != 1 {
+		return bgp.LsAttributeLinkSrv6EndXSID{}, fmt.Errorf("SRv6 End.X SID requires exactly one SID, got %d", len(endX.Sids))
+	}
+	sid, err := lsParseAddr("SRv6 End.X SID", endX.Sids[0])
+	if err != nil {
+		return bgp.LsAttributeLinkSrv6EndXSID{}, err
+	}
+	if !sid.Is6() {
+		return bgp.LsAttributeLinkSrv6EndXSID{}, fmt.Errorf("SRv6 End.X SID must be an IPv6 address: %q", endX.Sids[0])
+	}
+	return bgp.LsAttributeLinkSrv6EndXSID{
+		EndpointBehavior: uint16(endX.EndpointBehavior),
+		Flags:            uint8(endX.Flags),
+		Algorithm:        uint8(endX.Algorithm),
+		Weight:           uint8(endX.Weight),
+		SID:              sid,
+		Srv6SIDStructure: unmarshalLsSrv6SIDStructure(endX.Srv6SidStructure),
+	}, nil
+}
+
+func unmarshalLsSrv6EndXSID(endX *api.LsSrv6EndXSID) (*bgp.LsSrv6EndXSID, error) {
+	attr, err := unmarshalLsAttributeLinkSrv6EndXSID(endX)
+	if err != nil {
+		return nil, err
+	}
+	native := &bgp.LsSrv6EndXSID{
+		EndpointBehavior: attr.EndpointBehavior,
+		Flags:            attr.Flags,
+		Algorithm:        attr.Algorithm,
+		Weight:           attr.Weight,
+		Reserved:         uint8(endX.Reserved),
+		SIDs:             []netip.Addr{attr.SID},
+	}
+	if attr.Srv6SIDStructure != nil {
+		native.Srv6SIDStructure = *attr.Srv6SIDStructure
+	}
+	return native, nil
+}
+
 func UnmarshalLsAttribute(a *api.LsAttribute) (*bgp.LsAttribute, error) {
 	lsAttr := &bgp.LsAttribute{
 		Node:           bgp.LsAttributeNode{},
@@ -1417,35 +1477,20 @@ func UnmarshalLsAttribute(a *api.LsAttribute) (*bgp.LsAttribute, error) {
 			})
 		}
 		var srv6EndXSID *bgp.LsSrv6EndXSID
-		if endX := a.Link.Srv6EndXSid; endX != nil {
-			if len(endX.Sids) != 1 {
-				return nil, fmt.Errorf("SRv6 End.X SID requires exactly one SID, got %d", len(endX.Sids))
-			}
-			sid, err := lsParseAddr("SRv6 End.X SID", endX.Sids[0])
+		if a.Link.Srv6EndXSid != nil {
+			endX, err := unmarshalLsSrv6EndXSID(a.Link.Srv6EndXSid)
 			if err != nil {
 				return nil, err
 			}
-			if !sid.Is6() {
-				return nil, fmt.Errorf("SRv6 End.X SID must be an IPv6 address: %q", endX.Sids[0])
+			srv6EndXSID = endX
+		}
+		var srv6EndXSIDs []bgp.LsAttributeLinkSrv6EndXSID
+		for _, sid := range a.Link.Srv6EndXSids {
+			endX, err := unmarshalLsAttributeLinkSrv6EndXSID(sid)
+			if err != nil {
+				return nil, err
 			}
-			var srv6SIDStructure bgp.LsSrv6SIDStructure
-			if endX.Srv6SidStructure != nil {
-				srv6SIDStructure = bgp.LsSrv6SIDStructure{
-					LocalBlock: uint8(endX.Srv6SidStructure.LocalBlock),
-					LocalNode:  uint8(endX.Srv6SidStructure.LocalNode),
-					LocalFunc:  uint8(endX.Srv6SidStructure.LocalFunc),
-					LocalArg:   uint8(endX.Srv6SidStructure.LocalArg),
-				}
-			}
-			srv6EndXSID = &bgp.LsSrv6EndXSID{
-				EndpointBehavior: uint16(endX.EndpointBehavior),
-				Flags:            uint8(endX.Flags),
-				Algorithm:        uint8(endX.Algorithm),
-				Weight:           uint8(endX.Weight),
-				Reserved:         uint8(endX.Reserved),
-				SIDs:             []netip.Addr{sid},
-				Srv6SIDStructure: srv6SIDStructure,
-			}
+			srv6EndXSIDs = append(srv6EndXSIDs, endX)
 		}
 		msds, err := unmarshalLsMSDs(a.Link.Msds)
 		if err != nil {
@@ -1472,6 +1517,7 @@ func UnmarshalLsAttribute(a *api.LsAttribute) (*bgp.LsAttribute, error) {
 			SrAdjacencySID:                linkSrAdjacencySid,
 			SrAdjacencySIDs:               linkAdjacencySIDs,
 			Srv6EndXSID:                   srv6EndXSID,
+			Srv6EndXSIDs:                  srv6EndXSIDs,
 			ExtendedAdminGroup:            append([]uint32(nil), a.Link.ExtendedAdminGroup...),
 		}
 	}
@@ -3250,6 +3296,27 @@ func float32OrDefault(f *float32) float32 {
 	return *f
 }
 
+func marshalLsSrv6EndXSID(endX *bgp.LsSrv6EndXSID) *api.LsSrv6EndXSID {
+	sid := &api.LsSrv6EndXSID{
+		EndpointBehavior: uint32(endX.EndpointBehavior),
+		Flags:            uint32(endX.Flags),
+		Algorithm:        uint32(endX.Algorithm),
+		Weight:           uint32(endX.Weight),
+		Reserved:         uint32(endX.Reserved),
+		Sids:             make([]string, 0, len(endX.SIDs)),
+		Srv6SidStructure: &api.LsSrv6SIDStructure{
+			LocalBlock: uint32(endX.Srv6SIDStructure.LocalBlock),
+			LocalNode:  uint32(endX.Srv6SIDStructure.LocalNode),
+			LocalFunc:  uint32(endX.Srv6SIDStructure.LocalFunc),
+			LocalArg:   uint32(endX.Srv6SIDStructure.LocalArg),
+		},
+	}
+	for _, addr := range endX.SIDs {
+		sid.Sids = append(sid.Sids, addr.String())
+	}
+	return sid
+}
+
 func NewLsAttributeFromNative(a *bgp.PathAttributeLs) (*api.LsAttribute, error) {
 	attr := a.Extract()
 
@@ -3291,23 +3358,18 @@ func NewLsAttributeFromNative(a *bgp.PathAttributeLs) (*api.LsAttribute, error) 
 
 	var srv6EndXSID *api.LsSrv6EndXSID
 	if attr.Link.Srv6EndXSID != nil {
-		srv6EndXSID = &api.LsSrv6EndXSID{
-			EndpointBehavior: uint32(attr.Link.Srv6EndXSID.EndpointBehavior),
-			Flags:            uint32(attr.Link.Srv6EndXSID.Flags),
-			Algorithm:        uint32(attr.Link.Srv6EndXSID.Algorithm),
-			Weight:           uint32(attr.Link.Srv6EndXSID.Weight),
-			Reserved:         uint32(attr.Link.Srv6EndXSID.Reserved),
-			Sids:             make([]string, 0, len(attr.Link.Srv6EndXSID.SIDs)),
-		}
-		for _, sid := range attr.Link.Srv6EndXSID.SIDs {
-			srv6EndXSID.Sids = append(srv6EndXSID.Sids, sid.String())
-		}
-		srv6EndXSID.Srv6SidStructure = &api.LsSrv6SIDStructure{
-			LocalBlock: uint32(attr.Link.Srv6EndXSID.Srv6SIDStructure.LocalBlock),
-			LocalNode:  uint32(attr.Link.Srv6EndXSID.Srv6SIDStructure.LocalNode),
-			LocalFunc:  uint32(attr.Link.Srv6EndXSID.Srv6SIDStructure.LocalFunc),
-			LocalArg:   uint32(attr.Link.Srv6EndXSID.Srv6SIDStructure.LocalArg),
-		}
+		srv6EndXSID = marshalLsSrv6EndXSID(attr.Link.Srv6EndXSID)
+	}
+	var srv6EndXSIDs []*api.LsSrv6EndXSID
+	for _, endX := range attr.Link.Srv6EndXSIDs {
+		srv6EndXSIDs = append(srv6EndXSIDs, &api.LsSrv6EndXSID{
+			EndpointBehavior: uint32(endX.EndpointBehavior),
+			Flags:            uint32(endX.Flags),
+			Algorithm:        uint32(endX.Algorithm),
+			Weight:           uint32(endX.Weight),
+			Sids:             []string{endX.SID.String()},
+			Srv6SidStructure: marshalLsSrv6SIDStructure(endX.Srv6SIDStructure),
+		})
 	}
 
 	var unidirectionalLinkDelayAnomalous bool
@@ -3359,6 +3421,7 @@ func NewLsAttributeFromNative(a *bgp.PathAttributeLs) (*api.LsAttribute, error) 
 			ReservableBandwidth: float32OrDefault(attr.Link.ReservableBandwidth),
 			SrAdjacencySid:      uint32OrDefault(attr.Link.SrAdjacencySID),
 			Srv6EndXSid:         srv6EndXSID,
+			Srv6EndXSids:        srv6EndXSIDs,
 			ExtendedAdminGroup:  append([]uint32(nil), attr.Link.ExtendedAdminGroup...),
 		},
 		Prefix: &api.LsAttributePrefix{
