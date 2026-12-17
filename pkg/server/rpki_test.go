@@ -86,28 +86,14 @@ func TestROAManagerDisableDeletesROAsByServerKey(t *testing.T) {
 }
 
 func TestROAManagerResetQueryReplacesROAs(t *testing.T) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer ln.Close()
-	go func() {
-		c, err := ln.Accept()
-		if err != nil {
-			return
-		}
-		defer c.Close()
-		_, _ = io.Copy(io.Discard, c)
-	}()
-	conn, err := net.Dial("tcp", ln.Addr().String())
-	if err != nil {
-		t.Fatal(err)
-	}
+	// No writer runs, so the queries stay in txCh and nothing reads conn.
+	conn, peer := net.Pipe()
 	defer conn.Close()
+	defer peer.Close()
 
 	rt := table.NewROATable(slog.Default())
 	serverKey := net.JoinHostPort("192.0.2.1", "323")
-	client := &roaClient{host: serverKey, conn: conn.(*net.TCPConn)}
+	client := &roaClient{host: serverKey, conn: conn, txCh: make(chan []byte, 1)}
 	m := &roaManager{
 		clientMap: map[string]*roaClient{serverKey: client},
 		table:     rt,
@@ -129,9 +115,7 @@ func TestROAManagerResetQueryReplacesROAs(t *testing.T) {
 	}
 
 	// The Reset Query sent when the session comes up.
-	if err := client.softReset(); err != nil {
-		t.Fatal(err)
-	}
+	client.softReset()
 	recv(rtr.NewRTRCacheResponse(1))
 	announce("10.0.0.0")
 	announce("10.0.1.0")
@@ -407,5 +391,161 @@ func TestRoaClientCancelEventSend(t *testing.T) {
 	var buf [1]byte
 	if n, err := conn.Read(buf[:]); n != 0 || err != io.EOF {
 		t.Fatalf("read after stop = (%d, %v), want (0, EOF)", n, err)
+	}
+}
+
+// A cache that sends PDUs and never reads must not stop the main loop: the
+// queries go to the writer goroutine, which is the only one that blocks.
+func TestROAManagerCacheNotReading(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		conn, cache := net.Pipe()
+		defer cache.Close()
+
+		ctx, cancel := context.WithCancel(context.Background())
+		rt := table.NewROATable(slog.Default())
+		serverKey := net.JoinHostPort("192.0.2.1", "323")
+		eventCh := make(chan *roaEvent)
+		client := &roaClient{host: serverKey, eventCh: eventCh, lifetime: 3600, ctx: ctx, cancelfnc: cancel}
+		m := &roaManager{
+			eventCh:   eventCh,
+			clientMap: map[string]*roaClient{serverKey: client},
+			table:     rt,
+			logger:    slog.Default(),
+		}
+		m.HandleROAEvent(&roaEvent{EventType: roaConnected, Src: serverKey, conn: conn})
+
+		// The cache sends Cache Reset many times and reads nothing.
+		// net.Pipe has no buffer, so the writer is blocked on the first
+		// Reset Query and the main loop answers each Cache Reset.
+		const resets = 100
+		go func() {
+			data, _ := rtr.NewRTRCacheReset().Serialize()
+			for range resets {
+				if _, err := cache.Write(data); err != nil {
+					return
+				}
+			}
+		}()
+		for range resets {
+			ev := <-eventCh
+			m.HandleROAEvent(ev)
+		}
+		_ = m.GetServers()
+		sent := client.state.RpkiMessages.RpkiSent.ResetQuery
+		if sent != resets+1 {
+			t.Fatalf("expected %d Reset Queries, got %d", resets+1, sent)
+		}
+		synctest.Wait()
+		if n := len(client.txCh); n != 1 {
+			t.Fatalf("expected one query waiting for the writer, got %d", n)
+		}
+
+		// When the cache reads again, it gets the Reset Query being
+		// written and the latest one; the ones in between were replaced.
+		want, _ := rtr.NewRTRResetQuery().Serialize()
+		for range 2 {
+			got := make([]byte, len(want))
+			if _, err := io.ReadFull(cache, got); err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(got, want) {
+				t.Fatalf("expected a Reset Query, got %v", got)
+			}
+		}
+		synctest.Wait()
+		if n := len(client.txCh); n != 0 {
+			t.Fatalf("expected no query waiting for the writer, got %d", n)
+		}
+
+		// The cache closes the session. The reader and the writer end;
+		// synctest.Test fails if a goroutine of the bubble is left.
+		cache.Close()
+		ev := <-eventCh
+		if ev.EventType != roaDisconnected {
+			t.Fatalf("expected roaDisconnected, got %v", ev.EventType)
+		}
+		// Keep the client from connecting again.
+		client.stop()
+		m.HandleROAEvent(ev)
+		client.timer.Stop()
+	})
+}
+
+// A writer blocked on a cache that does not read ends when the client is
+// stopped.
+func TestROAClientStopWhileWriteBlocked(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		conn, cache := net.Pipe()
+		defer cache.Close()
+
+		ctx, cancel := context.WithCancel(context.Background())
+		serverKey := net.JoinHostPort("192.0.2.1", "323")
+		eventCh := make(chan *roaEvent)
+		client := &roaClient{host: serverKey, eventCh: eventCh, lifetime: 3600, ctx: ctx, cancelfnc: cancel}
+		m := &roaManager{
+			eventCh:   eventCh,
+			clientMap: map[string]*roaClient{serverKey: client},
+			table:     table.NewROATable(slog.Default()),
+			logger:    slog.Default(),
+		}
+		m.HandleROAEvent(&roaEvent{EventType: roaConnected, Src: serverKey, conn: conn})
+		// The writer is blocked on the Reset Query, and the reader waits
+		// for a PDU.
+		synctest.Wait()
+
+		// DeleteServer: nobody receives roaDisconnected any more.
+		if err := m.DeleteServer(serverKey); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+// While the answer to a Reset Query is not complete, a Serial Notify must not
+// send a Serial Query: it would replace the Reset Query that is waiting for
+// the writer, and the Session ID and Serial Number are not known yet.
+func TestROAManagerSerialNotifyDuringReset(t *testing.T) {
+	conn, peer := net.Pipe()
+	defer conn.Close()
+	defer peer.Close()
+
+	serverKey := net.JoinHostPort("192.0.2.1", "323")
+	client := &roaClient{host: serverKey, conn: conn, txCh: make(chan []byte, 1)}
+	m := &roaManager{
+		clientMap: map[string]*roaClient{serverKey: client},
+		table:     table.NewROATable(slog.Default()),
+		logger:    slog.Default(),
+	}
+	recv := func(msg rtr.RTRMessage) {
+		data, err := msg.Serialize()
+		if err != nil {
+			t.Fatal(err)
+		}
+		m.handleRTRMsg(client, &client.state, data)
+	}
+	resetQuery, _ := rtr.NewRTRResetQuery().Serialize()
+	serialQuery, _ := rtr.NewRTRSerialQuery(1, 0).Serialize()
+
+	client.softReset()
+	recv(rtr.NewRTRSerialNotify(1, 1))
+	recv(rtr.NewRTRCacheResponse(1))
+	recv(rtr.NewRTRSerialNotify(1, 1))
+	if got := <-client.txCh; !bytes.Equal(got, resetQuery) {
+		t.Fatalf("expected the Reset Query to wait for the writer, got %v", got)
+	}
+	if n := client.state.RpkiMessages.RpkiSent.SerialQuery; n != 0 {
+		t.Fatalf("expected no Serial Query before End of Data, got %d", n)
+	}
+	// The Enable API does not send one either.
+	if err := m.Enable("192.0.2.1", 323); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(client.txCh); n != 0 {
+		t.Fatalf("expected no query from Enable before End of Data, got %d", n)
+	}
+
+	recv(rtr.NewRTREndOfData(1, 0))
+	recv(rtr.NewRTRSerialNotify(1, 1))
+	if got := <-client.txCh; !bytes.Equal(got, serialQuery) {
+		t.Fatalf("expected a Serial Query after End of Data, got %v", got)
 	}
 }

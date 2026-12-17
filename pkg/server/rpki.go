@@ -53,7 +53,7 @@ type roaEvent struct {
 	EventType roaEventType
 	Src       string
 	Data      []byte
-	conn      *net.TCPConn
+	conn      net.Conn
 	timestamp time.Time
 }
 
@@ -114,7 +114,8 @@ func matchRoaServer(network, address string, port uint32) bool {
 func (m *roaManager) Enable(address string, port uint32) error {
 	for network, client := range m.clientMap {
 		if matchRoaServer(network, address, port) {
-			return client.enable(client.serialNumber)
+			client.enable(client.serialNumber)
+			return nil
 		}
 	}
 	return fmt.Errorf("ROA server not found %s", address)
@@ -139,7 +140,8 @@ func (m *roaManager) SoftReset(address string, port uint32) error {
 	for network, client := range m.clientMap {
 		if matchRoaServer(network, address, port) {
 			m.table.DeleteAll(network)
-			return client.softReset()
+			client.softReset()
+			return nil
 		}
 	}
 	return fmt.Errorf("ROA server not found %s", address)
@@ -154,6 +156,18 @@ func (c *roaClient) lifetimeout() {
 		EventType: roaLifetimeout,
 		Src:       c.host,
 		timestamp: time.Now(),
+	}
+}
+
+// sendEvent passes an event of a session to the main loop. It gives up when
+// the client is stopped, so that the reader of a deleted client does not wait
+// forever.
+func (c *roaClient) sendEvent(ev *roaEvent) bool {
+	select {
+	case c.eventCh <- ev:
+		return true
+	case <-c.ctx.Done():
+		return false
 	}
 }
 
@@ -179,6 +193,7 @@ func (m *roaManager) HandleROAEvent(ev *roaEvent) {
 		client.pendingROAs = make([]*table.ROA, 0)
 		client.state.RpkiMessages = oc.RpkiMessages{}
 		client.conn = nil
+		client.txCh = nil
 		go client.tryConnect()
 		// The ROAs are stale from the first disconnect on, so a session
 		// that drops again before End of Data keeps the running timer.
@@ -193,8 +208,13 @@ func (m *roaManager) HandleROAEvent(ev *roaEvent) {
 			slog.String("Topic", "rpki"),
 			slog.Any("Key", ev.Src))
 		client.conn = ev.conn
+		client.txCh = make(chan []byte, 1)
 		client.state.Uptime = time.Now().Unix()
-		go client.established()
+		ctx, cancel := context.WithCancel(client.ctx)
+		go client.write(ctx, ev.conn, client.txCh)
+		go client.established(ev.conn, cancel)
+		// A session starts with a Reset Query.
+		client.softReset()
 	case roaRTR:
 		m.handleRTRMsg(client, &client.state, ev.Data)
 	case roaLifetimeout:
@@ -228,25 +248,19 @@ func (m *roaManager) handleRTRMsg(client *roaClient, state *oc.RpkiServerState, 
 	if err == nil {
 		switch msg := m1.(type) {
 		case *rtr.RTRSerialNotify:
-			if before(client.serialNumber, msg.SerialNumber) {
-				if err := client.enable(client.serialNumber); err != nil {
-					m.logger.Error("Failed to send serial query",
-						slog.String("Topic", "rpki"),
-						slog.String("Host", client.host),
-						slog.String("Error", err.Error()),
-					)
-				}
-			} else if client.serialNumber == msg.SerialNumber {
+			switch {
+			case client.resetQuery:
+				// The answer to the Reset Query that is in progress
+				// has all the data, so nothing is to be asked. The
+				// Session ID and the Serial Number are not known
+				// before its End of Data either.
+			case before(client.serialNumber, msg.SerialNumber):
+				client.enable(client.serialNumber)
+			case client.serialNumber == msg.SerialNumber:
 				// nothing
-			} else {
+			default:
 				// should not happen. try to get the whole ROAs.
-				if err := client.softReset(); err != nil {
-					m.logger.Error("Failed to send soft reset",
-						slog.String("Topic", "rpki"),
-						slog.String("Host", client.host),
-						slog.String("Error", err.Error()),
-					)
-				}
+				client.softReset()
 			}
 			received.SerialNotify++
 		case *rtr.RTRSerialQuery:
@@ -313,12 +327,7 @@ func (m *roaManager) handleRTRMsg(client *roaClient, state *oc.RpkiServerState, 
 			}
 			client.pendingROAs = make([]*table.ROA, 0)
 		case *rtr.RTRCacheReset:
-			if err := client.softReset(); err != nil {
-				m.logger.Error("Failed to send soft reset",
-					slog.String("Topic", "rpki"),
-					slog.String("Host", client.host),
-					slog.String("Error", err.Error()))
-			}
+			client.softReset()
 			received.CacheReset++
 		case *rtr.RTRErrorReport:
 			received.Error++
@@ -371,9 +380,14 @@ func (m *roaManager) GetServers() []*oc.RpkiServer {
 	return l
 }
 
+// roaClient is the state of one RTR cache. Only the main loop reads and
+// writes it, except host, eventCh and ctx, which do not change. The
+// goroutines of a connection get what they need as arguments and talk to the
+// main loop through eventCh and txCh only.
 type roaClient struct {
 	host         string
-	conn         *net.TCPConn
+	conn         net.Conn
+	txCh         chan []byte // holds the PDU the writer has not taken yet
 	state        oc.RpkiServerState
 	eventCh      chan *roaEvent
 	sessionID    uint16
@@ -402,33 +416,43 @@ func newRoaClient(address, port string, ch chan *roaEvent, lifetime int64) *roaC
 	return c
 }
 
-func (c *roaClient) enable(serial uint32) error {
-	if c.conn != nil {
-		r := rtr.NewRTRSerialQuery(c.sessionID, serial)
-		data, _ := r.Serialize()
-		_, err := c.conn.Write(data)
-		if err != nil {
-			return err
-		}
-		c.state.RpkiMessages.RpkiSent.SerialQuery++
+// send gives a PDU to the writer goroutine of the connection. It does not
+// block, so a cache that does not read cannot stop the main loop, which holds
+// the server lock here. txCh holds one PDU. A PDU that the writer has not
+// taken yet is replaced: the router sends only queries, and the newer query
+// is the one to send. Only the main loop sends to txCh, so it is empty after
+// the drain.
+func (c *roaClient) send(data []byte) {
+	select {
+	case <-c.txCh:
+	default:
 	}
-	return nil
+	c.txCh <- data
 }
 
-func (c *roaClient) softReset() error {
-	if c.conn != nil {
-		r := rtr.NewRTRResetQuery()
-		data, _ := r.Serialize()
-		_, err := c.conn.Write(data)
-		if err != nil {
-			return err
-		}
-		c.state.RpkiMessages.RpkiSent.ResetQuery++
-		c.endOfData = false
-		c.resetQuery = true
-		c.pendingROAs = make([]*table.ROA, 0)
+func (c *roaClient) enable(serial uint32) {
+	// A Serial Query would replace a Reset Query that the writer has not
+	// taken yet. The answer to the Reset Query has all the data anyway.
+	if c.conn == nil || c.resetQuery {
+		return
 	}
-	return nil
+	r := rtr.NewRTRSerialQuery(c.sessionID, serial)
+	data, _ := r.Serialize()
+	c.send(data)
+	c.state.RpkiMessages.RpkiSent.SerialQuery++
+}
+
+func (c *roaClient) softReset() {
+	if c.conn == nil {
+		return
+	}
+	r := rtr.NewRTRResetQuery()
+	data, _ := r.Serialize()
+	c.send(data)
+	c.state.RpkiMessages.RpkiSent.ResetQuery++
+	c.endOfData = false
+	c.resetQuery = true
+	c.pendingROAs = make([]*table.ROA, 0)
 }
 
 func (c *roaClient) reset() {
@@ -457,7 +481,7 @@ func (c *roaClient) tryConnect() {
 		case c.eventCh <- &roaEvent{
 			EventType: roaConnected,
 			Src:       c.host,
-			conn:      conn.(*net.TCPConn),
+			conn:      conn,
 			timestamp: time.Now(),
 		}:
 		case <-c.ctx.Done():
@@ -467,32 +491,50 @@ func (c *roaClient) tryConnect() {
 	}
 }
 
-func (c *roaClient) established() (err error) {
+// write writes the PDUs that the main loop puts in txCh. Only this goroutine
+// can block on a cache that does not read. Closing conn ends a blocked Write
+// and canceling ctx ends the wait for a PDU.
+func (c *roaClient) write(ctx context.Context, conn net.Conn, txCh <-chan []byte) {
+	for {
+		select {
+		case data := <-txCh:
+			if _, err := conn.Write(data); err != nil {
+				// Make the reader see the error and end the session.
+				conn.Close()
+				return
+			}
+		case <-ctx.Done():
+			return
+		}
+	}
+}
+
+// established reads the PDUs of a session. When the session ends, it closes
+// conn and cancels ctx of the writer, so that the writer ends too, whether it
+// is blocked in Write or waits for a PDU.
+func (c *roaClient) established(conn net.Conn, cancel context.CancelFunc) {
 	defer func() {
-		c.conn.Close()
-		c.eventCh <- &roaEvent{
+		conn.Close()
+		cancel()
+		c.sendEvent(&roaEvent{
 			EventType: roaDisconnected,
 			Src:       c.host,
 			timestamp: time.Now(),
-		}
+		})
 	}()
 
-	if err := c.softReset(); err != nil {
-		return err
-	}
-
 	for {
-		var data []byte
-		data, err = readRTRMessage(c.conn)
+		data, err := readRTRMessage(conn)
 		if err != nil {
-			return err
+			return
 		}
-
-		c.eventCh <- &roaEvent{
+		if !c.sendEvent(&roaEvent{
 			EventType: roaRTR,
 			Src:       c.host,
 			Data:      data,
 			timestamp: time.Now(),
+		}) {
+			return
 		}
 	}
 }
