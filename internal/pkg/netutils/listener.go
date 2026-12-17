@@ -23,47 +23,15 @@ import (
 	"strconv"
 	"sync"
 	"syscall"
-
-	cmap "github.com/orcaman/concurrent-map/v2"
-)
-
-type TCPConn struct {
-	*net.TCPConn
-	cb func(*TCPConn)
-}
-
-func (c *TCPConn) Close() error {
-	if c.cb != nil {
-		c.cb(c)
-	}
-	return c.TCPConn.Close()
-}
-
-func (c *TCPConn) Key() string {
-	if c == nil || c.TCPConn == nil {
-		return ""
-	}
-	addr := c.RemoteAddr()
-	if addr == nil {
-		return ""
-	}
-	return addr.String()
-}
-
-// Ensure TCPConn implements net.Conn/syscall.Conn interfaces
-var (
-	_ net.Conn     = (*TCPConn)(nil)
-	_ syscall.Conn = (*TCPConn)(nil)
 )
 
 type TCPListener struct {
-	ctx          context.Context
-	cancel       context.CancelFunc
-	l            *net.TCPListener
-	connChan     chan net.Conn
-	acceptedConn cmap.ConcurrentMap[string, *TCPConn] // key is RemoteAddr().String()
-	stopWg       *sync.WaitGroup                      // used to wait for acceptLoop to finish
-	logger       *slog.Logger
+	ctx      context.Context
+	cancel   context.CancelFunc
+	l        *net.TCPListener
+	connChan chan net.Conn
+	stopWg   *sync.WaitGroup // used to wait for acceptLoop to finish
+	logger   *slog.Logger
 }
 
 func listenControl(logger *slog.Logger, bindToDev string) func(network, address string, c syscall.RawConn) error {
@@ -95,14 +63,6 @@ func listenControl(logger *slog.Logger, bindToDev string) func(network, address 
 	}
 }
 
-func (l *TCPListener) closeConnCb(tcpConn *TCPConn) {
-	key := tcpConn.Key()
-	if key == "" {
-		return // nothing to do
-	}
-	l.acceptedConn.Remove(key)
-}
-
 func (l *TCPListener) acceptLoop() {
 	defer l.stopWg.Done()
 	for {
@@ -115,25 +75,20 @@ func (l *TCPListener) acceptLoop() {
 			}
 			return
 		}
-		tcpConn := &TCPConn{
-			TCPConn: conn,
-			cb:      l.closeConnCb,
-		}
-		key := tcpConn.Key()
-		l.acceptedConn.Set(key, tcpConn)
-
-		err = conn.SetKeepAlive(false)
-		if err != nil {
+		if err := conn.SetKeepAlive(false); err != nil {
 			l.logger.Warn("Failed to SetKeepAlive",
 				slog.String("Topic", "Peer"),
-				slog.String("Key", key),
+				slog.String("Key", conn.RemoteAddr().String()),
 				slog.String("Error", err.Error()))
-			return
+			_ = conn.Close()
+			continue
 		}
 
+		// The receiver of connChan owns the connection after the send.
 		select {
-		case l.connChan <- tcpConn:
+		case l.connChan <- conn:
 		case <-l.ctx.Done():
+			_ = conn.Close()
 			return
 		}
 	}
@@ -171,26 +126,23 @@ func NewTCPListener(logger *slog.Logger, address string, port uint32, bindToDev 
 	stopWg := &sync.WaitGroup{}
 	stopWg.Add(1)
 	l := &TCPListener{
-		ctx:          listenerCtx,
-		cancel:       listenerCancel,
-		l:            netListener,
-		stopWg:       stopWg,
-		connChan:     connChan,
-		acceptedConn: cmap.New[*TCPConn](),
-		logger:       logger,
+		ctx:      listenerCtx,
+		cancel:   listenerCancel,
+		l:        netListener,
+		stopWg:   stopWg,
+		connChan: connChan,
+		logger:   logger,
 	}
 	go l.acceptLoop()
 	return l, nil
 }
 
+// Close stops accepting connections. It does not close the connections
+// already sent to connChan: their receiver owns them.
 func (l *TCPListener) Close() {
 	l.cancel()
 	_ = l.l.Close()
 	l.stopWg.Wait()
-	for t := range l.acceptedConn.IterBuffered() {
-		_ = t.Val.TCPConn.Close()
-	}
-	l.acceptedConn.Clear()
 }
 
 func (l *TCPListener) Addr() net.Addr {

@@ -2804,6 +2804,18 @@ func (s *BgpServer) StopBgp(ctx context.Context, r *api.StopBgpRequest) error {
 		for _, l := range s.listeners {
 			l.Close()
 		}
+		// The listeners are closed, so nothing sends to acceptCh any
+		// more. This function runs on the Serve goroutine, the only
+		// receiver, so close the connections that no peer took.
+	drain:
+		for {
+			select {
+			case conn := <-s.acceptCh:
+				conn.Close()
+			default:
+				break drain
+			}
+		}
 		s.keychainStore.clearAllKeychains()
 		s.bgpConfig.Global = oc.Global{}
 		return nil
