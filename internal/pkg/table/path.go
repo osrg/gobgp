@@ -571,6 +571,12 @@ func (path *Path) GetFamily() bgp.Family {
 	return path.family
 }
 
+// SameNeighborAS reports whether path and other were received from peers in
+// the same AS.
+func (path *Path) SameNeighborAS(other *Path) bool {
+	return path.GetSource().AS == other.GetSource().AS
+}
+
 func (path *Path) GetSource() *PeerInfo {
 	return path.OriginInfo().source
 }
