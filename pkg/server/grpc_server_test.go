@@ -1350,3 +1350,63 @@ func TestGRPCWatchEventPeerDisconnectReason(t *testing.T) {
 		})
 	}
 }
+
+// A labeled-unicast or VPN path added through the API with host bits set in
+// its prefix is stored under the masked prefix, as the same NLRI received
+// from a peer is. A path added later with the masked prefix replaces it,
+// and a lookup by the masked prefix finds it.
+func TestAddPathMasksLabeledPrefix(t *testing.T) {
+	s := startContextServer(t)
+	g := &server{bgpServer: s, shared: s.shared}
+	ctx := context.Background()
+	nh, err := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
+	require.NoError(t, err)
+	attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0), nh}
+	rd := bgp.NewRouteDistinguisherTwoOctetAS(65000, 1)
+
+	lu, err := bgp.NewLabeledIPAddrPrefix(netip.MustParsePrefix("10.20.1.0/24"), *bgp.NewMPLSLabelStack(100))
+	require.NoError(t, err)
+	vpn, err := bgp.NewLabeledVPNIPAddrPrefix(netip.MustParsePrefix("10.20.1.0/24"), *bgp.NewMPLSLabelStack(100), rd)
+	require.NoError(t, err)
+
+	for _, tc := range []struct {
+		family    bgp.Family
+		nlri      bgp.NLRI
+		setPrefix func(*api.NLRI, string)
+		lookups   []*api.TableLookupPrefix
+	}{
+		{bgp.RF_IPv4_MPLS, lu, func(n *api.NLRI, a string) { n.GetLabeledPrefix().Prefix = a }, nil},
+		{bgp.RF_IPv4_VPN, vpn, func(n *api.NLRI, a string) { n.GetLabeledVpnIpPrefix().Prefix = a }, []*api.TableLookupPrefix{
+			{Prefix: "10.20.1.0/24", Rd: "65000:1"},
+			{Prefix: "10.20.1.0/24"},
+		}},
+	} {
+		f := &api.Family{Afi: api.Family_Afi(tc.family.Afi()), Safi: api.Family_Safi(tc.family.Safi())}
+		// The same prefix, first with host bits set, then masked.
+		for _, addr := range []string{"10.20.1.5", "10.20.1.0"} {
+			p, err := apiutil.NewPath(tc.family, tc.nlri, false, attrs, time.Now())
+			require.NoError(t, err)
+			tc.setPrefix(p.Nlri, addr)
+			_, err = g.AddPath(ctx, &api.AddPathRequest{TableType: api.TableType_TABLE_TYPE_GLOBAL, Path: p})
+			require.NoError(t, err)
+		}
+
+		list := func(prefixes ...*api.TableLookupPrefix) []*api.Destination {
+			var out []*api.Destination
+			require.NoError(t, g.listPath(ctx, &api.ListPathRequest{
+				TableType: api.TableType_TABLE_TYPE_GLOBAL,
+				Family:    f,
+				Prefixes:  prefixes,
+			}, func(d *api.Destination) { out = append(out, d) }))
+			return out
+		}
+		dsts := list()
+		require.Len(t, dsts, 1, tc.family)
+		require.Contains(t, dsts[0].Prefix, "10.20.1.0/24", tc.family)
+		require.Len(t, dsts[0].Paths, 1, tc.family)
+
+		for _, l := range tc.lookups {
+			require.Len(t, list(l), 1, "%s rd %q", tc.family, l.Rd)
+		}
+	}
+}

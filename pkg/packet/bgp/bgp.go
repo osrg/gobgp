@@ -2154,7 +2154,7 @@ func NewLabeledVPNIPAddrPrefix(prefix netip.Prefix, label MPLSLabelStack, rd Rou
 	}
 	return &LabeledVPNIPAddrPrefix{
 		IPAddrPrefixDefault: IPAddrPrefixDefault{
-			Prefix: prefix,
+			Prefix: prefix.Masked(),
 		},
 		Labels: label,
 		RD:     rd,
@@ -2237,7 +2237,7 @@ func NewLabeledIPAddrPrefix(prefix netip.Prefix, label MPLSLabelStack) (*Labeled
 	}
 	return &LabeledIPAddrPrefix{
 		IPAddrPrefixDefault: IPAddrPrefixDefault{
-			Prefix: prefix,
+			Prefix: prefix.Masked(),
 		},
 		Labels: label,
 	}, nil

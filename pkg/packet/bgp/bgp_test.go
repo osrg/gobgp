@@ -9123,3 +9123,39 @@ func Test_CommunityAttrsRejectZeroLength(t *testing.T) {
 		}
 	}
 }
+
+// The labeled and VPN constructors mask the prefix, as NewIPAddrPrefix
+// does and as a decoded NLRI is. Otherwise a path added with host bits set
+// would be stored apart from the same prefix received from a peer.
+func TestLabeledPrefixConstructorsMask(t *testing.T) {
+	rd := NewRouteDistinguisherTwoOctetAS(65000, 1)
+	for _, s := range []string{"10.20.1.5/24", "2001:db8::1/32"} {
+		prefix := netip.MustParsePrefix(s)
+		masked := prefix.Masked()
+
+		lu, err := NewLabeledIPAddrPrefix(prefix, *NewMPLSLabelStack(100))
+		require.NoError(t, err)
+		require.Equal(t, masked, lu.Prefix, s)
+
+		vpn, err := NewLabeledVPNIPAddrPrefix(prefix, *NewMPLSLabelStack(100), rd)
+		require.NoError(t, err)
+		require.Equal(t, masked, vpn.Prefix, s)
+
+		// A decoded NLRI has the same prefix.
+		luFamily, vpnFamily := RF_IPv4_MPLS, RF_IPv4_VPN
+		if prefix.Addr().Is6() {
+			luFamily, vpnFamily = RF_IPv6_MPLS, RF_IPv6_VPN
+		}
+		buf, err := lu.Serialize()
+		require.NoError(t, err)
+		decodedLU, err := NLRIFromSlice(luFamily, buf)
+		require.NoError(t, err)
+		require.Equal(t, masked, decodedLU.(*LabeledIPAddrPrefix).Prefix, s)
+
+		buf, err = vpn.Serialize()
+		require.NoError(t, err)
+		decodedVPN, err := NLRIFromSlice(vpnFamily, buf)
+		require.NoError(t, err)
+		require.Equal(t, masked, decodedVPN.(*LabeledVPNIPAddrPrefix).Prefix, s)
+	}
+}
