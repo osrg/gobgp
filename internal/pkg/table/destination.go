@@ -842,49 +842,58 @@ func compareByMED(path1, path2 *Path, selectionOptions oc.RouteSelectionOptionsC
 	//  compare MED among not only same AS path but also all path,
 	//  like bgp always-compare-med
 
-	isInternal := func() bool { return path1.GetAsPathLen() == 0 && path2.GetAsPathLen() == 0 }()
-
-	isSameAS := func() bool {
-		firstAS := func(path *Path) uint32 {
-			if asPath := path.GetAsPath(); asPath != nil {
-				for _, v := range asPath.Value {
-					asList := v.GetAS()
-					if len(asList) == 0 {
-						continue
-					}
-					switch v.GetType() {
-					case bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SET, bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ:
-						continue
-					}
-					return asList[0]
-				}
-			}
-			return 0
-		}
-		return firstAS(path1) != 0 && firstAS(path1) == firstAS(path2)
-	}()
-
-	if selectionOptions.AlwaysCompareMed || isInternal || isSameAS {
-		getMed := func(path *Path) uint32 {
-			attribute := path.getPathAttr(bgp.BGP_ATTR_TYPE_MULTI_EXIT_DISC)
-			if attribute == nil {
-				return 0
-			}
-			med := attribute.(*bgp.PathAttributeMultiExitDisc).Value
-			return med
-		}
-
-		med1 := getMed(path1)
-		med2 := getMed(path2)
-		if med1 == med2 {
-			return nil
-		} else if med1 < med2 {
-			return path1
-		}
-		return path2
-	} else {
+	// RFC 4271, Section 9.1.2.2(c)
+	// "Routes that do not have the MULTI_EXIT_DISC attribute are
+	// considered to have the lowest possible MULTI_EXIT_DISC value."
+	med1, _ := path1.GetMed()
+	med2, _ := path2.GetMed()
+	if med1 == med2 {
 		return nil
 	}
+
+	if !selectionOptions.AlwaysCompareMed {
+		// Use zero for the local AS, distinct from an invalid AS 0 in a sequence.
+		firstAS := func(path *Path) (uint32, bool) {
+			if asPath := path.GetAsPath(); asPath != nil {
+				for _, v := range asPath.Value {
+					switch v.GetType() {
+					case bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SET, bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ:
+						// RFC 5065, Section 5.2
+						// "skip all the autonomous systems in the AS_CONFED_SET and
+						// AS_CONFED_SEQUENCE."
+						continue
+					case bgp.BGP_ASPATH_ATTR_TYPE_SET:
+						// RFC 4271, Section 9.1.2.2(c) uses the local AS when
+						// the iBGP peer created an aggregate whose AS_PATH is
+						// "either empty or begins with an AS_SET". Apply the
+						// same rule to any leading AS_SET, which is unordered.
+						return 0, true
+					}
+					asList := v.GetAS()
+					// RFC 7606, Section 7.2 (malformed segment)
+					// "It has a Path Segment Length field of zero."
+					// RFC 7607, Section 2
+					// "An UPDATE message that contains the AS number of zero in the
+					// AS_PATH or AGGREGATOR attribute MUST be considered as malformed"
+					if len(asList) == 0 || asList[0] == 0 {
+						// Neither case identifies a neighboring AS.
+						return 0, false
+					}
+					return asList[0], true
+				}
+			}
+			return 0, true
+		}
+		as1, ok1 := firstAS(path1)
+		as2, ok2 := firstAS(path2)
+		if !ok1 || !ok2 || as1 != as2 {
+			return nil
+		}
+	}
+	if med1 < med2 {
+		return path1
+	}
+	return path2
 }
 
 func compareByASNumber(path1, path2 *Path) *Path {
