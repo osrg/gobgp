@@ -147,7 +147,8 @@ func TestROAManagerResetQueryReplacesROAs(t *testing.T) {
 func TestROAManagerIgnoresBogusPrefix(t *testing.T) {
 	rt := table.NewROATable(slog.Default())
 	serverKey := net.JoinHostPort("192.0.2.1", "323")
-	client := &roaClient{host: serverKey}
+	// A session starts with a Reset Query.
+	client := &roaClient{host: serverKey, resetQuery: true}
 	m := &roaManager{
 		clientMap: map[string]*roaClient{serverKey: client},
 		table:     rt,
@@ -215,6 +216,8 @@ func TestROAManagerEndOfDataStopsLifetimeTimer(t *testing.T) {
 			m.handleRTRMsg(client, &client.state, data)
 		}
 		reload := func(serial uint32) {
+			// A new session starts with a Reset Query.
+			client.resetQuery = true
 			recv(rtr.NewRTRCacheResponse(1))
 			recv(rtr.NewRTRIPPrefix(netip.MustParseAddr("10.0.0.0"), 24, 24, 65000, 1))
 			recv(rtr.NewRTREndOfData(1, serial))
@@ -285,6 +288,8 @@ func TestROAManagerLifetimeEventAfterEndOfData(t *testing.T) {
 			m.handleRTRMsg(client, &client.state, data)
 		}
 		reload := func(serial uint32) {
+			// A new session starts with a Reset Query.
+			client.resetQuery = true
 			recv(rtr.NewRTRCacheResponse(1))
 			recv(rtr.NewRTRIPPrefix(netip.MustParseAddr("10.0.0.0"), 24, 24, 65000, 1))
 			recv(rtr.NewRTREndOfData(1, serial))
@@ -622,5 +627,86 @@ func TestROAManagerSerialNotifyDuringReset(t *testing.T) {
 	recv(rtr.NewRTRSerialNotify(1, 1))
 	if got := <-client.txCh; !bytes.Equal(got, serialQuery) {
 		t.Fatalf("expected a Serial Query after End of Data, got %v", got)
+	}
+}
+
+// A Session ID that is not the one of the session makes the router drop the
+// session and flush the ROAs of the cache (RFC 6810 Section 4).
+func TestROAManagerSessionIDChanged(t *testing.T) {
+	tests := []struct {
+		name string
+		pdus []rtr.RTRMessage
+	}{
+		{
+			name: "Cache Response answering a Serial Query",
+			pdus: []rtr.RTRMessage{
+				rtr.NewRTRCacheResponse(2),
+				rtr.NewRTRIPPrefix(netip.MustParseAddr("10.0.2.0"), 24, 24, 65000, 1),
+				rtr.NewRTREndOfData(2, 2),
+			},
+		},
+		{
+			name: "End of Data",
+			pdus: []rtr.RTRMessage{
+				rtr.NewRTRCacheResponse(1),
+				rtr.NewRTRIPPrefix(netip.MustParseAddr("10.0.2.0"), 24, 24, 65000, 1),
+				rtr.NewRTREndOfData(2, 2),
+			},
+		},
+		{
+			name: "Serial Notify",
+			pdus: []rtr.RTRMessage{
+				rtr.NewRTRSerialNotify(2, 2),
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			conn, cache := net.Pipe()
+			defer cache.Close()
+
+			rt := table.NewROATable(slog.Default())
+			serverKey := net.JoinHostPort("192.0.2.1", "323")
+			client := &roaClient{host: serverKey, conn: conn, txCh: make(chan []byte, 1)}
+			m := &roaManager{
+				clientMap: map[string]*roaClient{serverKey: client},
+				table:     rt,
+				logger:    slog.Default(),
+			}
+			recv := func(msg rtr.RTRMessage) {
+				data, err := msg.Serialize()
+				if err != nil {
+					t.Fatal(err)
+				}
+				m.HandleROAEvent(&roaEvent{EventType: roaRTR, Src: serverKey, Data: data})
+			}
+			records := func() uint32 {
+				r, _ := rt.Info(bgp.RF_IPv4_UC)
+				return r[serverKey]
+			}
+
+			client.softReset()
+			recv(rtr.NewRTRCacheResponse(1))
+			recv(rtr.NewRTRIPPrefix(netip.MustParseAddr("10.0.0.0"), 24, 24, 65000, 1))
+			recv(rtr.NewRTRIPPrefix(netip.MustParseAddr("10.0.1.0"), 24, 24, 65000, 1))
+			recv(rtr.NewRTREndOfData(1, 1))
+			if got := records(); got != 2 {
+				t.Fatalf("expected 2 ROAs after the Reset Query, got %d", got)
+			}
+
+			for _, pdu := range tt.pdus {
+				recv(pdu)
+			}
+			if got := records(); got != 0 {
+				t.Fatalf("expected the ROAs of the cache to be flushed, got %d", got)
+			}
+			if client.conn != nil {
+				t.Fatal("expected the session to be dropped")
+			}
+			// The connection is closed.
+			if _, err := cache.Read(make([]byte, 1)); err != io.EOF {
+				t.Fatalf("expected the connection to be closed, got %v", err)
+			}
+		})
 	}
 }

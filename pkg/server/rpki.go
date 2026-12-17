@@ -221,6 +221,11 @@ func (m *roaManager) HandleROAEvent(ev *roaEvent) {
 		// A session starts with a Reset Query.
 		client.softReset()
 	case roaRTR:
+		// The session was dropped and its reader has not seen it
+		// yet. The PDUs it still passes belong to that session.
+		if client.conn == nil {
+			break
+		}
 		m.handleRTRMsg(client, &client.state, ev.Data)
 	case roaLifetimeout:
 		// Stop cannot take back an event that the timer has already
@@ -239,6 +244,27 @@ func (m *roaManager) HandleROAEvent(ev *roaEvent) {
 	}
 }
 
+// dropSession ends a session whose cache sent another Session ID. RFC 6810
+// Section 4: "If, at any time, either the router or the cache finds the value
+// of the session identifier is not the same as the other's, they MUST
+// completely drop the session and the router MUST flush all data learned
+// from that cache." The next session starts with a Reset Query.
+func (m *roaManager) dropSession(client *roaClient, sessionID uint16) {
+	m.logger.Warn("Dropping the session, the cache sent another Session ID",
+		slog.String("Topic", "rpki"),
+		slog.String("Host", client.host),
+		slog.Uint64("SessionID", uint64(client.sessionID)),
+		slog.Uint64("ReceivedSessionID", uint64(sessionID)),
+	)
+	m.table.DeleteAll(client.host)
+	client.pendingROAs = make([]*table.ROA, 0)
+	if client.conn != nil {
+		client.conn.Close()
+	}
+	client.conn = nil
+	client.txCh = nil
+}
+
 func (m *roaManager) handleRTRMsg(client *roaClient, state *oc.RpkiServerState, buf []byte) {
 	received := &state.RpkiMessages.RpkiReceived
 
@@ -250,8 +276,10 @@ func (m *roaManager) handleRTRMsg(client *roaClient, state *oc.RpkiServerState, 
 			case client.resetQuery:
 				// The answer to the Reset Query that is in progress
 				// has all the data, so nothing is to be asked. The
-				// Session ID and the Serial Number are not known
-				// before its End of Data either.
+				// Serial Number is not known before its End of Data
+				// either.
+			case msg.SessionID != client.sessionID:
+				m.dropSession(client, msg.SessionID)
 			case before(client.serialNumber, msg.SerialNumber):
 				client.enable(client.serialNumber)
 			case client.serialNumber == msg.SerialNumber:
@@ -265,6 +293,14 @@ func (m *roaManager) handleRTRMsg(client *roaClient, state *oc.RpkiServerState, 
 		case *rtr.RTRResetQuery:
 		case *rtr.RTRCacheResponse:
 			received.CacheResponse++
+			if client.resetQuery {
+				// The answer to a Reset Query starts a new
+				// session, which may have a new Session ID.
+				client.sessionID = msg.SessionID
+			} else if msg.SessionID != client.sessionID {
+				m.dropSession(client, msg.SessionID)
+				break
+			}
 			client.endOfData = false
 		case *rtr.RTRIPPrefix:
 			family := bgp.AFI_IP
@@ -306,14 +342,20 @@ func (m *roaManager) handleRTRMsg(client *roaClient, state *oc.RpkiServerState, 
 			}
 		case *rtr.RTREndOfData:
 			received.EndOfData++
+			// RFC 6810 5.8: "The Session ID MUST be the same as that
+			// of the corresponding Cache Response that began the,
+			// possibly null, sequence of data PDUs."
+			if msg.SessionID != client.sessionID {
+				m.dropSession(client, msg.SessionID)
+				break
+			}
 			// RFC 8210 5.5: a Reset Query is answered with all the
 			// records the cache has, so replace the ROAs learned from
-			// it, not only when the Session ID changed.
-			if client.sessionID != msg.SessionID || client.resetQuery {
+			// it.
+			if client.resetQuery {
 				m.table.DeleteAll(client.host)
 			}
 			client.resetQuery = false
-			client.sessionID = msg.SessionID
 			client.serialNumber = msg.SerialNumber
 			client.endOfData = true
 			if client.timer != nil {
