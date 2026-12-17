@@ -2975,10 +2975,6 @@ func RegexpRemoveExtCommunities(path *Path, exps []*regexp.Regexp, subtypes []bg
 	newComms := make([]bgp.ExtendedCommunityInterface, 0, len(comms))
 	for _, comm := range comms {
 		match := false
-		// match only with transitive community. see RFC7153
-		if !isTransitiveType(comm) {
-			continue
-		}
 		for idx, exp := range exps {
 			if subTypeEqual(comm, subtypes[idx]) && exp.MatchString(comm.String()) {
 				match = true
