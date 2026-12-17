@@ -54,6 +54,7 @@ type roaEvent struct {
 	Src       string
 	Data      []byte
 	conn      net.Conn
+	timerGen  uint64 // the lifetime timer that sent roaLifetimeout
 	timestamp time.Time
 }
 
@@ -151,10 +152,11 @@ func (m *roaManager) ReceiveROA() chan *roaEvent {
 	return m.eventCh
 }
 
-func (c *roaClient) lifetimeout() {
+func (c *roaClient) lifetimeout(gen uint64) {
 	c.eventCh <- &roaEvent{
 		EventType: roaLifetimeout,
 		Src:       c.host,
+		timerGen:  gen,
 		timestamp: time.Now(),
 	}
 }
@@ -200,9 +202,12 @@ func (m *roaManager) HandleROAEvent(ev *roaEvent) {
 		// End of Data stops only client.timer: a timer replaced here
 		// would stay armed and delete the ROAs that were reloaded.
 		if client.timer == nil {
-			client.timer = time.AfterFunc(time.Duration(client.lifetime)*time.Second, client.lifetimeout)
+			client.timerGen++
+			gen := client.timerGen
+			client.timer = time.AfterFunc(time.Duration(client.lifetime)*time.Second, func() {
+				client.lifetimeout(gen)
+			})
 		}
-		client.oldSessionID = client.sessionID
 	case roaConnected:
 		m.logger.Info("ROA server is connected",
 			slog.String("Topic", "rpki"),
@@ -218,26 +223,19 @@ func (m *roaManager) HandleROAEvent(ev *roaEvent) {
 	case roaRTR:
 		m.handleRTRMsg(client, &client.state, ev.Data)
 	case roaLifetimeout:
-		client.timer = nil
-		// a) already reconnected but hasn't received
-		// EndOfData -> needs to delete stale ROAs
-		// b) not reconnected -> needs to delete stale ROAs
-		//
-		// c) already reconnected and received EndOfData so
-		// all stale ROAs were deleted -> timer was cancelled
-		// so should not be here.
-		if client.oldSessionID != client.sessionID {
-			m.logger.Info("Reconnected, ignore timeout",
-				slog.String("Topic", "rpki"),
-				slog.String("Key", client.host),
-			)
-		} else {
-			m.logger.Info("Deleting all ROAs due to timeout",
-				slog.String("Topic", "rpki"),
-				slog.String("Key", client.host),
-			)
-			m.table.DeleteAll(client.host)
+		// Stop cannot take back an event that the timer has already
+		// sent. Such an event comes after End of Data stopped the timer,
+		// or after a new timer was started, and must not delete the
+		// ROAs that were loaded since.
+		if client.timer == nil || ev.timerGen != client.timerGen {
+			break
 		}
+		client.timer = nil
+		m.logger.Info("Deleting all ROAs due to timeout",
+			slog.String("Topic", "rpki"),
+			slog.String("Key", client.host),
+		)
+		m.table.DeleteAll(client.host)
 	}
 }
 
@@ -391,9 +389,9 @@ type roaClient struct {
 	state        oc.RpkiServerState
 	eventCh      chan *roaEvent
 	sessionID    uint16
-	oldSessionID uint16
 	serialNumber uint32
 	timer        *time.Timer
+	timerGen     uint64 // counts the lifetime timers started
 	lifetime     int64
 	endOfData    bool
 	resetQuery   bool // waiting for the End of Data answering a Reset Query

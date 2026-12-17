@@ -192,68 +192,143 @@ func TestROAManagerIgnoresBogusPrefix(t *testing.T) {
 }
 
 func TestROAManagerEndOfDataStopsLifetimeTimer(t *testing.T) {
-	// A canceled context keeps tryConnect from dialing.
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
+	// The timers run on the fake clock of synctest.
+	synctest.Test(t, func(t *testing.T) {
+		// A canceled context keeps tryConnect from dialing.
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
 
-	rt := table.NewROATable(slog.Default())
-	serverKey := net.JoinHostPort("192.0.2.1", "323")
-	eventCh := make(chan *roaEvent)
-	client := &roaClient{host: serverKey, eventCh: eventCh, lifetime: 1, ctx: ctx}
-	m := &roaManager{
-		clientMap: map[string]*roaClient{serverKey: client},
-		table:     rt,
-		logger:    slog.Default(),
-	}
-	recv := func(msg rtr.RTRMessage) {
-		data, err := msg.Serialize()
-		if err != nil {
-			t.Fatal(err)
+		rt := table.NewROATable(slog.Default())
+		serverKey := net.JoinHostPort("192.0.2.1", "323")
+		eventCh := make(chan *roaEvent)
+		client := &roaClient{host: serverKey, eventCh: eventCh, lifetime: 1, ctx: ctx}
+		m := &roaManager{
+			clientMap: map[string]*roaClient{serverKey: client},
+			table:     rt,
+			logger:    slog.Default(),
 		}
-		m.handleRTRMsg(client, &client.state, data)
-	}
-	reload := func(serial uint32) {
-		recv(rtr.NewRTRCacheResponse(1))
-		recv(rtr.NewRTRIPPrefix(netip.MustParseAddr("10.0.0.0"), 24, 24, 65000, 1))
-		recv(rtr.NewRTREndOfData(1, serial))
-	}
-	disconnect := func() {
-		m.HandleROAEvent(&roaEvent{EventType: roaDisconnected, Src: serverKey})
-	}
-	records := func() uint32 {
-		r, _ := rt.Info(bgp.RF_IPv4_UC)
-		return r[serverKey]
-	}
+		recv := func(msg rtr.RTRMessage) {
+			data, err := msg.Serialize()
+			if err != nil {
+				t.Fatal(err)
+			}
+			m.handleRTRMsg(client, &client.state, data)
+		}
+		reload := func(serial uint32) {
+			recv(rtr.NewRTRCacheResponse(1))
+			recv(rtr.NewRTRIPPrefix(netip.MustParseAddr("10.0.0.0"), 24, 24, 65000, 1))
+			recv(rtr.NewRTREndOfData(1, serial))
+		}
+		disconnect := func() {
+			m.HandleROAEvent(&roaEvent{EventType: roaDisconnected, Src: serverKey})
+		}
+		records := func() uint32 {
+			r, _ := rt.Info(bgp.RF_IPv4_UC)
+			return r[serverKey]
+		}
 
-	reload(1)
+		reload(1)
 
-	// The session drops, comes back and drops again before End of Data, and
-	// the next session reloads the ROAs. The Session ID stays the same, as
-	// it does unless the cache restarts.
-	disconnect()
-	disconnect()
-	reload(2)
+		// The session drops, comes back and drops again before End of Data, and
+		// the next session reloads the ROAs. The Session ID stays the same, as
+		// it does unless the cache restarts.
+		disconnect()
+		disconnect()
+		reload(2)
 
-	select {
-	case ev := <-eventCh:
-		m.HandleROAEvent(ev)
-	case <-time.After(1500 * time.Millisecond):
-	}
-	if got := records(); got != 1 {
-		t.Fatalf("expected the reloaded ROA to outlive the lifetime, got %d", got)
-	}
+		select {
+		case ev := <-eventCh:
+			m.HandleROAEvent(ev)
+		case <-time.After(1500 * time.Millisecond):
+		}
+		if got := records(); got != 1 {
+			t.Fatalf("expected the reloaded ROA to outlive the lifetime, got %d", got)
+		}
 
-	// A cache that stays away still loses its ROAs.
-	disconnect()
-	select {
-	case ev := <-eventCh:
-		m.HandleROAEvent(ev)
-	case <-time.After(5 * time.Second):
-		t.Fatal("the lifetime timer did not fire")
-	}
-	if got := records(); got != 0 {
-		t.Fatalf("expected the ROA to expire with the lifetime, got %d", got)
-	}
+		// A cache that stays away still loses its ROAs.
+		disconnect()
+		select {
+		case ev := <-eventCh:
+			m.HandleROAEvent(ev)
+		case <-time.After(5 * time.Second):
+			t.Fatal("the lifetime timer did not fire")
+		}
+		if got := records(); got != 0 {
+			t.Fatalf("expected the ROA to expire with the lifetime, got %d", got)
+		}
+	})
+}
+
+// The lifetime timer fires and its event waits for the main loop, which is
+// busy with the End of Data of a new session. Stop cannot take the event back,
+// so the event comes after the ROAs were loaded again and must not delete them.
+func TestROAManagerLifetimeEventAfterEndOfData(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		// A canceled context keeps tryConnect from dialing.
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+
+		rt := table.NewROATable(slog.Default())
+		serverKey := net.JoinHostPort("192.0.2.1", "323")
+		eventCh := make(chan *roaEvent)
+		client := &roaClient{host: serverKey, eventCh: eventCh, lifetime: 60, ctx: ctx}
+		m := &roaManager{
+			clientMap: map[string]*roaClient{serverKey: client},
+			table:     rt,
+			logger:    slog.Default(),
+		}
+		recv := func(msg rtr.RTRMessage) {
+			data, err := msg.Serialize()
+			if err != nil {
+				t.Fatal(err)
+			}
+			m.handleRTRMsg(client, &client.state, data)
+		}
+		reload := func(serial uint32) {
+			recv(rtr.NewRTRCacheResponse(1))
+			recv(rtr.NewRTRIPPrefix(netip.MustParseAddr("10.0.0.0"), 24, 24, 65000, 1))
+			recv(rtr.NewRTREndOfData(1, serial))
+		}
+		disconnect := func() {
+			m.HandleROAEvent(&roaEvent{EventType: roaDisconnected, Src: serverKey})
+		}
+		records := func() uint32 {
+			r, _ := rt.Info(bgp.RF_IPv4_UC)
+			return r[serverKey]
+		}
+
+		reload(1)
+		disconnect()
+		// The timer fires and its goroutine blocks on eventCh.
+		time.Sleep(61 * time.Second)
+		synctest.Wait()
+		// The session came back with the same Session ID before the main
+		// loop took the event.
+		reload(2)
+		m.HandleROAEvent(<-eventCh)
+		if got := records(); got != 1 {
+			t.Fatalf("expected a late lifetime event to keep the reloaded ROA, got %d", got)
+		}
+
+		// The same happens when the session drops again first: the late
+		// event is not the one of the new timer.
+		disconnect()
+		time.Sleep(61 * time.Second)
+		synctest.Wait()
+		reload(3)
+		disconnect()
+		m.HandleROAEvent(<-eventCh)
+		if got := records(); got != 1 {
+			t.Fatalf("expected the event of an old timer to keep the ROA, got %d", got)
+		}
+
+		// The event of the running timer still deletes the ROAs.
+		time.Sleep(61 * time.Second)
+		m.HandleROAEvent(<-eventCh)
+		if got := records(); got != 0 {
+			t.Fatalf("expected the ROA to expire with the lifetime, got %d", got)
+		}
+	})
 }
 
 func TestDeleteRpki(t *testing.T) {
