@@ -23,6 +23,7 @@ import (
 	"log/slog"
 	"net"
 	"net/netip"
+	"slices"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -709,4 +710,193 @@ func TestROAManagerSessionIDChanged(t *testing.T) {
 			}
 		})
 	}
+}
+
+// roaTestClient is a client whose session is driven by the test. No reader or
+// writer runs: the queries stay in txCh.
+type roaTestClient struct {
+	t      *testing.T
+	m      *roaManager
+	client *roaClient
+	key    string
+}
+
+func newROATestClient(t *testing.T, lifetime int64) *roaTestClient {
+	// A canceled context keeps tryConnect from dialing.
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	key := net.JoinHostPort("192.0.2.1", "323")
+	client := &roaClient{host: key, eventCh: make(chan *roaEvent), lifetime: lifetime, ctx: ctx, cancelfnc: cancel}
+	return &roaTestClient{
+		t: t,
+		m: &roaManager{
+			clientMap: map[string]*roaClient{key: client},
+			table:     table.NewROATable(slog.Default()),
+			logger:    slog.Default(),
+		},
+		client: client,
+		key:    key,
+	}
+}
+
+// connect starts a session, which sends a Reset Query.
+func (c *roaTestClient) connect() {
+	conn, peer := net.Pipe()
+	c.t.Cleanup(func() {
+		conn.Close()
+		peer.Close()
+	})
+	c.client.conn = conn
+	c.client.txCh = make(chan []byte, 1)
+	c.client.softReset()
+}
+
+func (c *roaTestClient) disconnect() {
+	c.m.HandleROAEvent(&roaEvent{EventType: roaDisconnected, Src: c.key})
+}
+
+func (c *roaTestClient) recv(msg rtr.RTRMessage) {
+	data, err := msg.Serialize()
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	c.m.HandleROAEvent(&roaEvent{EventType: roaRTR, Src: c.key, Data: data})
+}
+
+func (c *roaTestClient) announce(prefix string) {
+	c.recv(rtr.NewRTRIPPrefix(netip.MustParseAddr(prefix), 24, 24, 65000, 1))
+}
+
+func (c *roaTestClient) withdraw(prefix string) {
+	c.recv(rtr.NewRTRIPPrefix(netip.MustParseAddr(prefix), 24, 24, 65000, 0))
+}
+
+// roas returns the prefixes of the ROAs of the cache.
+func (c *roaTestClient) roas() []string {
+	l, _ := c.m.table.List(bgp.RF_IPv4_UC)
+	got := make([]string, 0, len(l))
+	for _, r := range l {
+		got = append(got, r.Network.IP.String())
+	}
+	slices.Sort(got)
+	return got
+}
+
+func (c *roaTestClient) expect(want ...string) {
+	c.t.Helper()
+	if got := c.roas(); !slices.Equal(got, want) {
+		c.t.Fatalf("expected ROAs %v, got %v", want, got)
+	}
+}
+
+// Each Prefix PDU is applied when it comes. The answer to a Reset Query
+// replaces the ROAs of the cache at its End of Data.
+func TestROAManagerApplyPerPDU(t *testing.T) {
+	c := newROATestClient(t, 3600)
+	c.connect()
+	c.recv(rtr.NewRTRCacheResponse(1))
+	c.announce("10.0.0.0")
+	c.expect("10.0.0.0")
+	c.announce("10.0.1.0")
+	c.recv(rtr.NewRTREndOfData(1, 1))
+	c.expect("10.0.0.0", "10.0.1.0")
+
+	// An incremental answer.
+	c.client.enable(1)
+	c.recv(rtr.NewRTRCacheResponse(1))
+	c.announce("10.0.2.0")
+	c.expect("10.0.0.0", "10.0.1.0", "10.0.2.0")
+	c.withdraw("10.0.0.0")
+	c.expect("10.0.1.0", "10.0.2.0")
+	c.recv(rtr.NewRTREndOfData(1, 2))
+	c.expect("10.0.1.0", "10.0.2.0")
+
+	// The cache resets. Until End of Data, the old ROAs are used together
+	// with the new ones.
+	c.recv(rtr.NewRTRCacheReset())
+	c.recv(rtr.NewRTRCacheResponse(1))
+	c.announce("10.0.2.0")
+	c.announce("10.0.3.0")
+	c.expect("10.0.1.0", "10.0.2.0", "10.0.3.0")
+	c.recv(rtr.NewRTREndOfData(1, 5))
+	c.expect("10.0.2.0", "10.0.3.0")
+}
+
+// A session that drops in the middle of the answer to a Reset Query keeps the
+// old ROAs and the ones sent again. The next complete answer replaces them.
+func TestROAManagerDisconnectDuringReset(t *testing.T) {
+	c := newROATestClient(t, 3600)
+	c.connect()
+	c.recv(rtr.NewRTRCacheResponse(1))
+	c.announce("10.0.0.0")
+	c.announce("10.0.1.0")
+	c.recv(rtr.NewRTREndOfData(1, 1))
+
+	c.disconnect()
+	c.expect("10.0.0.0", "10.0.1.0")
+
+	c.connect()
+	c.recv(rtr.NewRTRCacheResponse(1))
+	c.announce("10.0.0.0")
+	c.announce("10.0.2.0")
+	c.disconnect()
+	c.expect("10.0.0.0", "10.0.1.0", "10.0.2.0")
+
+	c.connect()
+	c.recv(rtr.NewRTRCacheResponse(1))
+	c.announce("10.0.0.0")
+	c.announce("10.0.2.0")
+	c.recv(rtr.NewRTREndOfData(1, 2))
+	c.expect("10.0.0.0", "10.0.2.0")
+	// End of Data stopped the lifetime timer.
+	if c.client.timer != nil {
+		t.Fatal("expected the lifetime timer to be stopped")
+	}
+}
+
+// The lifetime ends while a new session sends its data: only the old data is
+// deleted.
+func TestROAManagerLifetimeDuringReset(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c := newROATestClient(t, 60)
+		c.connect()
+		c.recv(rtr.NewRTRCacheResponse(1))
+		c.announce("10.0.0.0")
+		c.announce("10.0.1.0")
+		c.recv(rtr.NewRTREndOfData(1, 1))
+
+		c.disconnect()
+		c.connect()
+		c.recv(rtr.NewRTRCacheResponse(1))
+		c.announce("10.0.0.0")
+		c.announce("10.0.2.0")
+
+		time.Sleep(61 * time.Second)
+		c.m.HandleROAEvent(<-c.client.eventCh)
+		c.expect("10.0.0.0", "10.0.2.0")
+
+		c.announce("10.0.3.0")
+		c.recv(rtr.NewRTREndOfData(1, 2))
+		c.expect("10.0.0.0", "10.0.2.0", "10.0.3.0")
+	})
+}
+
+// A soft reset from the API keeps the ROAs until the answer is complete.
+func TestROAManagerSoftResetKeepsROAs(t *testing.T) {
+	c := newROATestClient(t, 3600)
+	c.connect()
+	c.recv(rtr.NewRTRCacheResponse(1))
+	c.announce("10.0.0.0")
+	c.announce("10.0.1.0")
+	c.recv(rtr.NewRTREndOfData(1, 1))
+
+	if err := c.m.SoftReset("192.0.2.1", 323); err != nil {
+		t.Fatal(err)
+	}
+	c.expect("10.0.0.0", "10.0.1.0")
+	c.recv(rtr.NewRTRCacheResponse(1))
+	c.announce("10.0.1.0")
+	c.expect("10.0.0.0", "10.0.1.0")
+	c.recv(rtr.NewRTREndOfData(1, 2))
+	c.expect("10.0.1.0")
 }

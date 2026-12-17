@@ -140,7 +140,7 @@ func (m *roaManager) Reset(address string, port uint32) error {
 func (m *roaManager) SoftReset(address string, port uint32) error {
 	for network, client := range m.clientMap {
 		if matchRoaServer(network, address, port) {
-			m.table.DeleteAll(network)
+			// The ROAs are kept until the answer is complete.
 			client.softReset()
 			return nil
 		}
@@ -190,9 +190,11 @@ func (m *roaManager) HandleROAEvent(ev *roaEvent) {
 			slog.String("Topic", "rpki"),
 			slog.Any("Key", ev.Src))
 		client.state.Downtime = time.Now().Unix()
-		// clear state
-		client.endOfData = false
-		client.pendingROAs = make([]*table.ROA, 0)
+		// The ROAs are kept until the next session loads them again or
+		// the lifetime ends. When the session drops in the middle of an
+		// answer to a Reset Query, the stale ROAs and the ones sent again
+		// are both kept: the old data with part of the update.
+		client.refreshing = false
 		client.state.RpkiMessages = oc.RpkiMessages{}
 		client.conn = nil
 		client.txCh = nil
@@ -236,6 +238,16 @@ func (m *roaManager) HandleROAEvent(ev *roaEvent) {
 			break
 		}
 		client.timer = nil
+		if client.refreshing {
+			// The new session is sending its data. Delete only
+			// what is left of the old data.
+			m.logger.Info("Deleting stale ROAs due to timeout",
+				slog.String("Topic", "rpki"),
+				slog.String("Key", client.host),
+			)
+			m.table.DeleteStale(client.host)
+			break
+		}
 		m.logger.Info("Deleting all ROAs due to timeout",
 			slog.String("Topic", "rpki"),
 			slog.String("Key", client.host),
@@ -257,7 +269,7 @@ func (m *roaManager) dropSession(client *roaClient, sessionID uint16) {
 		slog.Uint64("ReceivedSessionID", uint64(sessionID)),
 	)
 	m.table.DeleteAll(client.host)
-	client.pendingROAs = make([]*table.ROA, 0)
+	client.refreshing = false
 	if client.conn != nil {
 		client.conn.Close()
 	}
@@ -297,11 +309,17 @@ func (m *roaManager) handleRTRMsg(client *roaClient, state *oc.RpkiServerState, 
 				// The answer to a Reset Query starts a new
 				// session, which may have a new Session ID.
 				client.sessionID = msg.SessionID
+				// RFC 6810 5.5: "When replying to a Reset Query,
+				// the cache sends the set of all data records it
+				// has". Each record is applied when it comes; the
+				// ROAs it does not send again are deleted at End
+				// of Data. Until then, validation uses the old
+				// data together with the new records.
+				m.table.MarkStale(client.host)
+				client.refreshing = true
 			} else if msg.SessionID != client.sessionID {
 				m.dropSession(client, msg.SessionID)
-				break
 			}
-			client.endOfData = false
 		case *rtr.RTRIPPrefix:
 			family := bgp.AFI_IP
 			if msg.Type == rtr.RTR_IPV4_PREFIX {
@@ -332,11 +350,7 @@ func (m *roaManager) handleRTRMsg(client *roaClient, state *oc.RpkiServerState, 
 			}
 			roa := table.NewROA(family, msg.Prefix.AsSlice(), msg.PrefixLen, msg.MaxLen, msg.AS, client.host)
 			if msg.Flags&1 == 1 {
-				if client.endOfData {
-					m.table.Add(roa)
-				} else {
-					client.pendingROAs = append(client.pendingROAs, roa)
-				}
+				m.table.Add(roa)
 			} else {
 				m.table.Delete(roa)
 			}
@@ -349,23 +363,18 @@ func (m *roaManager) handleRTRMsg(client *roaClient, state *oc.RpkiServerState, 
 				m.dropSession(client, msg.SessionID)
 				break
 			}
-			// RFC 8210 5.5: a Reset Query is answered with all the
-			// records the cache has, so replace the ROAs learned from
-			// it.
-			if client.resetQuery {
-				m.table.DeleteAll(client.host)
+			// The answer to a Reset Query is complete: delete the
+			// ROAs that the cache did not send again.
+			if client.refreshing {
+				m.table.DeleteStale(client.host)
+				client.refreshing = false
 			}
 			client.resetQuery = false
 			client.serialNumber = msg.SerialNumber
-			client.endOfData = true
 			if client.timer != nil {
 				client.timer.Stop()
 				client.timer = nil
 			}
-			for _, roa := range client.pendingROAs {
-				m.table.Add(roa)
-			}
-			client.pendingROAs = make([]*table.ROA, 0)
 		case *rtr.RTRCacheReset:
 			client.softReset()
 			received.CacheReset++
@@ -435,9 +444,8 @@ type roaClient struct {
 	timer        *time.Timer
 	timerGen     uint64 // counts the lifetime timers started
 	lifetime     int64
-	endOfData    bool
 	resetQuery   bool // waiting for the End of Data answering a Reset Query
-	pendingROAs  []*table.ROA
+	refreshing   bool // the ROAs of the cache are marked stale
 	cancelfnc    context.CancelFunc
 	ctx          context.Context
 }
@@ -445,12 +453,11 @@ type roaClient struct {
 func newRoaClient(address, port string, ch chan *roaEvent, lifetime int64) *roaClient {
 	ctx, cancel := context.WithCancel(context.Background())
 	c := &roaClient{
-		host:        net.JoinHostPort(address, port),
-		eventCh:     ch,
-		lifetime:    lifetime,
-		pendingROAs: make([]*table.ROA, 0),
-		ctx:         ctx,
-		cancelfnc:   cancel,
+		host:      net.JoinHostPort(address, port),
+		eventCh:   ch,
+		lifetime:  lifetime,
+		ctx:       ctx,
+		cancelfnc: cancel,
 	}
 	go c.tryConnect()
 	return c
@@ -490,9 +497,7 @@ func (c *roaClient) softReset() {
 	data, _ := r.Serialize()
 	c.send(data)
 	c.state.RpkiMessages.RpkiSent.ResetQuery++
-	c.endOfData = false
 	c.resetQuery = true
-	c.pendingROAs = make([]*table.ROA, 0)
 }
 
 func (c *roaClient) reset() {

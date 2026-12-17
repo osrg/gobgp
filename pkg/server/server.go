@@ -5512,8 +5512,9 @@ func (s *BgpServer) ListRpkiTable(ctx context.Context, r *api.ListRpkiTableReque
 	if err != nil {
 		return err
 	}
-	// List copies the ROA pointers and a ROA is never changed, so sort and
-	// convert the list here, outside the server loop.
+	// List copies the ROA pointers, and the exported fields of a ROA are
+	// never changed, so sort and convert the list here, outside the server
+	// loop.
 	table.SortROAs(roas)
 	for _, roa := range newRoaListFromTableStructList(roas) {
 		if ctx.Err() != nil {
