@@ -3875,45 +3875,27 @@ func UnmarshalSRSegments(s []*api.TunnelEncapSubTLVSRSegmentList_Segment) ([]bgp
 }
 
 func UnmarshalPrefixSID(psid *api.PrefixSID) (*bgp.PathAttributePrefixSID, error) {
-	t := bgp.BGP_ATTR_TYPE_PREFIX_SID
-	s := &bgp.PathAttributePrefixSID{
-		PathAttribute: bgp.PathAttribute{
-			Flags: bgp.PathAttrFlags[t],
-			Type:  t,
-		},
-		TLVs: make([]bgp.PrefixSIDTLVInterface, 0),
-	}
+	tlvs := make([]bgp.PrefixSIDTLVInterface, 0, len(psid.Tlvs))
 	for _, raw := range psid.Tlvs {
 		switch tlv := raw.GetTlv().(type) {
 		case *api.PrefixSID_TLV_L3Service:
 			v := tlv.L3Service
-			tlvLength, tlvs, err := UnmarshalSubTLVs(v.SubTlvs)
+			_, subTLVs, err := UnmarshalSubTLVs(v.SubTlvs)
 			if err != nil {
 				return nil, err
 			}
-			o := &bgp.SRv6L3ServiceAttribute{
-				TLV: bgp.TLV{
-					Type:   bgp.TLVType(5),
-					Length: tlvLength,
-				},
-			}
-			s.Length += tlvLength
-			// Storing Sub TLVs in a Service TLV
-			o.SubTLVs = append(o.SubTLVs, tlvs...)
-			// Adding Service TLV to Path Attribute TLV slice.
-			s.TLVs = append(s.TLVs, o)
+			tlvs = append(tlvs, bgp.NewSRv6ServiceTLV(bgp.TLVTypeSRv6L3Service, subTLVs...))
 		default:
 			return nil, fmt.Errorf("unknown or not implemented Prefix SID type: %+v", tlv)
 		}
 	}
-	// Final Path Attribute Length is 3 bytes of the Path Attribute header longer
-	s.Length += 3
-	return s, nil
+	return bgp.NewPathAttributePrefixSID(tlvs...), nil
 }
 
 func UnmarshalSubTLVs(stlvs map[uint32]*api.SRv6SubTLVs) (uint16, []bgp.PrefixSIDTLVInterface, error) {
 	p := make([]bgp.PrefixSIDTLVInterface, 0, len(stlvs))
-	l := uint16(0)
+	// SRv6 Service TLV payload starts with 1 byte of Reserved1.
+	l := uint16(1)
 	// v.SubTlvs is a map by sub tlv type and the value is a slice of sub tlvs of the specific type
 	for t, tlv := range stlvs {
 		switch t {
@@ -3950,8 +3932,8 @@ func UnmarshalSubTLVs(stlvs map[uint32]*api.SRv6SubTLVs) (uint16, []bgp.PrefixSI
 				// SRv6 Information Sub TLV length consists 1 byte Resrved2, 16 bytes SID, 1 byte flags, 2 bytes Endpoint Behavior
 				// 1 byte Reserved3 and length of Sub Sub TLVs
 				info.Length = 1 + 16 + 1 + 2 + 1 + sstlvslength
-				// For total Prefix SID TLV length, adding 3 bytes of the TLV header + 1 byte of Reserved1
-				l += info.Length + 4
+				// Each Sub-TLV adds 3 bytes of Sub-TLV header (Type + Length) plus its payload length.
+				l += info.Length + 3
 				p = append(p, info)
 			}
 		default:

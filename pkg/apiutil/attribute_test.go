@@ -2083,6 +2083,169 @@ func TestFullCyclePrefixSID(t *testing.T) {
 	}
 }
 
+func TestUnmarshalPrefixSID_SRv6L3Service(t *testing.T) {
+	sid1 := netip.MustParseAddr("2001:db8:1::1").AsSlice()
+	sid2 := netip.MustParseAddr("2001:db8:2::1").AsSlice()
+
+	t.Run("multiple_subtlvs_roundtrip_and_update_parse", func(t *testing.T) {
+		apiAttr := &api.PrefixSID{
+			Tlvs: []*api.PrefixSID_TLV{
+				{
+					Tlv: &api.PrefixSID_TLV_L3Service{
+						L3Service: &api.SRv6L3ServiceTLV{
+							SubTlvs: map[uint32]*api.SRv6SubTLVs{
+								1: {
+									Tlvs: []*api.SRv6SubTLV{
+										{
+											Tlv: &api.SRv6SubTLV_Information{
+												Information: &api.SRv6InformationSubTLV{
+													Sid:              sid1,
+													EndpointBehavior: 19,
+												},
+											},
+										},
+										{
+											Tlv: &api.SRv6SubTLV_Information{
+												Information: &api.SRv6InformationSubTLV{
+													Sid:              sid2,
+													EndpointBehavior: 19,
+												},
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		}
+
+		attr, err := UnmarshalPrefixSID(apiAttr)
+		require.NoError(t, err)
+		require.Len(t, attr.TLVs, 1)
+
+		tlvWire, err := attr.TLVs[0].Serialize()
+		require.NoError(t, err)
+		assert.Equal(t, len(tlvWire), attr.TLVs[0].Len())
+
+		wire, err := attr.Serialize()
+		require.NoError(t, err)
+		assert.Equal(t, len(wire), attr.Len())
+
+		var decoded bgp.PathAttributePrefixSID
+		require.NoError(t, decoded.DecodeFromBytes(wire))
+		require.Len(t, decoded.TLVs, 1)
+		svc, ok := decoded.TLVs[0].(*bgp.SRv6ServiceTLV)
+		require.True(t, ok)
+		require.Len(t, svc.SubTLVs, 2)
+
+		// Verify full BGP UPDATE parsing preserves the Prefix-SID attribute.
+		nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix("2001:db8:dead::/48"))
+		require.NoError(t, err)
+		mp, err := bgp.NewPathAttributeMpReachNLRI(bgp.RF_IPv6_UC, []bgp.PathNLRI{{NLRI: nlri}}, netip.MustParseAddr("2001:db8::1"))
+		require.NoError(t, err)
+		msg := bgp.NewBGPUpdateMessage(nil, []bgp.PathAttributeInterface{
+			bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP),
+			bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001})}),
+			mp,
+			attr,
+		}, nil)
+		pkt, err := msg.Serialize()
+		require.NoError(t, err)
+		parsed, err := bgp.ParseBGPMessage(pkt)
+		require.NoError(t, err)
+		upd := parsed.Body.(*bgp.BGPUpdate)
+		hasPSID := false
+		for _, pa := range upd.PathAttributes {
+			if pa.GetType() == bgp.BGP_ATTR_TYPE_PREFIX_SID {
+				hasPSID = true
+			}
+		}
+		assert.True(t, hasPSID)
+	})
+
+	t.Run("zero_subtlvs", func(t *testing.T) {
+		apiAttr := &api.PrefixSID{
+			Tlvs: []*api.PrefixSID_TLV{
+				{
+					Tlv: &api.PrefixSID_TLV_L3Service{
+						L3Service: &api.SRv6L3ServiceTLV{},
+					},
+				},
+			},
+		}
+
+		attr, err := UnmarshalPrefixSID(apiAttr)
+		require.NoError(t, err)
+		wire, err := attr.Serialize()
+		require.NoError(t, err)
+		assert.Equal(t, len(wire), attr.Len())
+
+		var decoded bgp.PathAttributePrefixSID
+		require.NoError(t, decoded.DecodeFromBytes(wire))
+		require.Len(t, decoded.TLVs, 1)
+	})
+
+	t.Run("multiple_l3_service_tlvs", func(t *testing.T) {
+		mkTLV := func(sid []byte) *api.PrefixSID_TLV {
+			return &api.PrefixSID_TLV{
+				Tlv: &api.PrefixSID_TLV_L3Service{
+					L3Service: &api.SRv6L3ServiceTLV{
+						SubTlvs: map[uint32]*api.SRv6SubTLVs{
+							1: {
+								Tlvs: []*api.SRv6SubTLV{
+									{
+										Tlv: &api.SRv6SubTLV_Information{
+											Information: &api.SRv6InformationSubTLV{
+												Sid:              sid,
+												EndpointBehavior: 19,
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			}
+		}
+		apiAttr := &api.PrefixSID{
+			Tlvs: []*api.PrefixSID_TLV{mkTLV(sid1), mkTLV(sid2)},
+		}
+
+		attr, err := UnmarshalPrefixSID(apiAttr)
+		require.NoError(t, err)
+		wire, err := attr.Serialize()
+		require.NoError(t, err)
+		assert.Equal(t, len(wire), attr.Len())
+
+		var decoded bgp.PathAttributePrefixSID
+		require.NoError(t, decoded.DecodeFromBytes(wire))
+		require.Len(t, decoded.TLVs, 2)
+	})
+
+	t.Run("unmarshal_subtlvs_length", func(t *testing.T) {
+		l0, tlvs0, err := UnmarshalSubTLVs(nil)
+		require.NoError(t, err)
+		assert.Equal(t, uint16(1), l0)
+		assert.Empty(t, tlvs0)
+
+		l2, tlvs2, err := UnmarshalSubTLVs(map[uint32]*api.SRv6SubTLVs{
+			1: {
+				Tlvs: []*api.SRv6SubTLV{
+					{Tlv: &api.SRv6SubTLV_Information{Information: &api.SRv6InformationSubTLV{Sid: sid1, EndpointBehavior: 19}}},
+					{Tlv: &api.SRv6SubTLV_Information{Information: &api.SRv6InformationSubTLV{Sid: sid2, EndpointBehavior: 19}}},
+				},
+			},
+		})
+		require.NoError(t, err)
+		assert.Len(t, tlvs2, 2)
+		// 1 byte Reserved1 + 2 * (3 byte Sub-TLV header + 21 byte SRv6InformationSubTLV payload) = 49
+		assert.Equal(t, uint16(49), l2)
+	})
+}
+
 func Test_TunnelEncapSRSegmentListNoWeight(t *testing.T) {
 	// The Weight sub-TLV is optional. A segment list received without
 	// it must convert to the API type with a nil Weight.
