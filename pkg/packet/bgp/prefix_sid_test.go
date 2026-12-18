@@ -411,3 +411,17 @@ func TestLabelBottomWorkaround(t *testing.T) {
 	p := mpreach.Value[0].NLRI.(*LabeledIPAddrPrefix)
 	assert.Equal(label, p.Labels.Labels[0])
 }
+
+func TestSRv6L3ServiceAttribute_LenMatchesSerialize(t *testing.T) {
+	info := NewSRv6InformationSubTLV(netip.MustParseAddr("2001:db8:1::1"), END_DT6)
+	attr := &SRv6L3ServiceAttribute{
+		TLV: TLV{
+			Type:   TLVTypeSRv6L3Service,
+			Length: uint16(1 + info.Len()),
+		},
+		SubTLVs: []PrefixSIDTLVInterface{info},
+	}
+	wire, err := attr.Serialize()
+	assert.NoError(t, err)
+	assert.Equal(t, len(wire), attr.Len())
+}

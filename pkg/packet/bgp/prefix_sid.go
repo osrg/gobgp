@@ -9,10 +9,6 @@ import (
 	"net/netip"
 )
 
-const (
-	prefixSIDtlvHdrLen = 4
-)
-
 // BGP Prefix-SID TLV Types
 // https://www.iana.org/assignments/bgp-parameters/bgp-parameters.xhtml#bgp-prefix-sid-tlv-types
 type TLVType uint8
@@ -243,7 +239,7 @@ type SRv6L3ServiceAttribute struct {
 }
 
 func (s *SRv6L3ServiceAttribute) Len() int {
-	return int(s.Length) + prefixSIDtlvHdrLen
+	return int(s.Length) + 3 // Type(1) + Length(2)
 }
 
 func (s *SRv6L3ServiceAttribute) Serialize() ([]byte, error) {
