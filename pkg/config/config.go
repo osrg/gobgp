@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/netip"
 
 	"github.com/osrg/gobgp/v4/api"
 	"github.com/osrg/gobgp/v4/internal/pkg/table"
@@ -205,6 +206,48 @@ func addDynamicNeighbors(ctx context.Context, bgpServer *server.BgpServer, dynam
 	}
 
 	return nil
+}
+
+// removedDynamicNeighbors returns the entries of oldDns that are not in newDns.
+// An entry is identified by its prefix and peer group.
+func removedDynamicNeighbors(oldDns, newDns []oc.DynamicNeighbor) []oc.DynamicNeighbor {
+	type key struct {
+		prefix    netip.Prefix
+		peerGroup string
+	}
+	keep := make(map[key]struct{}, len(newDns))
+	for _, dn := range newDns {
+		keep[key{dn.Config.Prefix, dn.Config.PeerGroup}] = struct{}{}
+	}
+	var removed []oc.DynamicNeighbor
+	for _, dn := range oldDns {
+		if _, ok := keep[key{dn.Config.Prefix, dn.Config.PeerGroup}]; !ok {
+			removed = append(removed, dn)
+		}
+	}
+	return removed
+}
+
+func deleteDynamicNeighbors(ctx context.Context, bgpServer *server.BgpServer, deleted []oc.DynamicNeighbor) {
+	for _, dn := range deleted {
+		bgpServer.Log().Info("delete dynamic neighbor from peer group",
+			slog.String("Topic", "config"),
+			slog.String("Key", dn.Config.PeerGroup),
+			slog.String("Prefix", dn.Config.Prefix.String()),
+		)
+		err := bgpServer.DeleteDynamicNeighbor(ctx, &api.DeleteDynamicNeighborRequest{
+			Prefix:    dn.Config.Prefix.String(),
+			PeerGroup: dn.Config.PeerGroup,
+		})
+		if err != nil {
+			bgpServer.Log().Error("failed to delete dynamic neighbor from peer group",
+				slog.String("Topic", "config"),
+				slog.String("Key", dn.Config.PeerGroup),
+				slog.String("Prefix", dn.Config.Prefix.String()),
+				slog.Any("Error", err),
+			)
+		}
+	}
 }
 
 func addNeighbors(ctx context.Context, bgpServer *server.BgpServer, added []oc.Neighbor, stopOnError bool) error {
@@ -512,6 +555,11 @@ func UpdateConfig(ctx context.Context, bgpServer *server.BgpServer, c, newConfig
 	needsSoftResetIn := updatePeerGroups(ctx, bgpServer, updatedPg)
 	updatePolicy = updatePolicy || needsSoftResetIn
 
+	// Removed dynamic neighbors go before the added ones: a prefix that moves
+	// to another peer group is removed from the old group first, so the delete
+	// cannot clear the key that the add sets for the new group. They also have
+	// to go before the peer groups they belong to.
+	deleteDynamicNeighbors(ctx, bgpServer, removedDynamicNeighbors(c.DynamicNeighbors, newConfig.DynamicNeighbors))
 	_ = addDynamicNeighbors(ctx, bgpServer, newConfig.DynamicNeighbors, continueOnConfigError)
 	_ = addNeighbors(ctx, bgpServer, added, continueOnConfigError)
 	deleteNeighbors(ctx, bgpServer, deleted)
