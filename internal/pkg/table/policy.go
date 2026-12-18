@@ -4957,10 +4957,6 @@ func NewRoutingPolicy(logger *slog.Logger) *RoutingPolicy {
 func CanImportToVrf(v *Vrf, path *Path) bool {
 	extComms := path.GetExtCommunities()
 	for _, x := range extComms {
-		// match only with transitive community. see RFC7153
-		if !isTransitiveType(x) {
-			continue
-		}
 		key, err := bgp.ExtCommRouteTargetKey(x)
 		if err != nil {
 			continue
@@ -4968,13 +4964,6 @@ func CanImportToVrf(v *Vrf, path *Path) bool {
 		if _, found := v.ImportRt[key]; found {
 			return true
 		}
-	}
-	return false
-}
-
-func isTransitiveType(ec bgp.ExtendedCommunityInterface) bool {
-	if ecType, _ := ec.GetTypes(); ecType < bgp.EC_TYPE_NON_TRANSITIVE_TWO_OCTET_AS_SPECIFIC {
-		return true
 	}
 	return false
 }

@@ -2475,6 +2475,36 @@ func addVrf(t *testing.T, tm *TableManager, peerInfo *PeerInfo, vrfName, rdStr s
 	return vrf
 }
 
+func TestCanImportToVrfIgnoresTransitivity(t *testing.T) {
+	// The whole community, the type included, is compared with the import
+	// route targets. The T bit is not checked separately.
+	peerInfo := createPeerInfo(64511, "127.0.0.11")
+	transitive := bgp.NewTwoOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, 65001, 100, true)
+	nonTransitive := bgp.NewTwoOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, 65001, 100, false)
+
+	newVrf := func(rt bgp.ExtendedCommunityInterface) *Vrf {
+		rtMap, err := newRouteTargetMap([]bgp.ExtendedCommunityInterface{rt})
+		require.NoError(t, err)
+		return &Vrf{Name: "vrf", ImportRt: rtMap}
+	}
+	newPath := func(rt bgp.ExtendedCommunityInterface) *Path {
+		rd, err := bgp.ParseRouteDistinguisher("111:100")
+		require.NoError(t, err)
+		nlri, err := bgp.NewLabeledVPNIPAddrPrefix(netip.MustParsePrefix("10.20.30.0/24"), *bgp.NewMPLSLabelStack(), rd)
+		require.NoError(t, err)
+		attrs := []bgp.PathAttributeInterface{
+			bgp.NewPathAttributeOrigin(0),
+			bgp.NewPathAttributeExtendedCommunities([]bgp.ExtendedCommunityInterface{rt}),
+		}
+		return NewPath(bgp.RF_IPv4_VPN, peerInfo, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+	}
+
+	assert.True(t, CanImportToVrf(newVrf(transitive), newPath(transitive)))
+	assert.True(t, CanImportToVrf(newVrf(nonTransitive), newPath(nonTransitive)))
+	assert.False(t, CanImportToVrf(newVrf(transitive), newPath(nonTransitive)))
+	assert.False(t, CanImportToVrf(newVrf(nonTransitive), newPath(transitive)))
+}
+
 func TestVRF(t *testing.T) {
 	tm := NewTableManager(logger, []bgp.Family{bgp.RF_IPv6_VPN, bgp.RF_IPv4_VPN, bgp.RF_RTC_UC}, oc.RouteSelectionOptionsConfig{}, oc.UseMultiplePathsConfig{})
 	peerInfo := createPeerInfo(64511, "127.0.0.11")
