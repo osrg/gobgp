@@ -3310,9 +3310,11 @@ func TestExtCommunityConditionEvaluate(t *testing.T) {
 	assert.Equal(t, true, p1.Evaluate(path1, nil))
 	assert.Equal(t, true, p2.Evaluate(path1, nil))
 	assert.Equal(t, true, p3.Evaluate(path1, nil))
-	assert.Equal(t, false, p4.Evaluate(path1, nil))
-	assert.Equal(t, false, p5.Evaluate(path1, nil))
-	assert.Equal(t, false, p6.Evaluate(path1, nil))
+	// The communities that p4, p5 and p6 match have the T bit set. The
+	// condition does not look at the T bit.
+	assert.Equal(t, true, p4.Evaluate(path1, nil))
+	assert.Equal(t, true, p5.Evaluate(path1, nil))
+	assert.Equal(t, true, p6.Evaluate(path1, nil))
 	assert.Equal(t, true, p7.Evaluate(path1, nil))
 	assert.Equal(t, true, p8.Evaluate(path1, nil))
 	assert.Equal(t, true, p9.Evaluate(path1, nil))
@@ -3477,10 +3479,94 @@ func TestExtCommunityLinkBandwidthCondition(t *testing.T) {
 			require.NoError(t, err)
 			c.set = s
 			assert.Equal(t, tt.want, c.Evaluate(transitive, nil), "%s %s", tt.pattern, opt)
-			// RFC 7153: only a transitive community is matched.
-			assert.False(t, c.Evaluate(nonTransitive, nil), "%s %s", tt.pattern, opt)
+			// The condition does not look at the T bit.
+			assert.Equal(t, tt.want, c.Evaluate(nonTransitive, nil), "%s %s", tt.pattern, opt)
 		}
 	}
+}
+
+func TestExtCommunityConditionIgnoresTransitivity(t *testing.T) {
+	// A pattern matches a community with the T bit set in the same way as
+	// one without it. The ANY and INVERT options use the index for a
+	// two-octet AS specific community, and ALL uses the matcher loop, so
+	// all three are checked.
+	newPath := func(ec bgp.ExtendedCommunityInterface) *Path {
+		nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.0/24"))
+		attrs := []bgp.PathAttributeInterface{
+			bgp.NewPathAttributeOrigin(0),
+			bgp.NewPathAttributeExtendedCommunities([]bgp.ExtendedCommunityInterface{ec}),
+		}
+		return NewPath(bgp.RF_IPv4_UC, &PeerInfo{AS: 65001}, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+	}
+
+	for _, tt := range []struct {
+		name    string
+		pattern string
+		ec      bgp.ExtendedCommunityInterface
+		want    bool
+	}{
+		{
+			name:    "two-octet AS exact",
+			pattern: "rt:65001:100",
+			ec:      bgp.NewTwoOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, 65001, 100, false),
+			want:    true,
+		},
+		{
+			name:    "two-octet AS regexp",
+			pattern: "rt:^65001:.*$",
+			ec:      bgp.NewTwoOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, 65001, 100, false),
+			want:    true,
+		},
+		{
+			name:    "two-octet AS no match",
+			pattern: "rt:65001:200",
+			ec:      bgp.NewTwoOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, 65001, 100, false),
+			want:    false,
+		},
+		{
+			name:    "four-octet AS",
+			pattern: "rt:4200000001:100",
+			ec:      bgp.NewFourOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, 4200000001, 100, false),
+			want:    true,
+		},
+		{
+			name:    "ipv4 address",
+			pattern: "rt:10.0.0.1:100",
+			ec:      mustIPv4AddressSpecificExtended(t, "10.0.0.1", 100, false),
+			want:    true,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ecType, _ := tt.ec.GetTypes()
+			require.NotZero(t, ecType&0x40, "the community must have the T bit set")
+			path := newPath(tt.ec)
+			s, err := NewExtCommunitySet(oc.ExtCommunitySet{
+				ExtCommunitySetName: "ecs",
+				ExtCommunityList:    []string{tt.pattern},
+			})
+			require.NoError(t, err)
+			for _, opt := range []oc.MatchSetOptionsType{oc.MATCH_SET_OPTIONS_TYPE_ANY, oc.MATCH_SET_OPTIONS_TYPE_ALL, oc.MATCH_SET_OPTIONS_TYPE_INVERT} {
+				c, err := NewExtCommunityCondition(oc.MatchExtCommunitySet{
+					ExtCommunitySet: "ecs",
+					MatchSetOptions: opt,
+				})
+				require.NoError(t, err)
+				c.set = s
+				want := tt.want
+				if opt == oc.MATCH_SET_OPTIONS_TYPE_INVERT {
+					want = !want
+				}
+				assert.Equal(t, want, c.Evaluate(path, nil), "%s", opt)
+			}
+		})
+	}
+}
+
+func mustIPv4AddressSpecificExtended(t *testing.T, addr string, localAdmin uint16, isTransitive bool) bgp.ExtendedCommunityInterface {
+	t.Helper()
+	ec, err := bgp.NewIPv4AddressSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, netip.MustParseAddr(addr), localAdmin, isTransitive)
+	require.NoError(t, err)
+	return ec
 }
 
 func TestExtCommunityConditionEvaluateWithOtherCondition(t *testing.T) {

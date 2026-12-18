@@ -521,6 +521,11 @@ four-octet AS can be written in asplain ("RT:65536:100") or in asdot
 ("RT:1.0:100"). Both match the same community. A value that is not a valid
 extended community, such as "RT:65536:70000", is an error.
 
+A pattern does not look at the transitive bit (T bit) of the type. For
+example, "RT:65001:200" matches a community of type 0x00 and one of type
+0x40, and "LB:65001:125000" matches both types of link-bandwidth
+community. The same applies to the remove action of extended communities.
+
 ##### Examples
 
 - example 1

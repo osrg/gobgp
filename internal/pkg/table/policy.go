@@ -2432,9 +2432,6 @@ func (c *ExtCommunityCondition) Evaluate(path *Path, _ *PolicyOptions) bool {
 		!c.set.needSlowScan && len(c.set.anyIndex) > 0 {
 		found := false
 		for _, x := range es {
-			if !isTransitiveType(x) {
-				continue
-			}
 			ec, ok := x.(*bgp.TwoOctetAsSpecificExtended)
 			if !ok {
 				continue
@@ -2455,10 +2452,6 @@ func (c *ExtCommunityCondition) Evaluate(path *Path, _ *PolicyOptions) bool {
 	for _, m := range c.set.matchers {
 		result = false
 		for _, x := range es {
-			// match only with transitive community. see RFC7153
-			if !isTransitiveType(x) {
-				continue
-			}
 			var xStr string
 			if m.matchesExtCommunity(x, &xStr) {
 				result = true

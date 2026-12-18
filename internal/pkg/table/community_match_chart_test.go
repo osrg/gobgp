@@ -202,9 +202,6 @@ func parseExtCommunityLegacyEntries(patterns []string) ([]extCommunityLegacyEntr
 func extCommunityMatchLegacyLoop(path *Path, entries []extCommunityLegacyEntry) {
 	ecs := path.GetExtCommunities()
 	for _, x := range ecs {
-		if !isTransitiveType(x) {
-			continue
-		}
 		xStr := x.String()
 		for _, e := range entries {
 			if subTypeEqual(x, e.subtype) && e.re.MatchString(xStr) {

@@ -74,9 +74,6 @@ func slowExtCommunityEvaluate(es *ExtCommunitySet, ecs []bgp.ExtendedCommunityIn
 	result := false
 	for _, x := range ecs {
 		result = false
-		if !isTransitiveType(x) {
-			continue
-		}
 		var xStr string
 		for _, m := range es.matchers {
 			if m.matchesExtCommunity(x, &xStr) {
