@@ -5011,20 +5011,23 @@ func CompareFlowSpecNLRI(n, m *FlowSpecNLRI) (int, error) {
 					p = &v.(*FlowSpecSourcePrefix6).Prefix.Prefix
 					q = &w.(*FlowSpecSourcePrefix6).Prefix.Prefix
 				}
-				min := uint(p.Bits())
-				if q.Bits() < p.Bits() {
-					min = uint(q.Bits())
-				}
-				var mask uint
-				if min-64 > 0 {
-					mask = min - 64
-				}
-				pCommon = binary.BigEndian.Uint64(p.Addr().AsSlice()[:8]) >> mask
-				qCommon = binary.BigEndian.Uint64(q.Addr().AsSlice()[:8]) >> mask
-				if pCommon == qCommon && mask == 0 {
-					mask = 64 - min
-					pCommon = binary.BigEndian.Uint64(p.Addr().AsSlice()[8:]) >> mask
-					qCommon = binary.BigEndian.Uint64(q.Addr().AsSlice()[8:]) >> mask
+				commonLen := min(p.Bits(), q.Bits())
+				pBytes := p.Addr().As16()
+				qBytes := q.Addr().As16()
+				if commonLen <= 0 {
+					pCommon, qCommon = 0, 0
+				} else if commonLen <= 64 {
+					shift := uint(64 - commonLen)
+					pCommon = binary.BigEndian.Uint64(pBytes[:8]) >> shift
+					qCommon = binary.BigEndian.Uint64(qBytes[:8]) >> shift
+				} else {
+					pCommon = binary.BigEndian.Uint64(pBytes[:8])
+					qCommon = binary.BigEndian.Uint64(qBytes[:8])
+					if pCommon == qCommon {
+						shift := uint(128 - commonLen)
+						pCommon = binary.BigEndian.Uint64(pBytes[8:]) >> shift
+						qCommon = binary.BigEndian.Uint64(qBytes[8:]) >> shift
+					}
 				}
 			}
 
