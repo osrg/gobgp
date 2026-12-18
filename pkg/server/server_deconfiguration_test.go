@@ -56,8 +56,7 @@ func TestDeletePeerDeconfigurationReason(t *testing.T) {
 				// StopBgp with graceful restart allowed uses this path to
 				// delete the configuration without sending a NOTIFICATION.
 				require.NoError(t, s.mgmtOperation(func() error {
-					conf := p.fsm.pConf.ReadCopy()
-					return s.deleteNeighbor(&conf, bgp.BGP_ERROR_CEASE, bgp.BGP_ERROR_SUB_PEER_DECONFIGURED, false)
+					return s.deleteNeighbor(p, bgp.BGP_ERROR_CEASE, bgp.BGP_ERROR_SUB_PEER_DECONFIGURED, false)
 				}, true))
 			}
 

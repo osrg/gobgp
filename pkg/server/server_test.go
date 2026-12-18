@@ -7475,3 +7475,32 @@ func TestWatchUpdateInvalidPeerAddress(t *testing.T) {
 	require.True(t, o.preUpdateFilter(ev))
 	require.True(t, o.postUpdateFilter(ev))
 }
+
+// DeletePeer with only an interface finds the unnumbered peer by its
+// configuration. It does not resolve the interface through netlink, so the
+// peer can be deleted when the interface is gone. The interface used here
+// does not exist.
+func TestDeletePeerByInterface(t *testing.T) {
+	const intf = "gobgp-test0"
+	s, p := startServerWithPassivePeer(t, 65001, "10.0.0.1")
+	require.NoError(t, s.mgmtOperation(func() error {
+		conf := p.fsm.pConf.ReadCopy()
+		conf.Config.NeighborInterface = intf
+		p.fsm.pConf.Update(&conf)
+		return nil
+	}, true))
+
+	ctx := context.Background()
+	countPeers := func() int {
+		n := 0
+		require.NoError(t, s.ListPeer(ctx, &api.ListPeerRequest{}, func(*api.Peer) { n++ }))
+		return n
+	}
+
+	require.Error(t, s.DeletePeer(ctx, &api.DeletePeerRequest{Interface: "gobgp-test1"}))
+	require.Error(t, s.DeletePeer(ctx, &api.DeletePeerRequest{Address: "10.0.0.1", Interface: "gobgp-test1"}))
+	require.Equal(t, 1, countPeers())
+
+	require.NoError(t, s.DeletePeer(ctx, &api.DeletePeerRequest{Interface: intf}))
+	require.Equal(t, 0, countPeers())
+}

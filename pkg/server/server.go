@@ -2812,12 +2812,9 @@ func (s *BgpServer) StopBgp(ctx context.Context, r *api.StopBgpRequest) error {
 			}
 		}()
 
-		for address, neighbor := range s.neighborMap {
-			c := &oc.Neighbor{Config: oc.NeighborConfig{
-				NeighborAddress: address,
-			}}
+		for _, neighbor := range s.neighborMap {
 			sendNotification := !r.AllowGracefulRestart || !neighbor.isGracefulRestartEnabled()
-			finalize, err := s.deleteNeighborStart(c, bgp.BGP_ERROR_CEASE, bgp.BGP_ERROR_SUB_PEER_DECONFIGURED, sendNotification)
+			finalize, err := s.deleteNeighborStart(neighbor, bgp.BGP_ERROR_CEASE, bgp.BGP_ERROR_SUB_PEER_DECONFIGURED, sendNotification)
 			if err != nil {
 				return err
 			}
@@ -4546,8 +4543,8 @@ func (s *BgpServer) deletePeerGroup(name string) error {
 	return nil
 }
 
-func (s *BgpServer) deleteNeighbor(c *oc.Neighbor, code, subcode uint8, sendNotification bool) error {
-	finalize, err := s.deleteNeighborStart(c, code, subcode, sendNotification)
+func (s *BgpServer) deleteNeighbor(n *peer, code, subcode uint8, sendNotification bool) error {
+	finalize, err := s.deleteNeighborStart(n, code, subcode, sendNotification)
 	if err != nil {
 		return err
 	}
@@ -4555,27 +4552,13 @@ func (s *BgpServer) deleteNeighbor(c *oc.Neighbor, code, subcode uint8, sendNoti
 	return nil
 }
 
-func (s *BgpServer) deleteNeighborStart(c *oc.Neighbor, code, subcode uint8, sendNotification bool) (func(), error) {
-	addr, err := c.ExtractNeighborAddress()
-	if err != nil {
-		return nil, err
-	}
-
-	if intf := c.Config.NeighborInterface; intf != "" {
-		var err error
-		addr, err = oc.GetIPv6LinkLocalNeighborAddress(intf)
-		if err != nil {
-			return nil, err
-		}
-	}
-	ipAddr, err := netip.ParseAddr(addr)
-	if err != nil {
-		return nil, fmt.Errorf("failed to parse IP address: %v", err)
-	}
-	n, y := s.neighborMap[ipAddr]
-	if !y {
-		return nil, fmt.Errorf("can't delete a peer configuration for %s", addr)
-	}
+// deleteNeighborStart takes the peer itself, not its configuration. For an
+// unnumbered peer, the address must not be resolved from the interface
+// again: the kernel neighbor entry or the interface may be gone, or the
+// address may differ from the neighborMap key.
+func (s *BgpServer) deleteNeighborStart(n *peer, code, subcode uint8, sendNotification bool) (func(), error) {
+	ipAddr := n.neighborAddress()
+	addr := ipAddr.String()
 
 	configured := n.fsm.pConf.ReadOnly()
 	listeners := s.listListeners(addr)
@@ -4642,12 +4625,35 @@ func (s *BgpServer) DeletePeer(ctx context.Context, r *api.DeletePeerRequest) er
 		return fmt.Errorf("neighbor address or interface is required")
 	}
 	return s.mgmtOperation(func() error {
-		c := &oc.Neighbor{Config: oc.NeighborConfig{
-			NeighborAddress:   addr,
-			NeighborInterface: r.Interface,
-		}}
-		return s.deleteNeighbor(c, bgp.BGP_ERROR_CEASE, bgp.BGP_ERROR_SUB_PEER_DECONFIGURED, true)
+		n, err := s.findNeighbor(addr, r.Interface)
+		if err != nil {
+			return err
+		}
+		return s.deleteNeighbor(n, bgp.BGP_ERROR_CEASE, bgp.BGP_ERROR_SUB_PEER_DECONFIGURED, true)
 	}, true)
+}
+
+// findNeighbor returns the configured peer with the address addr, or, when
+// addr is not valid, the unnumbered peer on the interface intf. When both are
+// given, the peer must match both. The interface is matched against the
+// configuration, as ListPeer does, and is not resolved through netlink.
+func (s *BgpServer) findNeighbor(addr netip.Addr, intf string) (*peer, error) {
+	if addr.IsValid() {
+		n, ok := s.neighborMap[addr]
+		if !ok {
+			return nil, fmt.Errorf("can't find a peer configuration for %s", addr)
+		}
+		if intf != "" && n.fsm.pConf.ReadOnly().Config.NeighborInterface != intf {
+			return nil, fmt.Errorf("peer %s is not configured on interface %s", addr, intf)
+		}
+		return n, nil
+	}
+	for _, n := range s.neighborMap {
+		if n.fsm.pConf.ReadOnly().Config.NeighborInterface == intf {
+			return n, nil
+		}
+	}
+	return nil, fmt.Errorf("can't find a peer configuration for interface %s", intf)
 }
 
 func (s *BgpServer) DeleteDynamicNeighbor(ctx context.Context, r *api.DeleteDynamicNeighborRequest) error {
@@ -4844,7 +4850,7 @@ func (s *BgpServer) updateNeighbor(c *oc.Neighbor) (needsSoftResetIn bool, err e
 		peer.fsm.pConf.Update(&conf)
 		peer.fsm.lock.Unlock()
 
-		if err = s.deleteNeighbor(&conf, bgp.BGP_ERROR_CEASE, sub, true); err != nil {
+		if err = s.deleteNeighbor(peer, bgp.BGP_ERROR_CEASE, sub, true); err != nil {
 			// rollback to original ApplyPolicy
 			peer.fsm.pConf.Update(original)
 
