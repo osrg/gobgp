@@ -18,6 +18,8 @@ package mrt
 import (
 	"bufio"
 	"bytes"
+	"encoding/binary"
+	"io"
 	"net/netip"
 	"reflect"
 	"testing"
@@ -421,6 +423,130 @@ func TestMrtSplit(t *testing.T) {
 	}
 	t.Logf("scanner scanned %d serialized keepalives from the buffer", numread)
 	assert.Equal(t, numwrite, numread)
+}
+
+type chunkedReader struct {
+	chunks [][]byte
+}
+
+func (r *chunkedReader) Read(p []byte) (int, error) {
+	if len(r.chunks) == 0 {
+		return 0, io.EOF
+	}
+	c := r.chunks[0]
+	n := copy(p, c)
+	if n < len(c) {
+		r.chunks[0] = c[n:]
+	} else {
+		r.chunks = r.chunks[1:]
+	}
+	return n, nil
+}
+
+func TestSplitMrtStaleScannerBuffer(t *testing.T) {
+	mkRec := func(ts uint32, body []byte) []byte {
+		hdr, err := NewMRTHeader(time.Unix(int64(ts), 0), BGP4MP, STATE_CHANGE, uint32(len(body)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := hdr.Serialize()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return append(b, body...)
+	}
+
+	// Record 1 is > 2048 bytes so bufio.Scanner resets its buffer on the next Read,
+	// leaving stale bytes from record 1 in the unused capacity past len(data).
+	body1 := make([]byte, 2488)
+	binary.BigEndian.PutUint32(body1[24:28], 0xfffffff8)
+	rec1 := mkRec(1000, body1)
+	rec2 := mkRec(2000, make([]byte, 16))
+	rec3 := mkRec(3000, make([]byte, 16))
+
+	chunk2 := append(append([]byte{}, rec2...), rec3[:4]...)
+	chunk3 := rec3[4:]
+
+	sc := bufio.NewScanner(&chunkedReader{chunks: [][]byte{rec1, chunk2, chunk3}})
+	sc.Split(SplitMrt)
+
+	var lens []int
+	for sc.Scan() {
+		lens = append(lens, len(sc.Bytes()))
+	}
+	assert.NoError(t, sc.Err())
+	assert.Equal(t, []int{len(rec1), len(rec2), len(rec3)}, lens)
+}
+
+func TestSplitMrtExtendedTimestamp(t *testing.T) {
+	types := []struct {
+		name string
+		typ  MRTType
+	}{
+		{"bgp4mp_et", BGP4MP_ET},
+		{"isis_et", ISIS_ET},
+		{"ospfv3_et", OSPFv3_ET},
+	}
+
+	for _, tt := range types {
+		t.Run(tt.name, func(t *testing.T) {
+			// RFC 6396 Section 3: Length includes the 4-byte microsecond timestamp.
+			hdr, err := NewMRTHeader(time.Unix(1000, 123456000), tt.typ, MESSAGE_AS4, 20)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rec, err := hdr.Serialize()
+			if err != nil {
+				t.Fatal(err)
+			}
+			rec = append(rec, bytes.Repeat([]byte{0xaa}, 16)...)
+
+			// Deliver 13 bytes first (< 16-byte extended header) to ensure SplitMrt asks for more data.
+			sc := bufio.NewScanner(&chunkedReader{chunks: [][]byte{rec[:13], rec[13:]}})
+			sc.Split(SplitMrt)
+
+			assert.True(t, sc.Scan())
+			assert.NoError(t, sc.Err())
+			tok := sc.Bytes()
+			assert.Equal(t, len(rec), len(tok))
+
+			parsed, err := ParseHeader(tok)
+			assert.NoError(t, err)
+			assert.Equal(t, tt.typ, parsed.Type)
+			assert.Equal(t, uint32(123456), parsed.ExtendedTimestampMicroseconds)
+			assert.False(t, sc.Scan())
+			assert.NoError(t, sc.Err())
+		})
+	}
+
+	t.Run("et_len_smaller_than_extended_header", func(t *testing.T) {
+		hdr, err := NewMRTHeader(time.Unix(1000, 0), BGP4MP_ET, MESSAGE_AS4, 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := hdr.Serialize()
+		if err != nil {
+			t.Fatal(err)
+		}
+		adv, tok, err := SplitMrt(b, false)
+		assert.Error(t, err)
+		assert.Zero(t, adv)
+		assert.Nil(t, tok)
+	})
+}
+
+func TestSplitMrtLengthOverflow(t *testing.T) {
+	for _, length := range []uint32{0xfffffff4, 0xfffffff8, 0xffffffff} {
+		buf := make([]byte, 20)
+		binary.BigEndian.PutUint16(buf[4:6], uint16(BGP4MP))
+		binary.BigEndian.PutUint16(buf[6:8], uint16(STATE_CHANGE))
+		binary.BigEndian.PutUint32(buf[8:12], length)
+
+		adv, tok, err := SplitMrt(buf, false)
+		assert.Error(t, err)
+		assert.Zero(t, adv)
+		assert.Nil(t, tok)
+	}
 }
 
 //nolint:errcheck

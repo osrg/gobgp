@@ -981,18 +981,28 @@ func SplitMrt(data []byte, atEOF bool) (advance int, token []byte, err error) {
 	if atEOF && len(data) == 0 {
 		return 0, nil, nil
 	}
-	if cap(data) < MRT_COMMON_HEADER_LEN { // read more
+	if len(data) < MRT_COMMON_HEADER_LEN { // read more
 		return 0, nil, nil
 	}
-	hdr, errh := ParseHeader(data[:MRT_COMMON_HEADER_LEN])
+	hdrLen := MRT_COMMON_HEADER_LEN
+	if MRTType(binary.BigEndian.Uint16(data[4:6])).HasExtendedTimestamp() {
+		hdrLen = 16
+	}
+	if len(data) < hdrLen { // read more
+		return 0, nil, nil
+	}
+	hdr, errh := ParseHeader(data[:hdrLen])
 	if errh != nil {
 		return 0, nil, errh
 	}
-	totlen := int(hdr.Len + MRT_COMMON_HEADER_LEN)
-	if len(data) < totlen { // need to read more
+	totlen := int64(hdr.Len) + MRT_COMMON_HEADER_LEN
+	if totlen < int64(hdrLen) || totlen > math.MaxInt32 {
+		return 0, nil, fmt.Errorf("invalid MRT message length: %d", hdr.Len)
+	}
+	if len(data) < int(totlen) { // need to read more
 		return 0, nil, nil
 	}
-	return totlen, data[:totlen], nil
+	return int(totlen), data[:totlen], nil
 }
 
 func ParseBody(data []byte, h *MRTHeader) (*MRTMessage, error) {
