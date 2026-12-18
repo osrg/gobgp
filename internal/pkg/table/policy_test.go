@@ -2993,8 +2993,7 @@ func TestExtCommunityActionRemoveIgnoresTransitivity(t *testing.T) {
 	ntRT := bgp.NewTwoOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, 65001, 100, false)
 	soo := bgp.NewTwoOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_ORIGIN, 65001, 200, false)
 	other := bgp.NewTwoOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, 65001, 300, true)
-	// "add lb:65001:100" creates a non-transitive link bandwidth community.
-	lb := bgp.NewLinkBandwidthExtended(65001, 100)
+	lb := &bgp.LinkBandwidthExtended{AS: 65001, Bandwidth: 100}
 
 	for _, tt := range []struct {
 		name   string

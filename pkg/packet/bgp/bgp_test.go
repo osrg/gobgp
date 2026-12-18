@@ -1200,6 +1200,9 @@ func Test_LinkBandwidthExtended(t *testing.T) {
 	m1 := NewPathAttributeExtendedCommunities(exts)
 	buf1, err := m1.Serialize()
 	require.NoError(t, err)
+	// The default is the transitive type. buf1 starts with the 3-octet
+	// attribute header.
+	assert.Equal(byte(EC_TYPE_TRANSITIVE_TWO_OCTET_AS_SPECIFIC), buf1[3])
 
 	m2 := NewPathAttributeExtendedCommunities(nil)
 	err = m2.DecodeFromBytes(buf1)
@@ -3044,7 +3047,7 @@ func TestParseExtendedCommunityRange(t *testing.T) {
 		{ro, "10.0.0.1:3", ip4EC(ro, 3)},
 		{src, "65000:0", NewTwoOctetAsSpecificExtended(src, 65000, 0, true)},
 		{src, "4210000017:0", NewFourOctetAsSpecificExtended(src, 4210000017, 0, true)},
-		{bw, "65000:4294967295", NewLinkBandwidthExtended(65000, math.MaxUint32)},
+		{bw, "65000:4294967295", &LinkBandwidthExtended{AS: 65000, Bandwidth: math.MaxUint32, IsTransitive: true}},
 	}
 	for _, c := range valid {
 		ec, err := ParseExtendedCommunity(c.sub, c.in)

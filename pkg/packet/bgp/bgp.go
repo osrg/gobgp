@@ -14519,10 +14519,19 @@ func (e *LinkBandwidthExtended) MarshalJSON() ([]byte, error) {
 	})
 }
 
+// NewLinkBandwidthExtended returns a transitive Link Bandwidth community.
+// RFC 10005 Section 3.1 says:
+//
+//	Different implementations MAY use different default values for the
+//	transitivity type of the Link Bandwidth Extended Community.
+//
+// The default here is transitive. Set IsTransitive to false for the
+// non-transitive type.
 func NewLinkBandwidthExtended(as uint16, bw float32) *LinkBandwidthExtended {
 	return &LinkBandwidthExtended{
-		AS:        as,
-		Bandwidth: bw,
+		AS:           as,
+		Bandwidth:    bw,
+		IsTransitive: true,
 	}
 }
 

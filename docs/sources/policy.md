@@ -509,7 +509,10 @@ subtype of extended community and subtypes that can be used are as follows:
     mpls-in-udp
     sr-policy
     geneve
-- LB: mean the link-bandwidth (in bytes).
+- LB: mean the link-bandwidth (in bytes). A link-bandwidth community
+  added by a policy is the transitive type (RFC 10005, type 0x00). The
+  non-transitive type (type 0x40) can be set only through the gRPC API,
+  with `is_transitive` of `LinkBandwidthExtended`.
 
 A RT or SoO value without regular expression characters, such as
 "RT:65001:200", "RT:65536:100", "RT:1.0:100" or "SoO:10.0.0.1:300", is
