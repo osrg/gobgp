@@ -4188,6 +4188,40 @@ func TestSecondaryRouteSkipsPathTurnedIntoWithdrawal(t *testing.T) {
 	require.Equal(t, b.ID(), sent[0].GetSource().Address.String())
 }
 
+// The route server client has secondary-route on and ADD-PATH send on for
+// IPv4 unicast. ADD-PATH chooses the paths of that family, both when a path
+// changes and when all the paths are sent to the peer, such as for a route
+// refresh.
+func TestSecondaryRouteWithAddPathSend(t *testing.T) {
+	s, target, a, b := newSecondaryRouteTestSetup(t)
+	target.fsm.lock.Lock()
+	conf := target.fsm.pConf.ReadCopy()
+	for i := range conf.AfiSafis {
+		if conf.AfiSafis[i].State.Family == bgp.RF_IPv4_UC {
+			conf.AfiSafis[i].AddPaths.Config.SendMax = 4
+			conf.AfiSafis[i].AddPaths.State.SendMax = 4
+		}
+	}
+	target.fsm.pConf.Update(&conf)
+	target.fsm.lock.Unlock()
+	target.fsm.familyMap.Store(map[bgp.Family]bgp.BGPAddPathMode{bgp.RF_IPv4_UC: bgp.BGP_ADD_PATH_SEND})
+	require.True(t, target.isSecondaryRouteEnabled())
+	require.True(t, target.isAddPathSendEnabled(bgp.RF_IPv4_UC))
+
+	s.propagateUpdate(a, []*table.Path{ipv4OutgoingTestPath(t, a.peerInfo.Load(), "192.0.2.0/24", []uint32{65003}, 0, false)})
+	require.Equal(t, []string{"+" + a.ID()}, addPathTestSent(t, target))
+	s.propagateUpdate(b, []*table.Path{ipv4OutgoingTestPath(t, b.peerInfo.Load(), "192.0.2.0/24", []uint32{65004, 65010}, 0, false)})
+	require.Equal(t, []string{"+" + b.ID()}, addPathTestSent(t, target))
+
+	var got []string
+	s.getBestFromLocalCallback(target, []bgp.Family{bgp.RF_IPv4_UC}, false, false, func(paths, _ []*table.Path) {
+		for _, p := range paths {
+			got = append(got, p.GetSource().Address.String())
+		}
+	})
+	require.ElementsMatch(t, []string{a.ID(), b.ID()}, got)
+}
+
 // A full dump, such as the initial advertisement, does not send a
 // withdrawal for an LLGR stale path to a peer without LLGR. The path was
 // never advertised to the peer.

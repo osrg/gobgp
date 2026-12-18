@@ -1429,45 +1429,47 @@ func (s *BgpServer) getBestFromLocalCallbackLocked(peer *peer, rfList []bgp.Fami
 	// are released.
 	rfList = slices.DeleteFunc(slices.Clone(rfList), s.deferred)
 
-	if peer.isSecondaryRouteEnabled() {
-		for _, family := range peer.toGlobalFamilies(rfList) {
-			tbl, ok := s.rsRib.GetTable(family)
-			if !ok {
-				continue
-			}
-			dsts := tbl.GetDestinations()
-			dl := make([]*table.Update, 0, len(dsts))
-			for _, d := range dsts {
-				u := &table.Update{
-					KnownPathList: d.GetAllKnownPathList(),
-				}
-				dl = append(dl, u)
-			}
-			paths, rejected := s.sendSecondaryRoutes(peer, dl)
-			pathList = append(pathList, paths...)
-			filtered = append(filtered, rejected...)
-		}
-	} else {
-		for _, family := range rfList {
-			globalFamilies := peer.toGlobalFamilies([]bgp.Family{family})
-			if peer.isAddPathSendEnabled(family) {
-				for _, known := range peer.localRib.GetPathListByDestination(peer.TableID(), peer.AS(), globalFamilies) {
-					advertise, rest := s.addPathSelect(peer, family, known)
-					pathList = append(pathList, advertise...)
-					for _, path := range rest {
-						if p := pathForPeer(peer, path); p != nil {
-							filtered = append(filtered, p)
-						}
+	// The paths are chosen in the same order as in
+	// propagateUpdateToNeighbors: ADD-PATH send is checked first, for each
+	// family, then secondary-route, which is set for the whole peer.
+	for _, family := range rfList {
+		globalFamilies := peer.toGlobalFamilies([]bgp.Family{family})
+		if peer.isAddPathSendEnabled(family) {
+			for _, known := range peer.localRib.GetPathListByDestination(peer.TableID(), peer.AS(), globalFamilies) {
+				advertise, rest := s.addPathSelect(peer, family, known)
+				pathList = append(pathList, advertise...)
+				for _, path := range rest {
+					if p := pathForPeer(peer, path); p != nil {
+						filtered = append(filtered, p)
 					}
 				}
-				continue
 			}
-			for _, path := range peer.localRib.GetBestPathList(peer.TableID(), peer.AS(), globalFamilies) {
-				if p := s.filterpath(peer, path); p != nil {
-					pathList = append(pathList, p)
-				} else {
-					filtered = append(filtered, filteredPathForPeer(peer, path))
+			continue
+		}
+		if peer.isSecondaryRouteEnabled() {
+			for _, f := range globalFamilies {
+				tbl, ok := s.rsRib.GetTable(f)
+				if !ok {
+					continue
 				}
+				dsts := tbl.GetDestinations()
+				dl := make([]*table.Update, 0, len(dsts))
+				for _, d := range dsts {
+					dl = append(dl, &table.Update{
+						KnownPathList: d.GetAllKnownPathList(),
+					})
+				}
+				paths, rejected := s.sendSecondaryRoutes(peer, dl)
+				pathList = append(pathList, paths...)
+				filtered = append(filtered, rejected...)
+			}
+			continue
+		}
+		for _, path := range peer.localRib.GetBestPathList(peer.TableID(), peer.AS(), globalFamilies) {
+			if p := s.filterpath(peer, path); p != nil {
+				pathList = append(pathList, p)
+			} else {
+				filtered = append(filtered, filteredPathForPeer(peer, path))
 			}
 		}
 	}
