@@ -40,8 +40,9 @@ import (
 
 type PolicyOptions struct {
 	Info       *PeerInfo
-	OldNextHop netip.Addr
 	Validate   func(*Path) *Validation
+	NextHopSet bool
+	MedSet     bool
 }
 
 type DefinedType int
@@ -2063,15 +2064,6 @@ func (c *NextHopCondition) Evaluate(path *Path, options *PolicyOptions) bool {
 
 	nexthop := path.GetNexthop()
 
-	// In cases where we advertise routes from iBGP to eBGP, we want to filter
-	// on the "original" nexthop. The current paths' nexthop has already been
-	// set and is ready to be advertised as per:
-	// https://tools.ietf.org/html/rfc4271#section-5.1.3
-	if options != nil && options.OldNextHop.IsValid() &&
-		!options.OldNextHop.IsUnspecified() && options.OldNextHop != nexthop {
-		nexthop = options.OldNextHop
-	}
-
 	if !nexthop.IsValid() {
 		return false
 	}
@@ -3309,7 +3301,7 @@ func (a *MedAction) Type() ActionType {
 	return ACTION_MED
 }
 
-func (a *MedAction) Apply(path *Path, _ *PolicyOptions) (*Path, error) {
+func (a *MedAction) Apply(path *Path, options *PolicyOptions) (*Path, error) {
 	var err error
 	switch a.action {
 	case MED_ACTION_MOD:
@@ -3319,6 +3311,9 @@ func (a *MedAction) Apply(path *Path, _ *PolicyOptions) (*Path, error) {
 	}
 	if err != nil {
 		return path, err
+	}
+	if options != nil {
+		options.MedSet = true
 	}
 	return path, nil
 }
@@ -3531,18 +3526,23 @@ func (a *NexthopAction) Apply(path *Path, options *PolicyOptions) (*Path, error)
 	case a.self:
 		if options != nil && options.Info != nil && options.Info.LocalAddress.IsValid() {
 			path.setNexthopsShared(options.Info.localAddressNexthops())
+			options.NextHopSet = true
 		}
 		return path, nil
 	case a.peerAddress:
 		if options != nil && options.Info != nil && options.Info.Address.IsValid() {
 			path.setNexthopsShared(options.Info.addressNexthops())
+			options.NextHopSet = true
 		}
 		return path, nil
 	case a.unchanged:
-		if options != nil && options.OldNextHop.IsValid() {
-			path.SetNexthop(options.OldNextHop)
+		if options != nil {
+			options.NextHopSet = true
 		}
 		return path, nil
+	}
+	if options != nil {
+		options.NextHopSet = true
 	}
 	path.setNexthopsShared(a.nexthops)
 	return path, nil

@@ -724,7 +724,7 @@ func filterpath(peer *peer, path *table.Path) *table.Path {
 		return nil
 	}
 
-	if !peer.isRouteServerClient() && isASLoop(peer, path) {
+	if !peer.isRouteServerClient() && !peer.replacePeerAs() && isASLoop(peer, path) {
 		// Do not filter local (static) routes with as-path loop
 		// if configured to bypass these checks in the peer
 		// as-path options config.
@@ -827,11 +827,6 @@ func (s *BgpServer) prePolicyFilterpath(peer *peer, path *table.Path) (*table.Pa
 		}
 	}
 
-	// replace-peer-as handling
-	if path != nil && !path.IsWithdraw && conf.AsPathOptions.State.ReplacePeerAs {
-		path = path.ReplaceAS(conf.Config.LocalAs, conf.Config.PeerAs)
-	}
-
 	if path = filterpath(peer, path); path == nil {
 		return nil, nil, true
 	}
@@ -844,20 +839,6 @@ func (s *BgpServer) prePolicyFilterpath(peer *peer, path *table.Path) (*table.Pa
 	options := &table.PolicyOptions{
 		Info: peerInfo,
 	}
-	if path.IsLocal() && path.GetNexthop().IsUnspecified() {
-		// We need a special treatment for the locally-originated path
-		// with unspecified nexthop (0.0.0.0 or ::). In this case, the
-		// OldNextHop option should be set to the local address.
-		// Otherwise, we advertise the unspecified nexthop as is when
-		// nexthop-unchanged is configured.
-		//
-		// When the local address contains zone, we need to strip it
-		// because BGP nexthop cannot contain zone information.
-		options.OldNextHop = peerInfo.LocalAddress.WithZone("")
-	} else {
-		options.OldNextHop = path.GetNexthop()
-	}
-	path = table.UpdatePathAttrs(peer.fsm.logger, peer.fsm.gConf, peerInfo, path)
 
 	return path, options, false
 }
@@ -914,7 +895,17 @@ func (s *BgpServer) filterpath(peer *peer, path *table.Path) *table.Path {
 	}
 	options.Validate = s.roaTable.Validate
 	path = peer.policy.ApplyPolicy(peer.exportPolicyID, table.POLICY_DIRECTION_EXPORT, path, options)
-	if path == nil || rejectedByCapabilities(peer, path) {
+	if path == nil {
+		return nil
+	}
+	if !path.IsWithdraw {
+		conf := peer.fsm.pConf.ReadOnly()
+		if conf.AsPathOptions.State.ReplacePeerAs {
+			path = path.ReplaceAS(conf.Config.LocalAs, conf.Config.PeerAs)
+		}
+	}
+	path = table.UpdatePathAttrsWithOptions(peer.fsm.logger, peer.fsm.gConf, options.Info, path, options)
+	if rejectedByCapabilities(peer, path) {
 		return nil
 	}
 	// remove local-pref attribute
