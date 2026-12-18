@@ -111,6 +111,11 @@ type PeerInfo struct {
 	// informational purposes.
 	PeerGroup string
 
+	// VrfID is the ID of the VRF that the peer is in, or 0 for a peer in
+	// the global table. The next hops of the paths from the peer are
+	// resolved in this VRF.
+	VrfID uint32
+
 	// localNh and addressNh are LocalAddress and Address as next hops.
 	// They are made once, so that setting them as the next hop of a path
 	// sent to the peer does not allocate. NewPeerInfo sets them; use

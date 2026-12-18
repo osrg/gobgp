@@ -29,7 +29,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/osrg/gobgp/v4/api"
 	"github.com/osrg/gobgp/v4/internal/pkg/debuglog"
 	"github.com/osrg/gobgp/v4/internal/pkg/table"
 	"github.com/osrg/gobgp/v4/pkg/config/oc"
@@ -370,7 +369,7 @@ const (
 type zebraClient struct {
 	client       *zebra.Client
 	server       *BgpServer
-	nexthopCache nexthopStateCache
+	nexthopCache map[uint32]nexthopStateCache // keyed by VRF ID
 	cacheLock    sync.Mutex
 	pathVrfMap   map[*table.Path]uint32 // vpn paths and nexthop vpn id
 	pathVrfMu    sync.RWMutex
@@ -390,7 +389,25 @@ func (z *zebraClient) globalRibOptions() (oc.RouteSelectionOptionsConfig, oc.Use
 	return z.server.globalRib.SelectionOptions(), z.server.globalRib.MultiplePathsOptions()
 }
 
-func (z *zebraClient) getPathListWithNexthopUpdate(body *zebra.NexthopUpdateBody) []*table.Path {
+// nexthopVrfID returns the ID of the VRF in which the next hop of path is
+// resolved: the VRF of the peer that the path came from. The next hops of the
+// other paths, such as VPN paths from a peer in the global table and paths
+// added through the API, are resolved in the default VRF.
+func nexthopVrfID(path *table.Path) uint32 {
+	if path == nil {
+		return zebra.DefaultVrf
+	}
+	if source := path.GetSource(); source != nil {
+		return source.VrfID
+	}
+	return zebra.DefaultVrf
+}
+
+// getPathListWithNexthopUpdate returns the paths in the global RIB that are
+// bound to the next hop in body. Zebra resolves a next hop in each VRF on its
+// own, so only the paths whose next hop is resolved in the VRF vrfID, which
+// zebra sent body for, are returned.
+func (z *zebraClient) getPathListWithNexthopUpdate(vrfID uint32, body *zebra.NexthopUpdateBody) []*table.Path {
 	selectionOptions, multiplePathsOptions := z.globalRibOptions()
 	rib := table.NewTableManager(z.server.logger, nil, selectionOptions, multiplePathsOptions)
 
@@ -415,12 +432,51 @@ func (z *zebraClient) getPathListWithNexthopUpdate(body *zebra.NexthopUpdateBody
 		rib.SetTable(rf, tbl)
 	}
 
-	return rib.GetPathListWithNexthop(table.GLOBAL_RIB_NAME, rfList, body.Prefix.Prefix)
+	paths := rib.GetPathListWithNexthop(table.GLOBAL_RIB_NAME, rfList, body.Prefix.Prefix)
+	filtered := paths[:0]
+	for _, path := range paths {
+		if nexthopVrfID(path) == vrfID {
+			filtered = append(filtered, path)
+		}
+	}
+	return filtered
 }
 
+// handleNexthopUpdate applies a NEXTHOP_UPDATE message that zebra sent for
+// the VRF vrfID. It returns true when no path uses the next hop any more, so
+// that the next hop should be unregistered.
+func (z *zebraClient) handleNexthopUpdate(vrfID uint32, body *zebra.NexthopUpdateBody) bool {
+	z.cacheLock.Lock()
+	cache := z.nexthopCache[vrfID]
+	if cache == nil {
+		cache = make(nexthopStateCache)
+		z.nexthopCache[vrfID] = cache
+	}
+	updated := cache.updateByNexthopUpdate(body)
+	z.cacheLock.Unlock()
+	if !updated {
+		return false
+	}
+	paths := z.getPathListWithNexthopUpdate(vrfID, body)
+	if len(paths) == 0 {
+		z.cacheLock.Lock()
+		delete(z.nexthopCache[vrfID], body.Prefix.Prefix)
+		z.cacheLock.Unlock()
+		return true
+	}
+	z.updatePathByNexthopCache(paths)
+	return false
+}
+
+// updatePathByNexthopCache applies the cached state of the next hops to
+// paths. The state of each next hop is looked up in the VRF that resolves it.
 func (z *zebraClient) updatePathByNexthopCache(paths []*table.Path) {
 	z.cacheLock.Lock()
-	paths = z.nexthopCache.applyToPathList(paths)
+	updated := make([]*table.Path, 0, len(paths))
+	for _, path := range paths {
+		updated = append(updated, z.nexthopCache[nexthopVrfID(path)].applyToPathList([]*table.Path{path})...)
+	}
+	paths = updated
 	z.cacheLock.Unlock()
 	if len(paths) > 0 {
 		if err := z.server.updatePath("", paths); err != nil {
@@ -467,19 +523,9 @@ func (z *zebraClient) loop() {
 					}
 				}
 			case *zebra.NexthopUpdateBody:
-				z.cacheLock.Lock()
-				updated := z.nexthopCache.updateByNexthopUpdate(body)
-				z.cacheLock.Unlock()
-				if !updated {
-					continue
-				}
-				paths := z.getPathListWithNexthopUpdate(body)
-				if len(paths) == 0 {
+				if z.handleNexthopUpdate(msg.Header.VrfID, body) {
 					// If there is no path bound for the given nexthop, send
 					// NEXTHOP_UNREGISTER message.
-					z.cacheLock.Lock()
-					delete(z.nexthopCache, body.Prefix.Prefix)
-					z.cacheLock.Unlock()
 					err := z.client.SendNexthopRegister(msg.Header.VrfID, newNexthopUnregisterBody(uint16(body.Prefix.Family), body.Prefix.Prefix), true)
 					if err != nil {
 						z.server.logger.Error("failed to send nexthop unregister",
@@ -487,9 +533,7 @@ func (z *zebraClient) loop() {
 							slog.String("Error", err.Error()),
 						)
 					}
-					continue
 				}
-				z.updatePathByNexthopCache(paths)
 			case *zebra.GetLabelChunkBody:
 				debuglog.Log(z.server.logger, "zebra GetLabelChunkBody is received",
 					slog.String("Topic", "Zebra"),
@@ -527,23 +571,10 @@ func (z *zebraClient) loop() {
 										slog.String("Topic", "Zebra"),
 										slog.String("Error", err.Error()),
 									)
-									continue
-								}
-							}
-							z.cacheLock.Lock()
-							body := newNexthopRegisterBody(paths, z.nexthopCache)
-							z.cacheLock.Unlock()
-							if body != nil {
-								err := z.client.SendNexthopRegister(i, body, false)
-								if err != nil {
-									z.server.logger.Error("failed to send nexthop register",
-										slog.String("Topic", "Zebra"),
-										slog.String("Error", err.Error()),
-									)
-									continue
 								}
 							}
 						}
+						z.registerNexthops(paths)
 					}
 				} else {
 					z.updatePathByNexthopCache(msg.PathList)
@@ -556,65 +587,51 @@ func (z *zebraClient) loop() {
 										slog.String("Topic", "Zebra"),
 										slog.String("Error", err.Error()),
 									)
-									continue
-								}
-							}
-							z.cacheLock.Lock()
-							body := newNexthopRegisterBody([]*table.Path{path}, z.nexthopCache)
-							z.cacheLock.Unlock()
-							if body != nil {
-								err := z.client.SendNexthopRegister(i, body, false)
-								if err != nil {
-									z.server.logger.Error("failed to send nexthop register",
-										slog.String("Topic", "Zebra"),
-										slog.String("Error", err.Error()),
-									)
-									continue
 								}
 							}
 						}
+						z.registerNexthops([]*table.Path{path})
 					}
 				}
 			case *watchEventUpdate:
-				z.cacheLock.Lock()
-				body := newNexthopRegisterBody(msg.PathList, z.nexthopCache)
-				z.cacheLock.Unlock()
-				if body != nil {
-					vrfID, err := nexthopRegisterVrfID(z.server, msg.Neighbor)
-					if err != nil {
-						z.server.logger.Error("failed to get vrf id",
-							slog.String("Topic", "Zebra"),
-							slog.String("Error", err.Error()),
-						)
-					}
-					err = z.client.SendNexthopRegister(vrfID, body, false)
-					if err != nil {
-						z.server.logger.Error("failed to send nexthop register",
-							slog.String("Topic", "Zebra"),
-							slog.String("Error", err.Error()),
-						)
-						continue
-					}
-				}
+				z.registerNexthops(msg.PathList)
 			}
 		}
 	}
 }
 
-// nexthopRegisterVrfID returns the VRF ID to register the next hops of the
-// paths from n with. A path from no neighbor, such as one added through the
-// API, and a path from a neighbor in the global table use the default VRF.
-// ListVrf with an empty name lists all VRFs, so it is called only for a
-// neighbor in a VRF.
-func nexthopRegisterVrfID(s *BgpServer, n *oc.Neighbor) (uint32, error) {
-	if n == nil || n.Config.Vrf == "" {
-		return 0, nil
+// registerNexthops sends NEXTHOP_REGISTER messages for the next hops of paths
+// that are not registered yet. Each next hop is registered in the VRF that
+// resolves it, which is not always a VRF that the path is installed in: a
+// VPN path from a peer in the global table has its next hop in the default
+// VRF.
+func (z *zebraClient) registerNexthops(paths []*table.Path) {
+	var vrfIDs []uint32
+	groups := make(map[uint32][]*table.Path)
+	for _, path := range paths {
+		if path == nil {
+			continue
+		}
+		vrfID := nexthopVrfID(path)
+		if _, ok := groups[vrfID]; !ok {
+			vrfIDs = append(vrfIDs, vrfID)
+		}
+		groups[vrfID] = append(groups[vrfID], path)
 	}
-	vrfID := uint32(0)
-	err := s.ListVrf(context.Background(), &api.ListVrfRequest{Name: n.Config.Vrf}, func(v *api.Vrf) {
-		vrfID = v.Id
-	})
-	return vrfID, err
+	for _, vrfID := range vrfIDs {
+		z.cacheLock.Lock()
+		body := newNexthopRegisterBody(groups[vrfID], z.nexthopCache[vrfID])
+		z.cacheLock.Unlock()
+		if body == nil {
+			continue
+		}
+		if err := z.client.SendNexthopRegister(vrfID, body, false); err != nil {
+			z.server.logger.Error("failed to send nexthop register",
+				slog.String("Topic", "Zebra"),
+				slog.String("Error", err.Error()),
+			)
+		}
+	}
 }
 
 func newZebraClient(s *BgpServer, url string, protos []string, version uint8, nhtEnable bool, nhtDelay uint8, mplsLabelRangeSize uint32, software zebra.Software) (*zebraClient, error) {
@@ -679,7 +696,7 @@ func newZebraClient(s *BgpServer, url string, protos []string, version uint8, nh
 	w := &zebraClient{
 		client:       cli,
 		server:       s,
-		nexthopCache: make(nexthopStateCache),
+		nexthopCache: make(map[uint32]nexthopStateCache),
 		pathVrfMap:   make(map[*table.Path]uint32),
 		mplsLabel: mplsLabelParameter{
 			rangeSize: mplsLabelRangeSize,

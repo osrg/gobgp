@@ -2475,6 +2475,11 @@ func (s *BgpServer) handleFSMMessage(peer *peer, e *fsmMsg) {
 				conf.State.PeerAs, conf.Config.LocalAs,
 				conf.State.RemoteRouterId,
 				peer.fsm.gConf.Config.RouterId, conf.Transport.State.RemoteAddress, conf.Transport.State.LocalAddress)
+			// DeleteVrf fails while a neighbor is in the VRF, so the ID
+			// does not change while the paths from this session exist.
+			if vrf, ok := s.globalRib.GetVrf(conf.Config.Vrf); ok {
+				peerInfo.VrfID = vrf.Id
+			}
 			peer.peerInfo.Store(peerInfo)
 			n := peer.grNegotiated()
 			s.grSessionEstablished(peer, n)
@@ -3074,7 +3079,9 @@ func (s *BgpServer) addPathList(vrfId string, pathList []*table.Path) error {
 	if err == nil {
 		if s.zclient != nil {
 			s.zclient.cacheLock.Lock()
-			s.zclient.nexthopCache.applyToNewPathList(pathList)
+			for _, path := range pathList {
+				s.zclient.nexthopCache[nexthopVrfID(path)].applyToNewPathList([]*table.Path{path})
+			}
 			s.zclient.cacheLock.Unlock()
 		}
 		s.propagateUpdate(nil, pathList)
@@ -3465,7 +3472,9 @@ func (s *BgpServer) DeleteVrf(ctx context.Context, r *api.DeleteVrfRequest) erro
 			}
 		}
 
+		vrfID := uint32(zebra.DefaultVrf)
 		if vrf, ok := s.globalRib.GetVrf(name); ok {
+			vrfID = vrf.Id
 			if vrf.MplsLabel > 0 {
 				s.zclient.releaseMplsLabel(vrf.MplsLabel)
 			}
@@ -3476,6 +3485,14 @@ func (s *BgpServer) DeleteVrf(ctx context.Context, r *api.DeleteVrfRequest) erro
 		}
 		if len(pathList) > 0 {
 			s.propagateUpdate(nil, pathList)
+		}
+		// No path is resolved in the VRF any more. A stale entry would
+		// stop the next hop from being registered again if a VRF with
+		// the same ID is added later.
+		if s.zclient != nil && vrfID != zebra.DefaultVrf {
+			s.zclient.cacheLock.Lock()
+			delete(s.zclient.nexthopCache, vrfID)
+			s.zclient.cacheLock.Unlock()
 		}
 		return nil
 	}, true)
