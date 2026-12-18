@@ -344,7 +344,7 @@ func updateLinkLocalNexthop(info *PeerInfo, path *Path) {
 // which is the RFC 7311 default: every session but a non-confederation eBGP
 // one. A local path has no session and keeps the attribute.
 func aigpSession(info *PeerInfo) bool {
-	return info.PeerType != oc.PEER_TYPE_EXTERNAL || info.Confederation
+	return !info.IsExternal() || info.Confederation
 }
 
 func UpdatePathAttrs(logger *slog.Logger, global *oc.Global, info *PeerInfo, original *Path) *Path {
@@ -357,8 +357,9 @@ func UpdatePathAttrs(logger *slog.Logger, global *oc.Global, info *PeerInfo, ori
 	// peers as well as to the clients, and Section 8 sets ORIGINATOR_ID
 	// and CLUSTER_LIST on every reflected route.
 	src := path.GetSource()
-	fromClient := src.PeerType == oc.PEER_TYPE_INTERNAL && src.RouteReflectorClient
-	reflected := info.PeerType == oc.PEER_TYPE_INTERNAL && (info.RouteReflectorClient || fromClient)
+	fromClient := src.IsInternal() && src.RouteReflectorClient
+	fromExternal := src.IsExternal() || src.PeerType == "" && !path.IsLocal() && src.AS != info.AS
+	reflected := info.IsInternal() && !fromExternal && (info.RouteReflectorClient || fromClient)
 
 	for _, a := range path.GetPathAttrs() {
 		if _, y := bgp.PathAttrFlags[a.GetType()]; !y {

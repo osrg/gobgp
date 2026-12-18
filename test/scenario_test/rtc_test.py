@@ -250,6 +250,9 @@ class GoBGPTestBase(unittest.TestCase):
             ids = [attr['value'] for attr in path['attrs'] if attr['type'] == base.BGP_ATTR_TYPE_ORIGINATOR_ID]
             self.assertEqual(1, len(ids))
             self.assertEqual(self.g3.router_id, ids[0])
+            cluster_lists = [attr['value'] for attr in path['attrs']
+                             if attr['type'] == base.BGP_ATTR_TYPE_CLUSTER_LIST]
+            self.assertEqual([[self.g3.router_id]], cluster_lists)
 
         check_rtc(self.g4)
         check_rtc(self.g5)
@@ -665,6 +668,18 @@ class GoBGPTestBase(unittest.TestCase):
 
         self.assert_adv_count(self.g6, self.g3, 'rtc', 2)
         self.assert_adv_count(self.g6, self.g3, 'ipv4-l3vpn', 1)
+
+        external_paths = self.g3.get_adj_rib_in(self.g6, rf='rtc')
+        reflection_attrs = {base.BGP_ATTR_TYPE_ORIGINATOR_ID, base.BGP_ATTR_TYPE_CLUSTER_LIST}
+        for client in (self.g4, self.g5):
+            advertised = {path['prefix']: path for path in self.g3.get_adj_rib_out(client, rf='rtc')}
+            for incoming in external_paths:
+                prefix = incoming['prefix']
+                self.assertIn(prefix, advertised)
+                outgoing = advertised[prefix]
+                self.assertEqual(incoming['nexthop'], outgoing['nexthop'], prefix)
+                outgoing_types = {attr['type'] for attr in outgoing['attrs']}
+                self.assertEqual(set(), reflection_attrs & outgoing_types, prefix)
 
     def test_42_01_ibgp_ebgp_add_vrf_on_rr_client(self):
         # VRF<#>  g1   g2   g3   g4   g5  | g6   g7

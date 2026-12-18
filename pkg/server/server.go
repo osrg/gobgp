@@ -688,8 +688,8 @@ func filterpath(peer *peer, path *table.Path) *table.Path {
 		if !path.IsLocal() {
 			ignore = true
 			info := path.GetSource()
-			// if the path comes from eBGP peer
-			if info.AS != peer.AS() {
+			// From eBGP peer or via API with a different source AS
+			if info.IsExternal() || info.PeerType == "" && info.AS != peer.AS() {
 				ignore = false
 			}
 			if info.RouteReflectorClient {
