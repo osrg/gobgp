@@ -928,10 +928,24 @@ func (s *BgpServer) filterpath(peer *peer, path *table.Path) *table.Path {
 	// system within the same confederation is removed." A peer in a
 	// Member-AS of our confederation has PeerType external, so it is read
 	// from PeerInfo, which the table layer uses for the same question.
+	//
+	// A non-transitive extended community is not sent across an AS
+	// boundary either (RFC 4360 Section 2, the T bit). This is done here
+	// too, so a community added by the export policy is also removed.
+	// RFC 4360 does not mention confederations. A confederation is treated
+	// as one AS here, because RFC 5065 Section 1.2 defines it as "A
+	// collection of autonomous systems represented and advertised as a
+	// single AS number to BGP speakers that are not members of the local
+	// BGP confederation." A route server client is skipped because RFC
+	// 7947 Section 2.2.4 says: "Transitive as well as non-transitive
+	// Communities attributes applied to an NLRI UPDATE sent to a route
+	// server SHOULD NOT be modified, processed, or removed, except as
+	// defined by local policy."
 	info := peer.peerInfo.Load()
 	confed := info != nil && info.Confederation
 	if !peer.isIBGPPeer() && !peer.isRouteServerClient() && !confed {
 		path.RemoveLocalPref()
+		path.RemoveNonTransitiveExtCommunities()
 	}
 	return path
 }

@@ -7295,3 +7295,92 @@ func TestFilterpathConfederationLocalPref(t *testing.T) {
 		})
 	}
 }
+
+// RFC 4360 Section 2: a community with the T bit set is non-transitive
+// across ASes. It is removed from a route sent to an eBGP peer, but kept
+// for an iBGP peer, a peer in a Member-AS of the local confederation and a
+// route server client.
+func TestFilterpathNonTransitiveExtCommunities(t *testing.T) {
+	const (
+		as    = uint32(65000)
+		eAs   = uint32(65001)
+		srcAs = uint32(65002)
+	)
+
+	rib := table.NewTableManager(logger, []bgp.Family{bgp.RF_IPv4_UC}, oc.RouteSelectionOptionsConfig{}, oc.UseMultiplePathsConfig{})
+	ebgp := newPeerandInfo(t, as, eAs, "192.168.0.1", rib)
+	ibgp := newPeerandInfo(t, as, as, "192.168.0.2", rib)
+	confed := newPeerandInfo(t, as, eAs, "192.168.0.3", rib)
+	confedInfo := *confed.peerInfo.Load()
+	confedInfo.Confederation = true
+	confed.peerInfo.Store(&confedInfo)
+	rs := newPeerandInfo(t, as, eAs, "192.168.0.4", rib)
+	rs.fsm.lock.Lock()
+	rsConf := rs.fsm.pConf.ReadCopy()
+	rsConf.RouteServer.Config.RouteServerClient = true
+	rs.fsm.pConf.Update(&rsConf)
+	rs.fsm.lock.Unlock()
+	source := newPeerandInfo(t, as, srcAs, "192.168.0.5", rib)
+
+	rt := bgp.NewTwoOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, 65002, 100, true)
+	// Type 0x80 has the I bit set but not the T bit, so it is transitive.
+	rate := bgp.NewTrafficRateExtended(65002, 1000)
+	lb := &bgp.LinkBandwidthExtended{AS: 65002, Bandwidth: 125000}
+	ov := bgp.NewValidationExtended(bgp.VALIDATION_STATE_VALID)
+	// Type 0x44 (QoS Marking) has no type of its own in gobgp.
+	unknown := bgp.NewUnknownExtended(0x44, []byte{1, 2, 3, 4, 5, 6, 7})
+	rt6, err := bgp.NewIPv6AddressSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, netip.MustParseAddr("2001:db8::1"), 100, true)
+	require.NoError(t, err)
+	nt6, err := bgp.NewIPv6AddressSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, netip.MustParseAddr("2001:db8::2"), 100, false)
+	require.NoError(t, err)
+
+	newPath := func(exts, exts6 []bgp.ExtendedCommunityInterface) *table.Path {
+		nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.10.0/24"))
+		require.NoError(t, err)
+		attrs := []bgp.PathAttributeInterface{
+			bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP),
+			bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{srcAs})}),
+		}
+		if exts != nil {
+			attrs = append(attrs, bgp.NewPathAttributeExtendedCommunities(exts))
+		}
+		if exts6 != nil {
+			attrs = append(attrs, bgp.NewPathAttributeIP6ExtendedCommunities(exts6))
+		}
+		return table.NewPath(bgp.RF_IPv4_UC, source.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+	}
+
+	exts := []bgp.ExtendedCommunityInterface{rt, lb, rate, ov, unknown}
+	exts6 := []bgp.ExtendedCommunityInterface{nt6, rt6}
+
+	s := NewBgpServer()
+	for _, tc := range []struct {
+		name  string
+		peer  *peer
+		want  []bgp.ExtendedCommunityInterface
+		want6 []bgp.ExtendedCommunityInterface
+	}{
+		{name: "external", peer: ebgp, want: []bgp.ExtendedCommunityInterface{rt, rate}, want6: []bgp.ExtendedCommunityInterface{rt6}},
+		{name: "internal", peer: ibgp, want: exts, want6: exts6},
+		{name: "confederation", peer: confed, want: exts, want6: exts6},
+		{name: "route server client", peer: rs, want: exts, want6: exts6},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := newPath(exts, exts6)
+			sent := s.filterpath(tc.peer, path)
+			require.NotNil(t, sent)
+			assert.Equal(t, tc.want, sent.GetExtCommunities())
+			assert.Equal(t, tc.want6, sent.GetIP6ExtCommunities())
+			// The path given to filterpath is not changed.
+			assert.Equal(t, exts, path.GetExtCommunities())
+			assert.Equal(t, exts6, path.GetIP6ExtCommunities())
+		})
+	}
+
+	t.Run("all removed", func(t *testing.T) {
+		sent := s.filterpath(ebgp, newPath([]bgp.ExtendedCommunityInterface{lb, ov}, []bgp.ExtendedCommunityInterface{nt6}))
+		require.NotNil(t, sent)
+		assert.Nil(t, sent.GetExtCommunities())
+		assert.Nil(t, sent.GetIP6ExtCommunities())
+	})
+}

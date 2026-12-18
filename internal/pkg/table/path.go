@@ -1332,6 +1332,38 @@ func (path *Path) RemoveLocalPref() {
 	}
 }
 
+// extCommunityTransitiveBit is the T bit in the high-order octet of the
+// type of an extended community. RFC 4360 Section 2 says:
+//
+//	T - Transitive bit
+//
+//	   Value 0: The community is transitive across ASes
+//
+//	   Value 1: The community is non-transitive across ASes
+//
+// RFC 5701 Section 2 uses the same bit for the IPv6 Address Specific
+// Extended Community.
+const extCommunityTransitiveBit = 0x40
+
+func isNonTransitiveExtCommunity(ec bgp.ExtendedCommunityInterface) bool {
+	t, _ := ec.GetTypes()
+	return t&extCommunityTransitiveBit != 0
+}
+
+// RemoveNonTransitiveExtCommunities removes the non-transitive communities
+// from the Extended Communities attribute and from the IPv6 Address
+// Specific Extended Community attribute. An attribute left with no
+// community is removed. A new attribute is set, so an attribute shared
+// with another path is not changed.
+func (path *Path) RemoveNonTransitiveExtCommunities() {
+	if exts := path.GetExtCommunities(); slices.ContainsFunc(exts, isNonTransitiveExtCommunity) {
+		path.SetExtCommunities(slices.DeleteFunc(slices.Clone(exts), isNonTransitiveExtCommunity), true)
+	}
+	if exts := path.GetIP6ExtCommunities(); slices.ContainsFunc(exts, isNonTransitiveExtCommunity) {
+		path.SetIP6ExtCommunities(slices.DeleteFunc(slices.Clone(exts), isNonTransitiveExtCommunity), true)
+	}
+}
+
 func (path *Path) GetOriginatorID() netip.Addr {
 	if attr := path.getPathAttr(bgp.BGP_ATTR_TYPE_ORIGINATOR_ID); attr != nil {
 		return attr.(*bgp.PathAttributeOriginatorId).Value
