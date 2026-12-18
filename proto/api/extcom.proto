@@ -30,6 +30,8 @@ message FourOctetAsSpecificExtended {
 message LinkBandwidthExtended {
   uint32 asn = 1;
   float bandwidth = 2;
+  // RFC 10005 Section 2: type 0x00 (transitive) or 0x40 (non-transitive).
+  bool is_transitive = 3;
 }
 
 message ValidationExtended {

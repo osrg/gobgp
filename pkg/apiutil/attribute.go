@@ -2667,8 +2667,9 @@ func NewExtendedCommunitiesAttributeFromNative(a *bgp.PathAttributeExtendedCommu
 		case *bgp.LinkBandwidthExtended:
 			community.Extcom = &api.ExtendedCommunity_LinkBandwidth{
 				LinkBandwidth: &api.LinkBandwidthExtended{
-					Asn:       uint32(v.AS),
-					Bandwidth: v.Bandwidth,
+					Asn:          uint32(v.AS),
+					Bandwidth:    v.Bandwidth,
+					IsTransitive: v.IsTransitive,
 				},
 			}
 		case *bgp.ColorExtended:
@@ -2864,7 +2865,11 @@ func unmarshalExComm(a *api.ExtendedCommunitiesAttribute) (*bgp.PathAttributeExt
 			community = bgp.NewValidationExtended(bgp.ValidationState(v.State))
 		case *api.ExtendedCommunity_LinkBandwidth:
 			v := comm.LinkBandwidth
-			community = bgp.NewLinkBandwidthExtended(uint16(v.Asn), v.Bandwidth)
+			// Take the type from the request, not from the default of
+			// NewLinkBandwidthExtended.
+			lb := bgp.NewLinkBandwidthExtended(uint16(v.Asn), v.Bandwidth)
+			lb.IsTransitive = v.IsTransitive
+			community = lb
 		case *api.ExtendedCommunity_Color:
 			v := comm.Color
 			community = bgp.NewColorExtended(v.Color)

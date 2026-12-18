@@ -226,9 +226,11 @@ func (x *FourOctetAsSpecificExtended) GetLocalAdmin() uint32 {
 }
 
 type LinkBandwidthExtended struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Asn           uint32                 `protobuf:"varint,1,opt,name=asn,proto3" json:"asn,omitempty"`
-	Bandwidth     float32                `protobuf:"fixed32,2,opt,name=bandwidth,proto3" json:"bandwidth,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Asn       uint32                 `protobuf:"varint,1,opt,name=asn,proto3" json:"asn,omitempty"`
+	Bandwidth float32                `protobuf:"fixed32,2,opt,name=bandwidth,proto3" json:"bandwidth,omitempty"`
+	// RFC 10005 Section 2: type 0x00 (transitive) or 0x40 (non-transitive).
+	IsTransitive  bool `protobuf:"varint,3,opt,name=is_transitive,json=isTransitive,proto3" json:"is_transitive,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -275,6 +277,13 @@ func (x *LinkBandwidthExtended) GetBandwidth() float32 {
 		return x.Bandwidth
 	}
 	return 0
+}
+
+func (x *LinkBandwidthExtended) GetIsTransitive() bool {
+	if x != nil {
+		return x.IsTransitive
+	}
+	return false
 }
 
 type ValidationExtended struct {
@@ -2175,10 +2184,11 @@ const file_api_extcom_proto_rawDesc = "" +
 	"\bsub_type\x18\x02 \x01(\rR\asubType\x12\x10\n" +
 	"\x03asn\x18\x03 \x01(\rR\x03asn\x12\x1f\n" +
 	"\vlocal_admin\x18\x04 \x01(\rR\n" +
-	"localAdmin\"G\n" +
+	"localAdmin\"l\n" +
 	"\x15LinkBandwidthExtended\x12\x10\n" +
 	"\x03asn\x18\x01 \x01(\rR\x03asn\x12\x1c\n" +
-	"\tbandwidth\x18\x02 \x01(\x02R\tbandwidth\"*\n" +
+	"\tbandwidth\x18\x02 \x01(\x02R\tbandwidth\x12#\n" +
+	"\ris_transitive\x18\x03 \x01(\bR\fisTransitive\"*\n" +
 	"\x12ValidationExtended\x12\x14\n" +
 	"\x05state\x18\x01 \x01(\rR\x05state\"%\n" +
 	"\rColorExtended\x12\x14\n" +

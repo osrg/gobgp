@@ -1518,6 +1518,11 @@ func Test_ExtendedCommunitiesAttribute(t *testing.T) {
 			Asn:       65004,
 			Bandwidth: 125000.0,
 		}}},
+		{Extcom: &api.ExtendedCommunity_LinkBandwidth{LinkBandwidth: &api.LinkBandwidthExtended{
+			Asn:          65005,
+			Bandwidth:    250000.0,
+			IsTransitive: true,
+		}}},
 		{Extcom: &api.ExtendedCommunity_Vpls{Vpls: &api.VPLSExtended{
 			ControlFlags: 0x00,
 			Mtu:          1500,
