@@ -4188,6 +4188,39 @@ func TestSecondaryRouteSkipsPathTurnedIntoWithdrawal(t *testing.T) {
 	require.Equal(t, b.ID(), sent[0].GetSource().Address.String())
 }
 
+// The best path has the AS of the route server client in AS_PATH, so the
+// client cannot use it. With secondary-route, the client gets the next path,
+// both when a path changes and when all the paths are sent to the client.
+func TestSecondaryRouteSkipsPathWithClientAS(t *testing.T) {
+	s, target, a, b := newSecondaryRouteTestSetup(t)
+
+	s.propagateUpdate(b, []*table.Path{ipv4OutgoingTestPath(t, b.peerInfo.Load(), "192.0.2.0/24", []uint32{65004, 65010, 65011}, 0, false)})
+	sent := recvRTCTestPaths(t, target)
+	require.Len(t, sent, 1)
+	require.Equal(t, b.ID(), sent[0].GetSource().Address.String())
+
+	// The path of a is better, but it has the AS of target. The path of b
+	// is still the one to send.
+	s.propagateUpdate(a, []*table.Path{ipv4OutgoingTestPath(t, a.peerInfo.Load(), "192.0.2.0/24", []uint32{65003, 65002}, 0, false)})
+	sent = recvRTCTestPaths(t, target)
+	require.Len(t, sent, 1)
+	require.False(t, sent[0].IsWithdraw)
+	require.Equal(t, b.ID(), sent[0].GetSource().Address.String())
+	tbl, ok := s.rsRib.GetTable(bgp.RF_IPv4_UC)
+	require.True(t, ok)
+	dsts := tbl.GetDestinations()
+	require.Len(t, dsts, 1)
+	require.Equal(t, a.ID(), dsts[0].GetAllKnownPathList()[0].GetSource().Address.String())
+
+	var got []string
+	s.getBestFromLocalCallback(target, []bgp.Family{bgp.RF_IPv4_UC}, false, false, func(paths, _ []*table.Path) {
+		for _, p := range paths {
+			got = append(got, p.GetSource().Address.String())
+		}
+	})
+	require.Equal(t, []string{b.ID()}, got)
+}
+
 // The route server client has secondary-route on and ADD-PATH send on for
 // IPv4 unicast. ADD-PATH chooses the paths of that family, both when a path
 // changes and when all the paths are sent to the peer, such as for a route

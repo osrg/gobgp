@@ -1554,9 +1554,13 @@ func (s *BgpServer) sendSecondaryRoutes(peer *peer, dsts []*table.Update) (paths
 		if best != nil && rtcLocalPathAlreadySent(peer, best, old) {
 			continue
 		}
-		// Advertise the first path that may be advertised.
+		// Advertise the first path that may be advertised. The candidates
+		// are the paths that the peer can see as a route server client:
+		// not the paths received from the peer, and not the paths with
+		// the AS of the peer in AS_PATH.
 		var path *table.Path
-		for _, known := range dst.KnownPathList {
+		candidates, _ := dst.PeerView(peer.TableID(), peer.AS())
+		for _, known := range candidates {
 			if p := s.filterpath(peer, known); p != nil {
 				path = p
 				break
