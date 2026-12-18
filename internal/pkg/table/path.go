@@ -348,10 +348,16 @@ func aigpSession(info *PeerInfo) bool {
 }
 
 func UpdatePathAttrs(logger *slog.Logger, global *oc.Global, info *PeerInfo, original *Path) *Path {
+	return UpdatePathAttrsWithOptions(logger, global, info, original, nil)
+}
+
+func UpdatePathAttrsWithOptions(logger *slog.Logger, global *oc.Global, info *PeerInfo, original *Path, options *PolicyOptions) *Path {
 	if info.RouteServerClient {
 		return original
 	}
 	path := original.Clone(original.IsWithdraw)
+	nexthopSet := options != nil && options.NextHopSet
+	medSet := options != nil && options.MedSet
 
 	// RFC 4456 6: a route from a client is reflected to the non-client
 	// peers as well as to the clients, and Section 8 sets ORIGINATOR_ID
@@ -402,7 +408,7 @@ func UpdatePathAttrs(logger *slog.Logger, global *oc.Global, info *PeerInfo, ori
 	switch info.PeerType {
 	case oc.PEER_TYPE_EXTERNAL:
 		// NEXTHOP handling
-		if !path.IsLocal() || nexthop.IsUnspecified() {
+		if !nexthopSet && !path.IsLocal() || nexthop.IsUnspecified() {
 			path.setNexthopsShared(info.localAddressNexthops())
 		}
 
@@ -417,7 +423,7 @@ func UpdatePathAttrs(logger *slog.Logger, global *oc.Global, info *PeerInfo, ori
 		}
 
 		// MED Handling
-		if med := path.getPathAttr(bgp.BGP_ATTR_TYPE_MULTI_EXIT_DISC); med != nil && !path.IsLocal() {
+		if med := path.getPathAttr(bgp.BGP_ATTR_TYPE_MULTI_EXIT_DISC); med != nil && !path.IsLocal() && !medSet {
 			path.delPathAttr(bgp.BGP_ATTR_TYPE_MULTI_EXIT_DISC)
 		}
 	case oc.PEER_TYPE_INTERNAL:
@@ -456,7 +462,9 @@ func UpdatePathAttrs(logger *slog.Logger, global *oc.Global, info *PeerInfo, ori
 			// address for that session.
 			var attr *bgp.PathAttributeOriginatorId
 			if path.GetFamily() == bgp.RF_RTC_UC && info.RouteReflectorClient {
-				path.setNexthopsShared(info.localAddressNexthops())
+				if !nexthopSet {
+					path.setNexthopsShared(info.localAddressNexthops())
+				}
 				if path.IsLocal() {
 					attr, _ = bgp.NewPathAttributeOriginatorId(global.Config.RouterId)
 				} else {

@@ -310,6 +310,11 @@ func (peer *peer) allowAsPathLoopLocal() bool {
 	return conf.AsPathOptions.Config.AllowAsPathLoopLocal
 }
 
+func (peer *peer) replacePeerAs() bool {
+	conf := peer.fsm.pConf.ReadOnly()
+	return conf.AsPathOptions.State.ReplacePeerAs
+}
+
 func (peer *peer) isIBGPPeer() bool {
 	conf := peer.fsm.pConf.ReadOnly()
 	return conf.State.PeerType == oc.PEER_TYPE_INTERNAL
