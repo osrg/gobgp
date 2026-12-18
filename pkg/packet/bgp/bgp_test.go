@@ -2404,6 +2404,118 @@ func Test_CompareFlowSpecNLRI(t *testing.T) {
 	assert.True(r < 0)
 }
 
+func Test_CompareFlowSpecNLRI_IPv6(t *testing.T) {
+	mkRule := func(t *testing.T, rule string) *FlowSpecNLRI {
+		t.Helper()
+		cmps, err := ParseFlowSpecComponents(RF_FS_IPv6_UC, rule)
+		assert.NoError(t, err)
+		nlri, err := NewFlowSpecUnicast(RF_FS_IPv6_UC, cmps)
+		assert.NoError(t, err)
+		return nlri
+	}
+
+	tests := []struct {
+		name string
+		n1   string
+		n2   string
+		want int
+	}{
+		{
+			name: "min_lt_64_equal_len",
+			n1:   "destination 2001:db8::/32",
+			n2:   "destination 2002:db8::/32",
+			want: 1,
+		},
+		{
+			name: "min_lt_64_diff_len_lower_wins",
+			n1:   "destination 2001:db8::/32",
+			n2:   "destination 2000::/16",
+			want: -1,
+		},
+		{
+			name: "min_lt_64_same_common_more_specific_wins",
+			n1:   "destination 2001:db8::/32",
+			n2:   "destination 2001:db8::/48",
+			want: -1,
+		},
+		{
+			name: "min_zero_default_prefix",
+			n1:   "destination ::/0",
+			n2:   "destination 2001:db8::/32",
+			want: -1,
+		},
+		{
+			name: "min_eq_64_same_upper_more_specific_wins",
+			n1:   "destination 2001:db8:0:1::1/128",
+			n2:   "destination 2001:db8:0:1::/64",
+			want: 1,
+		},
+		{
+			name: "min_eq_64_diff_upper",
+			n1:   "destination 2001:db8:0:1::/64",
+			n2:   "destination 2001:db8:0:2::/64",
+			want: 1,
+		},
+		{
+			name: "min_gt_64_diff_in_upper_64",
+			n1:   "destination 2001:db8:1::/96",
+			n2:   "destination 2001:db8:2::/96",
+			want: 1,
+		},
+		{
+			name: "min_gt_64_diff_in_lower_64",
+			n1:   "destination 2001:db8:0:1:0:1::/96",
+			n2:   "destination 2001:db8:0:1:0:2::/96",
+			want: 1,
+		},
+		{
+			name: "min_gt_64_same_common_more_specific_wins",
+			n1:   "destination 2001:db8:0:1:0:1::/96",
+			n2:   "destination 2001:db8:0:1:0:1::1/128",
+			want: -1,
+		},
+		{
+			name: "min_eq_128_equal",
+			n1:   "destination 2001:db8:0:1::1/128",
+			n2:   "destination 2001:db8:0:1::1/128",
+			want: 0,
+		},
+		{
+			name: "min_eq_128_diff",
+			n1:   "destination 2001:db8:0:1::1/128",
+			n2:   "destination 2001:db8:0:1::2/128",
+			want: 1,
+		},
+		{
+			name: "source_prefix_min_lt_64",
+			n1:   "source 2001:db8::/32",
+			n2:   "source 2002:db8::/32",
+			want: 1,
+		},
+		{
+			name: "source_prefix_min_gt_64",
+			n1:   "source 2001:db8:0:1:0:1::/96",
+			n2:   "source 2001:db8:0:1:0:2::/96",
+			want: 1,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			n1 := mkRule(t, tt.n1)
+			n2 := mkRule(t, tt.n2)
+
+			got, err := CompareFlowSpecNLRI(n1, n2)
+			assert.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+
+			rev, err := CompareFlowSpecNLRI(n2, n1)
+			assert.NoError(t, err)
+			assert.Equal(t, -tt.want, rev)
+		})
+	}
+}
+
 func Test_ParseFlowSpecComponents_DoesNotPanicOnInvalidInput(t *testing.T) {
 	// Regression: some inputs pass ParseFlowSpecComponents()'s len(args)>0 check
 	// but are discarded by normalizeFlowSpecOpValues(), leading to argsLen==0 and
