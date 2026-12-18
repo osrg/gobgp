@@ -174,7 +174,7 @@ func TestApplyToPathList_UnreachableNoMED(t *testing.T) {
 	assert.Len(updated2, 0, "applying to already-invalid path should be a no-op")
 }
 
-func TestApplyToPathList_ReachableSetsMED(t *testing.T) {
+func TestApplyToPathList_ReachableWithoutMED(t *testing.T) {
 	assert := assert.New(t)
 
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.3.1.0/24"))
@@ -192,9 +192,9 @@ func TestApplyToPathList_ReachableSetsMED(t *testing.T) {
 	updated := cache.applyToPathList([]*table.Path{path})
 	assert.Len(updated, 1)
 	assert.False(updated[0].IsNexthopInvalid)
-	med, err := updated[0].GetMed()
-	assert.NoError(err)
-	assert.Equal(uint32(20), med)
+	_, err := updated[0].GetMed()
+	assert.Error(err)
+	assert.Equal(uint32(20), updated[0].NexthopMetric)
 
 	// Applying again should be a no-op
 	updated2 := cache.applyToPathList(updated)
@@ -237,7 +237,7 @@ func TestUpdateByNexthopUpdate_Reachable(t *testing.T) {
 		Nexthops: []zebra.Nexthop{{Gate: netip.MustParseAddr("192.168.23.3")}},
 	}
 
-	updated := cache.updateByNexthopUpdate(body)
+	updated := cache.updateByNexthopUpdate(body, false)
 	assert.True(updated)
 	assert.Equal(uint32(20), cache[testNextHop])
 }
@@ -258,7 +258,7 @@ func TestUpdateByNexthopUpdate_UnreachableAfterReachable(t *testing.T) {
 		// No Nexthops => unreachable
 	}
 
-	updated := cache.updateByNexthopUpdate(body)
+	updated := cache.updateByNexthopUpdate(body, false)
 	assert.True(updated)
 	assert.Equal(uint32(math.MaxUint32), cache[testNextHop])
 }
@@ -277,7 +277,7 @@ func TestUpdateByNexthopUpdate_InitialEmptyIgnored(t *testing.T) {
 		},
 	}
 
-	updated := cache.updateByNexthopUpdate(body)
+	updated := cache.updateByNexthopUpdate(body, false)
 	assert.False(updated, "initial empty NEXTHOP_UPDATE must be ignored")
 	_, ok := cache[testNextHop]
 	assert.False(ok, "cache must remain empty")
@@ -300,13 +300,13 @@ func TestUpdateByNexthopUpdate_MetricChange(t *testing.T) {
 		Nexthops: []zebra.Nexthop{{Gate: netip.MustParseAddr("192.168.24.4")}},
 	}
 
-	updated := cache.updateByNexthopUpdate(body)
+	updated := cache.updateByNexthopUpdate(body, false)
 	assert.True(updated)
 	assert.Equal(uint32(30), cache[testNextHop])
 }
 
 // TestApplyToPathList_UnreachableToReachable verifies that an invalid path
-// becomes valid and gets a MED when the nexthop becomes reachable.
+// becomes valid without gaining a MED when the nexthop becomes reachable.
 func TestApplyToPathList_UnreachableToReachable(t *testing.T) {
 	assert := assert.New(t)
 
@@ -326,12 +326,12 @@ func TestApplyToPathList_UnreachableToReachable(t *testing.T) {
 	updated := cache.applyToPathList([]*table.Path{path})
 	assert.Len(updated, 1)
 	assert.False(updated[0].IsNexthopInvalid)
-	med, err := updated[0].GetMed()
-	assert.NoError(err)
-	assert.Equal(uint32(30), med)
+	_, err := updated[0].GetMed()
+	assert.Error(err)
+	assert.Equal(uint32(30), updated[0].NexthopMetric)
 }
 
-// TestApplyToPathList_MetricChange verifies that a path MED is updated when
+// TestApplyToPathList_MetricChange verifies that a path MED is preserved when
 // the cached metric for its nexthop changes.
 func TestApplyToPathList_MetricChange(t *testing.T) {
 	assert := assert.New(t)
@@ -354,7 +354,15 @@ func TestApplyToPathList_MetricChange(t *testing.T) {
 	assert.False(updated[0].IsNexthopInvalid)
 	med, err := updated[0].GetMed()
 	assert.NoError(err)
-	assert.Equal(uint32(30), med)
+	assert.Equal(uint32(20), med)
+	assert.Equal(uint32(30), updated[0].NexthopMetric)
+	assert.Zero(path.NexthopMetric)
+
+	clone := updated[0].Clone(false)
+	assert.Equal(uint32(30), clone.NexthopMetric)
+	clone.SetNexthop(netip.MustParseAddr("192.0.2.1"))
+	assert.Zero(clone.NexthopMetric)
+	assert.Equal(uint32(30), updated[0].NexthopMetric)
 }
 
 // TestApplyToPathList_UnknownNexthop verifies that paths whose nexthop is not
@@ -507,4 +515,103 @@ func TestAddLabelChunk(t *testing.T) {
 	label, err := z.assignMplsLabel()
 	require.NoError(t, err)
 	assert.Equal(t, uint32(16), label)
+}
+
+func TestZebraNHTBestPath(t *testing.T) {
+	families := []bgp.Family{bgp.RF_IPv4_UC}
+	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.3.2.0/24"))
+	b := netip.MustParseAddr("198.18.9.1")
+	c := netip.MustParseAddr("198.18.20.1")
+	makePath := func(addr netip.Addr, med uint32) *table.Path {
+		src := &table.PeerInfo{AS: 65004, LocalAS: 65001, Address: addr, ID: addr}
+		nh, _ := bgp.NewPathAttributeNextHop(addr)
+		attrs := []bgp.PathAttributeInterface{
+			bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP),
+			bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65004})}),
+			nh, bgp.NewPathAttributeMultiExitDisc(med),
+		}
+		return table.NewPath(bgp.RF_IPv4_UC, src, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Unix(1, 0), false)
+	}
+	for _, tc := range []struct {
+		name          string
+		med           uint32
+		before, after netip.Addr
+	}{
+		{"lower MED wins despite higher cost", 300, c, c},
+		{"cost breaks MED tie", 100, b, c},
+		{"lower MED survives cost increase", 50, b, b},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := NewBgpServer()
+			go s.Serve()
+			defer s.Stop()
+			require.NoError(t, s.StartBgp(context.Background(), &api.StartBgpRequest{Global: &api.Global{
+				Asn: 65001, RouterId: "192.0.2.1", ListenPort: -1, UseMultiplePaths: true,
+			}}))
+			rib := s.globalRib
+			z := &zebraClient{
+				server: s,
+				client: &zebra.Client{
+					Version:  zebra.MaxZapiVer,
+					Software: zebra.NewSoftware(zebra.MaxZapiVer, "frr8.2"),
+				},
+				nexthopCache: nexthopStateCache{b: 10, c: 100},
+			}
+			paths := []*table.Path{makePath(b, tc.med), makePath(c, 100)}
+			require.NoError(t, s.mgmtOperation(func() error {
+				s.zclient = z
+				return s.addPathList("", paths)
+			}, true))
+			check := func(want netip.Addr) {
+				t.Helper()
+				best := rib.GetBestPathList(table.GLOBAL_RIB_NAME, 0, families)
+				require.Len(t, best, 1)
+				assert.Equal(t, want, best[0].GetNexthop())
+				multi := rib.GetBestMultiPathList(table.GLOBAL_RIB_NAME, families)
+				require.Len(t, multi, 1)
+				require.Len(t, multi[0], 1)
+				body, withdraw := newIPRouteBody(multi[0], zebra.DefaultVrf, z)
+				require.NotNil(t, body)
+				require.False(t, withdraw)
+				require.Len(t, body.Nexthops, 1)
+				assert.Equal(t, want, body.Nexthops[0].Gate)
+				assert.Equal(t, min(tc.med, uint32(100)), body.Metric)
+			}
+			check(tc.before)
+			update := &zebra.NexthopUpdateBody{
+				Prefix: zebra.Prefix{Prefix: b, PrefixLen: 32}, Metric: 200, Nexthops: []zebra.Nexthop{{Gate: b}},
+			}
+			require.True(t, z.nexthopCache.updateByNexthopUpdate(update, false))
+			z.updatePathByNexthopCache(rib.GetPathListWithNexthop(table.GLOBAL_RIB_NAME, families, b))
+			check(tc.after)
+			// A replay of the received paths must retain the current costs.
+			require.NoError(t, s.mgmtOperation(func() error {
+				s.propagateUpdate(nil, paths)
+				return nil
+			}, true))
+			check(tc.after)
+			if tc.med == 100 {
+				update.Metric = 100
+				require.True(t, z.nexthopCache.updateByNexthopUpdate(update, false))
+				z.updatePathByNexthopCache(rib.GetPathListWithNexthop(table.GLOBAL_RIB_NAME, families, b))
+				multi := rib.GetBestMultiPathList(table.GLOBAL_RIB_NAME, families)
+				require.Len(t, multi, 1)
+				require.Len(t, multi[0], 2)
+			}
+		})
+	}
+}
+
+func TestZebraNHTIgnoreMetricTracksReachability(t *testing.T) {
+	cache := nexthopStateCache{}
+	body := &zebra.NexthopUpdateBody{
+		Prefix: zebra.Prefix{Prefix: testNextHop, PrefixLen: 32},
+		Metric: 100, Nexthops: []zebra.Nexthop{{Gate: testNextHop}},
+	}
+	require.True(t, cache.updateByNexthopUpdate(body, true))
+	require.Contains(t, cache, testNextHop)
+	assert.Zero(t, cache[testNextHop])
+	body.Nexthops = nil
+	require.True(t, cache.updateByNexthopUpdate(body, true))
+	assert.Equal(t, uint32(math.MaxUint32), cache[testNextHop])
 }

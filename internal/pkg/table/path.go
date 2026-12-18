@@ -17,6 +17,7 @@ package table
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -157,7 +158,8 @@ type Path struct {
 	// doesn't exist in the adj
 	dropped bool
 
-	// For BGP Nexthop Tracking, this field shows if nexthop is invalidated by IGP.
+	// NexthopMetric is the local IGP cost, independent of the BGP MED.
+	NexthopMetric    uint32
 	IsNexthopInvalid bool
 	IsWithdraw       bool
 }
@@ -534,6 +536,7 @@ func (path *Path) Clone(isWithdraw bool) *Path {
 		parent:           path,
 		family:           path.family,
 		IsWithdraw:       isWithdraw,
+		NexthopMetric:    path.NexthopMetric,
 		IsNexthopInvalid: path.IsNexthopInvalid,
 		localID:          path.localID,
 		remoteID:         path.remoteID,
@@ -698,10 +701,7 @@ func (path *Path) setNexthops(n Nexthops) {
 // link-local one. A path with no next hop information, such as a received
 // withdrawal, is left as it is.
 func (path *Path) SetNexthop(nexthop netip.Addr) {
-	if path.nh == nil {
-		return
-	}
-	path.nh = &Nexthops{global: nexthop}
+	path.setNexthopsShared(&Nexthops{global: nexthop})
 }
 
 // setNexthopsShared sets n as the next hops of path, without making a
@@ -711,7 +711,11 @@ func (path *Path) setNexthopsShared(n *Nexthops) {
 	if path.nh == nil {
 		return
 	}
+	old := path.GetNexthop()
 	path.nh = n
+	if path.GetNexthop() != old {
+		path.NexthopMetric = 0
+	}
 }
 
 // nexthopAttr returns the attribute that carries the next hop of path: a
@@ -1543,7 +1547,10 @@ func (lhs *Path) Compare(rhs *Path) int {
 
 	m1, _ := lhs.GetMed()
 	m2, _ := rhs.GetMed()
-	return int(m2) - int(m1)
+	if m1 != m2 {
+		return int(m2) - int(m1)
+	}
+	return cmp.Compare(rhs.NexthopMetric, lhs.NexthopMetric)
 }
 
 func (v *Vrf) ToGlobalPath(path *Path) error {
@@ -1709,6 +1716,7 @@ func (p *Path) ToLocal() *Path {
 		path.SetExtCommunities(newExtComms, true)
 	}
 
+	path.NexthopMetric = p.NexthopMetric
 	path.IsNexthopInvalid = p.IsNexthopInvalid
 	path.localID = p.localID
 	path.remoteID = p.remoteID

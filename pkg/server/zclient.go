@@ -41,61 +41,40 @@ import (
 // the metric value of math.MaxUint32 means the nexthop is unreachable.
 type nexthopStateCache map[netip.Addr]uint32
 
-// applyToNewPathList applies cached nexthop state to newly added paths
-// in-place. This is called before propagateUpdate so that paths with
-// unreachable nexthops are marked invalid before being advertised.
-func (m nexthopStateCache) applyToNewPathList(paths []*table.Path) {
-	for _, path := range paths {
-		if path == nil || path.IsWithdraw {
-			continue
-		}
-		metric, ok := m[path.GetNexthop()]
-		if !ok {
-			continue
-		}
-		if metric == math.MaxUint32 {
-			path.IsNexthopInvalid = true
-		} else {
-			_ = path.SetMed(int64(metric), true)
-		}
+// updatedPath returns a copy only when local next-hop state has changed.
+// Never rewrite the MED supplied by a peer or import policy.
+func (m nexthopStateCache) updatedPath(path *table.Path) *table.Path {
+	if path == nil || path.IsWithdraw {
+		return nil
 	}
+	metric, ok := m[path.GetNexthop()]
+	if !ok {
+		return nil
+	}
+	invalid := metric == math.MaxUint32
+	if invalid {
+		metric = 0
+	}
+	if path.IsNexthopInvalid == invalid && path.NexthopMetric == metric {
+		return nil
+	}
+	next := path.Clone(false)
+	next.IsNexthopInvalid = invalid
+	next.NexthopMetric = metric
+	return next
 }
 
 func (m nexthopStateCache) applyToPathList(paths []*table.Path) []*table.Path {
 	updated := make([]*table.Path, 0, len(paths))
 	for _, path := range paths {
-		if path == nil || path.IsWithdraw {
-			continue
+		if next := m.updatedPath(path); next != nil {
+			updated = append(updated, next)
 		}
-		metric, ok := m[path.GetNexthop()]
-		if !ok {
-			continue
-		}
-		isNexthopInvalid := metric == math.MaxUint32
-		if isNexthopInvalid && path.IsNexthopInvalid {
-			// Path is already correctly marked as invalid; nothing to do.
-			continue
-		}
-		med, err := path.GetMed()
-		if !isNexthopInvalid && err == nil && med == metric && !path.IsNexthopInvalid {
-			// Path MED already reflects the current nexthop metric; nothing to do.
-			continue
-		}
-		newPath := path.Clone(false)
-		if isNexthopInvalid {
-			newPath.IsNexthopInvalid = true
-		} else {
-			newPath.IsNexthopInvalid = false
-			if err := newPath.SetMed(int64(metric), true); err != nil {
-				continue
-			}
-		}
-		updated = append(updated, newPath)
 	}
 	return updated
 }
 
-func (m nexthopStateCache) updateByNexthopUpdate(body *zebra.NexthopUpdateBody) (updated bool) {
+func (m nexthopStateCache) updateByNexthopUpdate(body *zebra.NexthopUpdateBody, ignoreMetric bool) (updated bool) {
 	if len(body.Nexthops) == 0 {
 		// If NEXTHOP_UPDATE message does not contain any nexthop, the given
 		// nexthop is unreachable.
@@ -105,6 +84,9 @@ func (m nexthopStateCache) updateByNexthopUpdate(body *zebra.NexthopUpdateBody) 
 			return false
 		}
 		m[body.Prefix.Prefix] = math.MaxUint32 // means unreachable
+	} else if ignoreMetric {
+		// Keep reachability tracking active for both best-path and ECMP selection.
+		m[body.Prefix.Prefix] = 0
 	} else {
 		m[body.Prefix.Prefix] = body.Metric
 	}
@@ -467,8 +449,9 @@ func (z *zebraClient) loop() {
 					}
 				}
 			case *zebra.NexthopUpdateBody:
+				selection, _ := z.globalRibOptions()
 				z.cacheLock.Lock()
-				updated := z.nexthopCache.updateByNexthopUpdate(body)
+				updated := z.nexthopCache.updateByNexthopUpdate(body, selection.IgnoreNextHopIgpMetric)
 				z.cacheLock.Unlock()
 				if !updated {
 					continue
