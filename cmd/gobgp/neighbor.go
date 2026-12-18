@@ -33,7 +33,6 @@ import (
 
 	"github.com/osrg/gobgp/v4/api"
 	"github.com/osrg/gobgp/v4/pkg/apiutil"
-	"github.com/osrg/gobgp/v4/pkg/config/oc"
 	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
 )
 
@@ -1326,25 +1325,20 @@ func modNeighbor(cmdType string, args []string) error {
 		return fmt.Errorf("%s", usage)
 	}
 
-	unnumbered := len(m["interface"]) > 0
-	if !unnumbered {
-		if _, err := net.ResolveIPAddr("ip", m[""][0]); err != nil {
+	// An unnumbered neighbor is sent to gobgpd by its interface name, and
+	// gobgpd finds the address. gobgp may run on a different host from
+	// gobgpd, so it must not look up the interface on its own host.
+	var addr, intf string
+	if len(m["interface"]) > 0 {
+		intf = m["interface"][0]
+	} else {
+		addr = m[""][0]
+		if _, err := net.ResolveIPAddr("ip", addr); err != nil {
 			return err
 		}
 	}
 
-	getNeighborAddress := func() (string, error) {
-		if unnumbered {
-			return oc.GetIPv6LinkLocalNeighborAddress(m["interface"][0])
-		}
-		return m[""][0], nil
-	}
-
 	getNeighborConfig := func() (*api.Peer, error) {
-		addr, err := getNeighborAddress()
-		if err != nil {
-			return nil, err
-		}
 		var peer *api.Peer
 		switch cmdType {
 		case cmdAdd, cmdDel:
@@ -1354,14 +1348,16 @@ func modNeighbor(cmdType string, args []string) error {
 				RouteServer:    &api.RouteServer{},
 				RouteReflector: &api.RouteReflector{},
 			}
-			if unnumbered {
-				peer.Conf.NeighborInterface = m["interface"][0]
-			} else {
-				peer.Conf.NeighborAddress = addr
-			}
+			peer.Conf.NeighborAddress = addr
+			peer.Conf.NeighborInterface = intf
 			peer.State.NeighborAddress = addr
 		case cmdUpdate:
-			l, err := getNeighbors(addr, false)
+			// ListPeer matches an address or an interface name.
+			name := addr
+			if intf != "" {
+				name = intf
+			}
+			l, err := getNeighbors(name, false)
 			if err != nil {
 				return nil, err
 			}
