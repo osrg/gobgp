@@ -433,10 +433,8 @@ func macIndexTestPath(t testing.TB, peer *PeerInfo, rd uint32, pathID uint32, ta
 		time.Time{}, false)
 }
 
-func macIndexTestWithdrawal(path *Path, dropped bool) *Path {
-	withdraw := NewPath(path.GetFamily(), path.GetSource(), bgp.PathNLRI{NLRI: path.GetNlri(), ID: path.remoteID}, true, nil, time.Time{}, false)
-	withdraw.SetDropped(dropped)
-	return withdraw
+func macIndexTestWithdrawal(path *Path) *Path {
+	return NewPath(path.GetFamily(), path.GetSource(), bgp.PathNLRI{NLRI: path.GetNlri(), ID: path.remoteID}, true, nil, time.Time{}, false)
 }
 
 func TestEVPNMACIndexTracksInstalledRouteTargets(t *testing.T) {
@@ -461,10 +459,10 @@ func TestEVPNMACIndexTracksInstalledRouteTargets(t *testing.T) {
 
 	// An unrelated ADD-PATH withdrawal must not remove a shared membership.
 	unknown := macIndexTestPath(t, peer, 1, 3, rt1)
-	require.Nil(t, update(macIndexTestWithdrawal(unknown, true)))
+	require.Nil(t, update(macIndexTestWithdrawal(unknown)))
 	require.Len(t, table.GetKnownPathListWithMac(GLOBAL_RIB_NAME, 0, rt1, mac, false), 2)
 
-	update(macIndexTestWithdrawal(first, true))
+	update(macIndexTestWithdrawal(first))
 	require.Equal(t, []*Path{second}, table.GetKnownPathListWithMac(GLOBAL_RIB_NAME, 0, rt1, mac, false))
 
 	// Replacing an installed path removes targets that no other path has.
@@ -473,10 +471,8 @@ func TestEVPNMACIndexTracksInstalledRouteTargets(t *testing.T) {
 	require.Empty(t, table.macIndex.Get(rt2, mac))
 	require.Equal(t, []*Path{replacement}, table.GetKnownPathListWithMac(GLOBAL_RIB_NAME, 0, rt1, mac, false))
 
-	// The destination may be kept for its reserved path ID. With no paths,
-	// it must still leave the MAC index.
-	update(macIndexTestWithdrawal(replacement, false))
-	require.NotNil(t, table.GetDestination(replacement.GetNlri()))
+	update(macIndexTestWithdrawal(replacement))
+	require.Nil(t, table.GetDestination(replacement.GetNlri()))
 	require.Empty(t, table.macIndex.Get(rt1, mac))
 	require.Empty(t, table.macIndex.mp)
 }
@@ -504,7 +500,7 @@ func TestEVPNMACIndexReleasesWithdrawnDestinations(t *testing.T) {
 	for i := range 12 {
 		path := macIndexTestPath(t, peer, uint32(i+1), 0, rt)
 		manager.Update(path)
-		manager.Update(macIndexTestWithdrawal(path, true))
+		manager.Update(macIndexTestWithdrawal(path))
 	}
 	require.Empty(t, table.GetDestinations())
 	require.Empty(t, table.macIndex.mp)

@@ -328,16 +328,24 @@ func (dest *destination) Calculate(logger *slog.Logger, newPath *Path, selection
 	oldKnownPathList := make([]*Path, len(dest.knownPathList))
 	copy(oldKnownPathList, dest.knownPathList)
 
+	// A local path ID belongs to the path while it is in this destination.
+	// It is released when the path leaves, whatever the withdrawal came
+	// from. A path that replaces another one takes over its ID. Any other
+	// path gets a new ID, even if it still carries one from an earlier stay
+	// here: that ID may be in use by another path now.
 	var oldPath *Path
 	if newPath.IsWithdraw {
 		oldPath = dest.explicitWithdraw(logger, newPath)
-		if oldPath != nil && newPath.IsDropped() {
+		if oldPath != nil {
 			if id := oldPath.localID; id != 0 {
 				dest.idMap().Unflag(uint(id))
 			}
 		}
 	} else {
 		oldPath = dest.implicitWithdraw(logger, newPath)
+		if oldPath == nil && newPath.localID != 0 {
+			newPath.localID = 0
+		}
 		dest.insertSort(newPath, selectionOptions)
 	}
 

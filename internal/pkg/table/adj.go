@@ -66,11 +66,6 @@ func (adj *AdjRib) SetRejected(path *Path, rejected bool) (*Path, []*Path) {
 // candidate for route selection, so the path the same peer had installed for
 // that NLRI has to go, exactly as BGP replaces a route when the same NLRI is
 // re-advertised.
-//
-// The withdrawal is marked dropped so that the table releases the local path
-// ID, and the replacement entry is stripped of that ID. The two go together:
-// a rejected path is never advertised, so nothing may keep holding the ID,
-// and the path gets a fresh one if it is admitted again.
 func (adj *AdjRib) Update(pathList []*Path) []*Path {
 	var withdrawals []*Path
 	for _, path := range pathList {
@@ -112,17 +107,13 @@ func (adj *AdjRib) Update(pathList []*Path) []*Path {
 			if len(d.knownPathList) == 0 {
 				t.deleteDest(shard, d)
 			}
-			path.SetDropped(true)
 		} else {
 			if idx != -1 {
 				if old.IsRejected() && !path.IsRejected() {
 					adj.accepted[rf]++
 				} else if !old.IsRejected() && path.IsRejected() {
 					adj.accepted[rf]--
-					w := old.Clone(true)
-					w.SetDropped(true)
-					withdrawals = append(withdrawals, w)
-					path.localID = 0
+					withdrawals = append(withdrawals, old.Clone(true))
 				}
 				if old.Equal(path) {
 					path.setTimestamp(old.GetTimestamp())
@@ -253,9 +244,7 @@ func (adj *AdjRib) Drop(rfList []bgp.Family) []*Path {
 			if p.IsRejected() {
 				continue
 			}
-			w := p.Clone(true)
-			w.SetDropped(true)
-			l = append(l, w)
+			l = append(l, p.Clone(true))
 		}
 		return false
 	})
@@ -283,7 +272,6 @@ func (adj *AdjRib) DropStale(rfList []bgp.Family) []*Path {
 		for _, p := range d.knownPathList {
 			if p.IsStale() {
 				w := p.Clone(true)
-				w.SetDropped(true)
 				updates = append(updates, w)
 				if !p.IsRejected() {
 					pathList = append(pathList, w)
@@ -336,7 +324,6 @@ func (adj *AdjRib) MarkLLGRStaleOrDrop(rfList []bgp.Family) []*Path {
 		for i, p := range d.knownPathList {
 			if p.HasNoLLGR() {
 				n := p.Clone(true)
-				n.SetDropped(true)
 				updates = append(updates, n)
 				if !p.IsRejected() {
 					pathList = append(pathList, n)

@@ -3956,6 +3956,188 @@ func TestAddDeletePath(t *testing.T) {
 	assert.NotEqual(t, u, r[0].UUID)
 }
 
+// Deleting an API path must remove its destination from the global RIB.
+// The withdrawal does not go through an Adj-RIB-In, and the local path ID of
+// the path used to stay allocated, which kept the empty destination.
+func TestDeletePathRemovesDestination(t *testing.T) {
+	s := runNewServer(t, 1, "1.1.1.1", -1)
+	defer s.StopBgp(context.Background(), &api.StopBgpRequest{})
+
+	family := bgp.RF_IPv4_UC
+	path := mustApi2apiutilPath(&api.Path{
+		Family: &api.Family{Afi: api.Family_AFI_IP, Safi: api.Family_SAFI_UNICAST},
+		Nlri: &api.NLRI{Nlri: &api.NLRI_Prefix{Prefix: &api.IPAddressPrefix{
+			Prefix:    "10.0.0.0",
+			PrefixLen: 24,
+		}}},
+		Pattrs: []*api.Attribute{
+			{Attr: &api.Attribute_Origin{Origin: &api.OriginAttribute{Origin: 0}}},
+			{Attr: &api.Attribute_NextHop{NextHop: &api.NextHopAttribute{NextHop: "10.0.0.1"}}},
+		},
+	})
+	numDestinations := func() int {
+		tbl, ok := s.globalRib.GetTable(family)
+		require.True(t, ok)
+		return len(tbl.GetDestinations())
+	}
+
+	for _, tc := range []struct {
+		name string
+		req  func(id uuid.UUID) apiutil.DeletePathRequest
+	}{
+		{"paths", func(uuid.UUID) apiutil.DeletePathRequest {
+			return apiutil.DeletePathRequest{Paths: []*apiutil.Path{path}}
+		}},
+		{"uuid", func(id uuid.UUID) apiutil.DeletePathRequest {
+			return apiutil.DeletePathRequest{UUIDs: []uuid.UUID{id}}
+		}},
+		{"all", func(uuid.UUID) apiutil.DeletePathRequest {
+			return apiutil.DeletePathRequest{DeleteAll: true}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r, err := s.AddPath(apiutil.AddPathRequest{Paths: []*apiutil.Path{path}})
+			require.NoError(t, err)
+			require.Equal(t, 1, numDestinations())
+			require.NoError(t, s.DeletePath(tc.req(r[0].UUID)))
+			assert.Equal(t, 0, numDestinations())
+		})
+	}
+}
+
+// A path that import policy rejects stays in the Adj-RIB-In with the local
+// path ID it had in the global RIB, and that ID is given to the next path.
+// When a later soft reset accepts the rejected path again, it must get a new
+// ID: two paths for one prefix must not share an ID.
+func TestSoftResetInReturningPathGetsNewLocalID(t *testing.T) {
+	const localAS = uint32(65000)
+	family := bgp.RF_IPv4_UC
+	families := []bgp.Family{family}
+	ctx := context.Background()
+	s := NewBgpServer()
+	go s.Serve()
+	require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{Global: &api.Global{
+		Asn: localAS, RouterId: "192.0.2.254", ListenPort: -1,
+	}}))
+	t.Cleanup(s.Stop)
+
+	nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.0.0.0/24"))
+	require.NoError(t, err)
+	addPeer := func(as uint32, addr string) *peer {
+		p := newPeerandInfo(t, localAS, as, addr, s.globalRib)
+		p.policy = s.policy
+		p.fsm.state.Store(bgp.BGP_FSM_ESTABLISHED)
+		require.NoError(t, s.mgmtOperation(func() error {
+			s.neighborMap[netip.MustParseAddr(addr)] = p
+			return nil
+		}, true))
+		t.Cleanup(func() {
+			require.NoError(t, s.mgmtOperation(func() error {
+				delete(s.neighborMap, netip.MustParseAddr(addr))
+				return nil
+			}, false))
+			cleanInfiniteChannel(p.fsm.outgoingCh)
+		})
+		return p
+	}
+	advertise := func(p *peer, as uint32, addr string) {
+		nexthop, err := bgp.NewPathAttributeNextHop(netip.MustParseAddr(addr))
+		require.NoError(t, err)
+		attrs := []bgp.PathAttributeInterface{
+			bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP),
+			bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
+				bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{as}),
+			}),
+			nexthop,
+		}
+		s.handleFSMMessage(p, &fsmMsg{
+			MsgType:   fsmMsgBGPMessage,
+			MsgData:   bgp.NewBGPUpdateMessage(nil, attrs, []bgp.PathNLRI{{NLRI: nlri}}),
+			timestamp: time.Now(),
+		})
+	}
+	// localIDs returns the local path ID of each path in the global RIB,
+	// keyed by the neighbor address.
+	localIDs := func() map[string]uint32 {
+		ids := map[string]uint32{}
+		require.NoError(t, s.mgmtOperation(func() error {
+			for _, p := range s.globalRib.GetPathList(table.GLOBAL_RIB_NAME, 0, families) {
+				ids[p.GetSource().Address.String()] = p.LocalID()
+			}
+			return nil
+		}, true))
+		return ids
+	}
+	softResetIn := func() {
+		require.NoError(t, s.ResetPeer(ctx, &api.ResetPeerRequest{
+			Soft: true, Direction: api.ResetPeerRequest_DIRECTION_IN,
+		}))
+	}
+
+	const addrA, addrB, addrC = "192.0.2.1", "192.0.2.2", "192.0.2.3"
+	a, b := addPeer(65001, addrA), addPeer(65002, addrB)
+	advertise(a, 65001, addrA)
+	advertise(b, 65002, addrB)
+	ids := localIDs()
+	require.Len(t, ids, 2)
+	idA := ids[addrA]
+	require.NotZero(t, idA)
+
+	// Reject the path from A with a global import policy.
+	ns, err := table.NewNeighborSet(oc.NeighborSet{
+		NeighborSetName: "a", NeighborInfoList: []string{addrA},
+	})
+	require.NoError(t, err)
+	policy, err := table.NewPolicy(oc.PolicyDefinition{
+		Name: "reject-a",
+		Statements: []oc.Statement{{
+			Name: "reject-a",
+			Conditions: oc.Conditions{MatchNeighborSet: oc.MatchNeighborSet{
+				NeighborSet: "a",
+			}},
+			Actions: oc.Actions{RouteDisposition: oc.ROUTE_DISPOSITION_REJECT_ROUTE},
+		}},
+	})
+	require.NoError(t, err)
+	require.NoError(t, s.mgmtOperation(func() error {
+		if err := s.policy.AddDefinedSet(ns, false); err != nil {
+			return err
+		}
+		if err := s.policy.AddPolicy(policy, false); err != nil {
+			return err
+		}
+		return s.policy.AddPolicyAssignment(table.GLOBAL_RIB_NAME, table.POLICY_DIRECTION_IMPORT,
+			[]*oc.PolicyDefinition{{Name: "reject-a"}}, table.ROUTE_TYPE_ACCEPT)
+	}, true))
+	softResetIn()
+	ids = localIDs()
+	require.Len(t, ids, 1)
+	require.Contains(t, ids, addrB)
+
+	// C takes the ID that A held.
+	c := addPeer(65003, addrC)
+	advertise(c, 65003, addrC)
+	ids = localIDs()
+	require.Len(t, ids, 2)
+	require.Equal(t, idA, ids[addrC], "the released ID is used again")
+
+	// Accept A again. Its Adj-RIB-In entry still carries idA.
+	require.NoError(t, s.mgmtOperation(func() error {
+		return s.policy.DeletePolicyAssignment(table.GLOBAL_RIB_NAME, table.POLICY_DIRECTION_IMPORT,
+			[]*oc.PolicyDefinition{{Name: "reject-a"}}, false)
+	}, true))
+	softResetIn()
+	ids = localIDs()
+	require.Len(t, ids, 3)
+	seen := map[uint32]string{}
+	for addr, id := range ids {
+		require.NotZero(t, id)
+		other, dup := seen[id]
+		require.False(t, dup, "%s and %s share local path ID %d", addr, other, id)
+		seen[id] = addr
+	}
+}
+
 func TestDeleteNonExistingVrf(t *testing.T) {
 	s := runNewServer(t, 1, "1.1.1.1", 10179)
 	defer s.StopBgp(context.Background(), &api.StopBgpRequest{})

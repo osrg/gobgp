@@ -153,8 +153,6 @@ func TestIngressLoopCheckWithdrawsInstalledPath(t *testing.T) {
 				cached := p.adjRibIn.PathList(families, false)
 				require.Len(t, cached, 1, "the rejected path stays in the Adj-RIB-In")
 				assert.True(t, cached[0].IsRejected())
-				assert.Zero(t, cached[0].LocalID(),
-					"a rejected path must not hold a local path ID")
 				return nil
 			}, true))
 

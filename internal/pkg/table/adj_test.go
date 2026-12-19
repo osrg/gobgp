@@ -102,11 +102,9 @@ func TestUpdateReportsAcceptedToRejected(t *testing.T) {
 	require.Len(t, withdrawals, 1, "accepted to rejected must withdraw the installed path")
 	w := withdrawals[0]
 	assert.True(t, w.IsWithdraw)
-	assert.True(t, w.IsDropped(), "the table must release the local path ID")
 	assert.Equal(t, uint32(5), w.LocalID(), "the withdrawal carries the ID that was advertised")
 	assert.Equal(t, uint32(7), w.RemoteID())
 	assert.True(t, w.EqualBySourceAndPathID(accepted))
-	assert.Zero(t, rejected.LocalID(), "a rejected cache entry must not hold a local path ID")
 	assert.Equal(t, 0, adj.Accepted(families))
 	assert.Equal(t, 1, adj.Count(families))
 
@@ -172,11 +170,7 @@ func TestAdjRibSetRejectedPreservesPath(t *testing.T) {
 				assert.Same(t, source, path.GetSource())
 				assert.Equal(t, initial.GetTimestamp(), path.GetTimestamp())
 				assert.Equal(t, uint32(11), path.RemoteID())
-				if rejected {
-					assert.Zero(t, path.LocalID())
-				} else {
-					assert.Equal(t, localID, path.LocalID())
-				}
+				assert.Equal(t, localID, path.LocalID())
 				assert.True(t, path.IsStale())
 				assert.True(t, path.IsFromExternal())
 				assert.True(t, path.NoImplicitWithdraw())

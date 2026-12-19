@@ -154,8 +154,6 @@ type Path struct {
 	remoteID uint32
 	family   bgp.Family
 	rejected bool
-	// doesn't exist in the adj
-	dropped bool
 
 	// For BGP Nexthop Tracking, this field shows if nexthop is invalidated by IGP.
 	IsNexthopInvalid bool
@@ -589,14 +587,6 @@ func (path *Path) IsRejected() bool {
 
 func (path *Path) SetRejected(y bool) {
 	path.rejected = y
-}
-
-func (path *Path) IsDropped() bool {
-	return path.dropped
-}
-
-func (path *Path) SetDropped(y bool) {
-	path.dropped = y
 }
 
 func (path *Path) HasNoLLGR() bool {

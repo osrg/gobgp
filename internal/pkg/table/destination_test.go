@@ -27,6 +27,7 @@ import (
 	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestDestinationNewIPv4(t *testing.T) {
@@ -477,6 +478,61 @@ func TestDestination_Calculate_ImplicitWithdraw(t *testing.T) {
 	assert.Same(t, p1, oldPath)
 	assert.Len(t, update.KnownPathList, 1)
 	assert.Equal(t, uint32(100), update.KnownPathList[0].getPathAttr(bgp.BGP_ATTR_TYPE_MULTI_EXIT_DISC).(*bgp.PathAttributeMultiExitDisc).Value)
+}
+
+// A withdrawal that does not come from an Adj-RIB-In, such as one for an
+// API path or for a path rejected by import policy, must release the local
+// path ID. Otherwise the emptied destination stays in the table.
+func TestCalculateWithdrawReleasesLocalID(t *testing.T) {
+	attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0)}
+	nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.0.0.0/24"))
+	require.NoError(t, err)
+	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("192.0.2.1")}
+	for _, source := range []*PeerInfo{nil, peer} {
+		manager := NewTableManager(logger, []bgp.Family{bgp.RF_IPv4_UC}, oc.RouteSelectionOptionsConfig{}, oc.UseMultiplePathsConfig{})
+		p := NewPath(bgp.RF_IPv4_UC, source, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+		manager.Update(p)
+		require.NotZero(t, p.LocalID())
+		manager.Update(p.Clone(true))
+		assert.Nil(t, manager.GetDestination(p))
+	}
+}
+
+// A path may come back with the local path ID it had before it was
+// withdrawn, for example when an inbound soft reset accepts a path that
+// import policy rejected earlier. The ID may have been given to another
+// path in the meantime, so the returning path must get a new one.
+func TestCalculateReturningPathGetsNewLocalID(t *testing.T) {
+	attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0)}
+	nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.0.0.0/24"))
+	require.NoError(t, err)
+	newPeerPath := func(addr string) *Path {
+		peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr(addr)}
+		return NewPath(bgp.RF_IPv4_UC, peer, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+	}
+	d := newDestination(nlri, 1)
+	calculate := func(p *Path) {
+		d.Calculate(logger, p, oc.RouteSelectionOptionsConfig{})
+	}
+
+	returning := newPeerPath("192.0.2.1")
+	calculate(returning)
+	calculate(newPeerPath("192.0.2.2"))
+	id := returning.LocalID()
+	calculate(returning.Clone(true))
+	other := newPeerPath("192.0.2.3")
+	calculate(other)
+	require.Equal(t, id, other.LocalID(), "the released ID is used again")
+
+	require.Equal(t, id, returning.LocalID())
+	calculate(returning)
+	require.Len(t, d.knownPathList, 3)
+	ids := map[uint32]struct{}{}
+	for _, p := range d.knownPathList {
+		require.NotZero(t, p.LocalID())
+		ids[p.LocalID()] = struct{}{}
+	}
+	assert.Len(t, ids, 3, "two paths in a destination share a local path ID")
 }
 
 func TestDestination_GetBestPath_InvalidNexthop(t *testing.T) {
