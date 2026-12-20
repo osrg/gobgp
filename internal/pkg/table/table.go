@@ -945,9 +945,9 @@ func mustIPAddrPrefix(prefix netip.Prefix) *bgp.IPAddrPrefix {
 }
 
 // checkLookupFamily returns an error when key, an address or a prefix, is
-// not of the IPv4 or IPv6 unicast family f. An IPv4 address on an IPv6
-// table would give a prefix longer than the address. A key that does not
-// parse is left to the lookup, which reports it.
+// not of the IPv4 or IPv6 family f, unicast or labeled unicast. An IPv4
+// address on an IPv6 table would give a prefix longer than the address. A
+// key that does not parse is left to the lookup, which reports it.
 func checkLookupFamily(f bgp.Family, key string) error {
 	addr, err := netip.ParseAddr(key)
 	if err != nil {
@@ -957,10 +957,29 @@ func checkLookupFamily(f bgp.Family, key string) error {
 		}
 		addr = prefix.Addr()
 	}
-	if addr.Is4() != (f == bgp.RF_IPv4_UC) {
+	if addr.Is4() != isIPv4LookupFamily(f) {
 		return fmt.Errorf("%s does not match the %s family", key, f)
 	}
 	return nil
+}
+
+func isIPv4LookupFamily(f bgp.Family) bool {
+	return f == bgp.RF_IPv4_UC || f == bgp.RF_IPv4_MPLS
+}
+
+// lookupNLRI is the NLRI a prefix-string lookup reads in a unicast or
+// labeled-unicast table. A labeled destination is keyed by its prefix, so
+// the label stack is left empty.
+func lookupNLRI(f bgp.Family, prefix netip.Prefix) bgp.NLRI {
+	switch f {
+	case bgp.RF_IPv4_MPLS, bgp.RF_IPv6_MPLS:
+		nlri, err := bgp.NewLabeledIPAddrPrefix(prefix, *bgp.NewMPLSLabelStack())
+		if err != nil {
+			panic("lookupNLRI called with invalid prefix: " + err.Error())
+		}
+		return nlri
+	}
+	return mustIPAddrPrefix(prefix)
 }
 
 // ContainsCIDR checks if one IPNet is a subnet of another.
@@ -996,7 +1015,7 @@ func (t *Table) Select(option ...TableSelectOption) (*Table, error) {
 
 	if len(prefixes) != 0 {
 		switch t.Family {
-		case bgp.RF_IPv4_UC, bgp.RF_IPv6_UC:
+		case bgp.RF_IPv4_UC, bgp.RF_IPv6_UC, bgp.RF_IPv4_MPLS, bgp.RF_IPv6_MPLS:
 			for _, p := range prefixes {
 				key := p.Prefix
 				if err := checkLookupFamily(t.Family, key); err != nil {
@@ -1019,7 +1038,7 @@ func (t *Table) Select(option ...TableSelectOption) (*Table, error) {
 						return nil, err
 					}
 					for i := prefix.Bits(); i >= 0; i-- {
-						nlri := mustIPAddrPrefix(netip.PrefixFrom(prefix.Addr(), i))
+						nlri := lookupNLRI(t.Family, netip.PrefixFrom(prefix.Addr(), i))
 						if d := t.SelectDestination(nlri, dOption); d != nil {
 							r.setDestination(d)
 						}
@@ -1027,11 +1046,11 @@ func (t *Table) Select(option ...TableSelectOption) (*Table, error) {
 				default:
 					if addr, err := netip.ParseAddr(key); err == nil {
 						masklen := 32
-						if t.Family == bgp.RF_IPv6_UC {
+						if !isIPv4LookupFamily(t.Family) {
 							masklen = 128
 						}
 						for i := masklen; i >= 0; i-- {
-							nlri := mustIPAddrPrefix(netip.PrefixFrom(addr, i))
+							nlri := lookupNLRI(t.Family, netip.PrefixFrom(addr, i))
 							if d := t.SelectDestination(nlri, dOption); d != nil {
 								r.setDestination(d)
 								break
@@ -1042,7 +1061,7 @@ func (t *Table) Select(option ...TableSelectOption) (*Table, error) {
 						if err != nil {
 							return nil, err
 						}
-						nlri := mustIPAddrPrefix(prefix)
+						nlri := lookupNLRI(t.Family, prefix)
 						if d := t.SelectDestination(nlri, dOption); d != nil {
 							r.setDestination(d)
 						}

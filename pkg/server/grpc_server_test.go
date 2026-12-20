@@ -1407,7 +1407,11 @@ func TestAddPathMasksLabeledPrefix(t *testing.T) {
 		setPrefix func(*api.NLRI, string)
 		lookups   []*api.TableLookupPrefix
 	}{
-		{bgp.RF_IPv4_MPLS, lu, func(n *api.NLRI, a string) { n.GetLabeledPrefix().Prefix = a }, nil},
+		{bgp.RF_IPv4_MPLS, lu, func(n *api.NLRI, a string) { n.GetLabeledPrefix().Prefix = a }, []*api.TableLookupPrefix{
+			{Prefix: "10.20.1.0/24"},
+			{Prefix: "10.20.1.5"},
+			{Prefix: "10.20.0.0/16", Type: api.TableLookupPrefix_TYPE_LONGER},
+		}},
 		{bgp.RF_IPv4_VPN, vpn, func(n *api.NLRI, a string) { n.GetLabeledVpnIpPrefix().Prefix = a }, []*api.TableLookupPrefix{
 			{Prefix: "10.20.1.0/24", Rd: "65000:1"},
 			{Prefix: "10.20.1.0/24"},
