@@ -424,7 +424,10 @@ func (dest *destination) explicitWithdraw(logger *slog.Logger, withdraw *Path) *
 func (dest *destination) implicitWithdraw(logger *slog.Logger, newPath *Path) *Path {
 	found := -1
 	for i, path := range dest.knownPathList {
-		if path.NoImplicitWithdraw() {
+		// A path that does not allow implicit withdrawal is still replaced
+		// by a copy of itself, such as the one zebra makes when the metric
+		// of the next hop changes. The copy has the same origin.
+		if path.NoImplicitWithdraw() && path.OriginInfo() != newPath.OriginInfo() {
 			continue
 		}
 		// Here we just check if source is same and not check if path

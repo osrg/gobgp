@@ -535,6 +535,47 @@ func TestCalculateReturningPathGetsNewLocalID(t *testing.T) {
 	assert.Len(t, ids, 3, "two paths in a destination share a local path ID")
 }
 
+// When the metric of a next hop changes, zebra copies each path with that
+// next hop, sets the new MED on the copy and installs it. The copy of a path
+// with NoImplicitWithdraw must replace the path. If it is added next to it,
+// the number of paths doubles on every metric change.
+func TestImplicitWithdrawReplacesCopyOfNoImplicitWithdrawPath(t *testing.T) {
+	manager := NewTableManager(logger, []bgp.Family{bgp.RF_IPv4_UC}, oc.RouteSelectionOptionsConfig{}, oc.UseMultiplePathsConfig{})
+	nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.0.0.0/24"))
+	require.NoError(t, err)
+	nexthop, err := bgp.NewPathAttributeNextHop(netip.MustParseAddr("192.0.2.1"))
+	require.NoError(t, err)
+	newLocalPath := func(localPref uint32) *Path {
+		attrs := []bgp.PathAttributeInterface{
+			bgp.NewPathAttributeOrigin(0), nexthop, bgp.NewPathAttributeLocalPref(localPref),
+		}
+		return NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), true)
+	}
+	known := func() []*Path {
+		return manager.GetDestination(newLocalPath(0)).GetAllKnownPathList()
+	}
+
+	// Two paths added one by one stay side by side, as the flag asks.
+	manager.Update(newLocalPath(100))
+	manager.Update(newLocalPath(200))
+	require.Len(t, known(), 2)
+
+	for _, metric := range []int64{10, 20, 30} {
+		for _, p := range known() {
+			c := p.Clone(false)
+			require.NoError(t, c.SetMed(metric, true))
+			manager.Update(c)
+		}
+		paths := known()
+		require.Len(t, paths, 2)
+		for _, p := range paths {
+			med, err := p.GetMed()
+			require.NoError(t, err)
+			assert.Equal(t, uint32(metric), med)
+		}
+	}
+}
+
 func TestDestination_GetBestPath_InvalidNexthop(t *testing.T) {
 	attrs := []bgp.PathAttributeInterface{
 		bgp.NewPathAttributeOrigin(0),
