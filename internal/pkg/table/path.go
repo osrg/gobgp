@@ -90,7 +90,9 @@ func NewBitmap(size int) *Bitmap {
 }
 
 type originInfo struct {
-	nlri       bgp.NLRI
+	nlri bgp.NLRI
+	// nlriString names the destination of nlri for the keys built from
+	// it, such as GetDestLocalKey. See destinationString.
 	nlriString string
 	source     *PeerInfo
 	timestamp  int64
@@ -199,7 +201,7 @@ func NewPath(family bgp.Family, source *PeerInfo, pathnlri bgp.PathNLRI, isWithd
 	}
 	nlriString := ""
 	if pathnlri.NLRI != nil {
-		nlriString = pathnlri.NLRI.String()
+		nlriString = destinationString(pathnlri.NLRI)
 	}
 	pattrs, nh := extractNexthops(pattrs)
 	return &Path{
@@ -1597,7 +1599,7 @@ func (v *Vrf) ToGlobalPath(path *Path) error {
 	}
 	// The NLRI now carries the RD, so the string that the destination keys
 	// such as GetDestLocalKey are built from has to follow it.
-	path.OriginInfo().nlriString = path.OriginInfo().nlri.String()
+	path.OriginInfo().nlriString = destinationString(path.OriginInfo().nlri)
 	path.SetExtCommunities(v.ExportRt, false)
 	path.SetNexthop(nh)
 	return nil
