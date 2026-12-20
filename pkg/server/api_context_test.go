@@ -15,7 +15,7 @@ import (
 )
 
 // startContextServer starts a server whose management loop serves requests.
-func startContextServer(t *testing.T) *BgpServer {
+func startContextServer(t testing.TB) *BgpServer {
 	t.Helper()
 	s := NewBgpServer()
 	t.Cleanup(s.bfdServer.Stop)

@@ -99,6 +99,11 @@ type LookupPrefix struct {
 	Prefix string
 	RD     string
 	LookupOption
+	// NLRI, when set, looks up the one destination it names, in any family.
+	// The lookup is exact; Prefix and RD must be empty, LookupOption
+	// LOOKUP_EXACT, and every other LookupPrefix of the request must have an
+	// NLRI too.
+	NLRI bgp.NLRI
 }
 
 // used by server.WatchEventMessages API
