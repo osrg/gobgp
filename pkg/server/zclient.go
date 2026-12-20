@@ -420,7 +420,7 @@ func (z *zebraClient) getPathListWithNexthopUpdate(vrfID uint32, body *zebra.Nex
 	}
 
 	for _, rf := range rfList {
-		tbl, _, err := z.server.getRib("", rf, nil)
+		tbl, _, _, err := z.server.getRib("", rf, nil)
 		if err != nil {
 			z.server.logger.Error("failed to get global rib",
 				slog.String("Topic", "Zebra"),

@@ -507,7 +507,7 @@ func TestHandleNexthopUpdateVrfScope(t *testing.T) {
 	assert.Equal(t, uint32(math.MaxUint32), z.nexthopCache[1][testNextHop])
 	assert.Equal(t, uint32(10), z.nexthopCache[2][testNextHop])
 
-	rib, _, err := s.getRib("", bgp.RF_IPv4_UC, nil)
+	rib, _, _, err := s.getRib("", bgp.RF_IPv4_UC, nil)
 	require.NoError(t, err)
 	invalid := make(map[string]bool)
 	for _, path := range rib.GetKnownPathList(table.GLOBAL_RIB_NAME, 0) {
