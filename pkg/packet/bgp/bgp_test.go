@@ -1501,6 +1501,30 @@ func Test_ArpNdExtended(t *testing.T) {
 	assert.Equal(t, []byte{0x06, 0x08, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00}, b)
 }
 
+func Test_MulticastFlagsExtended(t *testing.T) {
+	// RFC 9251 Section 9.4: IGMP Proxy Support (bit 15, 0x01) and MLD Proxy
+	// Support (bit 14, 0x02) are independent flags in the low octet of the
+	// 2-octet Flags field and may both be set on dual-stack EVPN PEs.
+	for _, tt := range []struct {
+		flags byte
+		want  *MulticastFlagsExtended
+		str   string
+	}{
+		{0x01, &MulticastFlagsExtended{IsIGMPProxy: true}, "multicast-flags: igmp-proxy"},
+		{0x02, &MulticastFlagsExtended{IsMLDProxy: true}, "multicast-flags: mld-proxy"},
+		{0x03, NewMulticastFlagsExtended(true, true), "multicast-flags: igmp-proxy,mld-proxy"},
+	} {
+		raw := []byte{0x06, 0x09, 0x00, tt.flags, 0x00, 0x00, 0x00, 0x00}
+		e, err := ParseExtended(raw)
+		require.NoError(t, err)
+		assert.Equal(t, tt.want, e)
+		assert.Equal(t, tt.str, e.String())
+		b, err := e.Serialize()
+		require.NoError(t, err)
+		assert.Equal(t, raw, b)
+	}
+}
+
 func Test_EvpnExtendedFlagsIgnoreReservedBits(t *testing.T) {
 	// The flag of each of these communities is the low-order bit of the
 	// Flags octet, so the other bits must not set it or clear it.
