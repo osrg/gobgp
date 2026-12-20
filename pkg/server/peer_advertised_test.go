@@ -1,8 +1,11 @@
 package server
 
 import (
+	"net/netip"
 	"testing"
+	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/osrg/gobgp/v4/internal/pkg/table"
@@ -188,4 +191,52 @@ func TestPathIDSet(t *testing.T) {
 	require.Zero(t, s.len())
 	require.Zero(t, s.bits)
 	require.Empty(t, s.ids)
+}
+
+// lsNodeOfArea is a BGP-LS node NLRI of the OSPF protocol whose descriptor
+// carries the given area. NLRI.String omits the area.
+func lsNodeOfArea(t *testing.T, area byte) bgp.NLRI {
+	t.Helper()
+	nlri, err := bgp.NLRIFromSlice(bgp.RF_LS, []byte{
+		0x00, 0x01, 0x00, 0x25, // node NLRI, 37 bytes
+		0x03,                                           // OSPFv2
+		0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // identifier
+		0x01, 0x00, 0x00, 0x18, // local node descriptors
+		0x02, 0x00, 0x00, 0x04, 0x00, 0x00, 0xfd, 0xe8, // AS 65000
+		0x02, 0x02, 0x00, 0x04, 0x00, 0x00, 0x00, area, // OSPF area
+		0x02, 0x03, 0x00, 0x04, 0x0a, 0x00, 0x00, 0x01, // IGP router ID
+	})
+	require.NoError(t, err)
+	return nlri
+}
+
+// Two BGP-LS nodes that differ only in their OSPF area print alike, but they
+// are two destinations and two routes to the peer, each with its own entry
+// in sentPaths. Withdrawing one leaves the other recorded as sent, so its
+// withdrawal is still sent later.
+func TestSentPathsTellBgpLsNodesApart(t *testing.T) {
+	rib := table.NewTableManager(logger, []bgp.Family{bgp.RF_LS}, oc.RouteSelectionOptionsConfig{}, oc.UseMultiplePathsConfig{})
+	p := newPeerandInfo(t, 65001, 65002, "192.0.2.1", rib)
+	s := NewBgpServer()
+	require.Equal(t, lsNodeOfArea(t, 1).String(), lsNodeOfArea(t, 2).String())
+	nh, err := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
+	require.NoError(t, err)
+	attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0), nh}
+	node := func(area byte) *table.Path {
+		return table.NewPath(bgp.RF_LS, nil, bgp.PathNLRI{NLRI: lsNodeOfArea(t, area)}, false, attrs, time.Now(), false)
+	}
+	a, b := node(1), node(2)
+
+	p.updateRoutes(a, b)
+	assert.Equal(t, 2, p.advertisedRoutes([]bgp.Family{bgp.RF_LS}), "two routes sent")
+	assert.True(t, p.hasPathAlreadyBeenSent(a))
+	assert.True(t, p.hasPathAlreadyBeenSent(b))
+
+	assert.NotNil(t, sendForTest(s, p, b.Clone(true)), "the withdrawal of b is sent")
+	assert.False(t, p.hasPathAlreadyBeenSent(b))
+	assert.True(t, p.hasPathAlreadyBeenSent(a), "a is still recorded as sent")
+	assert.Equal(t, 1, p.advertisedRoutes([]bgp.Family{bgp.RF_LS}))
+
+	assert.NotNil(t, sendForTest(s, p, a.Clone(true)), "the withdrawal of a is still sent")
+	assert.Zero(t, p.advertisedRoutes([]bgp.Family{bgp.RF_LS}))
 }

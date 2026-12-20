@@ -1163,6 +1163,44 @@ func TestCreateUpdateMsgFromPathsKeepsLastPathOfPrefix(t *testing.T) {
 		announced(CreateUpdateMsgFromPaths([]*Path{old, best}, addPath)))
 }
 
+// Two BGP-LS nodes that differ only in their OSPF area print alike, but the
+// table keeps them as two destinations. The UPDATEs must carry both: a
+// packing pass that keyed them by their string kept one action for the two.
+func TestCreateUpdateMsgFromPathsTellsBgpLsNodesApart(t *testing.T) {
+	require.Equal(t, lsNodeOfArea(t, 1).String(), lsNodeOfArea(t, 2).String())
+	nh, err := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
+	require.NoError(t, err)
+	attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0), nh}
+	node := func(area byte, withdraw bool) *Path {
+		p := NewPath(bgp.RF_LS, nil, bgp.PathNLRI{NLRI: lsNodeOfArea(t, area)}, withdraw, attrs, time.Now(), false)
+		// The first path of a destination gets local ID 1, in each of the
+		// two destinations.
+		p.localID = 1
+		return p
+	}
+	assert.NotEqual(t, node(1, false).GetDestLocalKey(), node(2, false).GetDestLocalKey())
+
+	count := func(msgs []*bgp.BGPMessage) (announced, withdrawn int) {
+		for _, msg := range msgs {
+			for _, a := range msg.Body.(*bgp.BGPUpdate).PathAttributes {
+				switch v := a.(type) {
+				case *bgp.PathAttributeMpReachNLRI:
+					announced += len(v.Value)
+				case *bgp.PathAttributeMpUnreachNLRI:
+					withdrawn += len(v.Value)
+				}
+			}
+		}
+		return announced, withdrawn
+	}
+	announced, withdrawn := count(CreateUpdateMsgFromPaths([]*Path{node(1, false), node(2, false)}))
+	assert.Equal(t, 2, announced, "both nodes are announced")
+	assert.Zero(t, withdrawn)
+	announced, withdrawn = count(CreateUpdateMsgFromPaths([]*Path{node(1, false), node(2, true)}))
+	assert.Equal(t, 1, announced, "the withdrawal of one node does not drop the announcement of the other")
+	assert.Equal(t, 1, withdrawn)
+}
+
 func newIPv4UpdatePath(t *testing.T, prefix string) *Path {
 	t.Helper()
 	nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix(prefix))
