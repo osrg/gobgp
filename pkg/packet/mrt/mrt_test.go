@@ -349,8 +349,103 @@ func TestMrtRibFamilyHeaderMatchesSubtype(t *testing.T) {
 				t.Fatalf("unexpected body %T", m2.Body)
 			}
 			assert.Equal(t, r1.SequenceNumber, r2.SequenceNumber)
+			assert.Equal(t, r1.Family, r2.Family)
 			assert.Equal(t, r1.Prefix.String(), r2.Prefix.String())
 			assert.Equal(t, len(r1.Entries), len(r2.Entries))
+		})
+	}
+}
+
+func TestParseRibGenericSetsFamily(t *testing.T) {
+	rd, err := bgp.ParseRouteDistinguisher("100:100")
+	if err != nil {
+		t.Fatal(err)
+	}
+	vpn4, err := bgp.NewLabeledVPNIPAddrPrefix(netip.MustParsePrefix("10.0.0.0/24"), *bgp.NewMPLSLabelStack(100), rd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	vpn6, err := bgp.NewLabeledVPNIPAddrPrefix(netip.MustParsePrefix("2001:db8::/32"), *bgp.NewMPLSLabelStack(200), rd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mpls4, err := bgp.NewLabeledIPAddrPrefix(netip.MustParsePrefix("198.51.100.0/24"), *bgp.NewMPLSLabelStack(300))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		name      string
+		subType   MRTSubTypeTableDumpv2
+		family    bgp.Family
+		nlri      bgp.NLRI
+		nexthop   netip.Addr
+		pathID    uint32
+		isAddPath bool
+	}{
+		{"generic-vpnv4", RIB_GENERIC, bgp.RF_IPv4_VPN, vpn4, netip.MustParseAddr("192.0.2.1"), 0, false},
+		{"generic-vpnv6", RIB_GENERIC, bgp.RF_IPv6_VPN, vpn6, netip.MustParseAddr("2001:db8::1"), 0, false},
+		{"generic-ipv4-mpls", RIB_GENERIC, bgp.RF_IPv4_MPLS, mpls4, netip.MustParseAddr("192.0.2.2"), 0, false},
+		{"generic-addpath-vpnv4", RIB_GENERIC_ADDPATH, bgp.RF_IPv4_VPN, vpn4, netip.MustParseAddr("192.0.2.1"), 42, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mp, err := bgp.NewPathAttributeMpReachNLRI(tt.family, []bgp.PathNLRI{{NLRI: tt.nlri, ID: tt.pathID}}, tt.nexthop)
+			if err != nil {
+				t.Fatal(err)
+			}
+			attrs := []bgp.PathAttributeInterface{
+				bgp.NewPathAttributeOrigin(0),
+				mp,
+			}
+			e := NewRibEntry(1, 1700000000, tt.pathID, attrs, tt.isAddPath)
+			r1 := NewRib(1, tt.family, tt.nlri, []*RibEntry{e})
+			m1, err := NewMRTMessage(time.Unix(10, 0), TABLE_DUMPv2, tt.subType, r1)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			b1, err := m1.Serialize()
+			if err != nil {
+				t.Fatal(err)
+			}
+			h1, err := ParseHeader(b1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			m2, err := ParseBody(b1[MRT_COMMON_HEADER_LEN:], h1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			r2, ok := m2.Body.(*Rib)
+			if !ok {
+				t.Fatalf("unexpected body %T", m2.Body)
+			}
+
+			assert.Equal(t, tt.family, r2.Family)
+			assert.Equal(t, tt.pathID, r2.Entries[0].PathIdentifier)
+
+			b2, err := m2.Serialize()
+			if err != nil {
+				t.Fatal(err)
+			}
+			assert.Equal(t, b1, b2)
+
+			h2, err := ParseHeader(b2)
+			if err != nil {
+				t.Fatal(err)
+			}
+			m3, err := ParseBody(b2[MRT_COMMON_HEADER_LEN:], h2)
+			if err != nil {
+				t.Fatal(err)
+			}
+			r3, ok := m3.Body.(*Rib)
+			if !ok {
+				t.Fatalf("unexpected body %T", m3.Body)
+			}
+			assert.Equal(t, tt.family, r3.Family)
+			assert.Equal(t, r1.Prefix.String(), r3.Prefix.String())
 		})
 	}
 }
