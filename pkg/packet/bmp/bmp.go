@@ -1293,8 +1293,17 @@ func SplitBMP(data []byte, atEOF bool) (advance int, token []byte, err error) {
 	if err = tmpHdr.DecodeFromBytes(data[:BMP_HEADER_SIZE]); err != nil {
 		return 0, nil, nil
 	}
-	if len(data) < int(tmpHdr.Length) {
+	// Length counts the common header the token is framed from, and int is
+	// 32 bits wide on a 32-bit platform, so the token length needs both
+	// bounds before it becomes an int: below BMP_HEADER_SIZE the advance
+	// leaves the scanner inside the header it has already read, and at
+	// 1<<31 or more the conversion turns negative.
+	totlen := int64(tmpHdr.Length)
+	if totlen < BMP_HEADER_SIZE || totlen > math.MaxInt32 {
+		return 0, nil, fmt.Errorf("invalid BMP message length: %d", tmpHdr.Length)
+	}
+	if len(data) < int(totlen) { // need to read more
 		return 0, nil, nil
 	}
-	return int(tmpHdr.Length), data[:tmpHdr.Length], nil
+	return int(totlen), data[:totlen], nil
 }

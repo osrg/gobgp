@@ -16,6 +16,8 @@
 package bmp
 
 import (
+	"bufio"
+	"bytes"
 	"encoding/binary"
 	"net/netip"
 	"strconv"
@@ -469,4 +471,72 @@ func Test_RouteMirroringIsParsedWithTheSessionOptions(t *testing.T) {
 	require.Len(t, update.NLRI, 1)
 	require.Equal(t, uint32(7), update.NLRI[0].ID)
 	require.Equal(t, "10.3.0.0/24", update.NLRI[0].NLRI.String())
+}
+
+func Test_SplitBMPRejectsAMessageLengthBelowTheHeader(t *testing.T) {
+	// RFC 7854 Section 4.1 describes Message Length as the "Length of the
+	// message in bytes (including headers, data, and encapsulated messages,
+	// if any)", so it counts the common header. SplitBMP used the field as
+	// it arrived. A Length of 0 returned advance 0 with a non-nil empty
+	// token, which makes bufio.Scanner keep handing out empty tokens
+	// without ever consuming input, and a Length of 1 to 5 advanced the
+	// scanner into the middle of the header it had just framed, so the
+	// sender chose where every following message boundary fell.
+	for _, length := range []uint32{0, 1, 5} {
+		t.Run(strconv.FormatUint(uint64(length), 10), func(t *testing.T) {
+			buf := make([]byte, 64)
+			buf[0] = BMP_VERSION
+			binary.BigEndian.PutUint32(buf[1:5], length)
+			buf[5] = BMP_MSG_INITIATION
+
+			adv, tok, err := SplitBMP(buf, false)
+			assert.Error(t, err)
+			assert.Zero(t, adv)
+			assert.Nil(t, tok)
+		})
+	}
+}
+
+func Test_SplitBMPRejectsAMessageLengthThatDoesNotFitAnInt(t *testing.T) {
+	// int is 32 bits wide on a 32-bit platform, so int(Length) is negative
+	// for a Length of 1<<31 or more. The len(data) < int(Length) guard then
+	// does not hold the slice back:
+	//
+	//	panic: runtime error: slice bounds out of range [:2147483648] with capacity 48
+	//		pkg/packet/bmp.SplitBMP(...) bmp.go:1299
+	for _, length := range []uint32{1 << 31, 0xffffffff} {
+		t.Run(strconv.FormatUint(uint64(length), 10), func(t *testing.T) {
+			buf := make([]byte, 64)
+			buf[0] = BMP_VERSION
+			binary.BigEndian.PutUint32(buf[1:5], length)
+			buf[5] = BMP_MSG_INITIATION
+
+			adv, tok, err := SplitBMP(buf, false)
+			assert.Error(t, err)
+			assert.Zero(t, adv)
+			assert.Nil(t, tok)
+		})
+	}
+}
+
+func Test_SplitBMPScansAStreamOfMessages(t *testing.T) {
+	var stream []byte
+	for i := range 3 {
+		b, err := NewBMPInitiation([]BMPInfoTLVInterface{
+			NewBMPInfoTLVString(BMP_INIT_TLV_TYPE_SYS_NAME, strconv.Itoa(i)),
+		}).Serialize()
+		require.NoError(t, err)
+		stream = append(stream, b...)
+	}
+
+	sc := bufio.NewScanner(bytes.NewReader(stream))
+	sc.Split(SplitBMP)
+	read := 0
+	for sc.Scan() {
+		_, err := ParseBMPMessage(sc.Bytes())
+		require.NoError(t, err)
+		read++
+	}
+	require.NoError(t, sc.Err())
+	assert.Equal(t, 3, read)
 }
