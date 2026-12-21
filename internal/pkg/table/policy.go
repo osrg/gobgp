@@ -3508,6 +3508,12 @@ func NewAsPathPrependAction(action oc.SetAsPathPrepend) (*AsPathPrependAction, e
 		if err != nil {
 			return nil, fmt.Errorf("AS number string invalid")
 		}
+		// RFC 7607 Section 2: "A BGP speaker MUST NOT originate or
+		// propagate a route with an AS number of zero in the AS_PATH,
+		// AS4_PATH, AGGREGATOR, or AS4_AGGREGATOR attributes."
+		if asn == 0 {
+			return nil, fmt.Errorf("AS number 0 is reserved and cannot be prepended")
+		}
 		a.asn = uint32(asn)
 	}
 	return a, nil
