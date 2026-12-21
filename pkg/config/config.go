@@ -555,14 +555,16 @@ func UpdateConfig(ctx context.Context, bgpServer *server.BgpServer, c, newConfig
 	needsSoftResetIn := updatePeerGroups(ctx, bgpServer, updatedPg)
 	updatePolicy = updatePolicy || needsSoftResetIn
 
+	// Removed dynamic neighbors go before the added ones: a prefix that moves
+	// to another peer group is removed from the old group first, so the delete
+	// cannot clear the key that the add sets for the new group. They also have
+	// to go before the peer groups they belong to.
+	deleteDynamicNeighbors(ctx, bgpServer, removedDynamicNeighbors(c.DynamicNeighbors, newConfig.DynamicNeighbors))
 	_ = addDynamicNeighbors(ctx, bgpServer, newConfig.DynamicNeighbors, continueOnConfigError)
 	_ = addNeighbors(ctx, bgpServer, added, continueOnConfigError)
 	deleteNeighbors(ctx, bgpServer, deleted)
 	needsSoftResetIn = updateNeighbors(ctx, bgpServer, updated)
 	updatePolicy = updatePolicy || needsSoftResetIn
-
-	// dynamic neighbors must go before the peer groups they belong to
-	deleteDynamicNeighbors(ctx, bgpServer, removedDynamicNeighbors(c.DynamicNeighbors, newConfig.DynamicNeighbors))
 
 	// peer groups can only be removed after peers stop referencing them
 	deletePeerGroups(ctx, bgpServer, deletedPg)

@@ -250,3 +250,38 @@ func TestUpdateConfigDeletesRemovedDynamicNeighbors(t *testing.T) {
 	assert.Empty(t, listDynamicNeighborPrefixes(t, bgpServer))
 	assert.Empty(t, handler.Errors())
 }
+
+func TestUpdateConfigMovesDynamicNeighborToAnotherPeerGroup(t *testing.T) {
+	ctx := context.Background()
+	bgpServer, handler := newTestBgpServer(t)
+
+	configIn := func(group string) *oc.BgpConfigSet {
+		cfg := validConfig()
+		for _, name := range []string{"dyn-a", "dyn-b"} {
+			cfg.PeerGroups = append(cfg.PeerGroups, oc.PeerGroup{
+				Config: oc.PeerGroupConfig{PeerGroupName: name, PeerAs: 2, AuthPassword: "secret-" + name},
+			})
+		}
+		cfg.DynamicNeighbors = []oc.DynamicNeighbor{{
+			Config: oc.DynamicNeighborConfig{Prefix: netip.MustParsePrefix("10.0.0.0/24"), PeerGroup: group},
+		}}
+		return cfg
+	}
+	groupOf := func() map[string]string {
+		groups := map[string]string{}
+		err := bgpServer.ListDynamicNeighbor(ctx, &api.ListDynamicNeighborRequest{}, func(dn *api.DynamicNeighbor) {
+			groups[dn.Prefix] = dn.PeerGroup
+		})
+		require.NoError(t, err)
+		return groups
+	}
+
+	currentConfig, err := InitialConfig(ctx, bgpServer, configIn("dyn-a"), false)
+	require.NoError(t, err)
+	require.Equal(t, map[string]string{"10.0.0.0/24": "dyn-a"}, groupOf())
+
+	_, err = UpdateConfig(ctx, bgpServer, currentConfig, configIn("dyn-b"))
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"10.0.0.0/24": "dyn-b"}, groupOf())
+	assert.Empty(t, handler.Errors())
+}
