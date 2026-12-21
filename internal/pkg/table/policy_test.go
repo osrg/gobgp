@@ -5362,3 +5362,12 @@ func TestReplaceDefinedSetUpdatesPolicy(t *testing.T) {
 		})
 	}
 }
+
+func TestNewAsPathPrependActionRejectsAs0(t *testing.T) {
+	_, err := NewAsPathPrependAction(oc.SetAsPathPrepend{As: "0", RepeatN: 1})
+	assert.Error(t, err)
+
+	a, err := NewAsPathPrependAction(oc.SetAsPathPrepend{As: "65002", RepeatN: 1})
+	assert.NoError(t, err)
+	assert.NotNil(t, a)
+}
