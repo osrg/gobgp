@@ -95,10 +95,11 @@ class MalformedMpReachNlri(object):
 
         # RFC 7606 Section 7.11: malformed MP_REACH_NLRI requires session reset
         def f():
-            for line in e1.log().split('\n'):
-                if 'UPDATE message error / Attribute Flags Error' in line:
-                    return True
-            return False
+            log = g1.log()
+            return (
+                'Session will be reset due to malformed BGP message' in log
+                and 'sent notification' in log
+            )
 
         wait_for(f)
         # check e2 is still established
@@ -141,10 +142,11 @@ class MalformedMpUnReachNlri(object):
 
         # RFC 7606 Section 7.11: malformed MP_UNREACH_NLRI requires session reset
         def f():
-            for line in e1.log().split('\n'):
-                if 'UPDATE message error / Attribute Flags Error' in line:
-                    return True
-            return False
+            log = g1.log()
+            return (
+                'Session will be reset due to malformed BGP message' in log
+                and 'sent notification' in log
+            )
 
         wait_for(f)
         # check e2 is still established
