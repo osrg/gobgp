@@ -164,6 +164,8 @@ message WatchEventResponse {
       TYPE_INIT = 1;
       TYPE_END_OF_INIT = 2;
       TYPE_STATE = 3;
+      // The BFD session state of the peer changed.
+      TYPE_BFD_STATE = 4;
     }
     Type type = 1;
     Peer peer = 2;

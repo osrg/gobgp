@@ -764,6 +764,8 @@ const (
 	WatchEventResponse_PeerEvent_TYPE_INIT        WatchEventResponse_PeerEvent_Type = 1
 	WatchEventResponse_PeerEvent_TYPE_END_OF_INIT WatchEventResponse_PeerEvent_Type = 2
 	WatchEventResponse_PeerEvent_TYPE_STATE       WatchEventResponse_PeerEvent_Type = 3
+	// The BFD session state of the peer changed.
+	WatchEventResponse_PeerEvent_TYPE_BFD_STATE WatchEventResponse_PeerEvent_Type = 4
 )
 
 // Enum value maps for WatchEventResponse_PeerEvent_Type.
@@ -773,12 +775,14 @@ var (
 		1: "TYPE_INIT",
 		2: "TYPE_END_OF_INIT",
 		3: "TYPE_STATE",
+		4: "TYPE_BFD_STATE",
 	}
 	WatchEventResponse_PeerEvent_Type_value = map[string]int32{
 		"TYPE_UNSPECIFIED": 0,
 		"TYPE_INIT":        1,
 		"TYPE_END_OF_INIT": 2,
 		"TYPE_STATE":       3,
+		"TYPE_BFD_STATE":   4,
 	}
 )
 
@@ -13997,19 +14001,20 @@ const file_api_gobgp_proto_rawDesc = "" +
 	"\n" +
 	"TYPE_ADJIN\x10\x02\x12\x14\n" +
 	"\x10TYPE_POST_POLICY\x10\x03\x12\f\n" +
-	"\bTYPE_EOR\x10\x04\"\xb7\x03\n" +
+	"\bTYPE_EOR\x10\x04\"\xcb\x03\n" +
 	"\x12WatchEventResponse\x127\n" +
 	"\x04peer\x18\x02 \x01(\v2!.api.WatchEventResponse.PeerEventH\x00R\x04peer\x12:\n" +
-	"\x05table\x18\x03 \x01(\v2\".api.WatchEventResponse.TableEventH\x00R\x05table\x1a\xb9\x01\n" +
+	"\x05table\x18\x03 \x01(\v2\".api.WatchEventResponse.TableEventH\x00R\x05table\x1a\xcd\x01\n" +
 	"\tPeerEvent\x12:\n" +
 	"\x04type\x18\x01 \x01(\x0e2&.api.WatchEventResponse.PeerEvent.TypeR\x04type\x12\x1d\n" +
-	"\x04peer\x18\x02 \x01(\v2\t.api.PeerR\x04peer\"Q\n" +
+	"\x04peer\x18\x02 \x01(\v2\t.api.PeerR\x04peer\"e\n" +
 	"\x04Type\x12\x14\n" +
 	"\x10TYPE_UNSPECIFIED\x10\x00\x12\r\n" +
 	"\tTYPE_INIT\x10\x01\x12\x14\n" +
 	"\x10TYPE_END_OF_INIT\x10\x02\x12\x0e\n" +
 	"\n" +
-	"TYPE_STATE\x10\x03\x1ag\n" +
+	"TYPE_STATE\x10\x03\x12\x12\n" +
+	"\x0eTYPE_BFD_STATE\x10\x04\x1ag\n" +
 	"\n" +
 	"TableEvent\x12\x1f\n" +
 	"\x05paths\x18\x02 \x03(\v2\t.api.PathR\x05paths\x128\n" +

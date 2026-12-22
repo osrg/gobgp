@@ -1383,7 +1383,26 @@ func newWatchEventPeer(peer *peer, m *fsmMsg, newState, oldState bgp.FSMState, t
 }
 
 func (s *BgpServer) broadcastPeerState(peer *peer, newState, oldState bgp.FSMState, e *fsmMsg) {
-	s.notifyWatcher(watchEventTypePeerState, newWatchEventPeer(peer, e, newState, oldState, apiutil.PEER_EVENT_STATE))
+	s.notifyWatcher(watchEventTypePeerState, s.withBfdState(newWatchEventPeer(peer, e, newState, oldState, apiutil.PEER_EVENT_STATE)))
+}
+
+// withBfdState sets the BFD session state of the peer of e.
+func (s *BgpServer) withBfdState(e *watchEventPeer) *watchEventPeer {
+	e.BfdState = s.bfdSessionState(e.PeerAddress)
+	return e
+}
+
+// bfdSessionState returns the state of the BFD session with addr, or
+// BFD_SESSION_STATE_UNSPECIFIED if there is none.
+func (s *BgpServer) bfdSessionState(addr netip.Addr) api.BfdSessionState {
+	if s.bfdServer == nil {
+		return api.BfdSessionState_BFD_SESSION_STATE_UNSPECIFIED
+	}
+	st, err := s.bfdServer.GetPeerState(addr)
+	if err != nil {
+		return api.BfdSessionState_BFD_SESSION_STATE_UNSPECIFIED
+	}
+	return st.state.SessionState
 }
 
 // notifyRecvMessageWatcher notifies a message received from peer to the
@@ -4462,6 +4481,15 @@ func (s *BgpServer) updateBfdPeer(
 		return fmt.Errorf("failed to parse IP address: %v", err)
 	}
 
+	// A replaced session starts Down and a deleted one is gone, without a
+	// state change of the session itself to report it.
+	before := s.bfdSessionState(ipAddr)
+	defer func() {
+		if s.bfdSessionState(ipAddr) != before {
+			s.notifyBfdState(ipAddr)
+		}
+	}()
+
 	// addPeer keeps a running session when only its timers change and replaces
 	// it otherwise, so the session is deleted here only when none follows.
 	if newConfig.Enabled && localAddress.IsValid() && !localAddress.IsUnspecified() {
@@ -5071,6 +5099,33 @@ func (s *BgpServer) bfdDown(ctx context.Context, addr netip.Addr) error {
 	return s.mgmtOperationWithContext(ctx, func() error {
 		return s.sendNotification("BFD down", addr.String(), bgp.BGP_ERROR_SUB_BFD_DOWN, nil)
 	}, true)
+}
+
+// bfdStateChanged implements peerState. A BFD session reaching Up does not
+// change the BGP session, so without this event a watcher would not learn
+// it until the next BGP event. Like an FSM event, it is sent under the
+// read lock, not as a management operation.
+func (s *BgpServer) bfdStateChanged(ctx context.Context, addr netip.Addr, pending *atomic.Bool) {
+	go func() {
+		s.shared.mu.RLock()
+		defer s.shared.mu.RUnlock()
+		pending.Store(false)
+		// A retired session must not report on the one that replaced it.
+		if ctx.Err() == nil {
+			s.notifyBfdState(addr)
+		}
+	}()
+}
+
+// notifyBfdState tells the watchers of the peer at addr the state of its BFD
+// session. The caller holds shared.mu.
+func (s *BgpServer) notifyBfdState(addr netip.Addr) {
+	peer, ok := s.neighborMap[addr]
+	if !ok {
+		return
+	}
+	state := peer.State()
+	s.notifyWatcher(watchEventTypePeerState, s.withBfdState(newWatchEventPeer(peer, nil, state, state, apiutil.PEER_EVENT_BFD_STATE)))
 }
 
 func (s *BgpServer) setAdminState(addr, communication string, state adminState) error {
@@ -5851,6 +5906,7 @@ func (s *BgpServer) watchEventQueued(ctx context.Context, callbacks WatchEventMe
 									LocalCap:          msg.LocalCap,
 									DisconnectReason:  disconnectReason,
 									DisconnectMessage: disconnectMessage,
+									BfdSessionState:   msg.BfdState,
 								},
 								Transport: apiutil.Transport{
 									LocalAddress: msg.LocalAddress,
@@ -5959,6 +6015,7 @@ type watchEventPeer struct {
 	PeerInterface string
 	RemoteCap     []bgp.ParameterCapabilityInterface
 	LocalCap      []bgp.ParameterCapabilityInterface
+	BfdState      api.BfdSessionState
 }
 
 type watchEventBestPath struct {
@@ -6261,7 +6318,7 @@ func (s *BgpServer) watch(opts ...WatchOption) (*watcher, error) {
 		if w.opts.peerState {
 			for _, p := range s.neighborMap {
 				state := p.State()
-				w.notify(newWatchEventPeer(p, nil, state, state, apiutil.PEER_EVENT_INIT))
+				w.notify(s.withBfdState(newWatchEventPeer(p, nil, state, state, apiutil.PEER_EVENT_INIT)))
 			}
 			w.notify(&watchEventPeer{Type: apiutil.PEER_EVENT_END_OF_INIT})
 		}
