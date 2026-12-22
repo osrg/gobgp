@@ -17737,10 +17737,13 @@ func (msg *BGPUpdate) DecodeFromBytes(data []byte, options ...*MarshallingOption
 		err = p.DecodeFromBytes(data, options...)
 		if err != nil {
 			e = err.(*MessageError)
-			if e.(*MessageError).SubTypeCode == BGP_ERROR_SUB_ATTRIBUTE_FLAGS_ERROR {
+			eh := getErrorHandlingFromPathAttribute(p.GetType())
+			if e.(*MessageError).SubTypeCode == BGP_ERROR_SUB_ATTRIBUTE_FLAGS_ERROR &&
+				eh != ERROR_HANDLING_SESSION_RESET &&
+				eh != ERROR_HANDLING_AFISAFI_DISABLE {
 				e.(*MessageError).ErrorHandling = ERROR_HANDLING_TREAT_AS_WITHDRAW
 			} else {
-				e.(*MessageError).ErrorHandling = getErrorHandlingFromPathAttribute(p.GetType())
+				e.(*MessageError).ErrorHandling = eh
 				e.(*MessageError).ErrorAttribute = &p
 			}
 			if e.(*MessageError).Stronger(strongestError) {
