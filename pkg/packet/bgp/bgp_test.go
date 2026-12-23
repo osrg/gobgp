@@ -1545,6 +1545,33 @@ func Test_MulticastFlagsExtended(t *testing.T) {
 	}
 }
 
+func Test_Layer2AttributesExtended(t *testing.T) {
+	// RFC 8214 Section 3.1: the P and B flags are independent bits of the
+	// Control Flags, and a PE of an All-Active Ethernet Segment sets P
+	// whether or not B is set. "The B Flag in Control Flags SHOULD NOT be
+	// set in the multihoming All-Active scenario and MUST be ignored by
+	// receiving PE(s) if set."
+	for _, tt := range []struct {
+		flags byte
+		want  *Layer2AttributesExtended
+		str   string
+	}{
+		{0x01, &Layer2AttributesExtended{IsBackupPe: true, Mtu: 1500}, "evpn-l2-info: is-backup-pe, mtu 1500"},
+		{0x02, &Layer2AttributesExtended{IsPrimaryPe: true, Mtu: 1500}, "evpn-l2-info: is-primary-pe, mtu 1500"},
+		{0x03, &Layer2AttributesExtended{IsPrimaryPe: true, IsBackupPe: true, Mtu: 1500}, "evpn-l2-info: is-primary-pe, is-backup-pe, mtu 1500"},
+		{0x07, &Layer2AttributesExtended{HasControlWord: true, IsPrimaryPe: true, IsBackupPe: true, Mtu: 1500}, "evpn-l2-info: is-primary-pe, is-backup-pe, control-word, mtu 1500"},
+	} {
+		raw := []byte{0x06, 0x04, 0x00, tt.flags, 0x05, 0xdc, 0x00, 0x00}
+		e, err := ParseExtended(raw)
+		require.NoError(t, err)
+		assert.Equal(t, tt.want, e, "flags 0x%02x", tt.flags)
+		assert.Equal(t, tt.str, e.String())
+		b, err := e.Serialize()
+		require.NoError(t, err)
+		assert.Equal(t, raw, b, "flags 0x%02x", tt.flags)
+	}
+}
+
 func Test_EvpnExtendedFlagsIgnoreReservedBits(t *testing.T) {
 	// The flag of each of these communities is the low-order bit of the
 	// Flags octet, so the other bits must not set it or clear it.
