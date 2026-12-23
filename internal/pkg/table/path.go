@@ -408,11 +408,10 @@ func UpdatePathAttrs(logger *slog.Logger, global *oc.Global, info *PeerInfo, ori
 		path.RemovePrivateAS(info.LocalAS, info.RemovePrivateAs)
 
 		// AS_PATH handling
+		// Confederation segments are removed after export policy evaluation
+		// in filterpath so export policies can match confederation member ASNs.
 		confed := global.IsConfederationMember(info.AS)
 		path.PrependAsn(info.LocalAS, 1, confed)
-		if !confed {
-			path.removeConfedAs()
-		}
 
 		// MED Handling
 		if med := path.getPathAttr(bgp.BGP_ATTR_TYPE_MULTI_EXIT_DISC); med != nil && !path.IsLocal() {
@@ -1058,9 +1057,19 @@ func (path *Path) RemovePrivateAS(localAS uint32, option oc.RemovePrivateAsOptio
 	}
 }
 
-func (path *Path) removeConfedAs() {
+func (path *Path) RemoveConfedAs() {
 	original := path.GetAsPath()
 	if original == nil {
+		return
+	}
+	hasConfed := false
+	for _, param := range original.Value {
+		switch param.GetType() {
+		case bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ, bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SET:
+			hasConfed = true
+		}
+	}
+	if !hasConfed {
 		return
 	}
 	newAsParams := make([]bgp.AsPathParamInterface, 0, len(original.Value))

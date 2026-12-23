@@ -7567,6 +7567,163 @@ func TestFilterpathNonTransitiveExtCommunities(t *testing.T) {
 	})
 }
 
+// Regression test for #4038: export policy must see confederation AS_PATH
+// segments before they are stripped on egress to an external peer, while
+// ensuring confederation segments are still removed before advertising.
+func TestFilterpathConfedExportPolicyMatchesMemberAS(t *testing.T) {
+	const (
+		localAS   = uint32(65001)
+		confedID  = uint32(65030)
+		memberAS  = uint32(65003)
+		memberAS2 = uint32(65005)
+		extAS     = uint32(65004)
+		commVal   = uint32(65001)<<16 | 100
+	)
+
+	rib := table.NewTableManager(logger, []bgp.Family{bgp.RF_IPv4_UC}, oc.RouteSelectionOptionsConfig{}, oc.UseMultiplePathsConfig{})
+	ebgp := newPeerandInfo(t, confedID, extAS, "10.0.14.2", rib)
+	ebgp.fsm.gConf.Confederation.Config = oc.ConfederationConfig{
+		Enabled:      true,
+		Identifier:   confedID,
+		MemberAsList: []uint32{memberAS, memberAS2},
+	}
+
+	confedSrc := newPeerandInfo(t, localAS, memberAS, "10.0.13.1", rib)
+	confedSrc.fsm.gConf.Confederation.Config = oc.ConfederationConfig{
+		Enabled:      true,
+		Identifier:   confedID,
+		MemberAsList: []uint32{memberAS, memberAS2},
+	}
+	confedSrcInfo := *confedSrc.peerInfo.Load()
+	confedSrcInfo.Confederation = true
+	confedSrc.peerInfo.Store(&confedSrcInfo)
+
+	confedDst := newPeerandInfo(t, localAS, memberAS2, "10.0.15.1", rib)
+	confedDst.fsm.gConf.Confederation.Config = oc.ConfederationConfig{
+		Enabled:      true,
+		Identifier:   confedID,
+		MemberAsList: []uint32{memberAS, memberAS2},
+	}
+	confedDstInfo := *confedDst.peerInfo.Load()
+	confedDstInfo.Confederation = true
+	confedDst.peerInfo.Store(&confedDstInfo)
+
+	newPath := func() *table.Path {
+		nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.200.0.0/24"))
+		require.NoError(t, err)
+		return table.NewPath(bgp.RF_IPv4_UC, confedSrc.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false, []bgp.PathAttributeInterface{
+			bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP),
+			bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
+				bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ, []uint32{memberAS}),
+			}),
+			bgp.NewPathAttributeCommunities([]uint32{commVal}),
+		}, time.Now(), false)
+	}
+
+	t.Run("remove community on member AS match and strip confed on egress", func(t *testing.T) {
+		rm := table.NewRoutingPolicy(logger)
+		require.NoError(t, rm.Reset(&oc.RoutingPolicy{}, map[string]oc.ApplyPolicy{}))
+		asSet, err := table.NewAsPathSet(oc.AsPathSet{
+			AsPathSetName: "APS_MEMBER",
+			AsPathList:    []string{"_65003_"},
+		})
+		require.NoError(t, err)
+		require.NoError(t, rm.AddDefinedSet(asSet, false))
+
+		commSet, err := table.NewCommunitySet(oc.CommunitySet{
+			CommunitySetName: "CS_TAG",
+			CommunityList:    []string{"65001:100"},
+		})
+		require.NoError(t, err)
+		require.NoError(t, rm.AddDefinedSet(commSet, false))
+
+		pol, err := table.NewPolicy(oc.PolicyDefinition{
+			Name: "POL_EXPORT_REMOVE_COMM",
+			Statements: []oc.Statement{
+				{
+					Name: "remove-comm",
+					Conditions: oc.Conditions{
+						BgpConditions: oc.BgpConditions{
+							MatchAsPathSet:    oc.MatchAsPathSet{AsPathSet: "APS_MEMBER"},
+							MatchCommunitySet: oc.MatchCommunitySet{CommunitySet: "CS_TAG"},
+						},
+					},
+					Actions: oc.Actions{
+						RouteDisposition: oc.ROUTE_DISPOSITION_ACCEPT_ROUTE,
+						BgpActions: oc.BgpActions{
+							SetCommunity: oc.SetCommunity{
+								Options: "remove",
+								SetCommunityMethod: oc.SetCommunityMethod{
+									CommunitiesList: []string{"65001:100"},
+								},
+							},
+						},
+					},
+				},
+			},
+		})
+		require.NoError(t, err)
+		require.NoError(t, rm.AddPolicy(pol, false))
+		require.NoError(t, rm.AddPolicyAssignment(ebgp.exportPolicyID, table.POLICY_DIRECTION_EXPORT, []*oc.PolicyDefinition{{Name: "POL_EXPORT_REMOVE_COMM"}}, table.ROUTE_TYPE_ACCEPT))
+		ebgp.policy = rm
+
+		s := NewBgpServer()
+		sent := s.filterpath(ebgp, newPath())
+		require.NotNil(t, sent)
+		assert.Empty(t, sent.GetCommunities())
+		assert.Equal(t, []uint32{confedID}, sent.GetAsList())
+		for _, seg := range sent.GetAsPath().Value {
+			assert.NotEqual(t, uint8(bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ), seg.GetType())
+			assert.NotEqual(t, uint8(bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SET), seg.GetType())
+		}
+	})
+
+	t.Run("reject route on member AS match", func(t *testing.T) {
+		rm := table.NewRoutingPolicy(logger)
+		require.NoError(t, rm.Reset(&oc.RoutingPolicy{}, map[string]oc.ApplyPolicy{}))
+		asSet, err := table.NewAsPathSet(oc.AsPathSet{
+			AsPathSetName: "APS_MEMBER",
+			AsPathList:    []string{"_65003_"},
+		})
+		require.NoError(t, err)
+		require.NoError(t, rm.AddDefinedSet(asSet, false))
+
+		pol, err := table.NewPolicy(oc.PolicyDefinition{
+			Name: "POL_EXPORT_REJECT",
+			Statements: []oc.Statement{
+				{
+					Name: "reject-member",
+					Conditions: oc.Conditions{
+						BgpConditions: oc.BgpConditions{
+							MatchAsPathSet: oc.MatchAsPathSet{AsPathSet: "APS_MEMBER"},
+						},
+					},
+					Actions: oc.Actions{
+						RouteDisposition: oc.ROUTE_DISPOSITION_REJECT_ROUTE,
+					},
+				},
+			},
+		})
+		require.NoError(t, err)
+		require.NoError(t, rm.AddPolicy(pol, false))
+		require.NoError(t, rm.AddPolicyAssignment(ebgp.exportPolicyID, table.POLICY_DIRECTION_EXPORT, []*oc.PolicyDefinition{{Name: "POL_EXPORT_REJECT"}}, table.ROUTE_TYPE_ACCEPT))
+		ebgp.policy = rm
+
+		s := NewBgpServer()
+		sent := s.filterpath(ebgp, newPath())
+		assert.Nil(t, sent)
+	})
+
+	t.Run("confederation peer preserves confed segments", func(t *testing.T) {
+		s := NewBgpServer()
+		sent := s.filterpath(confedDst, newPath())
+		require.NotNil(t, sent)
+		require.Len(t, sent.GetAsPath().Value, 1)
+		assert.Equal(t, uint8(bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ), sent.GetAsPath().Value[0].GetType())
+		assert.Equal(t, []uint32{localAS, memberAS}, sent.GetAsPath().Value[0].GetAS())
+	})
+}
+
 func TestInvalidAddressInAPIRequest(t *testing.T) {
 	s := NewBgpServer()
 	go s.Serve()

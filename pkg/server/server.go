@@ -944,6 +944,7 @@ func (s *BgpServer) filterpath(peer *peer, path *table.Path) *table.Path {
 	info := peer.peerInfo.Load()
 	confed := info != nil && info.Confederation
 	if !peer.isIBGPPeer() && !peer.isRouteServerClient() && !confed {
+		path.RemoveConfedAs()
 		path.RemoveLocalPref()
 		path.RemoveNonTransitiveExtCommunities()
 	}
