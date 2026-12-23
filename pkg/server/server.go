@@ -2493,9 +2493,18 @@ func (s *BgpServer) handleFSMMessage(peer *peer, e *fsmMsg) {
 			if vrf, ok := s.globalRib.GetVrf(conf.Config.Vrf); ok {
 				peerInfo.VrfID = vrf.Id
 			}
-			peer.peerInfo.Store(peerInfo)
+			previous := peer.peerInfo.Swap(peerInfo)
 			n := peer.grNegotiated()
-			s.grSessionEstablished(peer, n)
+			if previous == nil || peerInfo.Equal(previous) {
+				s.grSessionEstablished(peer, n)
+			} else {
+				// The AS or the router ID changed, so the RIB handles the peer
+				// as a different source. Remove the stale routes of the old one.
+				peer.fsm.logger.Info("peer identity changed, graceful restart ended",
+					slog.String("Old", previous.String()),
+					slog.String("New", peerInfo.String()))
+				s.grSessionEstablished(peer, gr.Negotiated{})
+			}
 
 			// When graceful-restart cap (which means intention
 			// of sending EOR) and route-target address family are negotiated,

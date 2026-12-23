@@ -2729,6 +2729,84 @@ func TestHandleFSMMessage_ReestablishDropsNotPreservedStale(t *testing.T) {
 	}
 }
 
+func TestHandleFSMMessage_RestartPeerIdentityChanged(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		asn  uint16
+		id   string
+		llgr bool
+	}{
+		{"router ID", 65001, "10.0.0.2", false},
+		{"learned AS", 65002, "10.0.0.1", false},
+		{"router ID during LLGR", 65001, "10.0.0.2", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var s *BgpServer
+			var p *peer
+			if tc.llgr {
+				s, p = grLLGRStarted(t, 3600)
+			} else {
+				s, p = grTestPeer(t, grOpen(t, grBoth(120)))
+				if tc.asn != 65001 {
+					conf := p.fsm.pConf.ReadCopy()
+					conf.Config.PeerAs = 0
+					p.fsm.pConf.Update(&conf)
+				}
+				grDown(t, s, p)
+			}
+			families := []bgp.Family{bgp.RF_IPv4_UC, bgp.RF_IPv6_UC}
+			require.NotEmpty(t, s.globalRib.GetPathList(table.GLOBAL_RIB_NAME, 0, families))
+			caps := []bgp.ParameterCapabilityInterface{
+				bgp.NewCapMultiProtocol(bgp.RF_IPv4_UC),
+				bgp.NewCapMultiProtocol(bgp.RF_IPv6_UC),
+				bgp.NewCapFourOctetASNumber(uint32(tc.asn)),
+				bgp.NewCapGracefulRestart(true, false, 120, []*bgp.CapGracefulRestartTuple{
+					bgp.NewCapGracefulRestartTuple(bgp.RF_IPv4_UC, true),
+					bgp.NewCapGracefulRestartTuple(bgp.RF_IPv6_UC, true),
+				}),
+				grLLGRv4(3600),
+			}
+			open, err := bgp.NewBGPOpenMessage(tc.asn, 90, netip.MustParseAddr(tc.id),
+				[]bgp.OptionParameterInterface{bgp.NewOptionParameterCapability(caps)})
+			require.NoError(t, err)
+			grEstablish(t, s, p, open)
+
+			assert.False(t, p.grRestarting())
+			for _, f := range families {
+				assert.Zero(t, grCount(s, p, f))
+			}
+			assert.Empty(t, s.globalRib.GetPathList(table.GLOBAL_RIB_NAME, 0, families))
+			p.grMu.Lock()
+			if !tc.llgr {
+				assert.Nil(t, p.grRestartTimer)
+			}
+			assert.Empty(t, p.grLLGRTimers)
+			p.grMu.Unlock()
+
+			nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.10.0/24"))
+			require.NoError(t, err)
+			info := p.peerInfo.Load()
+			nextHop, err := bgp.NewPathAttributeNextHop(info.Address)
+			require.NoError(t, err)
+			update := bgp.NewBGPUpdateMessage(nil, []bgp.PathAttributeInterface{
+				bgp.NewPathAttributeOrigin(0),
+				bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{uint32(tc.asn)})}),
+				nextHop,
+			}, []bgp.PathNLRI{{NLRI: nlri}})
+			s.handleFSMMessage(p, &fsmMsg{MsgType: fsmMsgBGPMessage, MsgData: update, timestamp: time.Now()})
+			for _, f := range families {
+				grEOR(s, p, f)
+			}
+
+			paths := s.globalRib.GetPathList(table.GLOBAL_RIB_NAME, 0, families)
+			require.Len(t, paths, 1)
+			assert.Equal(t, nlri.String(), paths[0].GetNlri().String())
+			assert.True(t, info.Equal(paths[0].GetSource()))
+			assert.False(t, paths[0].IsStale())
+		})
+	}
+}
+
 // grLLGRStarted sets up a peer whose ipv4 routes are in the long-lived stale
 // period: the session negotiated a Restart Time of zero and LLGR for ipv4
 // with the given LLST, and ended as a graceful restart. The ipv6 routes are
