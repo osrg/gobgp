@@ -913,6 +913,16 @@ func compareByMED(path1, path2 *Path, selectionOptions oc.RouteSelectionOptionsC
 	}
 }
 
+func isInternalOrConfed(p *Path) bool {
+	if p.IsIBGP() {
+		return true
+	}
+	if src := p.GetSource(); src != nil {
+		return src.Confederation
+	}
+	return false
+}
+
 func compareByASNumber(path1, path2 *Path) *Path {
 	//Select the path based on source (iBGP/eBGP) peer.
 	//
@@ -920,8 +930,8 @@ func compareByASNumber(path1, path2 *Path) *Path {
 	//peers, return None.
 
 	// Path from confederation member should be treated as internal (IBGP learned) path.
-	isIBGP1 := path1.GetSource().Confederation || path1.IsIBGP()
-	isIBGP2 := path2.GetSource().Confederation || path2.IsIBGP()
+	isIBGP1 := isInternalOrConfed(path1)
+	isIBGP2 := isInternalOrConfed(path2)
 	// If one path is from ibgp peer and another is from ebgp peer, take the ebgp path.
 	if isIBGP1 != isIBGP2 {
 		if isIBGP1 {
@@ -949,11 +959,13 @@ func compareByRouterID(path1, path2 *Path, selectionOptions oc.RouteSelectionOpt
 
 	// If both paths are from eBGP peers, then according to RFC we need
 	// not tie break using router id.
-	if !selectionOptions.ExternalCompareRouterId && !path1.IsIBGP() && !path2.IsIBGP() {
+	isIBGP1 := isInternalOrConfed(path1)
+	isIBGP2 := isInternalOrConfed(path2)
+	if !selectionOptions.ExternalCompareRouterId && !isIBGP1 && !isIBGP2 {
 		return nil, nil
 	}
 
-	if !selectionOptions.ExternalCompareRouterId && path1.IsIBGP() != path2.IsIBGP() {
+	if !selectionOptions.ExternalCompareRouterId && isIBGP1 != isIBGP2 {
 		return nil, fmt.Errorf("this method does not support comparing ebgp with ibgp path")
 	}
 
@@ -995,7 +1007,7 @@ func compareByNeighborAddress(path1, path2 *Path) *Path {
 }
 
 func compareByAge(path1, path2 *Path, selectionOptions oc.RouteSelectionOptionsConfig) *Path {
-	if !path1.IsIBGP() && !path2.IsIBGP() && !selectionOptions.ExternalCompareRouterId {
+	if !isInternalOrConfed(path1) && !isInternalOrConfed(path2) && !selectionOptions.ExternalCompareRouterId {
 		age1 := path1.GetTimestamp().UnixNano()
 		age2 := path2.GetTimestamp().UnixNano()
 		if age1 == age2 {
