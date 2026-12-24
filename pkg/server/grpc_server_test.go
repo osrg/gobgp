@@ -633,10 +633,8 @@ func TestGRPCAddPathUpdatesUUIDMap(t *testing.T) {
 
 	id, err := uuid.FromBytes(resp.Uuid)
 	assert.NoError(err)
-	assert.Len(s.uuidMap, 1)
-	for _, v := range s.uuidMap {
-		assert.Equal(id, v)
-	}
+	assert.Len(s.uuidMap.paths, 1)
+	assert.Contains(s.uuidMap.paths, id)
 }
 
 // A FlowSpec route has no next hop. AddPath (apiutil2Path) and AddPathStream

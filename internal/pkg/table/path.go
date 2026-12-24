@@ -31,6 +31,7 @@ import (
 	"time"
 
 	"github.com/dgryski/go-farm"
+	"github.com/google/uuid"
 
 	"github.com/osrg/gobgp/v4/pkg/config/oc"
 	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
@@ -101,6 +102,9 @@ type originInfo struct {
 	noImplicitWithdraw bool
 	isFromExternal     bool
 	eor                bool
+	// uuid is set only for a path added by AddPath. It is a pointer so that
+	// the other paths need no more memory.
+	uuid *uuid.UUID
 }
 
 type RpkiValidationReasonType string
@@ -563,6 +567,17 @@ func (path *Path) IsFromExternal() bool {
 
 func (path *Path) SetIsFromExternal(y bool) {
 	path.OriginInfo().isFromExternal = y
+}
+
+// UUID returns the UUID that AddPath gave to the path, or nil. The copies of
+// a path have the same UUID.
+func (path *Path) UUID() *uuid.UUID {
+	return path.OriginInfo().uuid
+}
+
+// SetUUID must be called before the path is added to a table.
+func (path *Path) SetUUID(id uuid.UUID) {
+	path.OriginInfo().uuid = &id
 }
 
 func (path *Path) GetFamily() bgp.Family {

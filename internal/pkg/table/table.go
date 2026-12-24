@@ -691,6 +691,9 @@ func (t *Table) update(newPath *Path, selectionOptions oc.RouteSelectionOptionsC
 	// the path it removes, so the two compare equal. A withdrawal that got this
 	// far did remove a path, so it is always a change.
 	u.Changed = newPath.IsWithdraw || oldPath == nil || !newPath.Equal(oldPath)
+	if oldPath != nil && (newPath.IsWithdraw || newPath.OriginInfo() != oldPath.OriginInfo()) {
+		u.Removed = oldPath
+	}
 
 	if mac := evpnMACAddress(nlri); mac != nil {
 		add, remove := routeTargetChanges(dst, newPath, oldPath, macRouteTargetKey)

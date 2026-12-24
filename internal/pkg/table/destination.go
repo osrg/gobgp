@@ -570,6 +570,10 @@ type Update struct {
 	// path it replaced. It is false when the same path is advertised again
 	// with the same attributes, which is what an inbound soft reset does.
 	Changed bool
+	// Removed is the path that left the table, by a withdrawal or because
+	// another path replaced it. It is nil when a copy of the path replaced
+	// it, such as the one zebra makes when the metric of the next hop changes.
+	Removed *Path
 }
 
 // GetMultiBestPathDiff returns multipath delta as update and withdraw lists.

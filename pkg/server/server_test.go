@@ -3931,12 +3931,12 @@ func TestAddDeletePath(t *testing.T) {
 	err = s.DeletePath(apiutil.DeletePathRequest{UUIDs: []uuid.UUID{r[0].UUID}})
 	assert.NoError(t, err)
 	assert.Equal(t, len(listRib(family)), 0)
-	assert.Equal(t, len(s.uuidMap), 0)
+	assert.Equal(t, len(s.uuidMap.paths), 0)
 
 	r, err = s.AddPath(apiutil.AddPathRequest{Paths: []*apiutil.Path{mustApi2apiutilPath(p2)}})
 	assert.NoError(t, err)
 	assert.Equal(t, len(listRib(family)), 1)
-	assert.Equal(t, len(s.uuidMap), 1)
+	assert.Equal(t, len(s.uuidMap.paths), 1)
 	u := r[0].UUID
 
 	asPath := &api.Attribute{Attr: &api.Attribute_AsPath{AsPath: &api.AsPathAttribute{
@@ -3952,7 +3952,7 @@ func TestAddDeletePath(t *testing.T) {
 	r, err = s.AddPath(apiutil.AddPathRequest{Paths: []*apiutil.Path{mustApi2apiutilPath(p2)}})
 	assert.NoError(t, err)
 	assert.Equal(t, len(listRib(family)), 1)
-	assert.Equal(t, len(s.uuidMap), 1)
+	assert.Equal(t, len(s.uuidMap.paths), 1)
 	assert.NotEqual(t, u, r[0].UUID)
 }
 

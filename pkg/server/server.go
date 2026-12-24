@@ -220,8 +220,8 @@ type BgpServer struct {
 	bmpManager    *bmpClientManager
 	mrtManager    *mrtManager
 	roaTable      *table.ROATable // no lock of its own, so shared.mu covers it
-	uuidMap       map[string]uuid.UUID
-	bfdServer     *bfdServer // has its own lock
+	uuidMap       *uuidMap        // has its own lock
+	bfdServer     *bfdServer      // has its own lock
 	keychainStore *tcpAoKeychainStore
 	logger        *slog.Logger
 	logLevelVar   *slog.LevelVar
@@ -271,7 +271,7 @@ func NewBgpServer(opt ...ServerOption) *BgpServer {
 		mgmtCh:       make(chan *mgmtOp),
 		closeCh:      make(chan struct{}),
 		watcherMap:   make(map[watchEventType][]*watcher),
-		uuidMap:      make(map[string]uuid.UUID),
+		uuidMap:      newUUIDMap(),
 		roaManager:   newROAManager(roaTable, logger),
 		roaTable:     roaTable,
 		logger:       logger,
@@ -1754,6 +1754,8 @@ func (s *BgpServer) propagateUpdate(peer *peer, pathList []*table.Path) {
 			}
 
 			if dsts := rib.Update(path); len(dsts) > 0 {
+				s.uuidMap.update(path, dsts)
+
 				// Report the path to the post-policy watchers only when it is
 				// not the one the table already held. An inbound soft reset
 				// replays the whole Adj-RIB-In, and a subscriber that got the
@@ -3076,10 +3078,6 @@ func (s *BgpServer) fixupApiPath(vrfId string, pathList []*table.Path) error {
 	return nil
 }
 
-func pathTokey(path *table.Path) string {
-	return fmt.Sprintf("%d:%s", path.RemoteID(), path.GetPrefix())
-}
-
 func (s *BgpServer) addPathList(vrfId string, pathList []*table.Path) error {
 	err := s.fixupApiPath(vrfId, pathList)
 	if err == nil {
@@ -3206,20 +3204,20 @@ func (s *BgpServer) addPath(ctx context.Context, req apiutil.AddPathRequest) ([]
 				continue
 			}
 
-			err = s.addPathList(req.VRFID, []*table.Path{path})
-			if err != nil {
-				lastErr = err
-				resps[i].Error = err
-				continue
-			}
-
 			id, err := uuid.NewRandom()
 			if err != nil {
 				lastErr = err
 				resps[i].Error = err
 				continue
 			}
-			s.uuidMap[pathTokey(path)] = id
+			path.SetUUID(id)
+
+			err = s.addPathList(req.VRFID, []*table.Path{path})
+			if err != nil {
+				lastErr = err
+				resps[i].Error = err
+				continue
+			}
 			resps[i].UUID = id
 		}
 		return lastErr
@@ -3251,19 +3249,19 @@ func (s *BgpServer) deletePath(ctx context.Context, req apiutil.DeletePathReques
 		deletePathList := make([]*table.Path, 0)
 		// delete by uuid
 		if len(req.UUIDs) > 0 {
-			for k, v := range s.uuidMap {
-				if slices.Contains(req.UUIDs, v) {
-					for _, path := range s.globalRib.GetPathList(table.GLOBAL_RIB_NAME, 0, s.globalRib.GetRFlist()) {
-						if path.IsLocal() && k == pathTokey(path) {
-							delete(s.uuidMap, k)
-							deletePathList = append(deletePathList, path.Clone(true))
-						}
-					}
+			// Apply the withdrawals one by one. A UUID that is given twice
+			// is not found the second time.
+			found := false
+			for _, id := range req.UUIDs {
+				if path := s.uuidMap.get(id); path != nil {
+					found = true
+					s.propagateUpdate(nil, []*table.Path{path.Clone(true)})
 				}
 			}
-			if len(deletePathList) == 0 {
+			if !found {
 				return fmt.Errorf("can't find a specified path(s) with the given UUID(s)")
 			}
+			return nil
 		} else if req.DeleteAll {
 			// Delete all locally generated paths
 			families := s.globalRib.GetRFlist()
@@ -3275,7 +3273,6 @@ func (s *BgpServer) deletePath(ctx context.Context, req apiutil.DeletePathReques
 					deletePathList = append(deletePathList, path.Clone(true))
 				}
 			}
-			s.uuidMap = make(map[string]uuid.UUID)
 		} else {
 			// Delete specified path(s)
 			if len(req.Paths) == 0 {
@@ -3289,7 +3286,6 @@ func (s *BgpServer) deletePath(ctx context.Context, req apiutil.DeletePathReques
 				if err := s.fixupApiPath(req.VRFID, []*table.Path{path}); err != nil {
 					return err
 				}
-				delete(s.uuidMap, pathTokey(path))
 				deletePathList = append(deletePathList, path)
 			}
 		}
@@ -3365,6 +3361,7 @@ func (s *BgpServer) StartBgp(ctx context.Context, r *api.StartBgpRequest) error 
 		rfs := locRibFamilies()
 		s.globalRib = table.NewTableManager(s.logger, rfs, c.RouteSelectionOptions.Config, c.UseMultiplePaths.Config)
 		s.rsRib = table.NewTableManager(s.logger, rfs, c.RouteSelectionOptions.Config, c.UseMultiplePaths.Config)
+		s.uuidMap.clear()
 
 		if err := s.policy.Initialize(); err != nil {
 			return err
