@@ -4144,23 +4144,15 @@ func (s *BgpServer) ListPeer(ctx context.Context, r *api.ListPeerRequest, fn fun
 					c := afisafi.Config
 					if c.Family != nil && c.Family.Afi == api.Family_Afi(family.Afi()) && c.Family.Safi == api.Family_Safi(family.Safi()) {
 						flist := []bgp.Family{family}
-						sesstionState := peer.State()
-
-						received := uint64(0)
-						accepted := uint64(0)
 						advertised := uint64(0)
-						if sesstionState == bgp.BGP_FSM_ESTABLISHED {
-							received = uint64(peer.adjRibIn.Count(flist))
-							accepted = uint64(peer.adjRibIn.Accepted(flist))
-							if getAdvertised {
-								advertised = uint64(peer.advertisedRoutes(flist))
-							}
+						if getAdvertised && peer.State() == bgp.BGP_FSM_ESTABLISHED {
+							advertised = uint64(peer.advertisedRoutes(flist))
 						}
 						p.AfiSafis[i].State = &api.AfiSafiState{
 							Family:     c.Family,
 							Enabled:    true,
-							Received:   received,
-							Accepted:   accepted,
+							Received:   uint64(peer.adjRibIn.Count(flist)),
+							Accepted:   uint64(peer.adjRibIn.Accepted(flist)),
 							Advertised: advertised,
 						}
 					}

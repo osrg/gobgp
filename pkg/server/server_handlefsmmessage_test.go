@@ -2758,6 +2758,24 @@ func grLLGRStarted(t *testing.T, llst uint32) (*BgpServer, *peer) {
 	return s, p
 }
 
+func TestListPeerLLGRRouteCounts(t *testing.T) {
+	s, _ := grLLGRStarted(t, 3600)
+	var peer *api.Peer
+	require.NoError(t, s.ListPeer(t.Context(), &api.ListPeerRequest{EnableAdvertised: true}, func(p *api.Peer) {
+		peer = p
+	}))
+	require.Len(t, peer.GetAfiSafis(), 2)
+	for _, af := range peer.AfiSafis {
+		var want uint64
+		if af.Config.Family.Afi == api.Family_AFI_IP {
+			want = 1
+		}
+		assert.Equal(t, want, af.State.Received)
+		assert.Equal(t, want, af.State.Accepted)
+		assert.Zero(t, af.State.Advertised)
+	}
+}
+
 // A family in the long-lived stale period stays in it when the session is
 // established again and the Long-Lived Graceful Restart Capability preserves
 // it, even if it is not in the Graceful Restart Capability. The End-of-RIB
