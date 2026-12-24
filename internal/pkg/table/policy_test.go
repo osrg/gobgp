@@ -3118,6 +3118,42 @@ func TestExtCommunityActionConfigRoundTrip(t *testing.T) {
 	assert.Equal(t, a.list6, b.list6)
 }
 
+func TestExtCommunitySetRemoveKeepsOtherSubtypes(t *testing.T) {
+	newSet := func(comms ...string) *ExtCommunitySet {
+		s, err := NewExtCommunitySet(oc.ExtCommunitySet{
+			ExtCommunitySetName: "ec",
+			ExtCommunityList:    comms,
+		})
+		require.NoError(t, err)
+		return s
+	}
+	path := func(subtype bgp.ExtendedCommunityAttrSubType, admin uint32) *Path {
+		return NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{}, false, []bgp.PathAttributeInterface{
+			bgp.NewPathAttributeExtendedCommunities([]bgp.ExtendedCommunityInterface{
+				bgp.NewTwoOctetAsSpecificExtended(subtype, 65001, admin, true),
+			}),
+		}, time.Now(), false)
+	}
+
+	s := newSet("rt:65001:100", "soo:65001:100", "rt:65001:200")
+	c := &ExtCommunityCondition{set: s, option: MATCH_OPTION_ANY}
+
+	// The value is the same as in the rt entry. Only the soo entry goes.
+	require.NoError(t, s.Remove(newSet("soo:65001:100")))
+	assert.Equal(t, []string{"rt:^65001:100$", "rt:^65001:200$"}, s.List())
+	assert.True(t, c.Evaluate(path(bgp.EC_SUBTYPE_ROUTE_TARGET, 100), nil))
+	assert.True(t, c.Evaluate(path(bgp.EC_SUBTYPE_ROUTE_TARGET, 200), nil))
+	assert.False(t, c.Evaluate(path(bgp.EC_SUBTYPE_ROUTE_ORIGIN, 100), nil))
+
+	// An entry that is not in the set removes nothing.
+	require.NoError(t, s.Remove(newSet("soo:65001:200")))
+	assert.Equal(t, []string{"rt:^65001:100$", "rt:^65001:200$"}, s.List())
+
+	require.NoError(t, s.Remove(newSet("rt:65001:100", "soo:65001:200")))
+	assert.Equal(t, []string{"rt:^65001:200$"}, s.List())
+	assert.False(t, c.Evaluate(path(bgp.EC_SUBTYPE_ROUTE_TARGET, 100), nil))
+}
+
 func TestExtCommunityConditionEvaluate(t *testing.T) {
 	// setup
 	// create path
