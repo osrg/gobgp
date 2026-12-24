@@ -1501,6 +1501,26 @@ func Test_ArpNdExtended(t *testing.T) {
 	assert.Equal(t, []byte{0x06, 0x08, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00}, b)
 }
 
+func Test_Layer2AttributesExtended(t *testing.T) {
+	for _, tt := range []struct {
+		flags byte
+		want  *Layer2AttributesExtended
+	}{
+		{0x00, &Layer2AttributesExtended{Mtu: 1500}},
+		{0x01, &Layer2AttributesExtended{IsBackupPe: true, Mtu: 1500}},
+		{0x02, &Layer2AttributesExtended{IsPrimaryPe: true, Mtu: 1500}},
+		{0x03, &Layer2AttributesExtended{IsPrimaryPe: true, IsBackupPe: true, Mtu: 1500}},
+	} {
+		raw := []byte{0x06, 0x04, 0x00, tt.flags, 0x05, 0xdc, 0x00, 0x00}
+		e, err := ParseExtended(raw)
+		require.NoError(t, err)
+		assert.Equal(t, tt.want, e)
+		b, err := e.Serialize()
+		require.NoError(t, err)
+		assert.Equal(t, raw, b)
+	}
+}
+
 func Test_MulticastFlagsExtended(t *testing.T) {
 	// RFC 9251 Section 9.4: IGMP Proxy Support (bit 15, 0x01) and MLD Proxy
 	// Support (bit 14, 0x02) are independent flags in the low octet of the
