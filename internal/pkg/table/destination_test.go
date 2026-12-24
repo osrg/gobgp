@@ -576,6 +576,36 @@ func TestImplicitWithdrawReplacesCopyOfNoImplicitWithdrawPath(t *testing.T) {
 	}
 }
 
+// Paths with NoImplicitWithdraw can have the same source and path ID. A
+// withdrawal made from one of them must remove that path, wherever it is in
+// the list.
+func TestExplicitWithdrawRemovesPathOfSameOrigin(t *testing.T) {
+	nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.0.0.0/24"))
+	require.NoError(t, err)
+	nexthop, err := bgp.NewPathAttributeNextHop(netip.MustParseAddr("192.0.2.1"))
+	require.NoError(t, err)
+
+	for i := range 3 {
+		manager := NewTableManager(logger, []bgp.Family{bgp.RF_IPv4_UC}, oc.RouteSelectionOptionsConfig{}, oc.UseMultiplePathsConfig{})
+		var paths []*Path
+		for j := range 3 {
+			attrs := []bgp.PathAttributeInterface{
+				bgp.NewPathAttributeOrigin(0), nexthop, bgp.NewPathAttributeLocalPref(uint32(100 + j)),
+			}
+			p := NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), true)
+			manager.Update(p)
+			paths = append(paths, p)
+		}
+
+		withdraw := paths[i].Clone(true)
+		require.Len(t, manager.Update(withdraw), 1)
+		assert.Equal(t, paths[i].localID, withdraw.localID)
+		known := manager.GetDestination(paths[i]).GetAllKnownPathList()
+		assert.Len(t, known, 2)
+		assert.NotContains(t, known, paths[i])
+	}
+}
+
 func TestDestination_GetBestPath_InvalidNexthop(t *testing.T) {
 	attrs := []bgp.PathAttributeInterface{
 		bgp.NewPathAttributeOrigin(0),

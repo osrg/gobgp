@@ -398,6 +398,12 @@ func (dest *destination) explicitWithdraw(logger *slog.Logger, withdraw *Path) *
 		if path.EqualBySourceAndPathID(withdraw) {
 			isFound = i
 			withdraw.localID = path.localID
+			// Several paths can match when they have NoImplicitWithdraw. A
+			// withdrawal made from one of them has the same origin and
+			// removes that path.
+			if path.OriginInfo() == withdraw.OriginInfo() {
+				break
+			}
 		}
 	}
 
