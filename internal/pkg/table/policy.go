@@ -3775,7 +3775,9 @@ func (lhs *Statement) mod(op opType, rhs *Statement) error {
 			if c == nil {
 				return fmt.Errorf("condition %d is not set", x.Type())
 			}
-			cs = append(cs[:i], cs[i+1:]...)
+			// i is an index into lhs.Conditions. cs is shorter
+			// after the first removal, so it can not be used here.
+			cs = slices.DeleteFunc(cs, func(y Condition) bool { return y.Type() == x.Type() })
 			if len(cs) == 0 {
 				cs = nil
 			}
@@ -3828,7 +3830,7 @@ func (lhs *Statement) mod(op opType, rhs *Statement) error {
 			if a == nil {
 				return fmt.Errorf("action %d is not set", x.Type())
 			}
-			as = append(as[:i], as[i+1:]...)
+			as = slices.DeleteFunc(as, func(y Action) bool { return y.Type() == x.Type() })
 			if len(as) == 0 {
 				as = nil
 			}

@@ -175,6 +175,47 @@ func TestDeletePolicyPreserve(t *testing.T) {
 	assert.Len(t, r.GetStatement("st5"), 1, "preserve=true")
 }
 
+func TestStatementRemoveSeveral(t *testing.T) {
+	newStatement := func(conds oc.Conditions, actions oc.Actions) *Statement {
+		s, err := NewStatement(oc.Statement{Name: "st", Conditions: conds, Actions: actions})
+		require.NoError(t, err)
+		return s
+	}
+	length := oc.AsPathLength{Operator: oc.ATTRIBUTE_COMPARISON_EQ, Value: 1}
+	count := oc.CommunityCount{Operator: oc.ATTRIBUTE_COMPARISON_EQ, Value: 1}
+	conds := oc.Conditions{BgpConditions: oc.BgpConditions{
+		AsPathLength:         length,
+		CommunityCount:       count,
+		RpkiValidationResult: oc.RPKI_VALIDATION_RESULT_TYPE_INVALID,
+	}}
+	actions := oc.Actions{BgpActions: oc.BgpActions{
+		SetMed:       "100",
+		SetLocalPref: 200,
+		SetNextHop:   "self",
+	}}
+
+	// The first two of three go, and the last one stays.
+	s := newStatement(conds, actions)
+	require.Len(t, s.Conditions, 3)
+	require.Len(t, s.ModActions, 3)
+	require.NoError(t, s.Remove(newStatement(
+		oc.Conditions{BgpConditions: oc.BgpConditions{AsPathLength: length, CommunityCount: count}},
+		oc.Actions{BgpActions: oc.BgpActions{SetMed: "100", SetLocalPref: 200}},
+	)))
+	assert.Equal(t, newStatement(
+		oc.Conditions{BgpConditions: oc.BgpConditions{RpkiValidationResult: oc.RPKI_VALIDATION_RESULT_TYPE_INVALID}},
+		oc.Actions{BgpActions: oc.BgpActions{SetNextHop: "self"}},
+	).ToConfig(), s.ToConfig())
+
+	// All of them go.
+	s = newStatement(conds, actions)
+	require.NotPanics(t, func() {
+		require.NoError(t, s.Remove(newStatement(conds, actions)))
+	})
+	assert.Empty(t, s.Conditions)
+	assert.Empty(t, s.ModActions)
+}
+
 func TestDeletePolicyUnknownStatement(t *testing.T) {
 	r := NewRoutingPolicy(logger)
 
