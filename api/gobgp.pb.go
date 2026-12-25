@@ -8057,7 +8057,6 @@ type PeerState struct {
 	SendCommunity     uint32                     `protobuf:"varint,12,opt,name=send_community,json=sendCommunity,proto3" json:"send_community,omitempty"`
 	SessionState      PeerState_SessionState     `protobuf:"varint,13,opt,name=session_state,json=sessionState,proto3,enum=api.PeerState_SessionState" json:"session_state,omitempty"`
 	AdminState        PeerState_AdminState       `protobuf:"varint,15,opt,name=admin_state,json=adminState,proto3,enum=api.PeerState_AdminState" json:"admin_state,omitempty"`
-	OutQ              uint32                     `protobuf:"varint,16,opt,name=out_q,json=outQ,proto3" json:"out_q,omitempty"`
 	Flops             uint32                     `protobuf:"varint,17,opt,name=flops,proto3" json:"flops,omitempty"`
 	RemoteCap         []*Capability              `protobuf:"bytes,18,rep,name=remote_cap,json=remoteCap,proto3" json:"remote_cap,omitempty"`
 	LocalCap          []*Capability              `protobuf:"bytes,19,rep,name=local_cap,json=localCap,proto3" json:"local_cap,omitempty"`
@@ -8196,13 +8195,6 @@ func (x *PeerState) GetAdminState() PeerState_AdminState {
 		return x.AdminState
 	}
 	return PeerState_ADMIN_STATE_UNSPECIFIED
-}
-
-func (x *PeerState) GetOutQ() uint32 {
-	if x != nil {
-		return x.OutQ
-	}
-	return 0
 }
 
 func (x *PeerState) GetFlops() uint32 {
@@ -14453,7 +14445,7 @@ const file_api_gobgp_proto_rawDesc = "" +
 	"\fmultihop_ttl\x18\x02 \x01(\rR\vmultihopTtl\"\x83\x01\n" +
 	"\x0eRouteReflector\x124\n" +
 	"\x16route_reflector_client\x18\x01 \x01(\bR\x14routeReflectorClient\x12;\n" +
-	"\x1aroute_reflector_cluster_id\x18\x02 \x01(\tR\x17routeReflectorClusterId\"\xcf\x0e\n" +
+	"\x1aroute_reflector_cluster_id\x18\x02 \x01(\tR\x17routeReflectorClusterId\"\xc7\x0e\n" +
 	"\tPeerState\x12#\n" +
 	"\rauth_password\x18\x01 \x01(\tR\fauthPassword\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x1b\n" +
@@ -14471,8 +14463,7 @@ const file_api_gobgp_proto_rawDesc = "" +
 	"\x0esend_community\x18\f \x01(\rR\rsendCommunity\x12@\n" +
 	"\rsession_state\x18\r \x01(\x0e2\x1b.api.PeerState.SessionStateR\fsessionState\x12:\n" +
 	"\vadmin_state\x18\x0f \x01(\x0e2\x19.api.PeerState.AdminStateR\n" +
-	"adminState\x12\x13\n" +
-	"\x05out_q\x18\x10 \x01(\rR\x04outQ\x12\x14\n" +
+	"adminState\x12\x14\n" +
 	"\x05flops\x18\x11 \x01(\rR\x05flops\x12.\n" +
 	"\n" +
 	"remote_cap\x18\x12 \x03(\v2\x0f.api.CapabilityR\tremoteCap\x12,\n" +
@@ -14512,7 +14503,7 @@ const file_api_gobgp_proto_rawDesc = "" +
 	"\x12 \n" +
 	"\x1cDISCONNECT_REASON_HARD_RESET\x10\v\x12\"\n" +
 	"\x1eDISCONNECT_REASON_DECONFIGURED\x10\f\x12!\n" +
-	"\x1dDISCONNECT_REASON_BAD_PEER_AS\x10\r\"V\n" +
+	"\x1dDISCONNECT_REASON_BAD_PEER_AS\x10\rJ\x04\b\x10\x10\x11R\x05out_q\"V\n" +
 	"\bMessages\x12(\n" +
 	"\breceived\x18\x01 \x01(\v2\f.api.MessageR\breceived\x12 \n" +
 	"\x04sent\x18\x02 \x01(\v2\f.api.MessageR\x04sent\"\x97\x02\n" +

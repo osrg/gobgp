@@ -854,7 +854,9 @@ message PeerState {
     ADMIN_STATE_PFX_CT = 3; // prefix counter over limit
   }
   AdminState admin_state = 15;
-  uint32 out_q = 16;
+  // Field 16 was out_q. Nothing set it. Use queues.output.
+  reserved 16;
+  reserved "out_q";
   uint32 flops = 17;
   repeated Capability remote_cap = 18;
   repeated Capability local_cap = 19;
