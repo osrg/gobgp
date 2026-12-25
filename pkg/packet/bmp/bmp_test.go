@@ -470,3 +470,151 @@ func Test_RouteMirroringIsParsedWithTheSessionOptions(t *testing.T) {
 	require.Equal(t, uint32(7), update.NLRI[0].ID)
 	require.Equal(t, "10.3.0.0/24", update.NLRI[0].NLRI.String())
 }
+
+func Test_RouteMonitoringTwoByteASFlag(t *testing.T) {
+	nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix("198.51.100.0/24"))
+	require.NoError(t, err)
+	nh, err := bgp.NewPathAttributeNextHop(netip.MustParseAddr("192.0.2.1"))
+	require.NoError(t, err)
+
+	asPath2 := bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
+		bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint16{65001, 23456}),
+	})
+	as4Path := bgp.NewPathAttributeAs4Path([]*bgp.As4PathParam{
+		bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{4200000001}),
+	})
+	asPath4 := bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
+		bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{4200000001, 4200000002}),
+	})
+
+	t.Run("a-flag decodes 2-byte AS_PATH", func(t *testing.T) {
+		update := bgp.NewBGPUpdateMessage(nil, []bgp.PathAttributeInterface{
+			bgp.NewPathAttributeOrigin(0), asPath2, nh, as4Path,
+		}, []bgp.PathNLRI{{NLRI: nlri}})
+		ph := NewBMPPeerHeader(BMP_PEER_TYPE_GLOBAL, BMP_PEER_FLAG_TWO_AS, 0,
+			netip.MustParseAddr("192.0.2.1"), 65001,
+			netip.MustParseAddr("192.0.2.1"), 100)
+
+		buf, err := NewBMPRouteMonitoring(*ph, update).Serialize()
+		require.NoError(t, err)
+
+		m, err := ParseBMPMessage(buf)
+		require.NoError(t, err)
+
+		gotUpdate := m.Body.(*BMPRouteMonitoring).BGPUpdate.Body.(*bgp.BGPUpdate)
+		gotAsPath := gotUpdate.PathAttributes[1].(*bgp.PathAttributeAsPath)
+		require.Len(t, gotAsPath.Value, 1)
+		param, ok := gotAsPath.Value[0].(*bgp.AsPathParam)
+		require.True(t, ok, "expected 2-byte AsPathParam, got %T", gotAsPath.Value[0])
+		assert.Equal(t, []uint16{65001, 23456}, param.AS)
+
+		gotAs4Path := gotUpdate.PathAttributes[3].(*bgp.PathAttributeAs4Path)
+		require.Len(t, gotAs4Path.Value, 1)
+		assert.Equal(t, []uint32{4200000001}, gotAs4Path.Value[0].AS)
+
+		buf2, err := m.Serialize()
+		require.NoError(t, err)
+		assert.Equal(t, buf, buf2)
+	})
+
+	t.Run("a-flag combines with caller options without mutating slice", func(t *testing.T) {
+		opt := &bgp.MarshallingOption{
+			AddPath: map[bgp.Family]bgp.BGPAddPathMode{bgp.RF_IPv4_UC: bgp.BGP_ADD_PATH_BOTH},
+		}
+		update := bgp.NewBGPUpdateMessage(nil, []bgp.PathAttributeInterface{
+			bgp.NewPathAttributeOrigin(0), asPath2, nh,
+		}, []bgp.PathNLRI{{NLRI: nlri, ID: 42}})
+		ph := NewBMPPeerHeader(BMP_PEER_TYPE_GLOBAL, BMP_PEER_FLAG_TWO_AS, 0,
+			netip.MustParseAddr("192.0.2.1"), 65001,
+			netip.MustParseAddr("192.0.2.1"), 100)
+
+		buf, err := NewBMPRouteMonitoring(*ph, update).Serialize(opt)
+		require.NoError(t, err)
+
+		callerOpts := make([]*bgp.MarshallingOption, 1, 4)
+		callerOpts[0] = opt
+		m, err := ParseBMPMessageWithOptions(buf, func(BMPPeerHeader) []*bgp.MarshallingOption {
+			return callerOpts
+		})
+		require.NoError(t, err)
+		assert.Len(t, callerOpts, 1)
+		assert.Nil(t, callerOpts[:2][1])
+
+		gotUpdate := m.Body.(*BMPRouteMonitoring).BGPUpdate.Body.(*bgp.BGPUpdate)
+		require.Len(t, gotUpdate.NLRI, 1)
+		assert.Equal(t, uint32(42), gotUpdate.NLRI[0].ID)
+		gotAsPath := gotUpdate.PathAttributes[1].(*bgp.PathAttributeAsPath)
+		require.Len(t, gotAsPath.Value, 1)
+		assert.Equal(t, []uint32{65001, 23456}, gotAsPath.Value[0].GetAS())
+	})
+
+	t.Run("a-flag unset decodes 4-byte AS_PATH", func(t *testing.T) {
+		update := bgp.NewBGPUpdateMessage(nil, []bgp.PathAttributeInterface{
+			bgp.NewPathAttributeOrigin(0), asPath4, nh,
+		}, []bgp.PathNLRI{{NLRI: nlri}})
+		ph := NewBMPPeerHeader(BMP_PEER_TYPE_GLOBAL, 0, 0,
+			netip.MustParseAddr("192.0.2.1"), 4200000001,
+			netip.MustParseAddr("192.0.2.1"), 100)
+
+		buf, err := NewBMPRouteMonitoring(*ph, update).Serialize()
+		require.NoError(t, err)
+
+		m, err := ParseBMPMessage(buf)
+		require.NoError(t, err)
+
+		gotUpdate := m.Body.(*BMPRouteMonitoring).BGPUpdate.Body.(*bgp.BGPUpdate)
+		gotAsPath := gotUpdate.PathAttributes[1].(*bgp.PathAttributeAsPath)
+		require.Len(t, gotAsPath.Value, 1)
+		param, ok := gotAsPath.Value[0].(*bgp.As4PathParam)
+		require.True(t, ok, "expected 4-byte As4PathParam, got %T", gotAsPath.Value[0])
+		assert.Equal(t, []uint32{4200000001, 4200000002}, param.AS)
+	})
+
+	t.Run("loc-rib ignores reserved A-flag bit and keeps 4-byte AS_PATH", func(t *testing.T) {
+		update := bgp.NewBGPUpdateMessage(nil, []bgp.PathAttributeInterface{
+			bgp.NewPathAttributeOrigin(0), asPath4, nh,
+		}, []bgp.PathNLRI{{NLRI: nlri}})
+		ph := NewBMPPeerHeader(BMP_PEER_TYPE_LOCAL_RIB, BMP_PEER_FLAG_TWO_AS, 0,
+			netip.Addr{}, 65001,
+			netip.MustParseAddr("192.0.2.1"), 100)
+
+		buf, err := NewBMPRouteMonitoring(*ph, update).Serialize()
+		require.NoError(t, err)
+
+		m, err := ParseBMPMessage(buf)
+		require.NoError(t, err)
+
+		gotUpdate := m.Body.(*BMPRouteMonitoring).BGPUpdate.Body.(*bgp.BGPUpdate)
+		gotAsPath := gotUpdate.PathAttributes[1].(*bgp.PathAttributeAsPath)
+		require.Len(t, gotAsPath.Value, 1)
+		param, ok := gotAsPath.Value[0].(*bgp.As4PathParam)
+		require.True(t, ok, "expected 4-byte As4PathParam, got %T", gotAsPath.Value[0])
+		assert.Equal(t, []uint32{4200000001, 4200000002}, param.AS)
+	})
+
+	t.Run("route mirroring ignores A-flag", func(t *testing.T) {
+		wire, err := bgp.NewBGPUpdateMessage(nil, []bgp.PathAttributeInterface{
+			bgp.NewPathAttributeOrigin(0), asPath4, nh,
+		}, []bgp.PathNLRI{{NLRI: nlri}}).Serialize()
+		require.NoError(t, err)
+
+		ph := NewBMPPeerHeader(BMP_PEER_TYPE_GLOBAL, BMP_PEER_FLAG_TWO_AS, 0,
+			netip.MustParseAddr("192.0.2.1"), 65001,
+			netip.MustParseAddr("192.0.2.1"), 100)
+		tlv := NewBMPRouteMirrTLVBGPMsg(BMP_ROUTE_MIRRORING_TLV_TYPE_BGP_MSG, nil)
+		tlv.Payload = wire
+		buf, err := NewBMPRouteMirroring(*ph, []BMPRouteMirrTLVInterface{tlv}).Serialize()
+		require.NoError(t, err)
+
+		m, err := ParseBMPMessage(buf)
+		require.NoError(t, err)
+
+		got := m.Body.(*BMPRouteMirroring).Info[0].(*BMPRouteMirrTLVBGPMsg)
+		gotUpdate := got.Value.Body.(*bgp.BGPUpdate)
+		gotAsPath := gotUpdate.PathAttributes[1].(*bgp.PathAttributeAsPath)
+		require.Len(t, gotAsPath.Value, 1)
+		param, ok := gotAsPath.Value[0].(*bgp.As4PathParam)
+		require.True(t, ok, "expected 4-byte As4PathParam, got %T", gotAsPath.Value[0])
+		assert.Equal(t, []uint32{4200000001, 4200000002}, param.AS)
+	})
+}
