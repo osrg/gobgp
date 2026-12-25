@@ -565,7 +565,7 @@ def emit_enum(prefix, name, stmt, substmts, fd):
         print('}', file=fd)
 
         print('func (v %s) ToInt() int {' % type_name, file=fd)
-        print('_v := v.DefaultAsNeeded()')
+        print('_v := v.DefaultAsNeeded()', file=fd)
         print('i, ok := %sToIntMap[_v]' % type_name, file=fd)
 
     else:
