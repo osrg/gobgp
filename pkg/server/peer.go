@@ -93,6 +93,13 @@ func newDynamicPeer(g *oc.Global, neighborAddress string, pg *oc.PeerGroup, loc 
 	// after the peer group is applied. The peer group does not get a say.
 	conf.Transport.Config.PassiveMode = true
 
+	// Inherit LocalRestarting from the peer group so dynamic neighbors that
+	// reconnect while this speaker is restarting receive the Restart State and
+	// Forwarding State bits in our OPEN message.
+	if conf.GracefulRestart.Config.Enabled && pg.GracefulRestart.State.LocalRestarting {
+		conf.GracefulRestart.State.LocalRestarting = true
+	}
+
 	return newPeer(g, &conf, bgp.BGP_FSM_ACTIVE, loc, policy, nil, logger)
 }
 

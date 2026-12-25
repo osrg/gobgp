@@ -2765,6 +2765,245 @@ func TestDynamicNeighborBfd(t *testing.T) {
 		"expected the BFD peer removed when the dynamic neighbor goes away")
 }
 
+// TestDynamicNeighborLocalRestarting verifies that a dynamic neighbor inherits
+// GracefulRestart.State.LocalRestarting from its peer group when Graceful
+// Restart is enabled, advertises the Restart State and Forwarding State bits in
+// its OPEN message, and clears LocalRestarting when the peer group clears it.
+func TestDynamicNeighborLocalRestarting(t *testing.T) {
+	extractGRCap := func(t *testing.T, msg *bgp.BGPMessage) *bgp.CapGracefulRestart {
+		t.Helper()
+		open := msg.Body.(*bgp.BGPOpen)
+		for _, param := range open.OptParams {
+			capParam, ok := param.(*bgp.OptionParameterCapability)
+			if !ok {
+				continue
+			}
+			for _, c := range capParam.Capability {
+				if grCap, ok := c.(*bgp.CapGracefulRestart); ok {
+					return grCap
+				}
+			}
+		}
+		return nil
+	}
+
+	t.Run("buildopen inherits LocalRestarting from peer group", func(t *testing.T) {
+		cases := []struct {
+			name            string
+			grEnabled       bool
+			localRestarting bool
+			wantGRCap       bool
+			wantRestarting  bool
+		}{
+			{
+				name:            "enabled and restarting",
+				grEnabled:       true,
+				localRestarting: true,
+				wantGRCap:       true,
+				wantRestarting:  true,
+			},
+			{
+				name:            "enabled and not restarting",
+				grEnabled:       true,
+				localRestarting: false,
+				wantGRCap:       true,
+				wantRestarting:  false,
+			},
+			{
+				name:            "disabled and restarting",
+				grEnabled:       false,
+				localRestarting: true,
+				wantGRCap:       false,
+				wantRestarting:  false,
+			},
+		}
+
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				pg := &oc.PeerGroup{
+					Config: oc.PeerGroupConfig{
+						PeerGroupName: "g",
+						PeerAs:        2,
+					},
+					GracefulRestart: oc.GracefulRestart{
+						Config: oc.GracefulRestartConfig{
+							Enabled:     tc.grEnabled,
+							RestartTime: 120,
+						},
+						State: oc.GracefulRestartState{
+							LocalRestarting: tc.localRestarting,
+						},
+					},
+					AfiSafis: []oc.AfiSafi{
+						{
+							Config: oc.AfiSafiConfig{
+								AfiSafiName: oc.AFI_SAFI_TYPE_IPV4_UNICAST,
+								Enabled:     true,
+							},
+							MpGracefulRestart: oc.MpGracefulRestart{
+								Config: oc.MpGracefulRestartConfig{
+									Enabled: true,
+								},
+							},
+						},
+					},
+				}
+				p := newDynamicPeer(&oc.Global{Config: oc.GlobalConfig{As: 1, RouterId: netip.MustParseAddr("1.1.1.1")}}, "127.0.0.1", pg, nil, nil, logger)
+				require.NotNil(t, p)
+				assert.Equal(t, tc.wantRestarting, p.fsm.pConf.ReadOnly().GracefulRestart.State.LocalRestarting)
+
+				conf := p.fsm.pConf.ReadCopy()
+				grCap := extractGRCap(t, buildopen(p.fsm.gConf, &conf))
+				if !tc.wantGRCap {
+					assert.Nil(t, grCap)
+					return
+				}
+				require.NotNil(t, grCap)
+				if tc.wantRestarting {
+					assert.NotZero(t, grCap.Flags&0x08, "Restart State bit should be set")
+					require.Len(t, grCap.Tuples, 1)
+					assert.NotZero(t, grCap.Tuples[0].Flags&0x80, "Forwarding State bit should be set")
+				} else {
+					assert.Zero(t, grCap.Flags&0x08, "Restart State bit should be clear")
+					require.Len(t, grCap.Tuples, 1)
+					assert.Zero(t, grCap.Tuples[0].Flags&0x80, "Forwarding State bit should be clear")
+				}
+			})
+		}
+	})
+
+	t.Run("end to end OPEN capability and UpdatePeerGroup clear", func(t *testing.T) {
+		ctx := context.Background()
+		s1 := NewBgpServer()
+		go s1.Serve()
+		require.NoError(t, s1.StartBgp(ctx, &api.StartBgpRequest{
+			Global: &api.Global{
+				Asn:        1,
+				RouterId:   "1.1.1.1",
+				ListenPort: 10180,
+			},
+		}))
+		defer s1.Stop()
+
+		afiSafis := []*api.AfiSafi{
+			{
+				Config: &api.AfiSafiConfig{
+					Family:  apiutil.ToApiFamily(bgp.AFI_IP, bgp.SAFI_UNICAST),
+					Enabled: true,
+				},
+				MpGracefulRestart: &api.MpGracefulRestart{
+					Config: &api.MpGracefulRestartConfig{
+						Enabled: true,
+					},
+				},
+			},
+		}
+
+		pg := &api.PeerGroup{
+			Conf: &api.PeerGroupConf{
+				PeerGroupName: "g",
+				PeerAsn:       2,
+			},
+			GracefulRestart: &api.GracefulRestart{
+				Enabled:         true,
+				RestartTime:     120,
+				LocalRestarting: true,
+			},
+			AfiSafis: afiSafis,
+		}
+		require.NoError(t, s1.AddPeerGroup(ctx, &api.AddPeerGroupRequest{PeerGroup: pg}))
+		require.NoError(t, s1.AddDynamicNeighbor(ctx, &api.AddDynamicNeighborRequest{
+			DynamicNeighbor: &api.DynamicNeighbor{
+				Prefix:    "127.0.0.0/24",
+				PeerGroup: "g",
+			},
+		}))
+
+		s2 := NewBgpServer()
+		go s2.Serve()
+		require.NoError(t, s2.StartBgp(ctx, &api.StartBgpRequest{
+			Global: &api.Global{
+				Asn:        2,
+				RouterId:   "2.2.2.2",
+				ListenPort: -1,
+			},
+		}))
+		defer s2.Stop()
+
+		waiter := newPeerStateWaiter(s2, api.PeerState_SESSION_STATE_ESTABLISHED)
+		require.NoError(t, s2.AddPeer(ctx, &api.AddPeerRequest{
+			Peer: &api.Peer{
+				Conf: &api.PeerConf{
+					NeighborAddress: "127.0.0.1",
+					PeerAsn:         1,
+				},
+				Transport: &api.Transport{
+					RemotePort: 10180,
+				},
+				Timers: &api.Timers{
+					Config: &api.TimersConfig{
+						ConnectRetry:           1,
+						IdleHoldTimeAfterReset: 1,
+					},
+				},
+				GracefulRestart: &api.GracefulRestart{
+					Enabled:     true,
+					RestartTime: 120,
+				},
+				AfiSafis: afiSafis,
+			},
+		}))
+		waiter.Wait(t, 10*time.Second)
+
+		// Verify s2 received Restart State and Forwarding State bits from s1.
+		var rcvGRCap *bgp.CapGracefulRestart
+		require.NoError(t, s2.mgmtOperation(func() error {
+			p := s2.neighborMap[netip.MustParseAddr("127.0.0.1")]
+			if p == nil {
+				return fmt.Errorf("peer not found on s2")
+			}
+			for _, c := range p.fsm.capMap[bgp.BGP_CAP_GRACEFUL_RESTART] {
+				if grCap, ok := c.(*bgp.CapGracefulRestart); ok {
+					rcvGRCap = grCap
+				}
+			}
+			return nil
+		}, true))
+		require.NotNil(t, rcvGRCap)
+		assert.NotZero(t, rcvGRCap.Flags&0x08, "Restart State bit should be received by peer")
+		require.Len(t, rcvGRCap.Tuples, 1)
+		assert.NotZero(t, rcvGRCap.Tuples[0].Flags&0x80, "Forwarding State bit should be received by peer")
+
+		// Clearing LocalRestarting on the peer group clears it on existing
+		// dynamic neighbors as well.
+		pgCleared := &api.PeerGroup{
+			Conf: &api.PeerGroupConf{
+				PeerGroupName: "g",
+				PeerAsn:       2,
+			},
+			GracefulRestart: &api.GracefulRestart{
+				Enabled:         true,
+				RestartTime:     120,
+				LocalRestarting: false,
+			},
+			AfiSafis: afiSafis,
+		}
+		_, err := s1.UpdatePeerGroup(ctx, &api.UpdatePeerGroupRequest{PeerGroup: pgCleared})
+		require.NoError(t, err)
+
+		var dynLocalRestarting bool
+		require.NoError(t, s1.mgmtOperation(func() error {
+			p := s1.neighborMap[netip.MustParseAddr("127.0.0.1")]
+			if p == nil {
+				return fmt.Errorf("dynamic peer not found on s1")
+			}
+			dynLocalRestarting = p.fsm.pConf.ReadOnly().GracefulRestart.State.LocalRestarting
+			return nil
+		}, true))
+		assert.False(t, dynLocalRestarting)
+	})
+}
+
 func TestGracefulRestartTimerExpired(t *testing.T) {
 	afiSafis := []*api.AfiSafi{
 		{

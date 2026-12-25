@@ -2184,6 +2184,9 @@ func (s *BgpServer) restartEvent(event func(*gr.Restart) gr.RestartActions) {
 		for _, p := range s.neighborMap {
 			s.setLocalRestarting(p, false)
 		}
+		for _, pg := range s.peerGroupMap {
+			pg.Conf.GracefulRestart.State.LocalRestarting = false
+		}
 	}
 }
 
@@ -4731,6 +4734,14 @@ func (s *BgpServer) updatePeerGroup(pg *oc.PeerGroup) (needsSoftResetIn bool, er
 	}
 
 	group.Conf = pg
+
+	if !pg.GracefulRestart.State.LocalRestarting {
+		for _, peer := range s.neighborMap {
+			if peer.isDynamicNeighbor() && peer.fsm.pConf.ReadOnly().Config.PeerGroup == name {
+				s.setLocalRestarting(peer, false)
+			}
+		}
+	}
 
 	for i := range members {
 		u, err := s.updateNeighbor(&members[i])

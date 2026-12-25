@@ -3101,6 +3101,34 @@ func TestHandleFSMMessage_LocalRestart(t *testing.T) {
 	assert.False(t, s.restart.Restarting())
 }
 
+// Ending our own graceful restart also clears LocalRestarting on peer groups
+// so dynamic neighbors that connect later do not advertise the Restart State bit.
+func TestHandleFSMMessage_LocalRestartClearsPeerGroup(t *testing.T) {
+	s := localRestartServer(t)
+	require.NoError(t, s.AddPeerGroup(context.Background(), &api.AddPeerGroupRequest{
+		PeerGroup: &api.PeerGroup{
+			Conf: &api.PeerGroupConf{PeerGroupName: "g", PeerAsn: 65001},
+			GracefulRestart: &api.GracefulRestart{
+				Enabled:         true,
+				RestartTime:     120,
+				LocalRestarting: true,
+			},
+		},
+	}))
+
+	a := localRestartPeer(t, s, "10.0.0.1", 360)
+	grEstablish(t, s, a, grOpen(t, grBoth(120)))
+	grEOR(s, a, bgp.RF_IPv4_UC)
+	grEOR(s, a, bgp.RF_IPv6_UC)
+
+	var pgRestarting bool
+	require.NoError(t, s.mgmtOperation(func() error {
+		pgRestarting = s.peerGroupMap["g"].Conf.GracefulRestart.State.LocalRestarting
+		return nil
+	}, true))
+	assert.False(t, pgRestarting)
+}
+
 // A peer with the Restart State bit, and a peer without the Graceful Restart
 // Capability, are not waited for (RFC 4724 Section 4.1). They get the
 // advertisement when the family is released.
