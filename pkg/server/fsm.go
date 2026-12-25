@@ -294,6 +294,16 @@ func initializeConn(fsm *fsm, conn net.Conn) {
 			slog.String("State", fsm.state.String()),
 			slog.String("Error", err.Error()))
 	}
+	if err := setPeerConnReceiveBuffer(fsm, conn); err != nil {
+		fsm.logger.Warn("cannot set TCP receive buffer",
+			slog.String("State", fsm.state.String()),
+			slog.String("Error", err.Error()))
+	}
+	if err := setPeerConnSendBuffer(fsm, conn); err != nil {
+		fsm.logger.Warn("cannot set TCP send buffer",
+			slog.String("State", fsm.state.String()),
+			slog.String("Error", err.Error()))
+	}
 }
 
 type outgoingConn struct {
@@ -1397,6 +1407,30 @@ func setPeerConnMSS(fsm *fsm, conn net.Conn) error {
 	}
 	if err := netutils.SetTCPMSSSockopt(conn, mss); err != nil {
 		return fmt.Errorf("failed to set MSS %d: %w", mss, err)
+	}
+	return nil
+}
+
+func setPeerConnReceiveBuffer(fsm *fsm, conn net.Conn) error {
+	conf := fsm.pConf.ReadOnly()
+	size := conf.Transport.Config.TcpRecvBuf
+	if size == 0 {
+		return nil
+	}
+	if err := netutils.SetTCPReceiveBufferSockopt(conn, size); err != nil {
+		return fmt.Errorf("failed to set TCP receive buffer %d: %w", size, err)
+	}
+	return nil
+}
+
+func setPeerConnSendBuffer(fsm *fsm, conn net.Conn) error {
+	conf := fsm.pConf.ReadOnly()
+	size := conf.Transport.Config.TcpSendBuf
+	if size == 0 {
+		return nil
+	}
+	if err := netutils.SetTCPSendBufferSockopt(conn, size); err != nil {
+		return fmt.Errorf("failed to set TCP send buffer %d: %w", size, err)
 	}
 	return nil
 }

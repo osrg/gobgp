@@ -49,6 +49,18 @@ func setSockOptTcpMss(sc syscall.RawConn, family int, value uint16) error {
 	return setSockOptInt(sc, level, name, int(value))
 }
 
+func setSockOptTcpReceiveBuffer(sc syscall.RawConn, family int, value uint32) error {
+	level := syscall.SOL_SOCKET
+	name := syscall.SO_RCVBUF
+	return setSockOptInt(sc, level, name, int(value))
+}
+
+func setSockOptTcpSendBuffer(sc syscall.RawConn, family int, value uint32) error {
+	level := syscall.SOL_SOCKET
+	name := syscall.SO_SNDBUF
+	return setSockOptInt(sc, level, name, int(value))
+}
+
 func setSockOptIpTos(sc syscall.RawConn, family int, value uint8) error {
 	level := syscall.IPPROTO_IP
 	name := syscall.IP_TOS

@@ -44,6 +44,14 @@ func SetTCPMSSSockopt(conn net.Conn, mss uint16) error {
 	return SetTcpMSSSockopt(conn, mss)
 }
 
+func SetTCPReceiveBufferSockopt(conn net.Conn, size uint32) error {
+	return SetTcpReceiveBufferSockopt(conn, size)
+}
+
+func SetTCPSendBufferSockopt(conn net.Conn, size uint32) error {
+	return SetTcpSendBufferSockopt(conn, size)
+}
+
 func SetIPTOSSockopt(conn net.Conn, tos uint8) error {
 	return SetIpTOSSockopt(conn, tos)
 }

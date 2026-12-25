@@ -1057,6 +1057,8 @@ func newNeighborFromAPIStruct(a *api.Peer) (*oc.Neighbor, error) {
 		pconf.Transport.Config.LocalPort = uint16(a.Transport.LocalPort)
 		pconf.Transport.Config.BindInterface = a.Transport.BindInterface
 		pconf.Transport.Config.TcpMss = uint16(a.Transport.TcpMss)
+		pconf.Transport.Config.TcpRecvBuf = a.Transport.TcpRecvBuf
+		pconf.Transport.Config.TcpSendBuf = a.Transport.TcpSendBuf
 		pconf.Transport.Config.IpTos = uint8(a.Transport.IpTos)
 	}
 	if a.TcpAo != nil {
@@ -1219,6 +1221,8 @@ func newPeerGroupFromAPIStruct(a *api.PeerGroup) (*oc.PeerGroup, error) {
 		pconf.Transport.Config.RemotePort = uint16(a.Transport.RemotePort)
 		pconf.Transport.Config.BindInterface = a.Transport.BindInterface
 		pconf.Transport.Config.TcpMss = uint16(a.Transport.TcpMss)
+		pconf.Transport.Config.TcpRecvBuf = a.Transport.TcpRecvBuf
+		pconf.Transport.Config.TcpSendBuf = a.Transport.TcpSendBuf
 		pconf.Transport.Config.IpTos = uint8(a.Transport.IpTos)
 	}
 	if a.TcpAo != nil {

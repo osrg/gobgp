@@ -75,6 +75,26 @@ func SetTCPMSSSockopt(conn net.Conn, mss uint16) error {
 	return setSockOptInt(sc, level, name, int(mss))
 }
 
+func SetTCPReceiveBufferSockopt(conn net.Conn, size uint32) error {
+	sc, err := rawConn(conn)
+	if err != nil {
+		return err
+	}
+	level := syscall.SOL_SOCKET
+	name := syscall.SO_RCVBUF
+	return setSockOptInt(sc, level, name, int(size))
+}
+
+func SetTCPSendBufferSockopt(conn net.Conn, size uint32) error {
+	sc, err := rawConn(conn)
+	if err != nil {
+		return err
+	}
+	level := syscall.SOL_SOCKET
+	name := syscall.SO_SNDBUF
+	return setSockOptInt(sc, level, name, int(size))
+}
+
 func SetIPTOSSockopt(conn net.Conn, tos uint8) error {
 	// MSFT advises "do not use" IP_TOS syscall option
 	// https://learn.microsoft.com/en-us/windows/win32/winsock/ipproto-ip-socket-options

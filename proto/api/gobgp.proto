@@ -939,6 +939,8 @@ message Transport {
   uint32 tcp_mss = 7;
   string bind_interface = 8;
   uint32 ip_tos = 9;
+  uint32 tcp_recv_buf = 10;
+  uint32 tcp_send_buf = 11;
 }
 
 message RouteServer {

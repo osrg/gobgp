@@ -407,6 +407,24 @@ func SetTCPMSSSockopt(conn net.Conn, mss uint16) error {
 	return setSockOptTcpMss(sc, family, mss)
 }
 
+func SetTCPReceiveBufferSockopt(conn net.Conn, size uint32) error {
+	family := extractFamilyFromConn(conn)
+	sc, err := rawConn(conn)
+	if err != nil {
+		return err
+	}
+	return setSockOptTcpReceiveBuffer(sc, family, size)
+}
+
+func SetTCPSendBufferSockopt(conn net.Conn, size uint32) error {
+	family := extractFamilyFromConn(conn)
+	sc, err := rawConn(conn)
+	if err != nil {
+		return err
+	}
+	return setSockOptTcpSendBuffer(sc, family, size)
+}
+
 func SetBindToDevSockopt(sc syscall.RawConn, device string) error {
 	return fmt.Errorf("binding connection to a device is not supported")
 }

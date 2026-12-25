@@ -158,6 +158,24 @@ func SetTCPMSSSockopt(conn net.Conn, mss uint16) error {
 	return setSockOptTcpMss(sc, family, mss)
 }
 
+func SetTCPReceiveBufferSockopt(conn net.Conn, size uint32) error {
+	family := extractFamilyFromConn(conn)
+	sc, err := rawConn(conn)
+	if err != nil {
+		return err
+	}
+	return setSockOptTcpReceiveBuffer(sc, family, size)
+}
+
+func SetTCPSendBufferSockopt(conn net.Conn, size uint32) error {
+	family := extractFamilyFromConn(conn)
+	sc, err := rawConn(conn)
+	if err != nil {
+		return err
+	}
+	return setSockOptTcpSendBuffer(sc, family, size)
+}
+
 func SetIPTOSSockopt(conn net.Conn, tos uint8) error {
 	family := extractFamilyFromConn(conn)
 	sc, err := rawConn(conn)

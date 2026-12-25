@@ -3035,6 +3035,12 @@ type TransportConfig struct {
 	// original -> gobgp:ip-tos
 	// IPv4 Type of Service/IPv6 Traffic Class value set on BGP TCP socket.
 	IpTos uint8 `mapstructure:"ip-tos" json:"ip-tos,omitempty"`
+	// original -> gobgp:tcp-recv-buf
+	// TCP receive buffer request in bytes. Zero keeps the system default.
+	TcpRecvBuf uint32 `mapstructure:"tcp-recv-buf" json:"tcp-recv-buf,omitempty"`
+	// original -> gobgp:tcp-send-buf
+	// TCP send buffer request in bytes. Zero keeps the system default.
+	TcpSendBuf uint32 `mapstructure:"tcp-send-buf" json:"tcp-send-buf,omitempty"`
 }
 
 func (lhs *TransportConfig) Equal(rhs *TransportConfig) bool {
@@ -3063,6 +3069,12 @@ func (lhs *TransportConfig) Equal(rhs *TransportConfig) bool {
 		return false
 	}
 	if lhs.IpTos != rhs.IpTos {
+		return false
+	}
+	if lhs.TcpRecvBuf != rhs.TcpRecvBuf {
+		return false
+	}
+	if lhs.TcpSendBuf != rhs.TcpSendBuf {
 		return false
 	}
 	return true
