@@ -6656,7 +6656,7 @@ func (l *LsTLVLinkID) Serialize() ([]byte, error) {
 }
 
 func (l *LsTLVLinkID) String() string {
-	return fmt.Sprintf("{Link ID Remote: %v Local: %v}", l.Local, l.Remote)
+	return fmt.Sprintf("{Link ID Remote: %v Local: %v}", l.Remote, l.Local)
 }
 
 func (l *LsTLVLinkID) MarshalJSON() ([]byte, error) {
