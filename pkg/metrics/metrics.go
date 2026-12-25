@@ -366,7 +366,7 @@ func (c *bgpCollector) Collect(out chan<- prometheus.Metric) {
 		sendCounter(bgpSentMessageTotalDesc, msg.Sent.Total)
 
 		// The outbound queue message size
-		sendGauge(bgpPeerOutQueueDesc, float64(peerState.GetOutQ()))
+		sendGauge(bgpPeerOutQueueDesc, float64(peerState.GetQueues().GetOutput()))
 		// The number of neighbor flops
 		sendCounter(bgpPeerFlopsDesc, uint64(peerState.GetFlops()))
 		// Unix time at which the session came up
