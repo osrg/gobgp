@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"math"
 	"net/netip"
+	"slices"
 
 	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
 )
@@ -107,6 +108,10 @@ func NewBMPPeerHeader(t uint8, flags uint8, dist uint64, address netip.Addr, as 
 
 func (h *BMPPeerHeader) hasVFlag() bool {
 	return h.PeerType != BMP_PEER_TYPE_LOCAL_RIB && h.Flags&BMP_PEER_FLAG_IPV6 != 0
+}
+
+func (h *BMPPeerHeader) hasAFlag() bool {
+	return h.PeerType != BMP_PEER_TYPE_LOCAL_RIB && h.Flags&BMP_PEER_FLAG_TWO_AS != 0
 }
 
 func (h *BMPPeerHeader) isLocRIBInstancePeer() bool {
@@ -196,6 +201,15 @@ func NewBMPRouteMonitoring(p BMPPeerHeader, update *bgp.BGPMessage) *BMPMessage 
 func (body *BMPRouteMonitoring) ParseBody(msg *BMPMessage, data []byte, options ...*bgp.MarshallingOption) error {
 	var err error
 
+	// RFC 7854 Section 4.2: "The A flag, if set to 1, indicates that the
+	// message is formatted using the legacy 2-byte AS_PATH format.  If set
+	// to 0, the message is formatted using the 4-byte AS_PATH format
+	// [RFC6793]." For Peer Type 3 (Loc-RIB), RFC 9069 Section 4.2 reserves
+	// the bit and Section 5.4.1 requires 4-byte ASN encoding, so hasAFlag
+	// is false there.
+	if msg != nil && msg.PeerHeader.hasAFlag() {
+		options = append(slices.Clone(options), &bgp.MarshallingOption{Use2ByteAS: true})
+	}
 	body.BGPUpdate, err = bgp.ParseBGPMessage(data, options...)
 
 	return err
