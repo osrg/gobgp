@@ -499,3 +499,50 @@ func TestSoftResetInASPathCacheHistoryIsBounded(t *testing.T) {
 	}
 	t.Logf("parent depth after 0..8 admission changes: %v", depths)
 }
+
+func TestDetectsLoopChecksLocalASAndGlobalAS(t *testing.T) {
+	const (
+		globalAS = 65000
+		localAS  = 65100
+		confedID = 65200
+		remoteAS = 65001
+		otherAS  = 65002
+	)
+	tests := []struct {
+		name       string
+		localAS    uint32
+		confed     bool
+		allowOwnAS uint8
+		asPath     []uint32
+		want       bool
+	}{
+		{"no override, no own AS", globalAS, false, 0, []uint32{remoteAS, otherAS}, false},
+		{"no override, global AS", globalAS, false, 0, []uint32{remoteAS, globalAS}, true},
+		{"no override, global AS allowed", globalAS, false, 1, []uint32{remoteAS, globalAS}, false},
+		{"override, no own AS", localAS, false, 0, []uint32{remoteAS, otherAS}, false},
+		{"override, local AS", localAS, false, 0, []uint32{remoteAS, localAS}, true},
+		{"override, global AS", localAS, false, 0, []uint32{remoteAS, globalAS}, true},
+		{"override, global AS allowed", localAS, false, 1, []uint32{remoteAS, globalAS}, false},
+		{"override, each AS within the limit", localAS, false, 1, []uint32{remoteAS, localAS, globalAS}, false},
+		{"override, global AS over the limit", localAS, false, 1, []uint32{remoteAS, globalAS, globalAS}, true},
+		{"confederation, no own AS", confedID, true, 0, []uint32{remoteAS, otherAS}, false},
+		{"confederation, identifier", confedID, true, 0, []uint32{remoteAS, confedID}, true},
+		{"confederation, member AS", confedID, true, 0, []uint32{remoteAS, globalAS}, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, p := newASPathTestPeer(t, globalAS, remoteAS)
+			p.fsm.lock.Lock()
+			p.fsm.gConf.Confederation.Config.Enabled = tt.confed
+			p.fsm.gConf.Confederation.Config.Identifier = confedID
+			conf := p.fsm.pConf.ReadCopy()
+			conf.Config.LocalAs = tt.localAS
+			conf.AsPathOptions.Config.AllowOwnAs = tt.allowOwnAS
+			p.fsm.pConf.Update(&conf)
+			p.fsm.lock.Unlock()
+
+			path := asPathTestPath(t, p, "10.0.0.0/24", 0, tt.asPath...)
+			assert.Equal(t, tt.want, p.detectsLoop(path, p.loopCheckGlobals(nil)))
+		})
+	}
+}

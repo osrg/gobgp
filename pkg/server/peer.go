@@ -770,10 +770,11 @@ func (peer *peer) updatePrefixLimitConfig(conf *oc.Neighbor, c []oc.AfiSafi) (bo
 }
 
 // loopCheckGlobals holds what the ingress loop checks need from outside the
-// peer. The confederation values and the router ID live in gConf behind
-// fsm.lock, and the cluster IDs come from the server, so read them once per
-// UPDATE rather than once per path.
+// peer. The global AS, the confederation values and the router ID live in gConf
+// behind fsm.lock, and the cluster IDs come from the server, so read them once
+// per UPDATE rather than once per path.
 type loopCheckGlobals struct {
+	globalAS      uint32
 	confedEnabled bool
 	confedID      uint32
 	routerID      netip.Addr
@@ -784,6 +785,7 @@ func (peer *peer) loopCheckGlobals(clusterIDs map[netip.Addr]struct{}) loopCheck
 	peer.fsm.lock.Lock()
 	defer peer.fsm.lock.Unlock()
 	return loopCheckGlobals{
+		globalAS:      peer.fsm.gConf.Config.As,
 		confedEnabled: peer.fsm.gConf.Confederation.Config.Enabled,
 		confedID:      peer.fsm.gConf.Confederation.Config.Identifier,
 		routerID:      peer.fsm.gConf.Config.RouterId,
@@ -817,6 +819,13 @@ func (peer *peer) detectsLoop(path *table.Path, g loopCheckGlobals) bool {
 		localAS := conf.Config.LocalAs
 		allowOwnAS := int(conf.AsPathOptions.Config.AllowOwnAs)
 		if hasOwnASLoop(localAS, allowOwnAS, aspath, g.confedID, g.confedEnabled) {
+			return true
+		}
+		// The local AS of this peer can differ from the global AS. The global
+		// AS is still our own AS: peers without a local-as see it in the
+		// AS_PATH, and the path can come back through this peer. The two are
+		// counted separately against allow-own-as.
+		if g.globalAS != localAS && hasOwnASLoop(g.globalAS, allowOwnAS, aspath, 0, false) {
 			return true
 		}
 	}
