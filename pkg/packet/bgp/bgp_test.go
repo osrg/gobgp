@@ -9440,6 +9440,30 @@ func Test_PmsiTunnelIngressReplRejectsBadIdentifier(t *testing.T) {
 	}
 }
 
+func Test_PmsiTunnelKeepsFlags(t *testing.T) {
+	// RFC 7902 Section 3 registers bit 1 of the "Flags" octet for the
+	// Extension flag and leaves bits 0 and 2 to 6 unassigned. Section 2
+	// says of a flag that a speaker does not recognize: "If the BGP
+	// speaker propagates either the "PMSI Tunnel" attribute, the
+	// "Additional PMSI Tunnel Attribute Flags" Extended Community, or both
+	// along with the UPDATE message, it SHOULD leave the setting of the
+	// flag unchanged."
+	for flags := range 256 {
+		// Flags, ingress replication tunnel type, MPLS label and the
+		// tunnel identifier.
+		v := []byte{byte(flags), 0x06, 0x00, 0x00, 0x10, 10, 0, 0, 1}
+		data := append([]byte{0xc0, byte(BGP_ATTR_TYPE_PMSI_TUNNEL), byte(len(v))}, v...)
+
+		p := &PathAttributePmsiTunnel{}
+		require.NoError(t, p.DecodeFromBytes(data), "flags %#02x", flags)
+		assert.Equal(t, flags&0x01 != 0, p.IsLeafInfoRequired(), "flags %#02x", flags)
+
+		b, err := p.Serialize()
+		require.NoError(t, err, "flags %#02x", flags)
+		assert.Equal(t, data, b, "flags %#02x", flags)
+	}
+}
+
 func Test_CommunityAttrsRejectZeroLength(t *testing.T) {
 	// RFC 7606 Sections 7.8, 7.14 and 7.15 and RFC 8092 Section 6
 	// consider these attributes malformed unless their length is a

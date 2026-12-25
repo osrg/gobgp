@@ -1647,7 +1647,7 @@ func Test_PmsiTunnelAttribute(t *testing.T) {
 	assert := assert.New(t)
 
 	input := &api.PmsiTunnelAttribute{
-		Flags: 0x01, // IsLeafInfoRequired = true
+		Flags: 0x41, // RFC 7902 Extension flag and RFC 6514 Leaf Information Required
 		Type:  6,    // INGRESS_REPL
 		Label: 100,
 		Id:    netip.MustParseAddr("1.1.1.1").AsSlice(), // IngressReplTunnelID with IPv4

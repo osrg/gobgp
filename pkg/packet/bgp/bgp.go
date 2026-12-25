@@ -17074,12 +17074,30 @@ func NewIngressReplTunnelID(value netip.Addr) (*IngressReplTunnelID, error) {
 	}, nil
 }
 
+// PMSI_FLAG_LEAF_INFO_REQUIRED is the Leaf Information Required (L) flag of
+// the PMSI Tunnel attribute Flags octet. RFC 7902 Section 3 says of that
+// octet: "The "Flags" field is a single octet, with bits numbered,
+// left-to-right, from 0 to 7." It registers bit 7 for L and bit 1 for the
+// Extension flag; the remaining bits are unassigned.
+const PMSI_FLAG_LEAF_INFO_REQUIRED uint8 = 0x01
+
 type PathAttributePmsiTunnel struct {
 	PathAttribute
-	IsLeafInfoRequired bool
-	TunnelType         PmsiTunnelType
-	Label              uint32
-	TunnelID           PmsiTunnelIDInterface
+	// TunnelFlags is the Flags octet of the PMSI Tunnel attribute
+	// (RFC 6514 Section 5), not the flags of the path attribute itself. It
+	// is sent on as received. RFC 7902 Section 2, on a flag that a speaker
+	// does not recognize: "If the BGP speaker propagates either the "PMSI
+	// Tunnel" attribute, the "Additional PMSI Tunnel Attribute Flags"
+	// Extended Community, or both along with the UPDATE message, it SHOULD
+	// leave the setting of the flag unchanged."
+	TunnelFlags uint8
+	TunnelType  PmsiTunnelType
+	Label       uint32
+	TunnelID    PmsiTunnelIDInterface
+}
+
+func (p *PathAttributePmsiTunnel) IsLeafInfoRequired() bool {
+	return p.TunnelFlags&PMSI_FLAG_LEAF_INFO_REQUIRED != 0
 }
 
 func (p *PathAttributePmsiTunnel) DecodeFromBytes(data []byte, options ...*MarshallingOption) error {
@@ -17093,9 +17111,7 @@ func (p *PathAttributePmsiTunnel) DecodeFromBytes(data []byte, options ...*Marsh
 		return NewMessageError(eCode, eSubCode, nil, "PMSI Tunnel length is incorrect")
 	}
 
-	if value[0]&0x01 > 0 {
-		p.IsLeafInfoRequired = true
-	}
+	p.TunnelFlags = value[0]
 	p.TunnelType = PmsiTunnelType(value[1])
 	if p.Label, err = labelDecode(value[2:5]); err != nil {
 		return err
@@ -17118,9 +17134,7 @@ func (p *PathAttributePmsiTunnel) DecodeFromBytes(data []byte, options ...*Marsh
 
 func (p *PathAttributePmsiTunnel) Serialize(options ...*MarshallingOption) ([]byte, error) {
 	buf := make([]byte, 2)
-	if p.IsLeafInfoRequired {
-		buf[0] = 0x01
-	}
+	buf[0] = p.TunnelFlags
 	buf[1] = byte(p.TunnelType)
 	tbuf, err := labelSerialize(p.Label)
 	if err != nil {
@@ -17138,7 +17152,7 @@ func (p *PathAttributePmsiTunnel) Serialize(options ...*MarshallingOption) ([]by
 func (p *PathAttributePmsiTunnel) String() string {
 	buf := bytes.NewBuffer(make([]byte, 0, 32))
 	fmt.Fprintf(buf, "{Pmsi: type: %s,", p.TunnelType)
-	if p.IsLeafInfoRequired {
+	if p.IsLeafInfoRequired() {
 		buf.WriteString(" leaf-info-required,")
 	}
 	fmt.Fprintf(buf, " label: %d, tunnel-id: %s}", p.Label, p.TunnelID)
@@ -17154,14 +17168,14 @@ func (p *PathAttributePmsiTunnel) MarshalJSON() ([]byte, error) {
 		TunnelID           string      `json:"tunnel-id"`
 	}{
 		Type:               p.Type,
-		IsLeafInfoRequired: p.IsLeafInfoRequired,
+		IsLeafInfoRequired: p.IsLeafInfoRequired(),
 		TunnelType:         uint8(p.TunnelType),
 		Label:              p.Label,
 		TunnelID:           p.TunnelID.String(),
 	})
 }
 
-func NewPathAttributePmsiTunnel(typ PmsiTunnelType, isLeafInfoRequired bool, label uint32, id PmsiTunnelIDInterface) *PathAttributePmsiTunnel {
+func NewPathAttributePmsiTunnel(typ PmsiTunnelType, flags uint8, label uint32, id PmsiTunnelIDInterface) *PathAttributePmsiTunnel {
 	if id == nil {
 		return nil
 	}
@@ -17174,10 +17188,10 @@ func NewPathAttributePmsiTunnel(typ PmsiTunnelType, isLeafInfoRequired bool, lab
 			Type:   t,
 			Length: uint16(l),
 		},
-		IsLeafInfoRequired: isLeafInfoRequired,
-		TunnelType:         typ,
-		Label:              label,
-		TunnelID:           id,
+		TunnelFlags: flags,
+		TunnelType:  typ,
+		Label:       label,
+		TunnelID:    id,
 	}
 }
 
@@ -17189,7 +17203,7 @@ func ParsePmsiTunnel(args []string) (*PathAttributePmsiTunnel, error) {
 	}
 
 	var tunnelType PmsiTunnelType
-	var isLeafInfoRequired bool
+	var flags uint8
 	switch args[0] {
 	case "ingress-repl":
 		tunnelType = PMSI_TUNNEL_TYPE_INGRESS_REPL
@@ -17203,7 +17217,7 @@ func ParsePmsiTunnel(args []string) (*PathAttributePmsiTunnel, error) {
 
 	indx := 1
 	if args[indx] == "leaf-info-required" {
-		isLeafInfoRequired = true
+		flags |= PMSI_FLAG_LEAF_INFO_REQUIRED
 		indx++
 	}
 
@@ -17225,7 +17239,7 @@ func ParsePmsiTunnel(args []string) (*PathAttributePmsiTunnel, error) {
 		id = &DefaultPmsiTunnelID{Value: []byte(args[indx])}
 	}
 
-	return NewPathAttributePmsiTunnel(tunnelType, isLeafInfoRequired, uint32(label), id), nil
+	return NewPathAttributePmsiTunnel(tunnelType, flags, uint32(label), id), nil
 }
 
 type PathAttributeIP6ExtendedCommunities struct {
