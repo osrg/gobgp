@@ -1688,7 +1688,8 @@ const (
 // extCommunityMatcher is a compiled EC pattern. Follows the same promotion strategy as
 // communityMatcher: anchored decimal exact -> AS-only wildcard -> fixed/wildcard-AS bitmap ->
 // regexp fallback. Non-regexp modes only handle TwoOctetAsSpecificExtended; everything else
-// falls to regexp. The regexp mode checks the subtype field before evaluating the regexp.
+// falls to regexp. An IPv6AddressSpecificExtended is compared with the regexp in every mode.
+// The regexp mode checks the subtype field before evaluating the regexp.
 type extCommunityMatcher struct {
 	subtype         bgp.ExtendedCommunityAttrSubType
 	mode            extCommunityMatchMode
@@ -1708,17 +1709,17 @@ func compileExtCommunityMatcher(subtype bgp.ExtendedCommunityAttrSubType, re *re
 	body, anchored := anchoredBody(s)
 	if anchored {
 		if asn, la, ok := parseExactASColonLocal(body, 32); ok {
-			return extCommunityMatcher{subtype: subtype, mode: extCommMatchExact, exactAS: asn, exactLocalAdmin: la}
+			return extCommunityMatcher{subtype: subtype, mode: extCommMatchExact, re: re, exactAS: asn, exactLocalAdmin: la}
 		}
 	}
 	if asn, ok := extractLiteralASN(s); ok {
 		if isWildcardLocal(s) {
-			return extCommunityMatcher{subtype: subtype, mode: extCommMatchASOnly, exactAS: asn}
+			return extCommunityMatcher{subtype: subtype, mode: extCommMatchASOnly, re: re, exactAS: asn}
 		}
 		if anchored {
 			if colon := strings.IndexByte(body, ':'); colon > 0 {
 				if bm, ok2 := parseLocalAdminSet(body[colon+1:]); ok2 {
-					return extCommunityMatcher{subtype: subtype, mode: extCommMatchASBitmap, exactAS: asn, bitmap: bm}
+					return extCommunityMatcher{subtype: subtype, mode: extCommMatchASBitmap, re: re, exactAS: asn, bitmap: bm}
 				}
 			}
 		}
@@ -1726,14 +1727,21 @@ func compileExtCommunityMatcher(subtype bgp.ExtendedCommunityAttrSubType, re *re
 	}
 	if anchored {
 		if bm, ok := tryWildcardASNBitmap(re); ok {
-			return extCommunityMatcher{subtype: subtype, mode: extCommMatchLocalBitmap, bitmap: bm}
+			return extCommunityMatcher{subtype: subtype, mode: extCommMatchLocalBitmap, re: re, bitmap: bm}
 		}
 	}
 	return extCommunityMatcher{subtype: subtype, mode: extCommMatchRegexp, re: re}
 }
 
 func (m extCommunityMatcher) matchesExtCommunity(x bgp.ExtendedCommunityInterface, xStr *string) bool {
-	switch m.mode {
+	mode := m.mode
+	if _, ok := x.(*bgp.IPv6AddressSpecificExtended); ok {
+		// The other modes read the digits before the first colon as an AS
+		// number. In an IPv6 address they are a part of the address, so
+		// only the regexp gives the right result.
+		mode = extCommMatchRegexp
+	}
+	switch mode {
 	case extCommMatchExact:
 		ec, ok := x.(*bgp.TwoOctetAsSpecificExtended)
 		return ok && subTypeEqual(x, m.subtype) && ec.AS == m.exactAS && ec.LocalAdmin == m.exactLocalAdmin
@@ -1890,13 +1898,16 @@ func newExtCommunityMatchers(list []*regexp.Regexp, subtypes []bgp.ExtendedCommu
 // matchAny reports whether at least one of the patterns matches x.
 func (ms *extCommunityMatchers) matchAny(x bgp.ExtendedCommunityInterface) bool {
 	if !ms.needSlowScan {
-		// Every pattern is in the index, so no regexp evaluation is needed.
-		ec, ok := x.(*bgp.TwoOctetAsSpecificExtended)
-		if !ok {
+		// Every pattern is in the index, so no regexp evaluation is needed
+		// except for an IPv6 address specific community.
+		switch ec := x.(type) {
+		case *bgp.TwoOctetAsSpecificExtended:
+			idx := findExtSubtypeAnyIndex(ms.anyIndex, ec.SubType)
+			return idx != nil && idx.matchesTwoOctet(ec)
+		case *bgp.IPv6AddressSpecificExtended:
+		default:
 			return false
 		}
-		idx := findExtSubtypeAnyIndex(ms.anyIndex, ec.SubType)
-		return idx != nil && idx.matchesTwoOctet(ec)
 	}
 	var xStr string
 	for _, m := range ms.matchers {

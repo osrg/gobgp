@@ -20,6 +20,7 @@ import (
 	"math"
 	"net"
 	"net/netip"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -3127,6 +3128,42 @@ func TestParseExtCommunityRegexpIPv6(t *testing.T) {
 	_, again, err := ParseExtCommunityRegexp("rt:" + exp.String())
 	require.NoError(t, err)
 	assert.Equal(t, exp.String(), again.String())
+}
+
+func TestExtCommunityMatchersIPv6(t *testing.T) {
+	// A pattern compiled for a two-octet AS must still match an IPv6 address
+	// specific community as the plain regexp does.
+	newComm := func(subtype bgp.ExtendedCommunityAttrSubType, addr string) bgp.ExtendedCommunityInterface {
+		ec, err := bgp.NewIPv6AddressSpecificExtended(subtype, netip.MustParseAddr(addr), 100, true)
+		require.NoError(t, err)
+		return ec
+	}
+	rt := newComm(bgp.EC_SUBTYPE_ROUTE_TARGET, "2001:db8::1")
+
+	for _, tt := range []struct {
+		pattern string
+		comm    bgp.ExtendedCommunityInterface
+		mode    extCommunityMatchMode
+		want    bool
+	}{
+		{"rt:^2001:.*$", rt, extCommMatchASOnly, true},
+		{"rt:^2001:.*$", newComm(bgp.EC_SUBTYPE_ROUTE_TARGET, "2002:db8::1"), extCommMatchASOnly, false},
+		{"rt:^2001:.*$", newComm(bgp.EC_SUBTYPE_ROUTE_ORIGIN, "2001:db8::1"), extCommMatchASOnly, false},
+		{`rt:^2001:\d+$`, rt, extCommMatchASOnly, false},
+		{"rt:2001:100", rt, extCommMatchExact, false},
+		{"rt:^2001:(100|200)$", rt, extCommMatchASBitmap, false},
+		{`rt:^\d+:100$`, rt, extCommMatchLocalBitmap, false},
+		{"rt:2001:db8::1:100", rt, extCommMatchRegexp, true},
+	} {
+		subtype, re, err := ParseExtCommunityRegexp(tt.pattern)
+		require.NoError(t, err, tt.pattern)
+		ms := newExtCommunityMatchers([]*regexp.Regexp{re}, []bgp.ExtendedCommunityAttrSubType{subtype})
+		require.Equal(t, tt.mode, ms.matchers[0].mode, tt.pattern)
+
+		var s string
+		assert.Equal(t, tt.want, ms.matchers[0].matchesExtCommunity(tt.comm, &s), "matcher: %s %s", tt.pattern, tt.comm)
+		assert.Equal(t, tt.want, ms.matchAny(tt.comm), "matchAny: %s %s", tt.pattern, tt.comm)
+	}
 }
 
 func TestExtCommunityConditionAndRemoveMatchSame(t *testing.T) {
