@@ -372,7 +372,8 @@ func newPrefixLimitFromConfigStruct(c *AfiSafi) *api.PrefixLimit {
 func newRouteTargetMembershipFromConfigStruct(c *RouteTargetMembership) *api.RouteTargetMembership {
 	return &api.RouteTargetMembership{
 		Config: &api.RouteTargetMembershipConfig{
-			DeferralTime: uint32(c.Config.DeferralTime),
+			DeferralTime:     uint32(c.Config.DeferralTime),
+			AdvertiseDefault: c.Config.AdvertiseDefault,
 		},
 	}
 }

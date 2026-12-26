@@ -1392,6 +1392,12 @@ module gobgp {
       leaf deferral-time {
         type uint16;
       }
+      leaf advertise-default {
+        type boolean;
+        default false;
+        description
+          "Advertise only the default Route Target membership originated for this peer.";
+      }
   }
 
   grouping afi-safi-state {

@@ -335,3 +335,25 @@
             [policy-definitions.statements.actions.bgp-actions.set-large-community.set-large-community-method]
                 communities-list = ["100:200:300", "^200:"]
 ```
+
+## Default Route Target membership
+
+Set `advertise-default` on a neighbor's `rtc` family to request VPN routes
+for all route targets. GoBGP advertises only the locally originated default
+membership (`0:0:0/0`) to that peer, subject to export policy. The setting
+defaults to `false`. Route-server clients ignore it.
+
+A VPN route collector can use `advertise-default` with
+`disable-best-path-selection = true` to request VPN routes from its peer.
+
+```toml
+[[neighbors.afi-safis]]
+    [neighbors.afi-safis.config]
+        afi-safi-name = "rtc"
+    [neighbors.afi-safis.route-target-membership.config]
+        advertise-default = true
+```
+
+For a peer group, use the same setting under `peer-groups.afi-safis`.
+Dynamic neighbors pick up changes to the peer group when they reconnect.
+Use `gobgp neighbor <address> adj-out -a rtc` to see the generated default.
