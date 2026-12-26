@@ -3084,6 +3084,56 @@ func TestExtCommunityActionRemoveIgnoresTransitivity(t *testing.T) {
 	}
 }
 
+func TestExtCommunityPolicyIncludesIPv6Attribute(t *testing.T) {
+	ipv6RT, err := bgp.NewIPv6AddressSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, netip.MustParseAddr("2001:db8::1"), 100, true)
+	require.NoError(t, err)
+	ipv4RT := bgp.NewTwoOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, 65000, 100, true)
+	otherRT := bgp.NewTwoOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, 65000, 200, true)
+
+	set, err := NewExtCommunitySet(oc.ExtCommunitySet{
+		ExtCommunitySetName: "ipv6-rt",
+		ExtCommunityList:    []string{"RT:2001:db8::1:100"},
+	})
+	require.NoError(t, err)
+	cond, err := NewExtCommunityCondition(oc.MatchExtCommunitySet{
+		ExtCommunitySet: "ipv6-rt",
+		MatchSetOptions: oc.MATCH_SET_OPTIONS_TYPE_ANY,
+	})
+	require.NoError(t, err)
+	cond.set = set
+
+	for _, tt := range []struct {
+		name  string
+		attrs []bgp.PathAttributeInterface
+		want  bool
+	}{
+		{"type 25", []bgp.PathAttributeInterface{bgp.NewPathAttributeIP6ExtendedCommunities([]bgp.ExtendedCommunityInterface{ipv6RT})}, true},
+		{"type 16 control", []bgp.PathAttributeInterface{bgp.NewPathAttributeExtendedCommunities([]bgp.ExtendedCommunityInterface{ipv4RT})}, false},
+		{"missing both", []bgp.PathAttributeInterface{bgp.NewPathAttributeLocalPref(100)}, false},
+	} {
+		t.Run("condition "+tt.name, func(t *testing.T) {
+			path := NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{}, false, tt.attrs, time.Time{}, false)
+			assert.Equal(t, tt.want, cond.Evaluate(path, nil))
+		})
+	}
+
+	a, err := NewExtCommunityAction(oc.SetExtCommunity{
+		Options: "remove",
+		SetExtCommunityMethod: oc.SetExtCommunityMethod{
+			CommunitiesList: []string{"RT:2001:db8::1:100"},
+		},
+	})
+	require.NoError(t, err)
+	path := NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{}, false, []bgp.PathAttributeInterface{
+		bgp.NewPathAttributeExtendedCommunities([]bgp.ExtendedCommunityInterface{ipv4RT, otherRT}),
+		bgp.NewPathAttributeIP6ExtendedCommunities([]bgp.ExtendedCommunityInterface{ipv6RT}),
+	}, time.Time{}, false)
+	got, err := a.Apply(path, nil)
+	require.NoError(t, err)
+	assert.Len(t, got.GetExtCommunities(), 2)
+	assert.Empty(t, got.GetIP6ExtCommunities())
+}
+
 func TestExtCommunityActionReplaceKeepsAttributesSeparate(t *testing.T) {
 	// Each list replaces only its own attribute. Replacing with 8-octet
 	// communities alone must not leave a stale IPv6 attribute behind, and
