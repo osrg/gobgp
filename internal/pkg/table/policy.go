@@ -1834,12 +1834,49 @@ func findExtSubtypeAnyIndex(indexes []*extSubtypeAnyIndex, st bgp.ExtendedCommun
 	return nil
 }
 
-type ExtCommunitySet struct {
-	regExpSet
-	subtypeList  []bgp.ExtendedCommunityAttrSubType
+// extCommunityMatchers is a compiled list of patterns. The ext-community
+// condition and the remove action share it, so that both of them match the
+// same communities.
+type extCommunityMatchers struct {
 	matchers     []extCommunityMatcher
 	anyIndex     []*extSubtypeAnyIndex
 	needSlowScan bool
+}
+
+func newExtCommunityMatchers(list []*regexp.Regexp, subtypes []bgp.ExtendedCommunityAttrSubType) extCommunityMatchers {
+	ms := buildExtCommunityMatchers(list, subtypes)
+	anyIndex, needSlowScan := buildExtCommunityAnyIndexes(ms)
+	return extCommunityMatchers{
+		matchers:     ms,
+		anyIndex:     anyIndex,
+		needSlowScan: needSlowScan,
+	}
+}
+
+// matchAny reports whether at least one of the patterns matches x.
+func (ms *extCommunityMatchers) matchAny(x bgp.ExtendedCommunityInterface) bool {
+	if !ms.needSlowScan {
+		// Every pattern is in the index, so no regexp evaluation is needed.
+		ec, ok := x.(*bgp.TwoOctetAsSpecificExtended)
+		if !ok {
+			return false
+		}
+		idx := findExtSubtypeAnyIndex(ms.anyIndex, ec.SubType)
+		return idx != nil && idx.matchesTwoOctet(ec)
+	}
+	var xStr string
+	for _, m := range ms.matchers {
+		if m.matchesExtCommunity(x, &xStr) {
+			return true
+		}
+	}
+	return false
+}
+
+type ExtCommunitySet struct {
+	regExpSet
+	extCommunityMatchers
+	subtypeList []bgp.ExtendedCommunityAttrSubType
 }
 
 func (s *ExtCommunitySet) List() []string {
@@ -1882,8 +1919,7 @@ func (s *ExtCommunitySet) MarshalJSON() ([]byte, error) {
 }
 
 func (s *ExtCommunitySet) rebuildExtMatchers() {
-	s.matchers = buildExtCommunityMatchers(s.list, s.subtypeList)
-	s.anyIndex, s.needSlowScan = buildExtCommunityAnyIndexes(s.matchers)
+	s.extCommunityMatchers = newExtCommunityMatchers(s.list, s.subtypeList)
 }
 
 func NewExtCommunitySet(c oc.ExtCommunitySet) (*ExtCommunitySet, error) {
@@ -2427,27 +2463,15 @@ func (c *ExtCommunityCondition) Option() MatchOption {
 func (c *ExtCommunityCondition) Evaluate(path *Path, _ *PolicyOptions) bool {
 	es := path.GetExtCommunities()
 
-	// Fast path for ANY / INVERT: bitmap/map index, no regexp evaluation.
-	if (c.option == MATCH_OPTION_ANY || c.option == MATCH_OPTION_INVERT) &&
-		!c.set.needSlowScan && len(c.set.anyIndex) > 0 {
-		found := false
-		for _, x := range es {
-			ec, ok := x.(*bgp.TwoOctetAsSpecificExtended)
-			if !ok {
-				continue
-			}
-			if idx := findExtSubtypeAnyIndex(c.set.anyIndex, ec.SubType); idx != nil && idx.matchesTwoOctet(ec) {
-				found = true
-				break
-			}
-		}
+	if c.option == MATCH_OPTION_ANY || c.option == MATCH_OPTION_INVERT {
+		found := slices.ContainsFunc(es, c.set.matchAny)
 		if c.option == MATCH_OPTION_INVERT {
 			return !found
 		}
 		return found
 	}
 
-	// General path: loop over path ECs, try each matcher. Semantics preserved from original.
+	// ALL: every pattern has to match at least one community.
 	result := false
 	for _, m := range c.set.matchers {
 		result = false
@@ -2458,15 +2482,9 @@ func (c *ExtCommunityCondition) Evaluate(path *Path, _ *PolicyOptions) bool {
 				break
 			}
 		}
-		if c.option == MATCH_OPTION_ALL && !result {
+		if !result {
 			break
 		}
-		if (c.option == MATCH_OPTION_ANY || c.option == MATCH_OPTION_INVERT) && result {
-			break
-		}
-	}
-	if c.option == MATCH_OPTION_INVERT {
-		result = !result
 	}
 	return result
 }
@@ -2963,18 +2981,11 @@ func RegexpRemoveCommunities(path *Path, exps []*regexp.Regexp) {
 	path.SetCommunities(newComms, true)
 }
 
-func RegexpRemoveExtCommunities(path *Path, exps []*regexp.Regexp, subtypes []bgp.ExtendedCommunityAttrSubType) {
+func removeExtCommunities(path *Path, ms *extCommunityMatchers) {
 	comms := path.GetExtCommunities()
 	newComms := make([]bgp.ExtendedCommunityInterface, 0, len(comms))
 	for _, comm := range comms {
-		match := false
-		for idx, exp := range exps {
-			if subTypeEqual(comm, subtypes[idx]) && exp.MatchString(comm.String()) {
-				match = true
-				break
-			}
-		}
-		if !match {
+		if !ms.matchAny(comm) {
 			newComms = append(newComms, comm)
 		}
 	}
@@ -3092,6 +3103,8 @@ type ExtCommunityAction struct {
 	list6       []bgp.ExtendedCommunityInterface
 	removeList  []*regexp.Regexp
 	subtypeList []bgp.ExtendedCommunityAttrSubType
+	// removeMatchers is compiled from removeList and subtypeList.
+	removeMatchers extCommunityMatchers
 }
 
 func (a *ExtCommunityAction) Type() ActionType {
@@ -3104,7 +3117,7 @@ func (a *ExtCommunityAction) Apply(path *Path, _ *PolicyOptions) (*Path, error) 
 		path.SetExtCommunities(a.list8, false)
 		path.SetIP6ExtCommunities(a.list6, false)
 	case oc.BGP_SET_COMMUNITY_OPTION_TYPE_REMOVE:
-		RegexpRemoveExtCommunities(path, a.removeList, a.subtypeList)
+		removeExtCommunities(path, &a.removeMatchers)
 	case oc.BGP_SET_COMMUNITY_OPTION_TYPE_REPLACE:
 		path.SetExtCommunities(a.list8, true)
 		path.SetIP6ExtCommunities(a.list6, true)
@@ -3207,14 +3220,18 @@ func NewExtCommunityAction(c oc.SetExtCommunity) (*ExtCommunityAction, error) {
 			subtypeList = append(subtypeList, subtype)
 		}
 	}
-	return &ExtCommunityAction{
+	action := &ExtCommunityAction{
 		action:      a,
 		list:        list,
 		list8:       list8,
 		list6:       list6,
 		removeList:  removeList,
 		subtypeList: subtypeList,
-	}, nil
+	}
+	if a == oc.BGP_SET_COMMUNITY_OPTION_TYPE_REMOVE {
+		action.removeMatchers = newExtCommunityMatchers(removeList, subtypeList)
+	}
+	return action, nil
 }
 
 type LargeCommunityAction struct {

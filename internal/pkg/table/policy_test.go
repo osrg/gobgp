@@ -3084,6 +3084,79 @@ func TestExtCommunityActionRemoveIgnoresTransitivity(t *testing.T) {
 	}
 }
 
+func TestExtCommunityConditionAndRemoveMatchSame(t *testing.T) {
+	// The condition and the remove action must match the same communities as
+	// the plain regexp does, whichever matcher the pattern is compiled to.
+	comms := []bgp.ExtendedCommunityInterface{
+		bgp.NewTwoOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, 65001, 100, true),
+		bgp.NewTwoOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, 65001, 1000, true),
+		bgp.NewTwoOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, 65001, 70000, true),
+		bgp.NewTwoOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, 65002, 100, false),
+		bgp.NewTwoOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_ORIGIN, 65001, 100, true),
+		bgp.NewFourOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, 65001, 100, true),
+		bgp.NewFourOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, 65536, 100, true),
+		&bgp.IPv4AddressSpecificExtended{SubType: bgp.EC_SUBTYPE_ROUTE_TARGET, IPv4: netip.MustParseAddr("10.0.0.1"), LocalAdmin: 100, IsTransitive: true},
+		&bgp.LinkBandwidthExtended{AS: 65001, Bandwidth: 100},
+		bgp.NewEncapExtended(bgp.TUNNEL_TYPE_VXLAN),
+	}
+
+	for _, patterns := range [][]string{
+		{"rt:65001:100"},
+		{"rt:65001:70000"},
+		{"rt:65536:100"},
+		{"rt:10.0.0.1:100"},
+		{`rt:^65001:\d+$`},
+		{"rt:^65001:.*$"},
+		{"rt:^65001:(100|200)$"},
+		{`rt:^\d+:100$`},
+		{"rt:^.*:100$"},
+		{"rt:.*"},
+		{"soo:65001:100"},
+		{"lb:^65001:.*$"},
+		{"encap:VXLAN"},
+		{"rt:65003:100"},
+		// All the patterns are in the index.
+		{"rt:65001:100", "soo:^65001:.*$"},
+		// One of the patterns needs the regexp.
+		{"rt:65001:100", "rt:^10\\..*$"},
+	} {
+		t.Run(strings.Join(patterns, ","), func(t *testing.T) {
+			set, err := NewExtCommunitySet(oc.ExtCommunitySet{
+				ExtCommunitySetName: "ec",
+				ExtCommunityList:    patterns,
+			})
+			require.NoError(t, err)
+			cond := &ExtCommunityCondition{set: set, option: MATCH_OPTION_ANY}
+			invert := &ExtCommunityCondition{set: set, option: MATCH_OPTION_INVERT}
+			action, err := NewExtCommunityAction(oc.SetExtCommunity{
+				Options: "remove",
+				SetExtCommunityMethod: oc.SetExtCommunityMethod{
+					CommunitiesList: patterns,
+				},
+			})
+			require.NoError(t, err)
+
+			for _, comm := range comms {
+				want := false
+				for i, re := range set.list {
+					if subTypeEqual(comm, set.subtypeList[i]) && re.MatchString(comm.String()) {
+						want = true
+					}
+				}
+				path := NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{}, false, []bgp.PathAttributeInterface{
+					bgp.NewPathAttributeExtendedCommunities([]bgp.ExtendedCommunityInterface{comm}),
+				}, time.Time{}, false)
+				assert.Equal(t, want, cond.Evaluate(path, nil), "any: %T %s", comm, comm)
+				assert.Equal(t, !want, invert.Evaluate(path, nil), "invert: %T %s", comm, comm)
+
+				path, err = action.Apply(path, nil)
+				require.NoError(t, err)
+				assert.Equal(t, want, len(path.GetExtCommunities()) == 0, "remove: %T %s", comm, comm)
+			}
+		})
+	}
+}
+
 func TestExtCommunityActionReplaceKeepsAttributesSeparate(t *testing.T) {
 	// Each list replaces only its own attribute. Replacing with 8-octet
 	// communities alone must not leave a stale IPv6 attribute behind, and
