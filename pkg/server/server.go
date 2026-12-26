@@ -1234,7 +1234,16 @@ func (s *BgpServer) notifyPrePolicyUpdateWatcher(peer *peer, pathList []*table.P
 
 	cloned := clonePathList(pathList)
 	if len(cloned) == 0 {
-		return
+		if msg == nil || len(payload) == 0 {
+			return
+		}
+		update, ok := msg.Body.(*bgp.BGPUpdate)
+		if !ok || update == nil {
+			return
+		}
+		if isEOR, _ := update.IsEndOfRib(); !isEOR {
+			return
+		}
 	}
 	n := s.toConfig(peer, false)
 	conf := peer.fsm.pConf.ReadOnly()

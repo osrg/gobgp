@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/binary"
 	"io"
 	"log/slog"
@@ -8,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/osrg/gobgp/v4/api"
 	"github.com/osrg/gobgp/v4/internal/pkg/table"
 	"github.com/osrg/gobgp/v4/pkg/config/oc"
 	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
@@ -540,4 +542,141 @@ func TestBMPRouteMonitoringReportsBothAddPathPaths(t *testing.T) {
 		ids = append(ids, update.NLRI[0].ID)
 	}
 	require.Equal(t, []uint32{1, 2}, ids)
+}
+
+func TestHandleFSMMessageForwardsEORToPrePolicyWatcherAndBMP(t *testing.T) {
+	ctx := context.Background()
+	s := runNewServer(t, 64512, "192.0.2.1", -1)
+	t.Cleanup(s.Stop)
+
+	err := s.AddPeer(ctx, &api.AddPeerRequest{
+		Peer: &api.Peer{
+			Conf: &api.PeerConf{
+				NeighborAddress: "198.51.100.1",
+				PeerAsn:         65001,
+				AdminDown:       true,
+			},
+			AfiSafis: []*api.AfiSafi{
+				{
+					Config: &api.AfiSafiConfig{
+						Family:  &api.Family{Afi: api.Family_AFI_IP, Safi: api.Family_SAFI_UNICAST},
+						Enabled: true,
+					},
+				},
+			},
+		},
+	})
+	require.NoError(t, err)
+
+	var p *peer
+	require.NoError(t, s.mgmtOperation(func() error {
+		p = s.neighborMap[netip.MustParseAddr("198.51.100.1")]
+		return nil
+	}, false))
+	require.NotNil(t, p)
+
+	open, err := bgp.NewBGPOpenMessage(65001, 90, netip.MustParseAddr("198.51.100.1"), nil)
+	require.NoError(t, err)
+
+	p.fsm.lock.Lock()
+	conf := p.fsm.pConf.ReadCopy()
+	conf.State.SessionState = oc.SESSION_STATE_ESTABLISHED
+	conf.Timers.State.Uptime = time.Now().Add(-time.Minute).Unix()
+	p.fsm.pConf.Update(&conf)
+	p.fsm.recvOpen = open
+	p.fsm.lock.Unlock()
+	p.peerInfo.Store(&table.PeerInfo{
+		AS:      65001,
+		Address: netip.MustParseAddr("198.51.100.1"),
+		ID:      netip.MustParseAddr("198.51.100.1"),
+		LocalAS: 64512,
+		LocalID: netip.MustParseAddr("192.0.2.1"),
+	})
+	p.fsm.state.Store(bgp.BGP_FSM_ESTABLISHED)
+
+	w, err := s.watch(WatchUpdate(false, "", ""))
+	require.NoError(t, err)
+	t.Cleanup(w.Stop)
+
+	for _, tc := range []struct {
+		name   string
+		family bgp.Family
+	}{
+		{name: "ipv4 unicast", family: bgp.RF_IPv4_UC},
+		{name: "evpn mp_unreach_nlri", family: bgp.NewFamily(bgp.AFI_L2VPN, bgp.SAFI_EVPN)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			raw, err := bgp.NewEndOfRib(tc.family).Serialize()
+			require.NoError(t, err)
+			msg, err := bgp.ParseBGPMessage(raw)
+			require.NoError(t, err)
+
+			s.handleFSMMessage(p, &fsmMsg{
+				MsgType:   fsmMsgBGPMessage,
+				MsgData:   msg,
+				timestamp: time.Now(),
+				payload:   raw,
+			})
+
+			select {
+			case ev := <-w.Event():
+				u, ok := ev.(*watchEventUpdate)
+				require.True(t, ok, "expected *watchEventUpdate, got %T", ev)
+				require.False(t, u.PostPolicy)
+				require.Empty(t, u.PathList)
+				require.Equal(t, raw, u.Payload)
+
+				msgs := bmpRouteMonitoring(u, bmpTestLogger())
+				require.Len(t, msgs, 1)
+				body := msgs[0].Body.(*packetbmp.BMPRouteMonitoring)
+				require.Equal(t, raw, body.BGPUpdatePayload)
+			case <-time.After(time.Second):
+				t.Fatalf("timed out waiting for EOR pre-policy update event (%s)", tc.name)
+			}
+		})
+	}
+
+	t.Run("suppressed updates do not emit before next eor", func(t *testing.T) {
+		// Synthetic EOR without a wire payload must not be emitted.
+		s.handleFSMMessage(p, &fsmMsg{
+			MsgType:   fsmMsgBGPMessage,
+			MsgData:   bgp.NewEndOfRib(bgp.RF_IPv4_UC),
+			timestamp: time.Now(),
+		})
+
+		// An UPDATE whose attributes were discarded during validation has
+		// TotalPathAttributeLen > 0 and empty PathAttributes, so it is not an EOR.
+		nonEOR := &bgp.BGPMessage{
+			Header: bgp.BGPHeader{Len: 27, Type: bgp.BGP_MSG_UPDATE},
+			Body:   &bgp.BGPUpdate{TotalPathAttributeLen: 4},
+		}
+		s.handleFSMMessage(p, &fsmMsg{
+			MsgType:   fsmMsgBGPMessage,
+			MsgData:   nonEOR,
+			timestamp: time.Now(),
+			payload:   make([]byte, 27),
+		})
+
+		// The watcher channel is FIFO, so any event from the two suppressed
+		// messages above would arrive ahead of this sentinel EOR.
+		raw, err := bgp.NewEndOfRib(bgp.RF_IPv4_UC).Serialize()
+		require.NoError(t, err)
+		sentinel, err := bgp.ParseBGPMessage(raw)
+		require.NoError(t, err)
+		s.handleFSMMessage(p, &fsmMsg{
+			MsgType:   fsmMsgBGPMessage,
+			MsgData:   sentinel,
+			timestamp: time.Now(),
+			payload:   raw,
+		})
+
+		select {
+		case ev := <-w.Event():
+			u, ok := ev.(*watchEventUpdate)
+			require.True(t, ok, "expected sentinel *watchEventUpdate, got %T", ev)
+			require.Equal(t, raw, u.Payload)
+		case <-time.After(time.Second):
+			t.Fatal("timed out waiting for sentinel EOR event")
+		}
+	})
 }
