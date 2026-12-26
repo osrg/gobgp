@@ -46,6 +46,15 @@ EQUAL_TYPE_ARRAY = 1
 EQUAL_TYPE_MAP = 2
 EQUAL_TYPE_CONTAINER = 3
 
+# Zero is a valid value for these leaves, but their Go fields use the zero
+# value to mean "not set". Emit a companion field so callers can tell an
+# explicitly configured zero apart from an omitted leaf.
+_PRESENCE_FLAGS = {
+    ('BgpActions', 'set-local-pref'): 'SetLocalPrefSet',
+    ('BgpConditions', 'med-eq'): 'MedEqSet',
+    ('BgpConditions', 'local-pref-eq'): 'LocalPrefEqSet',
+}
+
 
 def pyang_plugin_init():
     plugin.register_plugin(GolangPlugin())
@@ -280,6 +289,11 @@ def emit_class_def(ctx, stmt, struct_name, prefix, fd):
         print('  {0}\t{1} `mapstructure:"{2}" json:"{2},omitempty"`'.format(val_name_go, emit_type_name, tag_name), file=fd)
 
         equal_elems.append((val_name_go, emit_type_name, equal_type, equal_data))
+
+        presence_field = _PRESENCE_FLAGS.get((convert_to_golang(struct_name), tag_name))
+        if presence_field is not None:
+            print('  {0}\tbool `mapstructure:"-" json:"-"`'.format(presence_field), file=fd)
+            equal_elems.append((presence_field, 'bool', EQUAL_TYPE_LEAF, None))
 
     print('}', file=fd)
 

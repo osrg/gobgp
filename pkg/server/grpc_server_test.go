@@ -1495,3 +1495,37 @@ func TestGRPCWatchEventInvalidPeerAddress(t *testing.T) {
 	_, err = client.GetBgp(context.Background(), &api.GetBgpRequest{})
 	require.NoError(t, err)
 }
+
+func TestPolicyZeroValueFieldsFromAPI(t *testing.T) {
+	st, err := newStatementFromApiStruct(&api.Statement{
+		Name: "zero",
+		Conditions: &api.Conditions{
+			LocalPrefEq: &api.LocalPrefEq{Value: 0},
+			MedEq:       &api.MedEq{Value: 0},
+		},
+		Actions: &api.Actions{
+			RouteAction: api.RouteAction_ROUTE_ACTION_ACCEPT,
+			LocalPref:   &api.LocalPrefAction{Value: 0},
+		},
+	})
+	require.NoError(t, err)
+	require.Len(t, st.Conditions, 2)
+	require.Len(t, st.ModActions, 1)
+
+	cfg := st.ToConfig()
+	assert.True(t, cfg.Conditions.BgpConditions.LocalPrefEqSet)
+	assert.True(t, cfg.Conditions.BgpConditions.MedEqSet)
+	assert.True(t, cfg.Actions.BgpActions.SetLocalPrefSet)
+	assert.Equal(t, uint32(0), cfg.Conditions.BgpConditions.LocalPrefEq)
+	assert.Equal(t, uint32(0), cfg.Conditions.BgpConditions.MedEq)
+	assert.Equal(t, uint32(0), cfg.Actions.BgpActions.SetLocalPref)
+
+	unset, err := newStatementFromApiStruct(&api.Statement{
+		Name:       "unset",
+		Conditions: &api.Conditions{},
+		Actions:    &api.Actions{RouteAction: api.RouteAction_ROUTE_ACTION_ACCEPT},
+	})
+	require.NoError(t, err)
+	assert.Empty(t, unset.Conditions)
+	assert.Empty(t, unset.ModActions)
+}
