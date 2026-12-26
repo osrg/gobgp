@@ -43,6 +43,7 @@ message Capability {
     FqdnCapability fqdn = 12;
     SoftwareVersionCapability software_version = 13;
     ExtendedMessageCapability extended_message = 14;
+    RoleCapability role = 15;
   }
 }
 
@@ -123,6 +124,21 @@ message FqdnCapability {
 
 message SoftwareVersionCapability {
   string software_version = 1;
+}
+
+// BgpRole is the role of a BGP speaker on an eBGP session (RFC 9234). Each
+// value is the one on the wire plus 1. This holds for the unassigned ones too.
+enum BgpRole {
+  BGP_ROLE_UNSPECIFIED = 0;
+  BGP_ROLE_PROVIDER = 1;
+  BGP_ROLE_RS = 2;
+  BGP_ROLE_RS_CLIENT = 3;
+  BGP_ROLE_CUSTOMER = 4;
+  BGP_ROLE_PEER = 5;
+}
+
+message RoleCapability {
+  BgpRole role = 1;
 }
 
 message UnknownCapability {

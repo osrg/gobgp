@@ -503,6 +503,14 @@ func showNeighbor(args []string) error {
 				fmt.Println("      Remote:")
 				fmt.Printf("         %s\n", m.(*bgp.CapSoftwareVersion).SoftwareVersion)
 			}
+		case bgp.BGP_CAP_ROLE:
+			fmt.Printf("    %s:\t%s\n", c.Code(), support)
+			if r, ok := lookup(c, lcaps).(*bgp.CapRole); ok {
+				fmt.Printf("      Local: %s\n", r.CapValue)
+			}
+			if r, ok := lookup(c, rcaps).(*bgp.CapRole); ok {
+				fmt.Printf("      Remote: %s\n", r.CapValue)
+			}
 		default:
 			fmt.Printf("    %s:\t%s\n", c.Code(), support)
 		}

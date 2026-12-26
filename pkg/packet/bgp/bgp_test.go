@@ -3569,6 +3569,44 @@ func TestCapSoftwareVersionRoundTrip(t *testing.T) {
 	}
 }
 
+func TestCapRole(t *testing.T) {
+	for _, tt := range []struct {
+		value byte
+		role  BGPRole
+		name  string
+	}{
+		{0, BGP_ROLE_PROVIDER, "provider"},
+		{1, BGP_ROLE_RS, "rs"},
+		{2, BGP_ROLE_RS_CLIENT, "rs-client"},
+		{3, BGP_ROLE_CUSTOMER, "customer"},
+		{4, BGP_ROLE_PEER, "peer"},
+		{5, BGPRole(5), "unknown(5)"},
+		{255, BGPRole(255), "unknown(255)"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			data := []byte{0x09, 0x01, tt.value}
+			c, err := DecodeCapability(data)
+			require.NoError(t, err)
+			require.IsType(t, &CapRole{}, c)
+			assert.Equal(t, tt.role, c.(*CapRole).CapValue)
+			assert.Equal(t, tt.name, c.(*CapRole).CapValue.String())
+
+			buf, err := NewCapRole(tt.role).Serialize()
+			require.NoError(t, err)
+			assert.Equal(t, data, buf)
+		})
+	}
+
+	for _, data := range [][]byte{
+		{0x09, 0x00, 0x03},
+		{0x09, 0x02, 0x03, 0x03},
+		{0x09, 0x01},
+	} {
+		_, err := DecodeCapability(data)
+		assert.Error(t, err, "%x", data)
+	}
+}
+
 func TestCapabilityBoundaryEnforcement(t *testing.T) {
 	// Each fixed-size capability must reject a CapLen that does not match the
 	// required size. Before the fix, decoders used data[2:] (the full remaining
@@ -8765,6 +8803,7 @@ func capabilityLenTestCases() []capabilityTestCase {
 		})},
 		{"fqdn", NewCapFQDN("router1", "example.com")},
 		{"software-version", NewCapSoftwareVersion("GoBGP/4.0.0")},
+		{"role", NewCapRole(BGP_ROLE_CUSTOMER)},
 		{"unknown", NewCapUnknown(BGPCapabilityCode(199), []byte{0x11, 0x22, 0x33})},
 	}
 }

@@ -23,6 +23,7 @@ import (
 	"github.com/osrg/gobgp/v4/api"
 	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func Test_MultiProtocolCapability(t *testing.T) {
@@ -236,6 +237,35 @@ func Test_RouteRefreshCiscoCapability(t *testing.T) {
 
 	output := NewRouteRefreshCiscoCapability(n.(*bgp.CapRouteRefreshCisco))
 	assert.True(proto.Equal(input, output))
+}
+
+func Test_RoleCapability(t *testing.T) {
+	for role, want := range map[bgp.BGPRole]api.BgpRole{
+		bgp.BGP_ROLE_PROVIDER:  api.BgpRole_BGP_ROLE_PROVIDER,
+		bgp.BGP_ROLE_RS:        api.BgpRole_BGP_ROLE_RS,
+		bgp.BGP_ROLE_RS_CLIENT: api.BgpRole_BGP_ROLE_RS_CLIENT,
+		bgp.BGP_ROLE_CUSTOMER:  api.BgpRole_BGP_ROLE_CUSTOMER,
+		bgp.BGP_ROLE_PEER:      api.BgpRole_BGP_ROLE_PEER,
+		5:                      6,
+		255:                    256,
+	} {
+		caps, err := MarshalCapabilities([]bgp.ParameterCapabilityInterface{bgp.NewCapRole(role)})
+		require.NoError(t, err)
+		require.Len(t, caps, 1)
+		require.NotNil(t, caps[0].GetRole())
+		assert.Equal(t, want, caps[0].GetRole().Role)
+
+		native, err := UnmarshalCapabilities(caps)
+		require.NoError(t, err)
+		assert.Equal(t, []bgp.ParameterCapabilityInterface{bgp.NewCapRole(role)}, native)
+	}
+
+	for _, role := range []api.BgpRole{-1, api.BgpRole_BGP_ROLE_UNSPECIFIED, 257} {
+		_, err := unmarshalCapability(&api.Capability{Cap: &api.Capability_Role{Role: &api.RoleCapability{Role: role}}})
+		assert.Error(t, err)
+	}
+	_, err := unmarshalCapability(&api.Capability{Cap: &api.Capability_Role{}})
+	assert.Error(t, err)
 }
 
 func Test_UnknownCapability(t *testing.T) {

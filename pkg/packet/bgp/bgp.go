@@ -414,6 +414,7 @@ const (
 	BGP_CAP_CARRYING_LABEL_INFO         BGPCapabilityCode = 4
 	BGP_CAP_EXTENDED_NEXTHOP            BGPCapabilityCode = 5
 	BGP_CAP_EXTENDED_MESSAGE            BGPCapabilityCode = 6
+	BGP_CAP_ROLE                        BGPCapabilityCode = 9
 	BGP_CAP_GRACEFUL_RESTART            BGPCapabilityCode = 64
 	BGP_CAP_FOUR_OCTET_AS_NUMBER        BGPCapabilityCode = 65
 	BGP_CAP_ADD_PATH                    BGPCapabilityCode = 69
@@ -431,6 +432,7 @@ var CapNameMap = map[BGPCapabilityCode]string{
 	BGP_CAP_GRACEFUL_RESTART:            "graceful-restart",
 	BGP_CAP_EXTENDED_NEXTHOP:            "extended-nexthop",
 	BGP_CAP_EXTENDED_MESSAGE:            "extended-message",
+	BGP_CAP_ROLE:                        "role",
 	BGP_CAP_FOUR_OCTET_AS_NUMBER:        "4-octet-as",
 	BGP_CAP_ADD_PATH:                    "add-path",
 	BGP_CAP_ENHANCED_ROUTE_REFRESH:      "enhanced-route-refresh",
@@ -1252,6 +1254,77 @@ func NewCapSoftwareVersion(version string) *CapSoftwareVersion {
 	}
 }
 
+// BGPRole is the role of the AS that sends the capability (RFC 9234 Section 4.1).
+type BGPRole uint8
+
+const (
+	BGP_ROLE_PROVIDER  BGPRole = 0
+	BGP_ROLE_RS        BGPRole = 1
+	BGP_ROLE_RS_CLIENT BGPRole = 2
+	BGP_ROLE_CUSTOMER  BGPRole = 3
+	BGP_ROLE_PEER      BGPRole = 4
+)
+
+func (r BGPRole) String() string {
+	switch r {
+	case BGP_ROLE_PROVIDER:
+		return "provider"
+	case BGP_ROLE_RS:
+		return "rs"
+	case BGP_ROLE_RS_CLIENT:
+		return "rs-client"
+	case BGP_ROLE_CUSTOMER:
+		return "customer"
+	case BGP_ROLE_PEER:
+		return "peer"
+	default:
+		return fmt.Sprintf("unknown(%d)", r)
+	}
+}
+
+type CapRole struct {
+	DefaultParameterCapability
+	CapValue BGPRole
+}
+
+func (c *CapRole) DecodeFromBytes(data []byte) error {
+	if err := c.DefaultParameterCapability.DecodeFromBytes(data); err != nil {
+		return err
+	}
+	if c.CapLen != 1 {
+		return NewMessageError(BGP_ERROR_OPEN_MESSAGE_ERROR, BGP_ERROR_SUB_UNSUPPORTED_CAPABILITY, nil, "CapRole requires exactly 1 byte")
+	}
+	c.CapValue = BGPRole(c.DefaultParameterCapability.CapValue[0])
+	return nil
+}
+
+func (c *CapRole) Serialize() ([]byte, error) {
+	return c.serializeValue([]byte{uint8(c.CapValue)})
+}
+
+func (c *CapRole) Len() int {
+	return 3
+}
+
+func (c *CapRole) MarshalJSON() ([]byte, error) {
+	return json.Marshal(struct {
+		Code  BGPCapabilityCode `json:"code"`
+		Value BGPRole           `json:"value"`
+	}{
+		Code:  c.Code(),
+		Value: c.CapValue,
+	})
+}
+
+func NewCapRole(role BGPRole) *CapRole {
+	return &CapRole{
+		DefaultParameterCapability{
+			CapCode: BGP_CAP_ROLE,
+		},
+		role,
+	}
+}
+
 type CapUnknown struct {
 	DefaultParameterCapability
 }
@@ -1297,6 +1370,8 @@ func DecodeCapability(data []byte) (ParameterCapabilityInterface, error) {
 		c = &CapFQDN{}
 	case BGP_CAP_SOFT_VERSION:
 		c = &CapSoftwareVersion{}
+	case BGP_CAP_ROLE:
+		c = &CapRole{}
 	default:
 		c = &CapUnknown{}
 	}

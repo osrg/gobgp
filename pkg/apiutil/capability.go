@@ -17,6 +17,7 @@ package apiutil
 
 import (
 	"fmt"
+	"math"
 
 	"github.com/osrg/gobgp/v4/api"
 	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
@@ -126,6 +127,12 @@ func NewSoftwareVersionCapability(a *bgp.CapSoftwareVersion) *api.SoftwareVersio
 	}
 }
 
+func NewRoleCapability(a *bgp.CapRole) *api.RoleCapability {
+	return &api.RoleCapability{
+		Role: api.BgpRole(a.CapValue) + 1,
+	}
+}
+
 func NewUnknownCapability(a *bgp.CapUnknown) *api.UnknownCapability {
 	return &api.UnknownCapability{
 		Code:  uint32(a.CapCode),
@@ -162,6 +169,8 @@ func MarshalCapability(value bgp.ParameterCapabilityInterface) (*api.Capability,
 		m.Cap = &api.Capability_SoftwareVersion{SoftwareVersion: NewSoftwareVersionCapability(n)}
 	case *bgp.CapExtendedMessage:
 		m.Cap = &api.Capability_ExtendedMessage{ExtendedMessage: NewExtendedMessageCapability(n)}
+	case *bgp.CapRole:
+		m.Cap = &api.Capability_Role{Role: NewRoleCapability(n)}
 	case *bgp.CapUnknown:
 		m.Cap = &api.Capability_Unknown{Unknown: NewUnknownCapability(n)}
 	default:
@@ -259,6 +268,12 @@ func unmarshalCapability(a *api.Capability) (bgp.ParameterCapabilityInterface, e
 		return bgp.NewCapSoftwareVersion(a.SoftwareVersion), nil
 	case *api.Capability_ExtendedMessage:
 		return bgp.NewCapExtendedMessage(), nil
+	case *api.Capability_Role:
+		role := cap.Role.GetRole()
+		if role < 1 || role > math.MaxUint8+1 {
+			return nil, fmt.Errorf("invalid role: %d", role)
+		}
+		return bgp.NewCapRole(bgp.BGPRole(role - 1)), nil
 	case *api.Capability_Unknown:
 		a := cap.Unknown
 		return bgp.NewCapUnknown(bgp.BGPCapabilityCode(a.Code), a.Value), nil
