@@ -158,6 +158,14 @@ func (lhs *PeerInfo) Equal(rhs *PeerInfo) bool {
 	return false
 }
 
+func (info *PeerInfo) IsInternal() bool {
+	return info.PeerType == oc.PEER_TYPE_INTERNAL
+}
+
+func (info *PeerInfo) IsExternal() bool {
+	return info.PeerType == oc.PEER_TYPE_EXTERNAL
+}
+
 func (i *PeerInfo) String() string {
 	const peerTypeUnspecified = oc.PeerType("")
 	if i.PeerType == peerTypeUnspecified {
