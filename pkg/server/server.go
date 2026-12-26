@@ -5722,6 +5722,8 @@ func convertFSMStateReasonToAPI(stateReason *fsmStateReason, graceful bool) (api
 		disconnectReason = api.PeerState_DISCONNECT_REASON_DECONFIGURED
 	case fsmBadPeerAS:
 		disconnectReason = api.PeerState_DISCONNECT_REASON_BAD_PEER_AS
+	case fsmRoleMismatch:
+		disconnectReason = api.PeerState_DISCONNECT_REASON_ROLE_MISMATCH
 	case fsmAdminReset:
 		if stateReason.BGPNotification != nil {
 			disconnectReason = api.PeerState_DISCONNECT_REASON_NOTIFICATION_SENT

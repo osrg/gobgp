@@ -1008,6 +1008,54 @@ module gobgp {
     }
   }
 
+  typedef bgp-role {
+    type enumeration {
+      enum PROVIDER {
+        value 0;
+        description "the local AS is a transit provider of the remote AS";
+      }
+      enum RS {
+        value 1;
+        description "the local AS is a route server and the remote AS is its client";
+      }
+      enum RS-CLIENT {
+        value 2;
+        description "the remote AS is a route server and the local AS is its client";
+      }
+      enum CUSTOMER {
+        value 3;
+        description "the local AS is a transit customer of the remote AS";
+      }
+      enum PEER {
+        value 4;
+        description "the local and remote ASes have a lateral peering relationship";
+      }
+    }
+    description
+      "BGP Role of RFC 9234 Section 4.1. The values are the ones on the wire.";
+  }
+
+  grouping gobgp-local-role {
+    leaf local-role {
+      type bgp-role;
+      description
+        "Role of the local AS on the eBGP session.";
+    }
+    leaf strict-roles {
+      type boolean;
+      description
+        "Whether the neighbor has to send its role. On by default.";
+    }
+  }
+
+  augment "/bgp:bgp/bgp:neighbors/bgp:neighbor/bgp:config" {
+    uses gobgp-local-role;
+  }
+
+  augment "/bgp:bgp/bgp:peer-groups/bgp:peer-group/bgp:config" {
+    uses gobgp-local-role;
+  }
+
   augment "/bgp:bgp/bgp:peer-groups/bgp:peer-group" {
     description "route server configuration for peer-group";
     uses gobgp-route-server-config-set;

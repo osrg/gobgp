@@ -68,6 +68,10 @@
         #peer-group = "my-peer-group"
         # Force sending Software Version Capability, default: disabled.
         #send-software-version = true
+        # BGP Role of RFC 9234: provider, rs, rs-client, customer or peer
+        #local-role = "customer"
+        # Whether the neighbor has to send its role too. It is on by default.
+        #strict-roles = false
     [neighbors.as-path-options.config]
         allow-own-as = 1
         replace-peer-as = true

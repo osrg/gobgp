@@ -49,7 +49,7 @@ EQUAL_TYPE_CONTAINER = 3
 
 # Booleans that are on by default. They are *bool in Go, so that one that is not
 # set is not the same as false.
-_nullable = {'treat-as-withdraw'}
+_nullable = {'strict-roles', 'treat-as-withdraw'}
 
 
 def pyang_plugin_init():

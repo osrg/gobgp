@@ -98,6 +98,8 @@ func TestNeedsResendOpenMessageASPathOptions(t *testing.T) {
 		{"allow-as-path-loop-local", func(n *Neighbor) { n.AsPathOptions.Config.AllowAsPathLoopLocal = true }, false},
 		{"peer-as", func(n *Neighbor) { n.Config.PeerAs = 65001 }, true},
 		{"local-as", func(n *Neighbor) { n.Config.LocalAs = 65000 }, true},
+		{"local-role", func(n *Neighbor) { n.Config.LocalRole = BGP_ROLE_CUSTOMER }, true},
+		{"strict-roles", func(n *Neighbor) { n.Config.StrictRoles = new(bool) }, true},
 		{"admin-down", func(n *Neighbor) { n.Config.AdminDown = true }, true},
 		{"transport", func(n *Neighbor) { n.Transport.Config.RemotePort = 1179 }, true},
 		{"add-path", func(n *Neighbor) { n.AddPaths.Config.Receive = true }, true},

@@ -956,6 +956,25 @@ func tcpAoConfigFromAPI(a *api.TcpAoPeerConfig) (oc.TcpAoConfig, error) {
 	}, nil
 }
 
+func bgpRoleFromAPI(role api.BgpRole) (oc.BgpRole, error) {
+	switch role {
+	case api.BgpRole_BGP_ROLE_UNSPECIFIED:
+		return "", nil
+	case api.BgpRole_BGP_ROLE_PROVIDER:
+		return oc.BGP_ROLE_PROVIDER, nil
+	case api.BgpRole_BGP_ROLE_RS:
+		return oc.BGP_ROLE_RS, nil
+	case api.BgpRole_BGP_ROLE_RS_CLIENT:
+		return oc.BGP_ROLE_RS_CLIENT, nil
+	case api.BgpRole_BGP_ROLE_CUSTOMER:
+		return oc.BGP_ROLE_CUSTOMER, nil
+	case api.BgpRole_BGP_ROLE_PEER:
+		return oc.BGP_ROLE_PEER, nil
+	default:
+		return "", status.Errorf(codes.InvalidArgument, "invalid local_role: %d", role)
+	}
+}
+
 func newNeighborFromAPIStruct(a *api.Peer) (*oc.Neighbor, error) {
 	pconf := &oc.Neighbor{}
 	if a.Conf != nil {
@@ -981,6 +1000,11 @@ func newNeighborFromAPIStruct(a *api.Peer) (*oc.Neighbor, error) {
 		pconf.AsPathOptions.Config.AllowAsPathLoopLocal = a.Conf.AllowAspathLoopLocal
 		pconf.Config.SendSoftwareVersion = a.Conf.SendSoftwareVersion
 		pconf.ErrorHandling.Config.TreatAsWithdraw = a.Conf.TreatAsWithdraw
+		pconf.Config.LocalRole, err = bgpRoleFromAPI(a.Conf.LocalRole)
+		if err != nil {
+			return nil, err
+		}
+		pconf.Config.StrictRoles = a.Conf.StrictRoles
 
 		switch a.Conf.RemovePrivate {
 		case api.RemovePrivate_REMOVE_PRIVATE_ALL:
@@ -1140,6 +1164,7 @@ func newNeighborFromAPIStruct(a *api.Peer) (*oc.Neighbor, error) {
 func newPeerGroupFromAPIStruct(a *api.PeerGroup) (*oc.PeerGroup, error) {
 	pconf := &oc.PeerGroup{}
 	if a.Conf != nil {
+		var err error
 		pconf.Config.PeerAs = a.Conf.PeerAsn
 		pconf.Config.LocalAs = a.Conf.LocalAsn
 		pconf.Config.AuthPassword = a.Conf.AuthPassword
@@ -1148,6 +1173,11 @@ func newPeerGroupFromAPIStruct(a *api.PeerGroup) (*oc.PeerGroup, error) {
 		pconf.Config.PeerGroupName = a.Conf.PeerGroupName
 		pconf.Config.SendSoftwareVersion = a.Conf.SendSoftwareVersion
 		pconf.ErrorHandling.Config.TreatAsWithdraw = a.Conf.TreatAsWithdraw
+		pconf.Config.LocalRole, err = bgpRoleFromAPI(a.Conf.LocalRole)
+		if err != nil {
+			return nil, err
+		}
+		pconf.Config.StrictRoles = a.Conf.StrictRoles
 		if a.Conf.AllowOwnAsn > math.MaxUint8 {
 			return nil, fmt.Errorf("allow_own_asn is out of range: %d", a.Conf.AllowOwnAsn)
 		}

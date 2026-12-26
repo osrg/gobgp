@@ -9581,3 +9581,10 @@ func Test_LsAttributeUnreservedBandwidth(t *testing.T) {
 
 	assert.Empty(t, NewLsAttributeTLVs(&LsAttribute{}))
 }
+
+func TestRoleMismatchNotificationString(t *testing.T) {
+	assert.Equal(t, "code 2(open) subcode 11(role mismatch)",
+		NewNotificationErrorCode(BGP_ERROR_OPEN_MESSAGE_ERROR, BGP_ERROR_SUB_ROLE_MISMATCH).String())
+	assert.Equal(t, "code 2(open) subcode 8(undefined)",
+		NewNotificationErrorCode(BGP_ERROR_OPEN_MESSAGE_ERROR, 8).String())
+}

@@ -12687,6 +12687,8 @@ const (
 	BGP_ERROR_SUB_DEPRECATED_AUTHENTICATION_FAILURE
 	BGP_ERROR_SUB_UNACCEPTABLE_HOLD_TIME
 	BGP_ERROR_SUB_UNSUPPORTED_CAPABILITY
+	// RFC 9234 Section 7 marks 8 to 10 as deprecated.
+	BGP_ERROR_SUB_ROLE_MISMATCH = 11
 )
 
 // NOTIFICATION Error Subcode for BGP_ERROR_UPDATE_MESSAGE_ERROR
@@ -12773,6 +12775,10 @@ func (c NotificationErrorCode) String() string {
 			"deprecated authentication failure",
 			"unacceptable hold time",
 			"unsupported capability",
+			UNDEFINED,
+			UNDEFINED,
+			UNDEFINED,
+			"role mismatch",
 		}
 	case BGP_ERROR_UPDATE_MESSAGE_ERROR:
 		codeStr = "update"

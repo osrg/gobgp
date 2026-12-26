@@ -938,6 +938,49 @@ func (v RpkiValidationResultType) ToInt() int {
 	return i
 }
 
+// typedef for identity gobgp:bgp-role.
+// BGP Role of RFC 9234 Section 4.1. The values are the ones on the wire.
+type BgpRole string
+
+const (
+	BGP_ROLE_PROVIDER  BgpRole = "provider"
+	BGP_ROLE_RS        BgpRole = "rs"
+	BGP_ROLE_RS_CLIENT BgpRole = "rs-client"
+	BGP_ROLE_CUSTOMER  BgpRole = "customer"
+	BGP_ROLE_PEER      BgpRole = "peer"
+)
+
+var BgpRoleToIntMap = map[BgpRole]int{
+	BGP_ROLE_PROVIDER:  0,
+	BGP_ROLE_RS:        1,
+	BGP_ROLE_RS_CLIENT: 2,
+	BGP_ROLE_CUSTOMER:  3,
+	BGP_ROLE_PEER:      4,
+}
+
+var IntToBgpRoleMap = map[int]BgpRole{
+	0: BGP_ROLE_PROVIDER,
+	1: BGP_ROLE_RS,
+	2: BGP_ROLE_RS_CLIENT,
+	3: BGP_ROLE_CUSTOMER,
+	4: BGP_ROLE_PEER,
+}
+
+func (v BgpRole) Validate() error {
+	if _, ok := BgpRoleToIntMap[v]; !ok {
+		return fmt.Errorf("invalid BgpRole: %s", v)
+	}
+	return nil
+}
+
+func (v BgpRole) ToInt() int {
+	i, ok := BgpRoleToIntMap[v]
+	if !ok {
+		return -1
+	}
+	return i
+}
+
 // typedef for identity gobgp:mrt-type.
 type MrtType string
 
@@ -2009,6 +2052,13 @@ type PeerGroupConfig struct {
 	// original -> gobgp:send-software-version
 	// gobgp:send-software-version's original type is boolean.
 	SendSoftwareVersion bool `mapstructure:"send-software-version" json:"send-software-version,omitempty"`
+	// original -> gobgp:local-role
+	// Role of the local AS on the eBGP session.
+	LocalRole BgpRole `mapstructure:"local-role" json:"local-role,omitempty"`
+	// original -> gobgp:strict-roles
+	// gobgp:strict-roles's original type is boolean.
+	// Whether the neighbor has to send its role. On by default.
+	StrictRoles *bool `mapstructure:"strict-roles" json:"strict-roles,omitempty"`
 }
 
 func (lhs *PeerGroupConfig) Equal(rhs *PeerGroupConfig) bool {
@@ -2043,6 +2093,12 @@ func (lhs *PeerGroupConfig) Equal(rhs *PeerGroupConfig) bool {
 		return false
 	}
 	if lhs.SendSoftwareVersion != rhs.SendSoftwareVersion {
+		return false
+	}
+	if lhs.LocalRole != rhs.LocalRole {
+		return false
+	}
+	if !equalBool(lhs.StrictRoles, rhs.StrictRoles) {
 		return false
 	}
 	return true
@@ -3621,6 +3677,13 @@ type NeighborConfig struct {
 	// original -> gobgp:send-software-version
 	// gobgp:send-software-version's original type is boolean.
 	SendSoftwareVersion bool `mapstructure:"send-software-version" json:"send-software-version,omitempty"`
+	// original -> gobgp:local-role
+	// Role of the local AS on the eBGP session.
+	LocalRole BgpRole `mapstructure:"local-role" json:"local-role,omitempty"`
+	// original -> gobgp:strict-roles
+	// gobgp:strict-roles's original type is boolean.
+	// Whether the neighbor has to send its role. On by default.
+	StrictRoles *bool `mapstructure:"strict-roles" json:"strict-roles,omitempty"`
 }
 
 func (lhs *NeighborConfig) Equal(rhs *NeighborConfig) bool {
@@ -3667,6 +3730,12 @@ func (lhs *NeighborConfig) Equal(rhs *NeighborConfig) bool {
 		return false
 	}
 	if lhs.SendSoftwareVersion != rhs.SendSoftwareVersion {
+		return false
+	}
+	if lhs.LocalRole != rhs.LocalRole {
+		return false
+	}
+	if !equalBool(lhs.StrictRoles, rhs.StrictRoles) {
 		return false
 	}
 	return true

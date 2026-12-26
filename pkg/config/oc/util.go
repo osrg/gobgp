@@ -519,6 +519,26 @@ func bfdDiagnosticCodeToAPI(d BfdDiagnosticCode) api.BfdDiagnosticCode {
 	return api.BfdDiagnosticCode(i)
 }
 
+func bgpRoleToAPI(role BgpRole) api.BgpRole {
+	switch role {
+	case BGP_ROLE_PROVIDER:
+		return api.BgpRole_BGP_ROLE_PROVIDER
+	case BGP_ROLE_RS:
+		return api.BgpRole_BGP_ROLE_RS
+	case BGP_ROLE_RS_CLIENT:
+		return api.BgpRole_BGP_ROLE_RS_CLIENT
+	case BGP_ROLE_CUSTOMER:
+		return api.BgpRole_BGP_ROLE_CUSTOMER
+	case BGP_ROLE_PEER:
+		return api.BgpRole_BGP_ROLE_PEER
+	case "":
+		return api.BgpRole_BGP_ROLE_UNSPECIFIED
+	default:
+		// Not a valid value, so that the server rejects a misspelled role.
+		return -1
+	}
+}
+
 func NewPeerFromConfigStruct(pconf *Neighbor) *api.Peer {
 	afiSafis := make([]*api.AfiSafi, 0, len(pconf.AfiSafis))
 	for _, f := range pconf.AfiSafis {
@@ -593,6 +613,8 @@ func NewPeerFromConfigStruct(pconf *Neighbor) *api.Peer {
 			AdminDown:            pconf.Config.AdminDown,
 			SendSoftwareVersion:  pconf.Config.SendSoftwareVersion,
 			TreatAsWithdraw:      pconf.ErrorHandling.Config.TreatAsWithdraw,
+			LocalRole:            bgpRoleToAPI(pconf.Config.LocalRole),
+			StrictRoles:          pconf.Config.StrictRoles,
 		},
 		State: &api.PeerState{
 			SessionState: sessionState,
@@ -818,6 +840,8 @@ func NewPeerGroupFromConfigStruct(pconf *PeerGroup) *api.PeerGroup {
 			AllowOwnAsn:          uint32(pconf.AsPathOptions.Config.AllowOwnAs),
 			ReplacePeerAsn:       pconf.AsPathOptions.Config.ReplacePeerAs,
 			AllowAspathLoopLocal: pconf.AsPathOptions.Config.AllowAsPathLoopLocal,
+			LocalRole:            bgpRoleToAPI(pconf.Config.LocalRole),
+			StrictRoles:          pconf.Config.StrictRoles,
 		},
 		Info: &api.PeerGroupState{
 			PeerAsn:       s.PeerAs,

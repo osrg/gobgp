@@ -779,6 +779,9 @@ message PeerConf {
   bool allow_aspath_loop_local = 17;
   // On if it is not set.
   optional bool treat_as_withdraw = 18;
+  BgpRole local_role = 19;
+  // Whether the neighbor has to send its role. On if it is not set.
+  optional bool strict_roles = 20;
 }
 
 message PeerGroupConf {
@@ -797,6 +800,9 @@ message PeerGroupConf {
   bool allow_aspath_loop_local = 13;
   // On if it is not set.
   optional bool treat_as_withdraw = 14;
+  BgpRole local_role = 15;
+  // Whether the neighbor has to send its role. On if it is not set.
+  optional bool strict_roles = 16;
 }
 
 message PeerGroupState {
@@ -881,6 +887,7 @@ message PeerState {
     DISCONNECT_REASON_HARD_RESET = 11;
     DISCONNECT_REASON_DECONFIGURED = 12;
     DISCONNECT_REASON_BAD_PEER_AS = 13;
+    DISCONNECT_REASON_ROLE_MISMATCH = 14;
   }
   DisconnectReason disconnect_reason = 21;
   string disconnect_message = 22;
