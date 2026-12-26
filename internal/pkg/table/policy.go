@@ -1550,6 +1550,32 @@ func ParseCommunityRegexp(arg string) (*regexp.Regexp, error) {
 	return regexp.Compile(arg)
 }
 
+// splitIPv6Literal splits "<IPv6 address>:<number>". It returns false when s
+// does not have that form, for example when s is a regexp.
+func splitIPv6Literal(s string) (netip.Addr, string, bool) {
+	idx := strings.LastIndexByte(s, ':')
+	if idx < 0 {
+		return netip.Addr{}, "", false
+	}
+	addr, err := netip.ParseAddr(s[:idx])
+	if err != nil || !addr.Is6() || addr.Zone() != "" {
+		return netip.Addr{}, "", false
+	}
+	local := s[idx+1:]
+	if local == "" || strings.Trim(local, "0123456789") != "" {
+		return netip.Addr{}, "", false
+	}
+	return addr, local, true
+}
+
+func newIPv6ExtCommunity(subtype bgp.ExtendedCommunityAttrSubType, addr netip.Addr, local string) (bgp.ExtendedCommunityInterface, error) {
+	localAdmin, err := strconv.ParseUint(local, 10, 16)
+	if err != nil {
+		return nil, fmt.Errorf("local administrator must be 0..65535 for an IP address: %w", err)
+	}
+	return bgp.NewIPv6AddressSpecificExtended(subtype, addr, uint16(localAdmin), true)
+}
+
 func ParseExtCommunityRegexp(arg string) (bgp.ExtendedCommunityAttrSubType, *regexp.Regexp, error) {
 	var subtype bgp.ExtendedCommunityAttrSubType
 	elems := strings.SplitN(arg, ":", 2)
@@ -1568,18 +1594,26 @@ func ParseExtCommunityRegexp(arg string) (bgp.ExtendedCommunityAttrSubType, *reg
 	default:
 		return subtype, nil, fmt.Errorf("unknown ext-community subtype. rt, soo, encap, lb is supported")
 	}
-	if (subtype == bgp.EC_SUBTYPE_ROUTE_TARGET || subtype == bgp.EC_SUBTYPE_ROUTE_ORIGIN) &&
-		_regexpCommunity2.MatchString(elems[1]) {
+	if subtype == bgp.EC_SUBTYPE_ROUTE_TARGET || subtype == bgp.EC_SUBTYPE_ROUTE_ORIGIN {
 		// A route target or a route origin is matched against the
 		// String() form of the community, which shows a four-octet AS
-		// in asdot. Convert a literal value to that form, so that
-		// RT:65536:100 matches the same community as RT:1.0:100.
-		ec, err := bgp.ParseExtendedCommunity(subtype, elems[1])
+		// in asdot and an IPv6 address in the shortest form. Convert a
+		// literal value to that form, so that RT:65536:100 matches the
+		// same community as RT:1.0:100.
+		var ec bgp.ExtendedCommunityInterface
+		var err error
+		if _regexpCommunity2.MatchString(elems[1]) {
+			ec, err = bgp.ParseExtendedCommunity(subtype, elems[1])
+		} else if addr, local, ok := splitIPv6Literal(elems[1]); ok {
+			ec, err = newIPv6ExtCommunity(subtype, addr, local)
+		}
 		if err != nil {
 			return subtype, nil, fmt.Errorf("invalid ext-community %q: %w", arg, err)
 		}
-		exp, err := regexp.Compile("^" + regexp.QuoteMeta(ec.String()) + "$")
-		return subtype, exp, err
+		if ec != nil {
+			exp, err := regexp.Compile("^" + regexp.QuoteMeta(ec.String()) + "$")
+			return subtype, exp, err
+		}
 	}
 	exp, err := ParseCommunityRegexp(elems[1])
 	return subtype, exp, err

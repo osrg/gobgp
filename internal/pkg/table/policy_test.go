@@ -3084,6 +3084,51 @@ func TestExtCommunityActionRemoveIgnoresTransitivity(t *testing.T) {
 	}
 }
 
+func TestParseExtCommunityRegexpIPv6(t *testing.T) {
+	comm := func(addr string, localAdmin uint16) string {
+		ec, err := bgp.NewIPv6AddressSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, netip.MustParseAddr(addr), localAdmin, true)
+		require.NoError(t, err)
+		return ec.String()
+	}
+
+	for _, tt := range []struct {
+		pattern string
+		comm    string
+		want    bool
+	}{
+		{"rt:2001:db8::1:100", comm("2001:db8::1", 100), true},
+		{"rt:2001:db8::1:100", comm("2001:db8::1", 1000), false},
+		{"rt:2001:db8::1:100", comm("2001:db8::1:1", 100), false},
+		{"soo:2001:db8::1:100", comm("2001:db8::1", 1000), false},
+		// The other notations of the same address.
+		{"rt:2001:DB8:0::1:100", comm("2001:db8::1", 100), true},
+		{"rt:2001:db8:0:0:0:0:0:1:100", comm("2001:db8::1", 100), true},
+		{"rt:2001:db8:::100", comm("2001:db8::", 100), true},
+		{"rt:::1:100", comm("::1", 100), true},
+		{"rt:::1:100", comm("2001:db8::1", 100), false},
+		{"rt:::ffff:10.0.0.1:100", comm("::ffff:10.0.0.1", 100), true},
+		// The value is a regexp.
+		{"rt:2001:.*", comm("2001:db8::1", 100), true},
+		{"rt:^2001:db8::1:100$", comm("2001:db8::1", 100), true},
+		{"rt:^2001:db8::1:100$", comm("2001:db8::1", 1000), false},
+		{"rt:2001:db8::1:10[0-9]", comm("2001:db8::1", 105), true},
+	} {
+		_, exp, err := ParseExtCommunityRegexp(tt.pattern)
+		require.NoError(t, err, tt.pattern)
+		assert.Equal(t, tt.want, exp.MatchString(tt.comm), "%s %s", tt.pattern, tt.comm)
+	}
+
+	_, _, err := ParseExtCommunityRegexp("rt:2001:db8::1:65536")
+	require.Error(t, err)
+
+	// The string form of a parsed pattern is parsed to the same pattern.
+	_, exp, err := ParseExtCommunityRegexp("rt:2001:DB8::1:100")
+	require.NoError(t, err)
+	_, again, err := ParseExtCommunityRegexp("rt:" + exp.String())
+	require.NoError(t, err)
+	assert.Equal(t, exp.String(), again.String())
+}
+
 func TestExtCommunityConditionAndRemoveMatchSame(t *testing.T) {
 	// The condition and the remove action must match the same communities as
 	// the plain regexp does, whichever matcher the pattern is compiled to.
