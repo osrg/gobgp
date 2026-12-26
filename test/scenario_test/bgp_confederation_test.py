@@ -140,7 +140,7 @@ class GoBGPTestBase(unittest.TestCase):
         # because it has shorter AS_PATH.
         # (AS_CONFED_* segments in AS_PATH is not counted)
         paths = routes[0]['paths']
-        self.assertTrue(paths[0]['aspath'], [65001, 10])
+        self.assertListEqual(paths[0]['aspath'], [65001, 10])
 
         # confirm the new best path is advertised
         self._check_global_rib_first(self.quaggas['q22'], '10.0.0.0/24', [65001, 10])
