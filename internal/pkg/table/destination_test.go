@@ -1187,3 +1187,125 @@ func TestUpdatePeerView(t *testing.T) {
 	assert.Equal(t, []*Path{p1b}, known)
 	assert.Empty(t, gone)
 }
+
+// Regression test for #4074: RFC 5065 Section 5.3(4) treats confederation
+// member-eBGP paths as internal alongside iBGP paths during best-path
+// tie-breaking, including compareByAge and compareByRouterID.
+func TestConfedVsIBGPRouterIDTieBreak(t *testing.T) {
+	nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix("198.51.100.0/24"))
+	require.NoError(t, err)
+
+	opts := oc.RouteSelectionOptionsConfig{} // ExternalCompareRouterId == false
+	baseTime := time.Now()
+
+	newPath := func(src *PeerInfo, asParams []bgp.AsPathParamInterface, ts time.Time) *Path {
+		attrs := []bgp.PathAttributeInterface{
+			bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP),
+			bgp.NewPathAttributeAsPath(asParams),
+			bgp.NewPathAttributeLocalPref(DEFAULT_LOCAL_PREF),
+		}
+		return NewPath(bgp.RF_IPv4_UC, src, bgp.PathNLRI{NLRI: nlri}, false, attrs, ts, false)
+	}
+
+	t.Run("confed-eBGP vs iBGP breaks tie by Router-ID instead of neighbor IP", func(t *testing.T) {
+		ibgpPeer := &PeerInfo{
+			AS:       65001,
+			LocalAS:  65001,
+			PeerType: oc.PEER_TYPE_INTERNAL,
+			ID:       netip.MustParseAddr("10.255.0.9"),
+			Address:  netip.MustParseAddr("10.0.12.1"), // lower peer IP
+		}
+		confedPeer := &PeerInfo{
+			AS:            65003,
+			LocalAS:       65001,
+			PeerType:      oc.PEER_TYPE_EXTERNAL,
+			Confederation: true,
+			ID:            netip.MustParseAddr("10.255.0.2"), // lower Router-ID
+			Address:       netip.MustParseAddr("10.0.13.1"),  // higher peer IP
+		}
+
+		pIBGP := newPath(ibgpPeer, []bgp.AsPathParamInterface{
+			bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65100}),
+		}, baseTime)
+		pConfed := newPath(confedPeer, []bgp.AsPathParamInterface{
+			bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ, []uint32{65003}),
+			bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65100}),
+		}, baseTime.Add(time.Second))
+
+		winner, err := compareByRouterID(pIBGP, pConfed, opts)
+		require.NoError(t, err)
+		assert.Same(t, pConfed, winner)
+
+		d := newDestination(nlri, 0)
+		d.Calculate(logger, pIBGP, opts)
+		d.Calculate(logger, pConfed, opts)
+		assert.Same(t, pConfed, d.GetBestPath(GLOBAL_RIB_NAME, 0))
+	})
+
+	t.Run("confed-eBGP vs confed-eBGP breaks tie by Router-ID instead of age", func(t *testing.T) {
+		confedOlder := &PeerInfo{
+			AS:            65003,
+			LocalAS:       65001,
+			PeerType:      oc.PEER_TYPE_EXTERNAL,
+			Confederation: true,
+			ID:            netip.MustParseAddr("10.255.0.9"),
+			Address:       netip.MustParseAddr("10.0.13.1"),
+		}
+		confedNewerLowerID := &PeerInfo{
+			AS:            65004,
+			LocalAS:       65001,
+			PeerType:      oc.PEER_TYPE_EXTERNAL,
+			Confederation: true,
+			ID:            netip.MustParseAddr("10.255.0.2"), // lower Router-ID
+			Address:       netip.MustParseAddr("10.0.14.1"),
+		}
+
+		pOlder := newPath(confedOlder, []bgp.AsPathParamInterface{
+			bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ, []uint32{65003}),
+			bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65100}),
+		}, baseTime)
+		pNewer := newPath(confedNewerLowerID, []bgp.AsPathParamInterface{
+			bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ, []uint32{65004}),
+			bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65100}),
+		}, baseTime.Add(time.Second))
+
+		assert.Nil(t, compareByAge(pOlder, pNewer, opts))
+		winner, err := compareByRouterID(pOlder, pNewer, opts)
+		require.NoError(t, err)
+		assert.Same(t, pNewer, winner)
+
+		d := newDestination(nlri, 0)
+		d.Calculate(logger, pOlder, opts)
+		d.Calculate(logger, pNewer, opts)
+		assert.Same(t, pNewer, d.GetBestPath(GLOBAL_RIB_NAME, 0))
+	})
+
+	t.Run("regular eBGP vs eBGP still uses age and skips Router-ID when ExternalCompareRouterId is false", func(t *testing.T) {
+		ebgpOlder := &PeerInfo{
+			AS:       65010,
+			LocalAS:  65001,
+			PeerType: oc.PEER_TYPE_EXTERNAL,
+			ID:       netip.MustParseAddr("10.255.0.9"),
+			Address:  netip.MustParseAddr("10.0.20.1"),
+		}
+		ebgpNewer := &PeerInfo{
+			AS:       65011,
+			LocalAS:  65001,
+			PeerType: oc.PEER_TYPE_EXTERNAL,
+			ID:       netip.MustParseAddr("10.255.0.2"),
+			Address:  netip.MustParseAddr("10.0.21.1"),
+		}
+
+		pOlder := newPath(ebgpOlder, []bgp.AsPathParamInterface{
+			bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65010}),
+		}, baseTime)
+		pNewer := newPath(ebgpNewer, []bgp.AsPathParamInterface{
+			bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65011}),
+		}, baseTime.Add(time.Second))
+
+		assert.Same(t, pOlder, compareByAge(pOlder, pNewer, opts))
+		winner, err := compareByRouterID(pOlder, pNewer, opts)
+		require.NoError(t, err)
+		assert.Nil(t, winner)
+	})
+}
