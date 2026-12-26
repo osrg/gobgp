@@ -5632,3 +5632,47 @@ func TestAddPolicyAtomic(t *testing.T) {
 		})
 	}
 }
+
+func TestNewStatementPreservesExplicitZeroFields(t *testing.T) {
+	cond := oc.Conditions{BgpConditions: oc.BgpConditions{
+		LocalPrefEq:    0,
+		LocalPrefEqSet: true,
+		MedEq:          0,
+		MedEqSet:       true,
+	}}
+	actions := oc.Actions{
+		RouteDisposition: oc.ROUTE_DISPOSITION_ACCEPT_ROUTE,
+		BgpActions: oc.BgpActions{
+			SetLocalPref:    0,
+			SetLocalPrefSet: true,
+		},
+	}
+	st, err := NewStatement(oc.Statement{Name: "zero", Conditions: cond, Actions: actions})
+	require.NoError(t, err)
+	require.Len(t, st.Conditions, 2)
+	require.Len(t, st.ModActions, 1)
+
+	cfg := st.ToConfig()
+	assert.True(t, cfg.Conditions.BgpConditions.LocalPrefEqSet)
+	assert.True(t, cfg.Conditions.BgpConditions.MedEqSet)
+	assert.True(t, cfg.Actions.BgpActions.SetLocalPrefSet)
+	assert.Equal(t, uint32(0), cfg.Conditions.BgpConditions.LocalPrefEq)
+	assert.Equal(t, uint32(0), cfg.Conditions.BgpConditions.MedEq)
+	assert.Equal(t, uint32(0), cfg.Actions.BgpActions.SetLocalPref)
+
+	apiStmt := ToStatementApi(cfg)
+	require.NotNil(t, apiStmt.Conditions.LocalPrefEq)
+	assert.Equal(t, uint32(0), apiStmt.Conditions.LocalPrefEq.Value)
+	require.NotNil(t, apiStmt.Conditions.MedEq)
+	assert.Equal(t, uint32(0), apiStmt.Conditions.MedEq.Value)
+	require.NotNil(t, apiStmt.Actions.LocalPref)
+	assert.Equal(t, uint32(0), apiStmt.Actions.LocalPref.Value)
+
+	unset, err := NewStatement(oc.Statement{
+		Name:    "unset",
+		Actions: oc.Actions{RouteDisposition: oc.ROUTE_DISPOSITION_ACCEPT_ROUTE},
+	})
+	require.NoError(t, err)
+	assert.Empty(t, unset.Conditions)
+	assert.Empty(t, unset.ModActions)
+}

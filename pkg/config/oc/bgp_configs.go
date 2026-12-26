@@ -5703,7 +5703,8 @@ type BgpActions struct {
 	// original -> bgp-pol:set-local-pref
 	// set the local pref attribute on the route
 	// update.
-	SetLocalPref uint32 `mapstructure:"set-local-pref" json:"set-local-pref,omitempty"`
+	SetLocalPref    uint32 `mapstructure:"set-local-pref" json:"set-local-pref,omitempty"`
+	SetLocalPrefSet bool   `mapstructure:"-" json:"-"`
 	// original -> bgp-pol:set-next-hop
 	// set the next-hop attribute in the route update.
 	SetNextHop BgpNextHopType `mapstructure:"set-next-hop" json:"set-next-hop,omitempty"`
@@ -5732,6 +5733,9 @@ func (lhs *BgpActions) Equal(rhs *BgpActions) bool {
 		return false
 	}
 	if lhs.SetLocalPref != rhs.SetLocalPref {
+		return false
+	}
+	if lhs.SetLocalPrefSet != rhs.SetLocalPrefSet {
 		return false
 	}
 	if lhs.SetNextHop != rhs.SetNextHop {
@@ -5970,7 +5974,8 @@ type BgpConditions struct {
 	// original -> bgp-pol:med-eq
 	// Condition to check if the received MED value is equal to
 	// the specified value.
-	MedEq uint32 `mapstructure:"med-eq" json:"med-eq,omitempty"`
+	MedEq    uint32 `mapstructure:"med-eq" json:"med-eq,omitempty"`
+	MedEqSet bool   `mapstructure:"-" json:"-"`
 	// original -> bgp-pol:origin-eq
 	// Condition to check if the route origin is equal to the
 	// specified value.
@@ -5987,7 +5992,8 @@ type BgpConditions struct {
 	// original -> bgp-pol:local-pref-eq
 	// Condition to check if the local pref attribute is equal to
 	// the specified value.
-	LocalPrefEq uint32 `mapstructure:"local-pref-eq" json:"local-pref-eq,omitempty"`
+	LocalPrefEq    uint32 `mapstructure:"local-pref-eq" json:"local-pref-eq,omitempty"`
+	LocalPrefEqSet bool   `mapstructure:"-" json:"-"`
 	// original -> bgp-pol:community-count
 	// Value and comparison operations for conditions based on the
 	// number of communities in the route update.
@@ -6022,6 +6028,9 @@ func (lhs *BgpConditions) Equal(rhs *BgpConditions) bool {
 	if lhs.MedEq != rhs.MedEq {
 		return false
 	}
+	if lhs.MedEqSet != rhs.MedEqSet {
+		return false
+	}
 	if lhs.OriginEq != rhs.OriginEq {
 		return false
 	}
@@ -6042,6 +6051,9 @@ func (lhs *BgpConditions) Equal(rhs *BgpConditions) bool {
 		}
 	}
 	if lhs.LocalPrefEq != rhs.LocalPrefEq {
+		return false
+	}
+	if lhs.LocalPrefEqSet != rhs.LocalPrefEqSet {
 		return false
 	}
 	if !lhs.CommunityCount.Equal(&(rhs.CommunityCount)) {

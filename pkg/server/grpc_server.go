@@ -1584,14 +1584,14 @@ func newAsPathLengthConditionFromApiStruct(a *api.AsPathLength) (*table.AsPathLe
 }
 
 func newLocalPrefEqConditionFromApiStruct(a *api.LocalPrefEq) (*table.LocalPreqEqCondition, error) {
-	if a == nil || a.Value == 0 {
+	if a == nil {
 		return nil, nil
 	}
 	return table.NewLocalPrefEqCondition(a.Value)
 }
 
 func newMedEqConditionFromApiStruct(a *api.MedEq) (*table.MedEqCondition, error) {
-	if a == nil || a.Value == 0 {
+	if a == nil {
 		return nil, nil
 	}
 	return table.NewMedEqCondition(a.Value)
@@ -1808,7 +1808,7 @@ func newMedActionFromApiStruct(a *api.MedAction) (*table.MedAction, error) {
 }
 
 func newLocalPrefActionFromApiStruct(a *api.LocalPrefAction) (*table.LocalPrefAction, error) {
-	if a == nil || a.Value == 0 {
+	if a == nil {
 		return nil, nil
 	}
 	return table.NewLocalPrefAction(a.Value)

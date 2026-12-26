@@ -2748,9 +2748,6 @@ func (c *LocalPreqEqCondition) String() string {
 }
 
 func NewLocalPrefEqCondition(value uint32) (*LocalPreqEqCondition, error) {
-	if value == 0 {
-		return nil, nil
-	}
 	return &LocalPreqEqCondition{
 		localPref: value,
 	}, nil
@@ -2783,9 +2780,6 @@ func (c *MedEqCondition) String() string {
 }
 
 func NewMedEqCondition(value uint32) (*MedEqCondition, error) {
-	if value == 0 {
-		return nil, nil
-	}
 	return &MedEqCondition{
 		med: value,
 	}, nil
@@ -3453,9 +3447,6 @@ func (a *LocalPrefAction) MarshalJSON() ([]byte, error) {
 }
 
 func NewLocalPrefAction(value uint32) (*LocalPrefAction, error) {
-	if value == 0 {
-		return nil, nil
-	}
 	return &LocalPrefAction{
 		value: value,
 	}, nil
@@ -3753,8 +3744,10 @@ func (s *Statement) ToConfig() *oc.Statement {
 					cond.BgpConditions.AfiSafiInList = res
 				case *LocalPreqEqCondition:
 					cond.BgpConditions.LocalPrefEq = v.localPref
+					cond.BgpConditions.LocalPrefEqSet = true
 				case *MedEqCondition:
 					cond.BgpConditions.MedEq = v.med
+					cond.BgpConditions.MedEqSet = true
 				}
 			}
 			return cond
@@ -3785,6 +3778,7 @@ func (s *Statement) ToConfig() *oc.Statement {
 					act.BgpActions.SetMed = v.ToConfig()
 				case *LocalPrefAction:
 					act.BgpActions.SetLocalPref = v.ToConfig()
+					act.BgpActions.SetLocalPrefSet = true
 				case *NexthopAction:
 					act.BgpActions.SetNextHop = v.ToConfig()
 				case *OriginAction:
@@ -3974,9 +3968,15 @@ func NewStatement(c oc.Statement) (*Statement, error) {
 			return NewAfiSafiInCondition(c.Conditions.BgpConditions.AfiSafiInList)
 		},
 		func() (Condition, error) {
+			if !c.Conditions.BgpConditions.LocalPrefEqSet && c.Conditions.BgpConditions.LocalPrefEq == 0 {
+				return (*LocalPreqEqCondition)(nil), nil
+			}
 			return NewLocalPrefEqCondition(c.Conditions.BgpConditions.LocalPrefEq)
 		},
 		func() (Condition, error) {
+			if !c.Conditions.BgpConditions.MedEqSet && c.Conditions.BgpConditions.MedEq == 0 {
+				return (*MedEqCondition)(nil), nil
+			}
 			return NewMedEqCondition(c.Conditions.BgpConditions.MedEq)
 		},
 	}
@@ -4008,6 +4008,9 @@ func NewStatement(c oc.Statement) (*Statement, error) {
 			return NewMedAction(c.Actions.BgpActions.SetMed)
 		},
 		func() (Action, error) {
+			if !c.Actions.BgpActions.SetLocalPrefSet && c.Actions.BgpActions.SetLocalPref == 0 {
+				return (*LocalPrefAction)(nil), nil
+			}
 			return NewLocalPrefAction(c.Actions.BgpActions.SetLocalPref)
 		},
 		func() (Action, error) {
@@ -5159,10 +5162,10 @@ func ToStatementApi(s *oc.Statement) *api.Statement {
 		}
 		cs.AfiSafiIn = afiSafiIn
 	}
-	if s.Conditions.BgpConditions.LocalPrefEq != 0 {
+	if s.Conditions.BgpConditions.LocalPrefEqSet || s.Conditions.BgpConditions.LocalPrefEq != 0 {
 		cs.LocalPrefEq = &api.LocalPrefEq{Value: s.Conditions.BgpConditions.LocalPrefEq}
 	}
-	if s.Conditions.BgpConditions.MedEq != 0 {
+	if s.Conditions.BgpConditions.MedEqSet || s.Conditions.BgpConditions.MedEq != 0 {
 		cs.MedEq = &api.MedEq{Value: s.Conditions.BgpConditions.MedEq}
 	}
 	switch s.Conditions.BgpConditions.RpkiValidationResult {
@@ -5288,7 +5291,7 @@ func ToStatementApi(s *oc.Statement) *api.Statement {
 			}
 		}(),
 		LocalPref: func() *api.LocalPrefAction {
-			if s.Actions.BgpActions.SetLocalPref == 0 {
+			if !s.Actions.BgpActions.SetLocalPrefSet && s.Actions.BgpActions.SetLocalPref == 0 {
 				return nil
 			}
 			return &api.LocalPrefAction{Value: s.Actions.BgpActions.SetLocalPref}

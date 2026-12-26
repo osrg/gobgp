@@ -408,6 +408,17 @@ func setDefaultPolicyConfigValuesWithViper(v *viper.Viper, p *PolicyDefinition) 
 		if !vv.IsSet("statement.actions.route-disposition") {
 			p.Statements[i].Actions.RouteDisposition = ROUTE_DISPOSITION_NONE
 		}
+		// Record presence separately from the value because zero is valid for
+		// MED and LOCAL_PREF configuration fields.
+		if vv.IsSet("statement.conditions.bgp-conditions.med-eq") {
+			p.Statements[i].Conditions.BgpConditions.MedEqSet = true
+		}
+		if vv.IsSet("statement.conditions.bgp-conditions.local-pref-eq") {
+			p.Statements[i].Conditions.BgpConditions.LocalPrefEqSet = true
+		}
+		if vv.IsSet("statement.actions.bgp-actions.set-local-pref") {
+			p.Statements[i].Actions.BgpActions.SetLocalPrefSet = true
+		}
 	}
 	return nil
 }
