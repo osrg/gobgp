@@ -63,7 +63,7 @@ class GoBGPTestBase(unittest.TestCase):
         # Confirm the session is not disconnected
         for _ in range(5):
             state = self.g1.get_neighbor_state(self.e1)
-            self.assertTrue(BGP_FSM_ESTABLISHED, state)
+            self.assertEqual(state, BGP_FSM_ESTABLISHED)
             time.sleep(1)
 
         # Confirm the path is added
@@ -89,7 +89,7 @@ class GoBGPTestBase(unittest.TestCase):
         # Confirm the session is not disconnected
         for _ in range(5):
             state = self.g1.get_neighbor_state(self.e1)
-            self.assertTrue(BGP_FSM_ESTABLISHED, state)
+            self.assertEqual(state, BGP_FSM_ESTABLISHED)
             time.sleep(1)
 
         # Confirm the number of path in RIB is only one
