@@ -2425,7 +2425,7 @@ func (c *ExtCommunityCondition) Option() MatchOption {
 }
 
 func (c *ExtCommunityCondition) Evaluate(path *Path, _ *PolicyOptions) bool {
-	es := path.GetExtCommunities()
+	es := slices.Concat(path.GetExtCommunities(), path.GetIP6ExtCommunities())
 
 	// Fast path for ANY / INVERT: bitmap/map index, no regexp evaluation.
 	if (c.option == MATCH_OPTION_ANY || c.option == MATCH_OPTION_INVERT) &&
@@ -2963,8 +2963,7 @@ func RegexpRemoveCommunities(path *Path, exps []*regexp.Regexp) {
 	path.SetCommunities(newComms, true)
 }
 
-func RegexpRemoveExtCommunities(path *Path, exps []*regexp.Regexp, subtypes []bgp.ExtendedCommunityAttrSubType) {
-	comms := path.GetExtCommunities()
+func filterExtCommunities(comms []bgp.ExtendedCommunityInterface, exps []*regexp.Regexp, subtypes []bgp.ExtendedCommunityAttrSubType) []bgp.ExtendedCommunityInterface {
 	newComms := make([]bgp.ExtendedCommunityInterface, 0, len(comms))
 	for _, comm := range comms {
 		match := false
@@ -2978,7 +2977,15 @@ func RegexpRemoveExtCommunities(path *Path, exps []*regexp.Regexp, subtypes []bg
 			newComms = append(newComms, comm)
 		}
 	}
-	path.SetExtCommunities(newComms, true)
+	return newComms
+}
+
+func RegexpRemoveExtCommunities(path *Path, exps []*regexp.Regexp, subtypes []bgp.ExtendedCommunityAttrSubType) {
+	// Extended Communities (RFC 4360) and IPv6 Address-Specific Extended
+	// Communities (RFC 5701) live in separate path attributes, so both must
+	// be filtered independently.
+	path.SetExtCommunities(filterExtCommunities(path.GetExtCommunities(), exps, subtypes), true)
+	path.SetIP6ExtCommunities(filterExtCommunities(path.GetIP6ExtCommunities(), exps, subtypes), true)
 }
 
 func RegexpRemoveLargeCommunities(path *Path, exps []*regexp.Regexp) {
