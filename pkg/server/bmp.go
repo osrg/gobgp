@@ -296,7 +296,8 @@ func (b *bmpClient) loop() {
 							}
 						}
 					case *watchEventPeer:
-						if msg.Type != apiutil.PEER_EVENT_END_OF_INIT {
+						// A BFD state change leaves the BGP session as it is.
+						if msg.Type != apiutil.PEER_EVENT_END_OF_INIT && msg.Type != apiutil.PEER_EVENT_BFD_STATE {
 							if msg.State == bgp.BGP_FSM_ESTABLISHED {
 								if err := write(bmpPeerUp(msg, bmp.BMP_PEER_TYPE_GLOBAL, false, 0)); err != nil {
 									return false

@@ -97,6 +97,12 @@ type peerState interface {
 	// bfdDown closes the BGP session with the peer at addr because the
 	// BFD session went down.
 	bfdDown(ctx context.Context, addr netip.Addr) error
+	// bfdStateChanged tells the watchers of the peer at addr the state of
+	// its BFD session. It clears pending right before it reads the state,
+	// so a change made later is reported again. It does not wait for the
+	// watchers: the session would miss its transmit schedule while the BGP
+	// server is busy. Nothing is reported once ctx is canceled.
+	bfdStateChanged(ctx context.Context, addr netip.Addr, pending *atomic.Bool)
 }
 
 type bfdServer struct {
