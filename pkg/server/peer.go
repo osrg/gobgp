@@ -530,6 +530,24 @@ func (peer *peer) negotiatedRFList() []bgp.Family {
 	return l
 }
 
+func (peer *peer) outgoingFamily(family bgp.Family) bgp.Family {
+	if peer.fsm.pConf.ReadOnly().Config.Vrf == "" {
+		return family
+	}
+	switch family {
+	case bgp.RF_IPv4_VPN:
+		return bgp.RF_IPv4_UC
+	case bgp.RF_IPv6_VPN:
+		return bgp.RF_IPv6_UC
+	case bgp.RF_FS_IPv4_VPN:
+		return bgp.RF_FS_IPv4_UC
+	case bgp.RF_FS_IPv6_VPN:
+		return bgp.RF_FS_IPv6_UC
+	default:
+		return family
+	}
+}
+
 func (peer *peer) toGlobalFamilies(families []bgp.Family) []bgp.Family {
 	conf := peer.fsm.pConf.ReadOnly()
 	if conf.Config.Vrf != "" {
