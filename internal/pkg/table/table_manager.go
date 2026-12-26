@@ -121,15 +121,24 @@ func ProcessMessage(m *bgp.BGPMessage, peerInfo *PeerInfo, timestamp time.Time, 
 
 	// one hash shared by every path of this update; must stay in sync
 	// with Path.updateHash (farm.Hash64 over the path attributes)
-	var hash uint64
-	if len(attrs) != 0 {
+	hashOf := func(attrs []bgp.PathAttributeInterface) uint64 {
+		if len(attrs) == 0 {
+			return 0
+		}
 		total := bytes.NewBuffer(make([]byte, 0))
 		for _, a := range attrs {
 			b, _ := a.Serialize()
 			total.Write(b)
 		}
-		hash = farm.Hash64(total.Bytes())
+		return farm.Hash64(total.Bytes())
 	}
+
+	// RFC 9234 Section 5, ingress rule 3. Only the unicast paths get OTC.
+	otcAttrs := attrs
+	if peerInfo != nil && peerInfo.ingressOTC != nil && len(attrs) != 0 {
+		otcAttrs = peerInfo.withIngressOTC(attrs)
+	}
+	otcHash := hashOf(otcAttrs)
 
 	listLen := len(update.NLRI) + len(update.WithdrawnRoutes)
 	if reach != nil {
@@ -152,10 +161,10 @@ func ProcessMessage(m *bgp.BGPMessage, peerInfo *PeerInfo, timestamp time.Time, 
 		v4Nexthops = &Nexthops{global: nexthop.Value}
 	}
 	for _, nlri := range update.NLRI {
-		p := NewPath(bgp.RF_IPv4_UC, peerInfo, bgp.PathNLRI{NLRI: nlri.NLRI}, treatAsWithdraw, attrs, timestamp, false)
+		p := NewPath(bgp.RF_IPv4_UC, peerInfo, bgp.PathNLRI{NLRI: nlri.NLRI}, treatAsWithdraw, otcAttrs, timestamp, false)
 		p.remoteID = nlri.ID
 		p.nh = v4Nexthops
-		p.SetHash(hash)
+		p.SetHash(otcHash)
 		pathList = append(pathList, p)
 	}
 
@@ -167,6 +176,12 @@ func ProcessMessage(m *bgp.BGPMessage, peerInfo *PeerInfo, timestamp time.Time, 
 		var mpNexthops *Nexthops
 		if !treatAsWithdraw {
 			mpNexthops = newMpReachNexthops(reach.Nexthop, reach.LinkLocalNexthop)
+		}
+		hash := otcHash
+		if isOnlyToCustomerFamily(family) {
+			attrs = otcAttrs
+		} else if len(otcAttrs) != len(attrs) {
+			hash = hashOf(attrs)
 		}
 		for _, nlri := range reach.Value {
 			p := NewPath(family, peerInfo, bgp.PathNLRI{NLRI: nlri.NLRI}, treatAsWithdraw, attrs, timestamp, false)

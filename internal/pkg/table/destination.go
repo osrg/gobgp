@@ -122,6 +122,14 @@ type PeerInfo struct {
 	// localAddressNexthops and addressNexthops to read them.
 	localNh   *Nexthops
 	addressNh *Nexthops
+
+	// role is the BGP Role of the local AS on the session, or nil.
+	// ingressOTC and egressOTC are the OTC attributes for the routes from and
+	// to the peer that have none. Each is nil if role does not need it. The
+	// paths share them.
+	role       *bgp.BGPRole
+	ingressOTC *bgp.PathAttributeOTC
+	egressOTC  *bgp.PathAttributeOTC
 }
 
 // localAddressNexthops returns LocalAddress as next hops. It makes new
@@ -176,7 +184,7 @@ func (i *PeerInfo) String() string {
 }
 
 func NewPeerInfo(g *oc.Global, p *oc.Neighbor, AS, localAS uint32, ID, localID netip.Addr, addr, localAddr netip.Addr) *PeerInfo {
-	return &PeerInfo{
+	info := &PeerInfo{
 		PeerType:                p.State.PeerType,
 		ID:                      ID,
 		AS:                      AS,
@@ -194,6 +202,10 @@ func NewPeerInfo(g *oc.Global, p *oc.Neighbor, AS, localAS uint32, ID, localID n
 		localNh:                 &Nexthops{global: localAddr},
 		addressNh:               &Nexthops{global: addr},
 	}
+	if role := p.Config.LocalRole; role != "" {
+		info.setRole(bgp.BGPRole(role.ToInt()))
+	}
+	return info
 }
 
 // destination represents a BGP destination (prefix) and its associated paths.

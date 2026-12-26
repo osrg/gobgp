@@ -903,6 +903,15 @@ func (peer *peer) hasOwnNexthop(path *table.Path, info *table.PeerInfo) bool {
 	return true
 }
 
+func (peer *peer) isRouteLeak(path *table.Path, info *table.PeerInfo) bool {
+	if !info.IsRouteLeak(path) {
+		return false
+	}
+	debuglog.Log(peer.fsm.logger, "route leak detected by the OTC attribute, ignore",
+		slog.Any("Data", debuglog.Lazy(path)))
+	return true
+}
+
 // handleUpdate turns an UPDATE into paths to propagate. The second return
 // value holds withdrawals for paths the Adj-RIB-In had accepted before and now
 // rejects, which the caller must propagate as well. They are kept apart from
@@ -937,7 +946,7 @@ func (peer *peer) handleUpdate(e *fsmMsg, localClusterIDs map[netip.Addr]struct{
 				eor = append(eor, family)
 				continue
 			}
-			if peer.detectsLoop(path, loopGlobals) || peer.hasOwnNexthop(path, info) {
+			if peer.detectsLoop(path, loopGlobals) || peer.hasOwnNexthop(path, info) || peer.isRouteLeak(path, info) {
 				path.SetRejected(true)
 				continue
 			}
