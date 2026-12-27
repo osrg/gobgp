@@ -631,6 +631,52 @@ func TestROAManagerSerialNotifyDuringReset(t *testing.T) {
 	}
 }
 
+// A No Data Available error answering a Reset Query ends that query. The
+// session is closed so that the reconnect loop starts a new one with a Reset
+// Query, as RFC 8210 Section 8.4 requires while a cache has no usable load.
+func TestROAManagerNoDataAvailableReconnects(t *testing.T) {
+	c := newROATestClient(t, 3600)
+	c.connect()
+	c.recv(rtr.NewRTRCacheResponse(1))
+	c.announce("10.0.0.0")
+	c.recv(rtr.NewRTREndOfData(1, 1))
+	c.expect("10.0.0.0")
+
+	if err := c.m.SoftReset("192.0.2.1", 323); err != nil {
+		t.Fatal(err)
+	}
+	resetQuery, err := rtr.NewRTRResetQuery().Serialize()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := <-c.client.txCh; !bytes.Equal(got, resetQuery) {
+		t.Fatalf("expected a Reset Query, got %v", got)
+	}
+
+	c.recv(rtr.NewRTRErrorReport(rtr.NO_DATA_AVAILABLE, nil, nil))
+	if c.client.resetQuery {
+		t.Fatal("expected No Data Available to end the Reset Query")
+	}
+	if c.client.conn != nil {
+		t.Fatal("expected the session to be closed so the client reconnects with a Reset Query")
+	}
+	c.expect("10.0.0.0")
+
+	// The reconnect loop starts a new session, which sends a Reset Query.
+	c.disconnect()
+	c.connect()
+	if !c.client.resetQuery {
+		t.Fatal("expected the new session to wait for an answer to its Reset Query")
+	}
+	if got := <-c.client.txCh; !bytes.Equal(got, resetQuery) {
+		t.Fatalf("expected a Reset Query, got %v", got)
+	}
+	c.recv(rtr.NewRTRCacheResponse(1))
+	c.announce("10.0.1.0")
+	c.recv(rtr.NewRTREndOfData(1, 2))
+	c.expect("10.0.1.0")
+}
+
 // A Session ID that is not the one of the session makes the router drop the
 // session and flush the ROAs of the cache (RFC 6810 Section 4).
 func TestROAManagerSessionIDChanged(t *testing.T) {
