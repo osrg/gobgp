@@ -4798,6 +4798,17 @@ func (n *FlowSpecNLRI) decodeFromBytes(data []byte, options ...*MarshallingOptio
 		length -= 8
 	}
 
+	// RFC 8955 Section 4.2 gives the NLRI value as "Encoding:
+	// <[component]+>", so it carries at least one component. One with none
+	// matches every packet, because a packet "is considered to match the
+	// Flow Specification when it matches the intersection (AND) of all the
+	// components present in the Flow Specification". Serialize() writes
+	// such an NLRI back as a bare length field, which this decoder does not
+	// accept, so it does not survive a round trip either.
+	if length == 0 {
+		return malformedAttrListErr("flowspec NLRI has no component")
+	}
+
 	// keep the component parser within the declared NLRI length. a component's
 	// own operator/value bytes are self-terminating, so without this a
 	// component reaching past `length` consumes bytes from the next NLRI in the

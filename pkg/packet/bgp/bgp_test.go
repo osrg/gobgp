@@ -1171,6 +1171,53 @@ func Test_FlowSpecNlriTwoOctetShortLength(t *testing.T) {
 	}
 }
 
+// RFC 8955 Section 4.2 gives the NLRI value as "Encoding: <[component]+>".
+// An NLRI with no component matches every packet, so it is malformed.
+func Test_FlowSpecNlriWithoutComponent(t *testing.T) {
+	rd := []byte{0x00, 0x00, 0x00, 0x64, 0x00, 0x00, 0x00, 0x64}
+	tests := []struct {
+		name   string
+		family Family
+		first  []byte
+		second []byte
+	}{
+		{
+			name:   "one-octet",
+			family: RF_FS_IPv4_UC,
+			first:  []byte{0x00},
+			// protocol == tcp
+			second: []byte{0x03, 0x03, 0x81, 0x06},
+		},
+		{
+			name:   "two-octet",
+			family: RF_FS_IPv4_UC,
+			first:  []byte{0xf0, 0x00},
+			second: []byte{0x03, 0x03, 0x81, 0x06},
+		},
+		{
+			name:   "ipv4-vpn",
+			family: RF_FS_IPv4_VPN,
+			first:  append([]byte{0x08}, rd...),
+			second: append(append([]byte{0x0b}, rd...), 0x03, 0x81, 0x06),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// the NLRI without a component is followed by one with a
+			// component, so its length field is not the last octet.
+			value := binary.BigEndian.AppendUint16(nil, tt.family.Afi())
+			value = append(value, tt.family.Safi())
+			value = append(value, tt.first...)
+			value = append(value, tt.second...)
+			attr := append([]byte{0x90, byte(BGP_ATTR_TYPE_MP_UNREACH_NLRI), 0x00, byte(len(value))}, value...)
+
+			p := &PathAttributeMpUnreachNLRI{}
+			assert.Error(t, p.DecodeFromBytes(attr))
+		})
+	}
+}
+
 func Test_NewFlowSpecComponentItemLength(t *testing.T) {
 	item := NewFlowSpecComponentItem(0, 0)
 	assert.Equal(t, 1, item.Len())
