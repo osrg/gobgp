@@ -1550,27 +1550,22 @@ func UnmarshalLsAttribute(a *api.LsAttribute) (*bgp.LsAttribute, error) {
 			})
 		}
 
+		lsAttr.Prefix = bgp.LsAttributePrefix{
+			SrPrefixSIDs:     prefixSIDs,
+			FadPrefixMetrics: fapms,
+			PrefixMetric:     a.Prefix.PrefixMetric,
+		}
+		if len(a.Prefix.Opaque) > 0 {
+			lsAttr.Prefix.Opaque = &a.Prefix.Opaque
+		}
 		if a.Prefix.IgpFlags != nil {
-			lsAttr.Prefix = bgp.LsAttributePrefix{
-				IGPFlags: &bgp.LsIGPFlags{
-					Down:          a.Prefix.IgpFlags.Down,
-					NoUnicast:     a.Prefix.IgpFlags.NoUnicast,
-					LocalAddress:  a.Prefix.IgpFlags.LocalAddress,
-					PropagateNSSA: a.Prefix.IgpFlags.PropagateNssa,
-				},
-				Opaque:           &a.Prefix.Opaque,
-				SrPrefixSID:      &a.Prefix.SrPrefixSid,
-				SrPrefixSIDs:     prefixSIDs,
-				FadPrefixMetrics: fapms,
-				PrefixMetric:     a.Prefix.PrefixMetric,
+			lsAttr.Prefix.IGPFlags = &bgp.LsIGPFlags{
+				Down:          a.Prefix.IgpFlags.Down,
+				NoUnicast:     a.Prefix.IgpFlags.NoUnicast,
+				LocalAddress:  a.Prefix.IgpFlags.LocalAddress,
+				PropagateNSSA: a.Prefix.IgpFlags.PropagateNssa,
 			}
-		} else if len(prefixSIDs) > 0 || len(fapms) > 0 || a.Prefix.PrefixMetric != nil {
-			// IgpFlags absent but SR / FAPM / Prefix Metric TLVs present.
-			lsAttr.Prefix = bgp.LsAttributePrefix{
-				SrPrefixSIDs:     prefixSIDs,
-				FadPrefixMetrics: fapms,
-				PrefixMetric:     a.Prefix.PrefixMetric,
-			}
+			lsAttr.Prefix.SrPrefixSID = &a.Prefix.SrPrefixSid
 		}
 		if loc := a.Prefix.Srv6Locator; loc != nil {
 			if loc.Flags > 0xff || loc.Algorithm > 0xff {

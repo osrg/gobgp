@@ -124,3 +124,22 @@ func TestLsForwardingAddressAPIRejectInvalidNativeValues(t *testing.T) {
 		require.Error(t, err)
 	}
 }
+
+func TestLsPrefixOpaqueAPI(t *testing.T) {
+	hasOpaque := func(input *api.LsAttributePrefix) bool {
+		native, err := UnmarshalLsAttribute(&api.LsAttribute{Prefix: input})
+		require.NoError(t, err)
+		for _, tlv := range bgp.NewLsAttributeTLVs(native) {
+			if opaque, ok := tlv.(*bgp.LsTLVOpaquePrefixAttr); ok {
+				assert.Equal(t, input.Opaque, opaque.Attr)
+				return true
+			}
+		}
+		return false
+	}
+
+	opaque := []byte{1, 2, 3}
+	assert.True(t, hasOpaque(&api.LsAttributePrefix{Opaque: opaque}))
+	assert.True(t, hasOpaque(&api.LsAttributePrefix{Opaque: opaque, IgpFlags: &api.LsIGPFlags{Down: true}}))
+	assert.False(t, hasOpaque(&api.LsAttributePrefix{IgpFlags: &api.LsIGPFlags{Down: true}}))
+}
