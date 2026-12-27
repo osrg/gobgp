@@ -9511,3 +9511,19 @@ func TestLabeledPrefixConstructorsMask(t *testing.T) {
 		require.Equal(t, masked, decodedVPN.(*LabeledVPNIPAddrPrefix).Prefix, s)
 	}
 }
+
+func Test_LsAttributeUnreservedBandwidth(t *testing.T) {
+	// All zero means that no bandwidth is left at any priority. It is not
+	// the same as a missing TLV.
+	zero := [8]float32{}
+	tlvs := NewLsAttributeTLVs(&LsAttribute{Link: LsAttributeLink{UnreservedBandwidth: &zero}})
+	require.Len(t, tlvs, 1)
+	buf, err := tlvs[0].Serialize()
+	require.NoError(t, err)
+
+	decoded := &LsTLVUnreservedBw{}
+	require.NoError(t, decoded.DecodeFromBytes(buf))
+	assert.Equal(t, zero, decoded.Bandwidth)
+
+	assert.Empty(t, NewLsAttributeTLVs(&LsAttribute{}))
+}
