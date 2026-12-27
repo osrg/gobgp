@@ -832,7 +832,7 @@ func modCondition(name, op string, args []string) error {
 		if err != nil {
 			return err
 		}
-		stmt.Conditions.LocalPrefEq.Value = uint32(localPref)
+		stmt.Conditions.LocalPrefEq = &api.LocalPrefEq{Value: uint32(localPref)}
 	case "med-eq":
 		if len(args) < 1 {
 			return fmt.Errorf("%s med-eq <med>", usage)
@@ -841,7 +841,7 @@ func modCondition(name, op string, args []string) error {
 		if err != nil {
 			return err
 		}
-		stmt.Conditions.MedEq.Value = uint32(med)
+		stmt.Conditions.MedEq = &api.MedEq{Value: uint32(med)}
 	case "rpki":
 		if len(args) < 1 {
 			return fmt.Errorf("%s rpki { valid | invalid | not-found }", usage)
@@ -881,7 +881,7 @@ func modCondition(name, op string, args []string) error {
 		}
 		stmt.Conditions.AfiSafiIn = afiSafisInList
 	default:
-		return fmt.Errorf("%s { prefix | neighbor | as-path | community | ext-community | large-community | as-path-length | rpki | route-type | next-hop-in-list | afi-safi-in }", usage)
+		return fmt.Errorf("%s { prefix | neighbor | as-path | community | ext-community | large-community | as-path-length | rpki | route-type | next-hop-in-list | afi-safi-in | local-pref-eq | med-eq }", usage)
 	}
 
 	var err error

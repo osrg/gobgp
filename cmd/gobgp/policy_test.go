@@ -16,12 +16,14 @@
 package main
 
 import (
+	"context"
 	"testing"
 
 	"github.com/osrg/gobgp/v4/api"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc"
 )
 
 func Test_ParseNeighborSet(t *testing.T) {
@@ -37,4 +39,48 @@ func Test_ParseNeighborSet(t *testing.T) {
 	ds, err = parseNeighborSet([]string{"ns1", "fe80::1%eth0", "fe80::1%eth1/128"})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"fe80::1%eth0", "fe80::1%eth1/128"}, ds.List)
+}
+
+type fakeStatementClient struct {
+	api.GoBgpServiceClient
+	added   *api.Statement
+	deleted *api.Statement
+}
+
+func (c *fakeStatementClient) AddStatement(_ context.Context, r *api.AddStatementRequest, _ ...grpc.CallOption) (*api.AddStatementResponse, error) {
+	c.added = r.Statement
+	return &api.AddStatementResponse{}, nil
+}
+
+func (c *fakeStatementClient) DeleteStatement(_ context.Context, r *api.DeleteStatementRequest, _ ...grpc.CallOption) (*api.DeleteStatementResponse, error) {
+	c.deleted = r.Statement
+	return &api.DeleteStatementResponse{}, nil
+}
+
+func Test_ModConditionEq(t *testing.T) {
+	previousClient := client
+	t.Cleanup(func() { client = previousClient })
+
+	for _, op := range []string{cmdAdd, cmdDel} {
+		t.Run(op, func(t *testing.T) {
+			fake := &fakeStatementClient{}
+			client = fake
+			sent := func() *api.Statement {
+				if op == cmdAdd {
+					return fake.added
+				}
+				return fake.deleted
+			}
+
+			require.NoError(t, modCondition("s1", op, []string{"local-pref-eq", "200"}))
+			require.NotNil(t, sent().GetConditions().GetLocalPrefEq())
+			assert.Equal(t, uint32(200), sent().Conditions.LocalPrefEq.Value)
+			assert.Nil(t, sent().Conditions.MedEq)
+
+			require.NoError(t, modCondition("s1", op, []string{"med-eq", "100"}))
+			require.NotNil(t, sent().GetConditions().GetMedEq())
+			assert.Equal(t, uint32(100), sent().Conditions.MedEq.Value)
+			assert.Nil(t, sent().Conditions.LocalPrefEq)
+		})
+	}
 }
