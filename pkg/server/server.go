@@ -4352,14 +4352,33 @@ func (s *BgpServer) addAuthKeysToListeners(listeners []*net.TCPListener, peerAdd
 		}
 	}
 	if config.Config.AuthPassword != "" {
-		for _, listener := range listeners {
-			if err := netutils.SetTCPMD5SigSockopt(listener, config.Transport.Config.BindInterface, peerAddr.String(), config.Config.AuthPassword); err != nil {
-				s.logger.Warn("failed to set md5",
+		if err := s.addMD5KeyToListeners(listeners, config.Transport.Config.BindInterface, peerAddr.String(), config.Config.AuthPassword); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// addMD5KeyToListeners installs the TCP-MD5 key of one peer address or
+// dynamic neighbor prefix on every listening socket. A socket that did not
+// take the key accepts a connection from that peer with no authentication at
+// all, so the key is removed again from the sockets that did take it and the
+// error is returned, as the TCP-AO branch of addAuthKeysToListeners does.
+func (s *BgpServer) addMD5KeyToListeners(listeners []*net.TCPListener, bindInterface, address, key string) error {
+	for i, listener := range listeners {
+		err := netutils.SetTCPMD5SigSockopt(listener, bindInterface, address, key)
+		if err == nil {
+			continue
+		}
+		for _, configured := range listeners[:i] {
+			if rerr := netutils.SetTCPMD5SigSockopt(configured, bindInterface, address, ""); rerr != nil {
+				s.logger.Warn("failed to unset md5",
 					slog.String("Topic", "Peer"),
-					slog.String("Key", peerAddr.String()),
-					slog.String("Err", err.Error()))
+					slog.String("Key", address),
+					slog.String("Err", rerr.Error()))
 			}
 		}
+		return fmt.Errorf("failed to set md5 on the listening socket for %s: %w", address, err)
 	}
 	return nil
 }
@@ -4533,26 +4552,23 @@ func (s *BgpServer) AddDynamicNeighbor(ctx context.Context, r *api.AddDynamicNei
 		if pg.Conf.TcpAo.Config.Keychain != "" {
 			return status.Error(codes.Unimplemented, "TCP-AO dynamic neighbors are not supported")
 		}
-		pg.AddDynamicNeighbor(c)
 
+		// The key goes on the listening sockets before the prefix joins the
+		// group, so that a failure leaves no prefix whose connections would
+		// be accepted without authentication.
 		pConf := pg.Conf
 		if pConf.Config.AuthPassword != "" {
 			prefix := r.DynamicNeighbor.Prefix
 			addr, _, _ := net.ParseCIDR(prefix)
-			for _, l := range s.listListeners(addr.String()) {
-				if err := netutils.SetTCPMD5SigSockopt(l, pConf.Transport.Config.BindInterface, prefix, pConf.Config.AuthPassword); err != nil {
-					s.logger.Warn("failed to set md5",
-						slog.String("Topic", "Peer"),
-						slog.String("Key", prefix),
-						slog.String("Err", err.Error()))
-				} else {
-					s.logger.Info("successfully set md5 for dynamic peer",
-						slog.String("Topic", "Peer"),
-						slog.String("Key", prefix),
-					)
-				}
+			if err := s.addMD5KeyToListeners(s.listListeners(addr.String()), pConf.Transport.Config.BindInterface, prefix, pConf.Config.AuthPassword); err != nil {
+				return err
 			}
+			s.logger.Info("successfully set md5 for dynamic peer",
+				slog.String("Topic", "Peer"),
+				slog.String("Key", prefix),
+			)
 		}
+		pg.AddDynamicNeighbor(c)
 		return nil
 	}, true)
 }
