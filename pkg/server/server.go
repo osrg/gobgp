@@ -2429,11 +2429,11 @@ func (s *BgpServer) handleFSMMessage(peer *peer, e *fsmMsg) {
 			// Clear sent and received EORs when the session ends.
 			peer.fsm.lock.Lock()
 			clear(peer.fsm.eorSet)
-			conf = peer.fsm.pConf.ReadCopy()
-			for i := range conf.AfiSafis {
-				conf.AfiSafis[i].MpGracefulRestart.State.EndOfRibReceived = false
+			newConf := peer.fsm.pConf.ReadCopy()
+			for i := range newConf.AfiSafis {
+				newConf.AfiSafis[i].MpGracefulRestart.State.EndOfRibReceived = false
 			}
-			peer.fsm.pConf.Update(&conf)
+			peer.fsm.pConf.Update(&newConf)
 			peer.prefixLimitWarned = make(map[bgp.Family]bool)
 			peer.fsm.lock.Unlock()
 
@@ -2443,9 +2443,9 @@ func (s *BgpServer) handleFSMMessage(peer *peer, e *fsmMsg) {
 			s.resetAdvertisedRoutes(peer)
 			s.dropAdjRIBIn(peer, dropFamilies)
 
-			if conf.Config.PeerAs == 0 {
+			if newConf.Config.PeerAs == 0 {
 				peer.fsm.lock.Lock()
-				conf = peer.fsm.pConf.ReadCopy()
+				conf := peer.fsm.pConf.ReadCopy()
 				conf.State.PeerAs = 0
 				peer.fsm.pConf.Update(&conf)
 				peer.fsm.lock.Unlock()

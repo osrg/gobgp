@@ -4817,3 +4817,48 @@ func TestRTCMembershipAddPathRejectedPathTakesPlace(t *testing.T) {
 	s.processRTCMembership(p, rtc.Clone(true))
 	require.Equal(t, []string{"-" + src[1].Address.String()}, addPathTestSent(t, p))
 }
+
+// A reader without the lock can still hold a configuration it got from
+// ReadOnly when the session goes down. Each change has to be published as a
+// new copy, so what the reader holds must stay as it was.
+func TestPeerDownKeepsPublishedConfig(t *testing.T) {
+	s, p := grTestPeer(t, grOpen(t))
+	p.fsm.lock.Lock()
+	conf := p.fsm.pConf.ReadCopy()
+	conf.Config.PeerAs = 0 // the AS number is learned from the peer
+	conf.AfiSafis[0].MpGracefulRestart.State.EndOfRibReceived = true
+	p.fsm.pConf.Update(&conf)
+	p.fsm.lock.Unlock()
+
+	// grMu stops the handler after it has published the flop count, and
+	// routeRefreshInProgress after it has published the cleared EOR state.
+	p.grMu.Lock()
+	p.routeRefreshInProgress.RLock()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		grDown(t, s, p)
+	}()
+	assert.Eventually(t, func() bool {
+		return p.fsm.pConf.ReadOnly().State.Flops > conf.State.Flops
+	}, 5*time.Second, time.Millisecond)
+	afterFlop := p.fsm.pConf.ReadOnly()
+	p.grMu.Unlock()
+
+	// The reads before <-done race with the handler if it writes to what it
+	// has published.
+	assert.True(t, afterFlop.AfiSafis[0].MpGracefulRestart.State.EndOfRibReceived)
+	assert.Eventually(t, func() bool {
+		return !p.fsm.pConf.ReadOnly().AfiSafis[0].MpGracefulRestart.State.EndOfRibReceived
+	}, 5*time.Second, time.Millisecond)
+	afterEOR := p.fsm.pConf.ReadOnly()
+	p.routeRefreshInProgress.RUnlock()
+	assert.Equal(t, uint32(65001), afterEOR.State.PeerAs)
+	<-done
+
+	assert.True(t, afterFlop.AfiSafis[0].MpGracefulRestart.State.EndOfRibReceived)
+	assert.Equal(t, uint32(65001), afterEOR.State.PeerAs)
+	now := p.fsm.pConf.ReadOnly()
+	assert.Zero(t, now.State.PeerAs)
+	assert.False(t, now.AfiSafis[0].MpGracefulRestart.State.EndOfRibReceived)
+}

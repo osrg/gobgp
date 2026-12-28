@@ -526,7 +526,9 @@ func (p *pConfAccess) ReadCopy() oc.Neighbor {
 	return conf
 }
 
-// store needs to be called under fsm.lock.Lock()
+// Update needs to be called under fsm.lock.Lock(). It publishes conf itself,
+// not a copy, to the readers that do not take the lock. The caller must not
+// write to conf after the call.
 func (p *pConfAccess) Update(conf *oc.Neighbor) {
 	p.conf.Store(conf)
 }
