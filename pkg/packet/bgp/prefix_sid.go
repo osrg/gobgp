@@ -140,11 +140,16 @@ func (p *PathAttributePrefixSID) DecodeFromBytes(data []byte, options ...*Marsha
 	// A remainder too short for a TLV header, or a TLV whose declared
 	// Length runs past the attribute, fails TLV.DecodeFromBytes and makes
 	// the attribute malformed, which RFC 8669 Section 6 answers with
-	// attribute discard.
+	// attribute discard. A malformed SRv6 Service TLV is the exception:
+	// RFC 9252 Section 7 requires treat-as-withdraw for it, see
+	// srv6ServiceTLVError.
 	for len(tlvs) > 0 {
 		t := &TLV{}
 		_, err := t.DecodeFromBytes(tlvs)
 		if err != nil {
+			if len(tlvs) >= 3 && isSRv6ServiceTLVType(t.Type) {
+				return srv6ServiceTLVError(err)
+			}
 			return err
 		}
 
@@ -173,6 +178,9 @@ func (p *PathAttributePrefixSID) DecodeFromBytes(data []byte, options ...*Marsha
 		}
 
 		if err := tlv.DecodeFromBytes(tlvs); err != nil {
+			if isSRv6ServiceTLVType(t.Type) {
+				return srv6ServiceTLVError(err)
+			}
 			return err
 		}
 		tlvs = tlvs[t.Len():]
@@ -180,6 +188,22 @@ func (p *PathAttributePrefixSID) DecodeFromBytes(data []byte, options ...*Marsha
 	}
 
 	return nil
+}
+
+func isSRv6ServiceTLVType(t TLVType) bool {
+	return t == TLVTypeSRv6L3Service || t == TLVTypeSRv6L2Service
+}
+
+// srv6ServiceTLVError marks an error found in an SRv6 Service TLV for
+// treat-as-withdraw. RFC 9252 Section 7: "The treat-as-withdraw action
+// [RFC7606] MUST be performed when at least one malformed SRv6 Service
+// TLV is present in the BGP Prefix-SID attribute." Errors in the other
+// Prefix-SID TLVs stay attribute discard (RFC 8669 Section 6).
+func srv6ServiceTLVError(err error) error {
+	if e, ok := err.(*MessageError); ok {
+		e.ErrorHandling = ERROR_HANDLING_TREAT_AS_WITHDRAW
+	}
+	return err
 }
 
 func (p *PathAttributePrefixSID) Serialize(options ...*MarshallingOption) ([]byte, error) {
