@@ -9476,6 +9476,104 @@ func Test_CommunityAttrsRejectZeroLength(t *testing.T) {
 	}
 }
 
+func Test_ClusterListRejectsZeroLength(t *testing.T) {
+	attrs := []byte{
+		0x40, 0x01, 0x01, 0x00, // ORIGIN
+		0x40, 0x02, 0x00, // AS_PATH
+		0x40, 0x03, 0x04, 0x0a, 0x00, 0x00, 0x01, // NEXT_HOP
+		0x80, 0x0a, 0x00, // CLUSTER_LIST with no cluster IDs
+	}
+	buf := []byte{0x00, 0x00, 0x00, byte(len(attrs))}
+	buf = append(buf, attrs...)
+	buf = append(buf, 0x18, 0xc0, 0x00, 0x02) // 192.0.2.0/24
+
+	err := (&BGPUpdate{}).DecodeFromBytes(buf)
+	require.Error(t, err)
+	assert.Equal(t, uint8(BGP_ERROR_UPDATE_MESSAGE_ERROR), err.(*MessageError).TypeCode)
+	assert.Equal(t, uint8(BGP_ERROR_SUB_ATTRIBUTE_LENGTH_ERROR), err.(*MessageError).SubTypeCode)
+	assert.Equal(t, ERROR_HANDLING_TREAT_AS_WITHDRAW, err.(*MessageError).ErrorHandling)
+}
+
+// RFC 7606 Sections 7.5, 7.9 and 7.10: a malformed LOCAL_PREF,
+// ORIGINATOR_ID or CLUSTER_LIST from an external neighbor "SHALL be
+// discarded using the approach of "attribute discard"". A confederation
+// member keeps LOCAL_PREF (RFC 4271 Section 5.1.5), and a route server
+// client is not treated as an external peer.
+func Test_MalformedInternalAttrsFromExternalPeer(t *testing.T) {
+	head := []byte{
+		0x40, 0x01, 0x01, 0x00, // ORIGIN: IGP
+		0x40, 0x02, 0x00, // AS_PATH
+		0x40, 0x03, 0x04, 0x0a, 0x00, 0x00, 0x01, // NEXT_HOP: 10.0.0.1
+	}
+	for _, tc := range []struct {
+		name string
+		typ  BGPAttrType
+		attr []byte
+	}{
+		{"CLUSTER_LIST zero length", BGP_ATTR_TYPE_CLUSTER_LIST, []byte{0x80, 0x0a, 0x00}},
+		{"CLUSTER_LIST bad length", BGP_ATTR_TYPE_CLUSTER_LIST, []byte{0x80, 0x0a, 0x03, 0x01, 0x02, 0x03}},
+		{"CLUSTER_LIST flags error", BGP_ATTR_TYPE_CLUSTER_LIST, []byte{0xc0, 0x0a, 0x04, 0x00, 0x00, 0x00, 0x01}},
+		{"ORIGINATOR_ID bad length", BGP_ATTR_TYPE_ORIGINATOR_ID, []byte{0x80, 0x09, 0x03, 0x01, 0x02, 0x03}},
+		{"LOCAL_PREF bad length", BGP_ATTR_TYPE_LOCAL_PREF, []byte{0x40, 0x05, 0x02, 0x00, 0x01}},
+		{"LOCAL_PREF flags error", BGP_ATTR_TYPE_LOCAL_PREF, []byte{0x00, 0x05, 0x04, 0x00, 0x00, 0x00, 0x01}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			attrs := append(slices.Clone(head), tc.attr...)
+			buf := []byte{0x00, 0x00, 0x00, byte(len(attrs))}
+			buf = append(buf, attrs...)
+			buf = append(buf, 0x18, 0xc0, 0x00, 0x02) // 192.0.2.0/24
+
+			decode := func(options ...*MarshallingOption) (*BGPUpdate, error) {
+				u := &BGPUpdate{}
+				err := u.DecodeFromBytes(buf, options...)
+				return u, err
+			}
+
+			t.Run("external", func(t *testing.T) {
+				u, err := decode(&MarshallingOption{IsEBGP: true})
+				require.Error(t, err)
+				assert.Equal(t, ERROR_HANDLING_ATTRIBUTE_DISCARD, err.(*MessageError).ErrorHandling)
+				for _, a := range u.PathAttributes {
+					assert.NotEqual(t, tc.typ, a.GetType())
+				}
+				assert.Len(t, u.PathAttributes, 3)
+				assert.Len(t, u.NLRI, 1)
+			})
+
+			t.Run("internal", func(t *testing.T) {
+				u, err := decode()
+				require.Error(t, err)
+				assert.Equal(t, ERROR_HANDLING_TREAT_AS_WITHDRAW, err.(*MessageError).ErrorHandling)
+				assert.True(t, slices.ContainsFunc(u.PathAttributes, func(a PathAttributeInterface) bool {
+					return a.GetType() == tc.typ
+				}))
+			})
+
+			t.Run("confederation", func(t *testing.T) {
+				u, err := decode(&MarshallingOption{IsEBGP: true, IsConfed: true})
+				require.Error(t, err)
+				want := ERROR_HANDLING_ATTRIBUTE_DISCARD
+				if tc.typ == BGP_ATTR_TYPE_LOCAL_PREF {
+					want = ERROR_HANDLING_TREAT_AS_WITHDRAW
+				}
+				assert.Equal(t, want, err.(*MessageError).ErrorHandling)
+				assert.Equal(t, want != ERROR_HANDLING_ATTRIBUTE_DISCARD, slices.ContainsFunc(u.PathAttributes, func(a PathAttributeInterface) bool {
+					return a.GetType() == tc.typ
+				}))
+			})
+
+			t.Run("route server client", func(t *testing.T) {
+				u, err := decode(&MarshallingOption{IsEBGP: true, IsRouteServerClient: true})
+				require.Error(t, err)
+				assert.Equal(t, ERROR_HANDLING_TREAT_AS_WITHDRAW, err.(*MessageError).ErrorHandling)
+				assert.True(t, slices.ContainsFunc(u.PathAttributes, func(a PathAttributeInterface) bool {
+					return a.GetType() == tc.typ
+				}))
+			})
+		})
+	}
+}
+
 // The labeled and VPN constructors mask the prefix, as NewIPAddrPrefix
 // does and as a decoded NLRI is. Otherwise a path added with host bits set
 // would be stored apart from the same prefix received from a peer.

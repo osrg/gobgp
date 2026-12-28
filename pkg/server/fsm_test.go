@@ -24,6 +24,7 @@ import (
 	"log/slog"
 	"net"
 	"net/netip"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -2149,6 +2150,64 @@ func TestRecvMessageloop_ValidatesUpdateAfterAttributeDiscard(t *testing.T) {
 			assert.Equal(bgp.ERROR_HANDLING_TREAT_AS_WITHDRAW, fmsg.handling)
 		}
 	})
+}
+
+// TestRecvMessageloop_ExternalInternalAttrsDiscarded verifies that the peer
+// type reaches the UPDATE decoder: a malformed CLUSTER_LIST from an external
+// neighbor is handled with "attribute discard", while the same attribute from
+// an internal neighbor makes the UPDATE treat-as-withdraw (RFC 7606 Section
+// 7.10).
+func TestRecvMessageloop_ExternalInternalAttrsDiscarded(t *testing.T) {
+	raw := buildUpdate([]byte{
+		0x40, 0x01, 0x01, 0x00, // ORIGIN: IGP
+		0x40, 0x02, 0x06, 0x02, 0x01, 0x00, 0x00, 0xfd, 0xe9, // AS_PATH: 65001
+		0x40, 0x03, 0x04, 0x0a, 0x00, 0x00, 0x01, // NEXT_HOP: 10.0.0.1
+		0x80, 0x0a, 0x00, // CLUSTER_LIST with no cluster IDs
+	}, []byte{0x18, 0xc0, 0xa8, 0x01}) // 192.168.1.0/24
+
+	for _, tc := range []struct {
+		name     string
+		external bool
+		handling bgp.ErrorHandling
+	}{
+		{"external", true, bgp.ERROR_HANDLING_ATTRIBUTE_DISCARD},
+		{"internal", false, bgp.ERROR_HANDLING_TREAT_AS_WITHDRAW},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := NewMockConnection()
+			p, h := makePeerAndHandler(m)
+			t.Cleanup(func() { cleanPeerAndHandler(p, h) })
+
+			h.fsm.isTreatAsWithdraw = true
+			h.fsm.isEBGP = tc.external
+			h.fsm.familyMap.Store(map[bgp.Family]bgp.BGPAddPathMode{bgp.RF_IPv4_UC: bgp.BGP_ADD_PATH_NONE})
+
+			received := make(chan *fsmMsg, 1)
+			h.callback = func(msg *fsmMsg) { received <- msg }
+
+			ctx, cancel := context.WithCancel(context.Background())
+			t.Cleanup(cancel)
+			wg := &sync.WaitGroup{}
+			wg.Add(1)
+			go h.recvMessageloop(ctx, m.Conn, make(chan struct{}, 2), make(chan fsmStateReason, 3), &atomic.Bool{}, wg)
+			go m.remote.Write(raw)
+
+			select {
+			case fmsg := <-received:
+				assert.Equal(t, tc.handling, fmsg.handling)
+				body := fmsg.MsgData.(*bgp.BGPMessage).Body.(*bgp.BGPUpdate)
+				hasClusterList := slices.ContainsFunc(body.PathAttributes, func(a bgp.PathAttributeInterface) bool {
+					return a.GetType() == bgp.BGP_ATTR_TYPE_CLUSTER_LIST
+				})
+				assert.Equal(t, !tc.external, hasClusterList)
+				assert.Len(t, body.NLRI, 1)
+			case n := <-h.fsm.notification:
+				t.Fatalf("unexpected notification: %v", n)
+			case <-time.After(5 * time.Second):
+				t.Fatal("no callback or notification within 5s")
+			}
+		})
+	}
 }
 
 // TestRecvMessageloop_RepeatedMpUnreachAfterTreatAsWithdraw verifies that a

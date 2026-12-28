@@ -44,7 +44,53 @@ type MarshallingOption struct {
 	// OPEN and KEEPALIVE keep the 4096-octet cap per RFC 8654 Section 6.
 	ExtendedMessage bool
 
+	// IsEBGP, IsConfed and IsRouteServerClient describe the peer that
+	// sent the UPDATE being decoded.
+	//
+	// RFC 7606 Section 7.5: "if the LOCAL_PREF attribute is received
+	// from an external neighbor, it SHALL be discarded using the
+	// approach of "attribute discard";"
+	// Section 7.9: "if the ORIGINATOR_ID attribute is received from an
+	// external neighbor, it SHALL be discarded using the approach of
+	// "attribute discard";"
+	// Section 7.10: "if the CLUSTER_LIST attribute is received from an
+	// external neighbor, it SHALL be discarded using the approach of
+	// "attribute discard";"
+	//
+	// RFC 4271 Section 5.1.5 keeps LOCAL_PREF from a confederation
+	// member: "except in the case of BGP Confederations [RFC3065]."
+	// A route server client is not treated as an external peer, matching
+	// the table manager.
+	IsEBGP              bool
+	IsConfed            bool
+	IsRouteServerClient bool
+
 	attributes map[BGPAttrType]bool
+}
+
+// isExternalInternalAttr reports whether a malformed attribute of type t
+// received on the session described by options is discarded by RFC 7606.
+func isExternalInternalAttr(t BGPAttrType, options []*MarshallingOption) bool {
+	isEBGP, isConfed, routeServerClient := false, false, false
+	for _, opt := range options {
+		if opt == nil {
+			continue
+		}
+		isEBGP = isEBGP || opt.IsEBGP
+		isConfed = isConfed || opt.IsConfed
+		routeServerClient = routeServerClient || opt.IsRouteServerClient
+	}
+	if !isEBGP || routeServerClient {
+		return false
+	}
+	switch t {
+	case BGP_ATTR_TYPE_LOCAL_PREF:
+		return !isConfed
+	case BGP_ATTR_TYPE_ORIGINATOR_ID, BGP_ATTR_TYPE_CLUSTER_LIST:
+		return true
+	default:
+		return false
+	}
 }
 
 // IsExtendedMessageSerialization reports whether any element of
@@ -13771,7 +13817,7 @@ func (p *PathAttributeClusterList) DecodeFromBytes(data []byte, options ...*Mars
 	if err != nil {
 		return err
 	}
-	if p.Length%4 != 0 {
+	if p.Length == 0 || p.Length%4 != 0 {
 		eCode := uint8(BGP_ERROR_UPDATE_MESSAGE_ERROR)
 		eSubCode := uint8(BGP_ERROR_SUB_ATTRIBUTE_LENGTH_ERROR)
 		return NewMessageError(eCode, eSubCode, nil, "clusterlist length isn't correct")
@@ -17938,7 +17984,10 @@ func (msg *BGPUpdate) DecodeFromBytes(data []byte, options ...*MarshallingOption
 		err = p.DecodeFromBytes(data, options...)
 		if err != nil {
 			e = err.(*MessageError)
-			if e.(*MessageError).SubTypeCode == BGP_ERROR_SUB_ATTRIBUTE_FLAGS_ERROR {
+			if isExternalInternalAttr(p.GetType(), options) {
+				e.(*MessageError).ErrorHandling = ERROR_HANDLING_ATTRIBUTE_DISCARD
+				e.(*MessageError).ErrorAttribute = &p
+			} else if e.(*MessageError).SubTypeCode == BGP_ERROR_SUB_ATTRIBUTE_FLAGS_ERROR {
 				e.(*MessageError).ErrorHandling = ERROR_HANDLING_TREAT_AS_WITHDRAW
 			} else {
 				e.(*MessageError).ErrorHandling = getErrorHandlingFromPathAttribute(p.GetType())
