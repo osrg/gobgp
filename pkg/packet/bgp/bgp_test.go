@@ -3355,8 +3355,10 @@ func TestEVPNNLRIWithNonZeroESILastOctet(t *testing.T) {
 			macIP,
 			esRoute,
 			NewEVPNNLRI(EVPN_IP_PREFIX,
-				&EVPNIPPrefixRoute{RD: rd, ESI: esi, ETag: 1, IPPrefixLength: 24,
-					IPPrefix: netip.MustParseAddr("192.0.2.0"), GWIPAddress: ip, Label: 100}),
+				&EVPNIPPrefixRoute{
+					RD: rd, ESI: esi, ETag: 1, IPPrefixLength: 24,
+					IPPrefix: netip.MustParseAddr("192.0.2.0"), GWIPAddress: ip, Label: 100,
+				}),
 		}
 		for _, n := range routes {
 			buf, err := n.Serialize()
