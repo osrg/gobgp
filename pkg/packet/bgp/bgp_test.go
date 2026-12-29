@@ -3318,6 +3318,66 @@ func TestParseVPNPrefix(t *testing.T) {
 	}
 }
 
+func TestEthernetSegmentIdentifierNonZeroReservedOctet(t *testing.T) {
+	assert := assert.New(t)
+
+	value := []byte{0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x11, 0x22, 0x01}
+	for _, typ := range []ESIType{ESI_LACP, ESI_MSTP, ESI_ROUTERID, ESI_AS} {
+		raw := append([]byte{byte(typ)}, value...)
+		esi := &EthernetSegmentIdentifier{}
+		err := esi.DecodeFromBytes(raw)
+		assert.NoError(err, typ.String())
+		assert.Equal(typ, esi.Type)
+		assert.Equal(value, esi.Value)
+		buf, err := esi.Serialize()
+		assert.NoError(err)
+		assert.Equal(raw, buf)
+	}
+}
+
+func TestEVPNNLRIWithNonZeroESILastOctet(t *testing.T) {
+	assert := assert.New(t)
+
+	rd := NewRouteDistinguisherTwoOctetAS(100, 100)
+	ip := netip.MustParseAddr("192.0.2.1")
+	for _, typ := range []ESIType{ESI_LACP, ESI_MSTP, ESI_ROUTERID, ESI_AS} {
+		esi := EthernetSegmentIdentifier{
+			Type:  typ,
+			Value: []byte{0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x11, 0x22, 0x01},
+		}
+		macIP, err := NewEVPNMacIPAdvertisementRoute(rd, esi, 1, "aa:bb:cc:dd:ee:ff", ip, []uint32{100})
+		require.NoError(t, err, typ.String())
+		esRoute, err := NewEVPNEthernetSegmentRoute(rd, esi, ip)
+		require.NoError(t, err, typ.String())
+		routes := []*EVPNNLRI{
+			NewEVPNNLRI(EVPN_ROUTE_TYPE_ETHERNET_AUTO_DISCOVERY,
+				&EVPNEthernetAutoDiscoveryRoute{RD: rd, ESI: esi, ETag: 1, Label: 100}),
+			macIP,
+			esRoute,
+			NewEVPNNLRI(EVPN_IP_PREFIX,
+				&EVPNIPPrefixRoute{RD: rd, ESI: esi, ETag: 1, IPPrefixLength: 24,
+					IPPrefix: netip.MustParseAddr("192.0.2.0"), GWIPAddress: ip, Label: 100}),
+		}
+		for _, n := range routes {
+			buf, err := n.Serialize()
+			assert.NoError(err, typ.String())
+
+			reach := &PathAttributeMpReachNLRI{}
+			assert.NoError(reach.DecodeFromBytes(testEVPNReach(buf)), typ.String())
+			unreach := &PathAttributeMpUnreachNLRI{}
+			assert.NoError(unreach.DecodeFromBytes(testEVPNUnreach(buf)), typ.String())
+			_, err = ParseBGPMessage(testUpdate(testEVPNReach(buf), testEVPNUnreach(buf)))
+			assert.NoError(err, typ.String())
+
+			parsed, err := NLRIFromSlice(RF_EVPN, buf)
+			assert.NoError(err, typ.String())
+			serialized, err := parsed.Serialize()
+			assert.NoError(err, typ.String())
+			assert.Equal(buf, serialized)
+		}
+	}
+}
+
 func Test_ParseEthernetSegmentIdentifier(t *testing.T) {
 	assert := assert.New(t)
 
