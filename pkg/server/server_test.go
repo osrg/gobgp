@@ -2653,6 +2653,55 @@ func TestDynamicNeighborUnknownPeerGroup(t *testing.T) {
 	assert.NoError(err)
 }
 
+// TestDeleteDynamicNeighborStopsSession verifies that deleting a dynamic
+// neighbor prefix also stops a session established from that prefix.
+func TestDeleteDynamicNeighborStopsSession(t *testing.T) {
+	ctx := context.Background()
+	s := NewBgpServer()
+	go s.Serve()
+	require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{
+		Global: &api.Global{
+			Asn:        1,
+			RouterId:   "1.1.1.1",
+			ListenPort: -1,
+		},
+	}))
+	defer s.StopBgp(ctx, &api.StopBgpRequest{})
+	g := &oc.PeerGroup{
+		Config: oc.PeerGroupConfig{
+			PeerAs:        2,
+			PeerGroupName: "g",
+		},
+	}
+	require.NoError(t, s.addPeerGroup(g))
+	require.NoError(t, s.AddDynamicNeighbor(ctx, &api.AddDynamicNeighborRequest{
+		DynamicNeighbor: &api.DynamicNeighbor{
+			Prefix:    "192.0.2.0/24",
+			PeerGroup: "g",
+		},
+	}))
+	// A peer as created for an accepted connection from 192.0.2.70.
+	p := newDynamicPeer(&s.bgpConfig.Global, "192.0.2.70", g, s.globalRib, s.policy, logger)
+	require.NotNil(t, p)
+	require.NoError(t, s.mgmtOperation(func() error {
+		s.neighborMap[netip.MustParseAddr("192.0.2.70")] = p
+		return nil
+	}, true))
+	require.Error(t, s.DeleteDynamicNeighbor(ctx, &api.DeleteDynamicNeighborRequest{
+		Prefix:    "not-a-prefix",
+		PeerGroup: "g",
+	}))
+	require.NoError(t, s.DeleteDynamicNeighbor(ctx, &api.DeleteDynamicNeighborRequest{
+		Prefix:    "192.0.2.0/24",
+		PeerGroup: "g",
+	}))
+	require.NoError(t, s.mgmtOperation(func() error {
+		_, ok := s.neighborMap[netip.MustParseAddr("192.0.2.70")]
+		assert.False(t, ok, "dynamic peer should be gone after its prefix is deleted")
+		return nil
+	}, true))
+}
+
 // TestDynamicNeighborIsAlwaysPassive verifies that a dynamic neighbor never dials out, whatever the peer
 // group says. The peer is built only after a connection was accepted, and it is deleted when that session
 // goes down, so an outgoing connection would be to an address gobgp only knows because the remote used it.
