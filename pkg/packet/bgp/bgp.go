@@ -2447,12 +2447,13 @@ func (esi *EthernetSegmentIdentifier) DecodeFromBytes(data []byte) error {
 	}
 	esi.Type = ESIType(data[0])
 	esi.Value = data[1:10]
-	switch esi.Type {
-	case ESI_LACP, ESI_MSTP, ESI_ROUTERID, ESI_AS:
-		if esi.Value[8] != 0x00 {
-			return NewMessageError(BGP_ERROR_UPDATE_MESSAGE_ERROR, BGP_ERROR_SUB_MALFORMED_ATTRIBUTE_LIST, nil, fmt.Sprintf("invalid %s. last octet must be 0x00 (0x%02x)", esi.Type.String(), esi.Value[8]))
-		}
-	}
+	// RFC 7432 Section 5 says for ESI types 1 and 2, "The remaining octet
+	// will be set to 0x00.", and for types 4 and 5, "The low-order octet
+	// of the ESI Value will be set to 0x00." That describes the sender's
+	// encoding, not a session error for the receiver, and other
+	// implementations (e.g., FRR) forward such routes. Keep the ESI as
+	// received so one route cannot reset the session and a route
+	// reflector propagates the value unchanged.
 	return nil
 }
 
