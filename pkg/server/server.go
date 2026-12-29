@@ -4690,16 +4690,35 @@ func (s *BgpServer) DeleteDynamicNeighbor(ctx context.Context, r *api.DeleteDyna
 	if r.PeerGroup == "" {
 		return fmt.Errorf("dynamic neighbor requires the peer group config")
 	}
+	prefix, err := netip.ParsePrefix(r.Prefix)
+	if err != nil {
+		return fmt.Errorf("invalid prefix: %v", err)
+	}
 	return s.mgmtOperation(func() error {
 		pg, ok := s.peerGroupMap[r.PeerGroup]
 		if !ok {
 			return fmt.Errorf("no such peer-group: %s", r.PeerGroup)
 		}
-		pg.DeleteDynamicNeighbor(r.Prefix)
+		pg.DeleteDynamicNeighbor(prefix.String())
 
+		// Deleting the prefix alone would leave established dynamic
+		// sessions running, so stop the peers of this peer group whose
+		// address is in the prefix. A peer that is also covered by
+		// another prefix can reconnect through that prefix.
+		var peers []*peer
+		for _, n := range s.neighborMap {
+			if n.isDynamicNeighbor() && n.fsm.pConf.ReadOnly().Config.PeerGroup == r.PeerGroup && prefix.Masked().Contains(n.neighborAddress().Unmap()) {
+				peers = append(peers, n)
+			}
+		}
+		for _, n := range peers {
+			if err := s.deleteNeighbor(n, bgp.BGP_ERROR_CEASE, bgp.BGP_ERROR_SUB_PEER_DECONFIGURED, true); err != nil {
+				return err
+			}
+		}
 		pConf := pg.Conf
 		if pConf.Config.AuthPassword != "" {
-			prefix := r.Prefix
+			prefix := prefix.String()
 			addr, _, perr := net.ParseCIDR(prefix)
 			if perr == nil {
 				for _, l := range s.listListeners(addr.String()) {
