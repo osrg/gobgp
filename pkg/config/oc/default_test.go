@@ -16,10 +16,12 @@ package oc
 
 import (
 	"fmt"
+	"math"
 	"net/netip"
 	"strings"
 	"testing"
 
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -473,7 +475,7 @@ func TestOverwriteNeighborConfigWithPeerGroupGracefulRestart(t *testing.T) {
 		return &PeerGroup{
 			Config: PeerGroupConfig{PeerGroupName: "g"},
 			GracefulRestart: GracefulRestart{
-				Config: GracefulRestartConfig{Enabled: true, RestartTime: 120, DeferralTime: 300},
+				Config: GracefulRestartConfig{Enabled: true, RestartTime: 120, DeferralTime: 300, StaleRoutesTime: 60},
 			},
 		}
 	}
@@ -496,6 +498,7 @@ func TestOverwriteNeighborConfigWithPeerGroupGracefulRestart(t *testing.T) {
 		assert.True(t, n.GracefulRestart.Config.Enabled)
 		assert.Equal(t, uint16(120), n.GracefulRestart.Config.RestartTime)
 		assert.Equal(t, uint16(300), n.GracefulRestart.Config.DeferralTime)
+		assert.Equal(t, float64(60), n.GracefulRestart.Config.StaleRoutesTime)
 	})
 
 	t.Run("kept_when_configured", func(t *testing.T) {
@@ -519,7 +522,90 @@ func TestOverwriteNeighborConfigWithPeerGroupGracefulRestart(t *testing.T) {
 		assert.Equal(t, uint16(90), n.GracefulRestart.Config.RestartTime)
 		// Not set by the neighbor, so it comes from the peer group.
 		assert.Equal(t, uint16(300), n.GracefulRestart.Config.DeferralTime)
+		assert.Equal(t, float64(60), n.GracefulRestart.Config.StaleRoutesTime)
 	})
+}
+
+func TestSetDefaultNeighborConfigValuesStaleRoutesTime(t *testing.T) {
+	g := &Global{Config: GlobalConfig{As: 65000}}
+	newNeighbor := func(enabled bool, stale float64) *Neighbor {
+		return &Neighbor{
+			Config: NeighborConfig{
+				NeighborAddress: netip.MustParseAddr(testNeighborAddress),
+				PeerAs:          65001,
+			},
+			GracefulRestart: GracefulRestart{
+				Config: GracefulRestartConfig{
+					Enabled:         enabled,
+					StaleRoutesTime: stale,
+				},
+			},
+		}
+	}
+
+	t.Run("defaults to 180 when unset", func(t *testing.T) {
+		n := newNeighbor(true, 0)
+		require.NoError(t, SetDefaultNeighborConfigValues(n, nil, g))
+		assert.Equal(t, float64(DEFAULT_STALE_ROUTES_TIME), n.GracefulRestart.Config.StaleRoutesTime)
+	})
+
+	t.Run("defaults to 180 even when explicitly set to 0 in config file", func(t *testing.T) {
+		v := viper.New()
+		v.Set("neighbor.graceful-restart.config.stale-routes-time", 0)
+		n := newNeighbor(true, 0)
+		require.NoError(t, setDefaultNeighborConfigValuesWithViper(v, n, g, nil))
+		assert.Equal(t, float64(DEFAULT_STALE_ROUTES_TIME), n.GracefulRestart.Config.StaleRoutesTime)
+	})
+
+	t.Run("preserves configured value", func(t *testing.T) {
+		n := newNeighbor(true, 60)
+		require.NoError(t, SetDefaultNeighborConfigValues(n, nil, g))
+		assert.Equal(t, float64(60), n.GracefulRestart.Config.StaleRoutesTime)
+	})
+
+	invalidValues := []struct {
+		name string
+		val  float64
+	}{
+		{"negative", -1},
+		{"NaN", math.NaN()},
+		{"positive Inf", math.Inf(1)},
+		{"negative Inf", math.Inf(-1)},
+		{"exceeds MaxUint32", float64(math.MaxUint32) + 1},
+	}
+
+	for _, tc := range invalidValues {
+		for _, enabled := range []bool{true, false} {
+			name := tc.name + "_disabled"
+			if enabled {
+				name = tc.name + "_enabled"
+			}
+			t.Run("neighbor_"+name, func(t *testing.T) {
+				n := newNeighbor(enabled, tc.val)
+				assert.Error(t, SetDefaultNeighborConfigValues(n, nil, g))
+			})
+		}
+
+		t.Run("peergroup_"+tc.name, func(t *testing.T) {
+			b := &BgpConfigSet{
+				Global: Global{
+					Config: GlobalConfig{
+						As:       65000,
+						RouterId: netip.MustParseAddr("1.1.1.1"),
+					},
+				},
+				PeerGroups: []PeerGroup{
+					{
+						Config: PeerGroupConfig{PeerGroupName: "g", PeerAs: 65001},
+						GracefulRestart: GracefulRestart{
+							Config: GracefulRestartConfig{StaleRoutesTime: tc.val},
+						},
+					},
+				},
+			}
+			assert.Error(t, SetDefaultConfigValues(b))
+		})
+	}
 }
 
 // A neighbor address written as IPv4-mapped IPv6 is an IPv4 peer. The state

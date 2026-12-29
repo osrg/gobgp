@@ -81,8 +81,8 @@ type LLGRTimer struct {
 // fields. It is a return value: each event method of Helper returns it.
 //
 // Each timer has an ID. When a timer expires, the caller passes its ID to
-// TimerExpired() or LLGRTimerExpired(). An expiry with another ID comes
-// from a timer that was stopped too late, and it is ignored.
+// TimerExpired(), StaleTimerExpired() or LLGRTimerExpired(). An expiry with
+// another ID comes from a timer that was stopped too late, and it is ignored.
 type Actions struct {
 	// DropStale: remove the stale routes of these families.
 	DropStale []bgp.Family
@@ -93,10 +93,15 @@ type Actions struct {
 	MarkLLGRStale []bgp.Family
 	// StopRestartTimer: stop the Restart Time timer.
 	StopRestartTimer bool
+	// StopStaleTimer: stop the stale timer.
+	StopStaleTimer bool
 	// StopLLGRTimers: stop the LLST timers of these families.
 	StopLLGRTimers []bgp.Family
 	// StartRestartTimer: start the Restart Time timer, if not nil.
 	StartRestartTimer *RestartTimer
+	// StartStaleTimer: start the stale timer with this ID and the
+	// configured stale-routes-time, if nonzero.
+	StartStaleTimer uint64
 	// StartLLGRTimers: start these LLST timers.
 	StartLLGRTimers []LLGRTimer
 }
@@ -115,7 +120,9 @@ type Actions struct {
 //	|      |  SessionEstablished          |
 //	|      |    (not preserved)           | TimerExpired
 //	| None |  TimerExpired                |   (LLST > 0)
-//	|      |    (LLST == 0)               v
+//	|      |    (LLST == 0)               |
+//	|      |  StaleTimerExpired           |
+//	|      |                              v
 //	|      |                        +-----------+ <--+ SessionDown
 //	|      | <--------------------- | LLGRStale |    |   (old stale kept,
 //	|      |  EORReceived           |           | ---+   timer not updated)
@@ -138,9 +145,11 @@ type Actions struct {
 // reason, the caller removes all its routes itself, and untrack() is used
 // alone.
 //
-// The Restart Time timer belongs to the peer. It runs from SessionDown
-// until SessionEstablished, TimerExpired or Abort. Each family in LLGRStale
-// has its own LLST timer.
+// The Restart Time timer and the stale timer belong to the peer. The Restart
+// Time timer runs from SessionDown until SessionEstablished, TimerExpired or
+// Abort. The stale timer runs from SessionEstablished while some family is in
+// Stale, until the last such family leaves Stale, SessionDown,
+// StaleTimerExpired or Abort. Each family in LLGRStale has its own LLST timer.
 //
 // SessionEstablished and SessionDown alternate, starting with
 // SessionEstablished, and EORReceived comes while the session is
@@ -155,7 +164,10 @@ type Helper struct {
 	// restartTimerID identifies the Restart Time timer that runs. Zero
 	// means that it does not run.
 	restartTimerID uint64
-	lastTimerID    uint64
+	// staleTimerID identifies the stale timer that runs. Zero means that
+	// it does not run.
+	staleTimerID uint64
+	lastTimerID  uint64
 }
 
 // Restarting reports whether the peer restarts gracefully: the stale routes
@@ -182,6 +194,22 @@ func (h *Helper) stopRestartTimer(a *Actions) {
 		a.StopRestartTimer = true
 		h.restartTimerID = 0
 	}
+}
+
+func (h *Helper) stopStaleTimer(a *Actions) {
+	if h.staleTimerID != 0 {
+		a.StopStaleTimer = true
+		h.staleTimerID = 0
+	}
+}
+
+func (h *Helper) hasStale() bool {
+	for _, r := range h.families {
+		if r.phase == Stale {
+			return true
+		}
+	}
+	return false
 }
 
 // stopLLGRTimer stops the LLST timer of family f if it runs.
@@ -235,6 +263,7 @@ func (h *Helper) SessionDown(n Negotiated) Actions {
 	}
 	h.up = false
 	var a Actions
+	h.stopStaleTimer(&a)
 	// families maps each family whose routes are kept as stale to its
 	// LLST, or zero. llgrOnly maps each family that is only in the
 	// Long-Lived Graceful Restart Capability to its LLST.
@@ -362,6 +391,30 @@ func (h *Helper) TimerExpired(id uint64) Actions {
 	return a
 }
 
+// StaleTimerExpired is called when the stale timer id expires before the
+// End-of-RIB marker is received for every family in Stale.
+// RFC 8538 Section 4.1: "To put an upper bound on the amount of time a
+// router retains the stale routes, an implementation MUST support a
+// (configurable) timer, called the "stale timer", that imposes this upper
+// bound."
+func (h *Helper) StaleTimerExpired(id uint64) Actions {
+	if id == 0 {
+		panic("gr: StaleTimerExpired with ID 0")
+	}
+	var a Actions
+	if id != h.staleTimerID {
+		return a
+	}
+	h.staleTimerID = 0
+	for f, r := range h.families {
+		if r.phase != Stale {
+			continue
+		}
+		h.finish(f, r, &a)
+	}
+	return a
+}
+
 // LLGRTimerExpired is called when the LLST timer id of family f expires.
 func (h *Helper) LLGRTimerExpired(f bgp.Family, id uint64) Actions {
 	if id == 0 {
@@ -423,6 +476,10 @@ func (h *Helper) SessionEstablished(n Negotiated) Actions {
 			}
 		}
 	}
+	if h.hasStale() {
+		h.staleTimerID = h.newTimerID()
+		a.StartStaleTimer = h.staleTimerID
+	}
 	return a
 }
 
@@ -437,6 +494,9 @@ func (h *Helper) EORReceived(f bgp.Family) Actions {
 	var a Actions
 	if r, ok := h.families[f]; ok {
 		h.finish(f, r, &a)
+		if !h.hasStale() {
+			h.stopStaleTimer(&a)
+		}
 	}
 	return a
 }
@@ -447,6 +507,7 @@ func (h *Helper) EORReceived(f bgp.Family) Actions {
 func (h *Helper) Abort() Actions {
 	var a Actions
 	h.stopRestartTimer(&a)
+	h.stopStaleTimer(&a)
 	for f, r := range h.families {
 		h.untrack(f, r, &a)
 	}

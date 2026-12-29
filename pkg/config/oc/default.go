@@ -19,6 +19,7 @@ const (
 	DEFAULT_HOLDTIME                  = 90
 	DEFAULT_IDLE_HOLDTIME_AFTER_RESET = 30
 	DEFAULT_CONNECT_RETRY             = 120
+	DEFAULT_STALE_ROUTES_TIME         = 180
 )
 
 // maxLongLivedStaleTime is the largest Long-Lived Stale Time that fits in the
@@ -52,6 +53,13 @@ func neighborConfiguredFields(c *Neighbor) (any, bool) {
 		}
 	}
 	return nil, false
+}
+
+func validateStaleRoutesTime(s float64) error {
+	if s < 0 || math.IsNaN(s) || math.IsInf(s, 0) || s > float64(math.MaxUint32) {
+		return fmt.Errorf("invalid stale-routes-time: %v", s)
+	}
+	return nil
 }
 
 func defaultAfiSafi(typ AfiSafiType, enable bool) AfiSafi {
@@ -234,6 +242,9 @@ func setDefaultNeighborConfigValuesWithViper(v *viper.Viper, n *Neighbor, g *Glo
 	n.State.PeerGroup = n.Config.PeerGroup
 	n.State.AdminDown = n.Config.AdminDown
 
+	if err := validateStaleRoutesTime(n.GracefulRestart.Config.StaleRoutesTime); err != nil {
+		return err
+	}
 	if n.GracefulRestart.Config.Enabled {
 		if !v.IsSet("neighbor.graceful-restart.config.restart-time") && n.GracefulRestart.Config.RestartTime == 0 {
 			// RFC 4724 4. Operation
@@ -247,6 +258,11 @@ func setDefaultNeighborConfigValuesWithViper(v *viper.Viper, n *Neighbor, g *Glo
 			// enough, so as to provide all the peers of the Restarting Speaker with
 			// enough time to send all the routes to the Restarting Speaker
 			n.GracefulRestart.Config.DeferralTime = uint16(360)
+		}
+		if n.GracefulRestart.Config.StaleRoutesTime == 0 {
+			// RFC 8538 Section 4.1: "A suggested default value for the stale
+			// timer is 180 seconds."
+			n.GracefulRestart.Config.StaleRoutesTime = float64(DEFAULT_STALE_ROUTES_TIME)
 		}
 	}
 
@@ -475,6 +491,9 @@ func setDefaultConfigValuesWithViper(v *viper.Viper, b *BgpConfigSet) error {
 		pg := &b.PeerGroups[i]
 		if err := ValidateAfiSafis(pg.AfiSafis); err != nil {
 			return fmt.Errorf("peer-group %s: %w", pg.Config.PeerGroupName, err)
+		}
+		if err := validateStaleRoutesTime(pg.GracefulRestart.Config.StaleRoutesTime); err != nil {
+			return err
 		}
 	}
 

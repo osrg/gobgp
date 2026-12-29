@@ -2070,11 +2070,20 @@ func (s *BgpServer) runGRActions(peer *peer, a gr.Actions) {
 		s.propagateUpdate(peer, peer.markLLGRStale(a.MarkLLGRStale))
 	}
 
+	var staleDuration time.Duration
+	if a.StartStaleTimer != 0 {
+		staleDuration = peer.grStaleDuration()
+	}
+
 	peer.grMu.Lock()
 	defer peer.grMu.Unlock()
 	if a.StopRestartTimer && peer.grRestartTimer != nil {
 		peer.grRestartTimer.Stop()
 		peer.grRestartTimer = nil
+	}
+	if a.StopStaleTimer && peer.grStaleTimer != nil {
+		peer.grStaleTimer.Stop()
+		peer.grStaleTimer = nil
 	}
 	for _, f := range a.StopLLGRTimers {
 		if t, ok := peer.grLLGRTimers[f]; ok {
@@ -2088,6 +2097,14 @@ func (s *BgpServer) runGRActions(peer *peer, a gr.Actions) {
 		peer.grRestartTimer = time.AfterFunc(t.Duration, func() {
 			s.grTimerExpired(peer, "graceful restart timer expired", nil, func(h *gr.Helper) gr.Actions {
 				return h.TimerExpired(id)
+			})
+		})
+	}
+	if id := a.StartStaleTimer; id != 0 {
+		peer.fsm.logger.Info("graceful restart stale timer started", slog.Any("Duration", staleDuration))
+		peer.grStaleTimer = time.AfterFunc(staleDuration, func() {
+			s.grTimerExpired(peer, "graceful restart stale timer expired", nil, func(h *gr.Helper) gr.Actions {
+				return h.StaleTimerExpired(id)
 			})
 		})
 	}
