@@ -2685,6 +2685,7 @@ func TestDeleteDynamicNeighborStopsSession(t *testing.T) {
 	require.NotNil(t, p)
 	require.NoError(t, s.mgmtOperation(func() error {
 		s.neighborMap[netip.MustParseAddr("192.0.2.70")] = p
+		s.startFsmHandler(p)
 		return nil
 	}, true))
 	require.Error(t, s.DeleteDynamicNeighbor(ctx, &api.DeleteDynamicNeighborRequest{
