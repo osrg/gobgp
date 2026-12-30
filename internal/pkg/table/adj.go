@@ -98,7 +98,7 @@ func (adj *AdjRib) Update(pathList []*Path) []*Path {
 
 		if path.IsWithdraw {
 			if idx != -1 {
-				d.knownPathList = append(d.knownPathList[:idx], d.knownPathList[idx+1:]...)
+				d.knownPathList = slices.Delete(d.knownPathList, idx, idx+1)
 				adj.total[rf]--
 				if !old.IsRejected() {
 					adj.accepted[rf]--

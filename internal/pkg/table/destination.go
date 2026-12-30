@@ -417,7 +417,7 @@ func (dest *destination) explicitWithdraw(logger *slog.Logger, withdraw *Path) *
 		return nil
 	} else {
 		p := dest.knownPathList[isFound]
-		dest.knownPathList = append(dest.knownPathList[:isFound], dest.knownPathList[isFound+1:]...)
+		dest.knownPathList = slices.Delete(dest.knownPathList, isFound, isFound+1)
 		return p
 	}
 }

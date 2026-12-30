@@ -69,6 +69,12 @@ func TestAddPath(t *testing.T) {
 	}
 	assert.Equal(t, found, p3)
 	adj.Update([]*Path{p3.Clone(true)})
+	adj.walkActive(families, func(d *destination) bool {
+		if cap(d.knownPathList) > 1 {
+			assert.Nil(t, d.knownPathList[:2][1], "the vacated slot must not retain p3")
+		}
+		return false
+	})
 	assert.Equal(t, adj.Count([]bgp.Family{family}), 1)
 	adj.Update([]*Path{p1.Clone(true)})
 	assert.Equal(t, 0, len(adj.table[family].GetDestinations()))

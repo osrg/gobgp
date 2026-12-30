@@ -496,6 +496,14 @@ func TestDestination_Calculate_ExplicitWithdraw(t *testing.T) {
 
 	_, oldPath = d.Calculate(logger, withdrawPath, oc.RouteSelectionOptionsConfig{})
 	assert.Nil(t, oldPath)
+
+	// Removing the last path in the slice must not keep it alive while
+	// another path still occupies the destination.
+	d = newDestination(nlri, 1, p1, p2)
+	paths := d.knownPathList
+	d.Calculate(logger, p2.Clone(true), oc.RouteSelectionOptionsConfig{})
+	assert.Len(t, d.knownPathList, 1)
+	assert.Nil(t, paths[1])
 }
 
 func TestDestination_Calculate_ImplicitWithdraw(t *testing.T) {
