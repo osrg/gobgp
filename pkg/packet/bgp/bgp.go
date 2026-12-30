@@ -18359,28 +18359,38 @@ func (msg *BGPMessage) Serialize(options ...*MarshallingOption) ([]byte, error) 
 	if err != nil {
 		return nil, err
 	}
-	length := msg.Header.Len
-	if length == 0 {
-		// RFC 8654 Section 4 + Section 6: with the BGP Extended
-		// Message Capability negotiated the cap rises to 65535 for
-		// UPDATE, NOTIFICATION and ROUTE-REFRESH; OPEN and KEEPALIVE
-		// stay at 4096. The caller sets MarshallingOption.ExtendedMessage
-		// only when the session negotiated the capability, so an
-		// uncapped serialise on a peer that did not advertise the
-		// capability still hits the 4096-octet ceiling.
-		maxLen := BGP_MAX_MESSAGE_LENGTH
+	// RFC 4271 Section 4.1: Length "indicates the total length of the
+	// message, including the header, in octets". It therefore has to come
+	// from the body just built, not from msg.Header.Len, which holds the
+	// length a decoded message was received with. A body decoder may leave
+	// out part of what it read: RFC 7606 Section 5.4 has an NLRI of an
+	// unrecognized type within a typed address family discarded, and
+	// BGPOpen.DecodeFromBytes stops at the end of the optional parameters.
+	// Writing the received length back then names more octets than follow.
+	length := BGP_HEADER_LENGTH + len(b)
+	// RFC 8654 Section 4 + Section 6: with the BGP Extended
+	// Message Capability negotiated the cap rises to 65535 for
+	// UPDATE, NOTIFICATION and ROUTE-REFRESH; OPEN and KEEPALIVE
+	// stay at 4096. The caller sets MarshallingOption.ExtendedMessage
+	// only when the session negotiated the capability, so an
+	// uncapped serialise on a peer that did not advertise the
+	// capability still hits the 4096-octet ceiling. A message that was
+	// decoded came off a session whose capability is not known here, so
+	// only the 16-bit Length field bounds it.
+	maxLen := math.MaxUint16
+	if msg.Header.Len == 0 {
+		maxLen = BGP_MAX_MESSAGE_LENGTH
 		if IsExtendedMessageSerialization(options) {
 			switch msg.Header.Type {
 			case BGP_MSG_UPDATE, BGP_MSG_NOTIFICATION, BGP_MSG_ROUTE_REFRESH:
 				maxLen = BGP_MAX_EXTENDED_MESSAGE_LENGTH
 			}
 		}
-		if BGP_HEADER_LENGTH+len(b) > maxLen {
-			return nil, NewMessageError(0, 0, nil, fmt.Sprintf("too long message length %d", BGP_HEADER_LENGTH+len(b)))
-		}
-		length = BGP_HEADER_LENGTH + uint16(len(b))
 	}
-	return append(msg.Header.serialize(length), b...), nil
+	if length > maxLen {
+		return nil, NewMessageError(0, 0, nil, fmt.Sprintf("too long message length %d", length))
+	}
+	return append(msg.Header.serialize(uint16(length)), b...), nil
 }
 
 type ErrorHandling int
