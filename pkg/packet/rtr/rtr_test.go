@@ -115,6 +115,25 @@ func Test_RTRErrorReport(t *testing.T) {
 	verifyRTRMessage(t, NewRTRErrorReport(CORRUPT_DATA, errPDU, errText2))
 }
 
+func Test_NewRTRErrorReport_ShortPDU(t *testing.T) {
+	// Empty non-nil PDU must not panic and should omit PDU bytes.
+	report := NewRTRErrorReport(INVALID_REQUEST, []byte{}, []byte("empty"))
+	require.NotNil(t, report)
+	assert.Equal(t, uint32(0), report.PDULen)
+	assert.Empty(t, report.PDU)
+	assert.Equal(t, uint32(5), report.TextLen)
+
+	// 1-byte non-nil PDU must not panic and should preserve the byte.
+	report = NewRTRErrorReport(INVALID_REQUEST, []byte{0x01}, []byte("short"))
+	require.NotNil(t, report)
+	assert.Equal(t, uint32(1), report.PDULen)
+	assert.Equal(t, []byte{0x01}, report.PDU)
+
+	// Error report PDU type must still be rejected with nil.
+	report = NewRTRErrorReport(INVALID_REQUEST, []byte{0x00, RTR_ERROR_REPORT}, []byte("err"))
+	assert.Nil(t, report)
+}
+
 func Test_ParseRTR_ErrorReportRejectsOversizedTextLen(t *testing.T) {
 	// Regression for OSS-Fuzz OOM: RTRErrorReport.DecodeFromBytes used TextLen
 	// from the input without validating against available bytes, causing huge
