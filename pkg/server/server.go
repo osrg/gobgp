@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net"
 	"net/netip"
 	"slices"
@@ -4370,15 +4371,80 @@ func (s *BgpServer) addMD5KeyToListeners(listeners []*net.TCPListener, bindInter
 		if err == nil {
 			continue
 		}
-		for _, configured := range listeners[:i] {
-			if rerr := netutils.SetTCPMD5SigSockopt(configured, bindInterface, address, ""); rerr != nil {
-				s.logger.Warn("failed to unset md5",
+		s.deleteMD5KeyFromListeners(listeners[:i], bindInterface, address)
+		return fmt.Errorf("failed to set md5 on the listening socket for %s: %w", address, err)
+	}
+	return nil
+}
+
+func (s *BgpServer) deleteMD5KeyFromListeners(listeners []*net.TCPListener, bindInterface, address string) {
+	for _, listener := range listeners {
+		if err := netutils.SetTCPMD5SigSockopt(listener, bindInterface, address, ""); err != nil {
+			s.logger.Warn("failed to unset md5",
+				slog.String("Topic", "Peer"),
+				slog.String("Key", address),
+				slog.String("Err", err.Error()))
+		}
+	}
+}
+
+// md5Key is the TCP-MD5 setting of a peer group. An empty password means no
+// key.
+type md5Key struct {
+	password      string
+	bindInterface string
+}
+
+func peerGroupMD5Key(pg *oc.PeerGroup) md5Key {
+	return md5Key{
+		password:      pg.Config.AuthPassword,
+		bindInterface: pg.Transport.Config.BindInterface,
+	}
+}
+
+// replaceDynamicNeighborMD5Key changes the key of one dynamic neighbor prefix
+// on the listening sockets.
+func (s *BgpServer) replaceDynamicNeighborMD5Key(prefix netip.Prefix, from, to md5Key) error {
+	listeners := s.listListeners(prefix.Addr().String())
+	// Setting a key overwrites the old one only when both are for the same
+	// interface.
+	if from.password != "" && (to.password == "" || from.bindInterface != to.bindInterface) {
+		s.deleteMD5KeyFromListeners(listeners, from.bindInterface, prefix.String())
+	}
+	if to.password == "" {
+		return nil
+	}
+	return s.addMD5KeyToListeners(listeners, to.bindInterface, prefix.String(), to.password)
+}
+
+// updateDynamicNeighborMD5Keys changes the key of every dynamic neighbor
+// prefix of the group. On failure, it puts the old keys back and returns the
+// error. An established session is not affected. The new key is used when the
+// neighbor connects again.
+func (s *BgpServer) updateDynamicNeighborMD5Keys(group *peerGroup, from, to md5Key) error {
+	if from == to {
+		return nil
+	}
+	names := slices.Sorted(maps.Keys(group.dynamicNeighbors))
+	for i, name := range names {
+		err := s.replaceDynamicNeighborMD5Key(group.dynamicNeighbors[name].Config.Prefix, from, to)
+		if err == nil {
+			continue
+		}
+		restore := func(name string, current md5Key) {
+			if rerr := s.replaceDynamicNeighborMD5Key(group.dynamicNeighbors[name].Config.Prefix, current, from); rerr != nil {
+				s.logger.Error("failed to restore md5",
 					slog.String("Topic", "Peer"),
-					slog.String("Key", address),
+					slog.String("Key", name),
 					slog.String("Err", rerr.Error()))
 			}
 		}
-		return fmt.Errorf("failed to set md5 on the listening socket for %s: %w", address, err)
+		for _, done := range names[:i] {
+			restore(done, to)
+		}
+		// The failed prefix does not have the new key on any socket.
+		restore(name, md5Key{})
+		return err
 	}
 	return nil
 }
@@ -4759,6 +4825,10 @@ func (s *BgpServer) updatePeerGroup(pg *oc.PeerGroup) (needsSoftResetIn bool, er
 		if err := oc.SetDefaultNeighborConfigValues(&c, pg, &s.bgpConfig.Global); err != nil {
 			return false, fmt.Errorf("peer-group %s: %w", name, err)
 		}
+	}
+
+	if err := s.updateDynamicNeighborMD5Keys(group, peerGroupMD5Key(group.Conf), peerGroupMD5Key(pg)); err != nil {
+		return false, fmt.Errorf("peer-group %s: %w", name, err)
 	}
 
 	group.Conf = pg
