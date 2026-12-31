@@ -380,6 +380,18 @@ func (m *roaManager) handleRTRMsg(client *roaClient, state *oc.RpkiServerState, 
 			received.CacheReset++
 		case *rtr.RTRErrorReport:
 			received.Error++
+			if msg.ErrorCode == rtr.NO_DATA_AVAILABLE {
+				// RFC 8210 Section 8.4: "If no other caches are
+				// available, the router MUST issue periodic Reset Queries
+				// until it gets a new usable load from the cache." Close
+				// the session so the reconnect loop starts a new one with
+				// a Reset Query.
+				client.resetQuery = false
+				if client.conn != nil {
+					client.conn.Close()
+					client.conn = nil
+				}
+			}
 		}
 	} else {
 		m.logger.Info("Failed to parse an RTR message",
