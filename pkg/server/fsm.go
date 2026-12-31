@@ -1664,9 +1664,12 @@ func (h *fsmHandler) recvMessageWithError(conn net.Conn, stateReasonCh chan<- fs
 	useRevisedError := h.fsm.isTreatAsWithdraw
 
 	m, err := bgp.ParseBGPBody(hd, bodyBuf, &bgp.MarshallingOption{
-		AddPath:         h.fsm.familyMap.Load().(map[bgp.Family]bgp.BGPAddPathMode),
-		Use2ByteAS:      h.fsm.twoByteAsTrans, // true if peer does NOT support 4-byte AS
-		ExtendedMessage: h.fsm.extendedMessage.Load(),
+		AddPath:             h.fsm.familyMap.Load().(map[bgp.Family]bgp.BGPAddPathMode),
+		Use2ByteAS:          h.fsm.twoByteAsTrans, // true if peer does NOT support 4-byte AS
+		ExtendedMessage:     h.fsm.extendedMessage.Load(),
+		IsEBGP:              h.fsm.isEBGP,
+		IsConfed:            h.fsm.isConfed,
+		IsRouteServerClient: h.fsm.pConf.ReadOnly().RouteServer.Config.RouteServerClient,
 	})
 	if err != nil {
 		if m == nil {
