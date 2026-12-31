@@ -67,7 +67,10 @@ type bfdPeer struct {
 
 	expiryInterval time.Duration
 
-	state             atomic.Int32
+	state atomic.Int32
+	// statePending is set while a state change waits to be reported; the
+	// report covers the changes made meanwhile (see setState).
+	statePending      atomic.Bool
 	myDiscriminator   uint32
 	yourDiscriminator uint32
 	// localDiag is the RFC's bfd.LocalDiag: the reason for the last change
@@ -818,6 +821,14 @@ func (p *bfdPeer) setDesiredMinTx(d time.Duration) {
 	}
 }
 
+// setState stores the session state and, if it changed, tells the watchers
+// of the BGP peer, unless an earlier change still waits to be reported.
+func (p *bfdPeer) setState(state api.BfdSessionState) {
+	if api.BfdSessionState(p.state.Swap(int32(state))) != state && p.statePending.CompareAndSwap(false, true) {
+		p.peerState.bfdStateChanged(p.resetCtx, p.peerAddress, &p.statePending)
+	}
+}
+
 // setStateDown moves the session to Down. diag is the reason, kept in
 // bfd.LocalDiag.
 func (p *bfdPeer) setStateDown(diag bfd.DiagnosticType) {
@@ -826,7 +837,7 @@ func (p *bfdPeer) setStateDown(diag bfd.DiagnosticType) {
 		slog.Any("Peer", debuglog.Lazy(p.peerAddress)),
 	)
 
-	p.state.Store(int32(api.BfdSessionState_BFD_SESSION_STATE_DOWN))
+	p.setState(api.BfdSessionState_BFD_SESSION_STATE_DOWN)
 	p.yourDiscriminator = 0
 	p.localDiag = diag
 
@@ -855,7 +866,7 @@ func (p *bfdPeer) setStateInit(yourDiscriminator uint32) {
 		slog.Any("Peer", debuglog.Lazy(p.peerAddress)),
 	)
 
-	p.state.Store(int32(api.BfdSessionState_BFD_SESSION_STATE_INIT))
+	p.setState(api.BfdSessionState_BFD_SESSION_STATE_INIT)
 	p.yourDiscriminator = yourDiscriminator
 	// RFC 5880 does not say when bfd.LocalDiag is cleared. Like BIRD, clear
 	// it when the session moves to Init or Up; FRR clears it on Up.
@@ -875,7 +886,7 @@ func (p *bfdPeer) setStateUp(yourDiscriminator uint32) {
 		slog.Any("Peer", debuglog.Lazy(p.peerAddress)),
 	)
 
-	p.state.Store(int32(api.BfdSessionState_BFD_SESSION_STATE_UP))
+	p.setState(api.BfdSessionState_BFD_SESSION_STATE_UP)
 	p.yourDiscriminator = yourDiscriminator
 	p.localDiag = bfd.DiagnosticNoDiagnostic
 

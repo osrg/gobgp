@@ -34,6 +34,7 @@ const (
 	PEER_EVENT_INIT        PeerEventType = 1
 	PEER_EVENT_END_OF_INIT PeerEventType = 2
 	PEER_EVENT_STATE       PeerEventType = 3
+	PEER_EVENT_BFD_STATE   PeerEventType = 4
 )
 
 // WatchEventMessages API type
@@ -144,6 +145,8 @@ type PeerState struct {
 	LocalCap          []bgp.ParameterCapabilityInterface
 	DisconnectReason  api.PeerState_DisconnectReason
 	DisconnectMessage string
+	// BfdSessionState is unspecified when the peer has no BFD session.
+	BfdSessionState api.BfdSessionState
 }
 type Transport struct {
 	LocalAddress netip.Addr

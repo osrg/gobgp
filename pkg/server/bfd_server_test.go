@@ -14,6 +14,7 @@ import (
 
 	api "github.com/osrg/gobgp/v4/api"
 	"github.com/osrg/gobgp/v4/internal/pkg/netutils"
+	"github.com/osrg/gobgp/v4/pkg/apiutil"
 	"github.com/osrg/gobgp/v4/pkg/config/oc"
 	"github.com/osrg/gobgp/v4/pkg/packet/bfd"
 	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
@@ -77,12 +78,47 @@ func eventuallyReceivesAfter(timeout time.Duration, s *bfdServer, peerAddress ne
 
 type mockPeerState struct {
 	bfdDownCount int64
+
+	// server, if set, is read for the session state on each bfdStateChanged.
+	server  atomic.Pointer[bfdServer]
+	mu      sync.Mutex
+	changes []api.BfdSessionState
+	// keepPending leaves the report pending, like a busy BGP server.
+	keepPending   bool
+	notifications int
 }
 
 // bfdDown implements peerState.
 func (m *mockPeerState) bfdDown(ctx context.Context, addr netip.Addr) error {
 	atomic.AddInt64(&m.bfdDownCount, 1)
 	return nil
+}
+
+// bfdStateChanged implements peerState.
+func (m *mockPeerState) bfdStateChanged(ctx context.Context, addr netip.Addr, pending *atomic.Bool) {
+	m.mu.Lock()
+	m.notifications++
+	m.mu.Unlock()
+	if !m.keepPending {
+		pending.Store(false)
+	}
+	s := m.server.Load()
+	if s == nil {
+		return
+	}
+	state, err := s.GetPeerState(addr)
+	if err != nil {
+		return
+	}
+	m.mu.Lock()
+	m.changes = append(m.changes, state.state.SessionState)
+	m.mu.Unlock()
+}
+
+func (m *mockPeerState) stateChanges() []api.BfdSessionState {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]api.BfdSessionState(nil), m.changes...)
 }
 
 func Test_StartStop(t *testing.T) {
@@ -483,6 +519,45 @@ func Test_StateUpDown(t *testing.T) {
 	// Check state
 	err = eventuallyCheckState(2*time.Second, s1, netip.MustParseAddr("127.0.0.1"), api.BfdSessionState_BFD_SESSION_STATE_DOWN)
 	assert.NoError(err)
+}
+
+// Test_StateChangeNotifies checks that every change of the session state is
+// reported, including the move to Up, which does not change the BGP session.
+func Test_StateChangeNotifies(t *testing.T) {
+	assert := assert.New(t)
+	addr := netip.MustParseAddr("127.0.0.1")
+
+	s1, m1 := newServerWithMock(13784)
+	defer s1.Stop()
+	m1.server.Store(s1)
+
+	s2 := newServer(23784)
+
+	assert.NoError(addPeer(s1, 23784))
+	assert.NoError(addPeer(s2, 13784))
+
+	// The state is stored before it is reported.
+	lastChange := func(want api.BfdSessionState) error {
+		changes := m1.stateChanges()
+		if len(changes) == 0 || changes[len(changes)-1] != want {
+			return fmt.Errorf("must be: last reported change %v, got %v", want, changes)
+		}
+		return nil
+	}
+
+	assert.NoError(eventuallyCheckState(6*time.Second, s1, addr, api.BfdSessionState_BFD_SESSION_STATE_UP))
+	assert.NoError(eventually(time.Second, func() error { return lastChange(api.BfdSessionState_BFD_SESSION_STATE_UP) }))
+
+	s2.Stop()
+
+	assert.NoError(eventuallyCheckState(2*time.Second, s1, addr, api.BfdSessionState_BFD_SESSION_STATE_DOWN))
+	assert.NoError(eventually(time.Second, func() error { return lastChange(api.BfdSessionState_BFD_SESSION_STATE_DOWN) }))
+
+	// Only changes are reported.
+	changes := m1.stateChanges()
+	for i := 1; i < len(changes); i++ {
+		assert.NotEqual(changes[i-1], changes[i])
+	}
 }
 
 func Test_StateUpDownIPv6(t *testing.T) {
@@ -1146,6 +1221,133 @@ func Test_BfdDown(t *testing.T) {
 	s1.Stop()
 
 	assert.Equal(int64(0), atomic.LoadInt64(&m1.bfdDownCount))
+}
+
+// Test_SetStateCoalesces checks that a session reports only changes of its
+// state, and at most one at a time.
+func Test_SetStateCoalesces(t *testing.T) {
+	m := &mockPeerState{keepPending: true}
+	p := &bfdPeer{peerState: m, resetCtx: context.Background()}
+	p.state.Store(int32(api.BfdSessionState_BFD_SESSION_STATE_DOWN))
+	notifications := func() int {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		return m.notifications
+	}
+
+	p.setState(api.BfdSessionState_BFD_SESSION_STATE_DOWN)
+	assert.Equal(t, 0, notifications(), "no change")
+
+	p.setState(api.BfdSessionState_BFD_SESSION_STATE_INIT)
+	assert.Equal(t, 1, notifications())
+
+	p.setState(api.BfdSessionState_BFD_SESSION_STATE_UP)
+	assert.Equal(t, 1, notifications(), "the pending report covers this change")
+
+	p.statePending.Store(false)
+	p.setState(api.BfdSessionState_BFD_SESSION_STATE_DOWN)
+	assert.Equal(t, 2, notifications())
+}
+
+// Test_BgpBfdStateChangedEvent checks that a BFD state change reaches the
+// watchers of the peer once the server lock is free, that it clears the
+// pending flag, and that a retired session reports nothing.
+func Test_BgpBfdStateChangedEvent(t *testing.T) {
+	s := startWatchTestServer(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	addr := netip.MustParseAddr("192.0.2.2")
+	require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: &api.Peer{
+		Conf: &api.PeerConf{NeighborAddress: addr.String(), PeerAsn: 2},
+	}}))
+
+	events := make(chan *apiutil.WatchEventMessage_PeerEvent, 8)
+	require.NoError(t, s.WatchEvent(ctx, WatchEventMessageCallbacks{
+		OnPeerUpdate: func(peer *apiutil.WatchEventMessage_PeerEvent, _ time.Time) {
+			if peer.Type == apiutil.PEER_EVENT_BFD_STATE {
+				events <- peer
+			}
+		},
+	}, WatchPeer()))
+
+	retired, retire := context.WithCancel(ctx)
+	var pending, retiredPending atomic.Bool
+	pending.Store(true)
+	retiredPending.Store(true)
+
+	s.shared.mu.Lock()
+	retire()
+	s.bfdStateChanged(retired, addr, &retiredPending)
+	s.bfdStateChanged(ctx, addr, &pending)
+	s.shared.mu.Unlock()
+
+	select {
+	case ev := <-events:
+		assert.Equal(t, addr, ev.Peer.State.NeighborAddress)
+		assert.Equal(t, api.BfdSessionState_BFD_SESSION_STATE_UNSPECIFIED, ev.Peer.State.BfdSessionState)
+	case <-ctx.Done():
+		t.Fatal("no BFD state event")
+	}
+	assert.False(t, pending.Load())
+
+	select {
+	case ev := <-events:
+		t.Fatalf("unexpected BFD state event: %+v", ev)
+	case <-time.After(500 * time.Millisecond):
+	}
+	assert.False(t, retiredPending.Load())
+}
+
+// Test_BgpBfdDisableEvent checks that the watchers of a peer learn that its
+// BFD session is gone when BFD is disabled, and that the state carried by the
+// events comes from the BFD session.
+func Test_BgpBfdDisableEvent(t *testing.T) {
+	s := NewBgpServer()
+	go s.Serve()
+	require.NoError(t, s.StartBgp(context.Background(), &api.StartBgpRequest{
+		Global: &api.Global{Asn: 1, RouterId: "1.1.1.1", ListenPort: -1},
+	}))
+	t.Cleanup(s.Stop)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	addr := netip.MustParseAddr("127.0.0.1")
+	peer := &api.Peer{
+		Conf:      &api.PeerConf{NeighborAddress: addr.String(), PeerAsn: 2},
+		Transport: &api.Transport{LocalAddress: "127.0.0.10"},
+		Bfd:       &api.BfdPeerConfig{Enabled: true},
+	}
+	require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: peer}))
+
+	events := make(chan *apiutil.WatchEventMessage_PeerEvent, 8)
+	require.NoError(t, s.WatchEvent(ctx, WatchEventMessageCallbacks{
+		OnPeerUpdate: func(peer *apiutil.WatchEventMessage_PeerEvent, _ time.Time) {
+			if peer.Type == apiutil.PEER_EVENT_INIT || peer.Type == apiutil.PEER_EVENT_BFD_STATE {
+				events <- peer
+			}
+		},
+	}, WatchPeer()))
+
+	select {
+	case ev := <-events:
+		require.Equal(t, apiutil.PEER_EVENT_INIT, ev.Type)
+		assert.Equal(t, api.BfdSessionState_BFD_SESSION_STATE_DOWN, ev.Peer.State.BfdSessionState)
+	case <-ctx.Done():
+		t.Fatal("no initial peer event")
+	}
+
+	peer.Bfd = &api.BfdPeerConfig{}
+	_, err := s.UpdatePeer(ctx, &api.UpdatePeerRequest{Peer: peer})
+	require.NoError(t, err)
+
+	select {
+	case ev := <-events:
+		require.Equal(t, apiutil.PEER_EVENT_BFD_STATE, ev.Type)
+		assert.Equal(t, api.BfdSessionState_BFD_SESSION_STATE_UNSPECIFIED, ev.Peer.State.BfdSessionState)
+	case <-ctx.Done():
+		t.Fatal("no BFD state event after BFD was disabled")
+	}
 }
 
 func Test_BgpAddDeletePeer(t *testing.T) {

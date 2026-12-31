@@ -435,6 +435,10 @@ func (s *server) watchEvent(ctx context.Context, r *api.WatchEventRequest, fn fu
 			if err != nil {
 				localCaps = []*api.Capability{}
 			}
+			var bfdState *api.BfdPeerState
+			if p.State.BfdSessionState != api.BfdSessionState_BFD_SESSION_STATE_UNSPECIFIED {
+				bfdState = &api.BfdPeerState{SessionState: p.State.BfdSessionState}
+			}
 			fn(&api.WatchEventResponse{
 				Event: &api.WatchEventResponse_Peer{
 					Peer: &api.WatchEventResponse_PeerEvent{
@@ -460,6 +464,7 @@ func (s *server) watchEvent(ctx context.Context, r *api.WatchEventRequest, fn fu
 								LocalCap:          localCaps,
 								DisconnectReason:  p.State.DisconnectReason,
 								DisconnectMessage: p.State.DisconnectMessage,
+								BfdState:          bfdState,
 							},
 							Transport: &api.Transport{
 								LocalAddress: apiutil.AddrOrEmpty(p.Transport.LocalAddress),
