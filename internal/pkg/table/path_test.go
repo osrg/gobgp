@@ -473,14 +473,17 @@ func TestUpdatePathAttrsRTCOriginatorIDWithLocalID(t *testing.T) {
 
 	// Case 1: Source with Address (not local) set - should use LocalID as Originator ID
 	sourceWithLocalID := &PeerInfo{
-		AS:      65000,
-		LocalAS: 65000,
-		ID:      netip.MustParseAddr("10.0.0.2"),
-		LocalID: netip.MustParseAddr("10.0.0.100"), // Different from global RouterId
-		Address: netip.MustParseAddr("10.0.0.2"),   // Not local path (IsLocal() == false)
+		AS:       65100,
+		LocalAS:  65100,
+		PeerType: oc.PEER_TYPE_INTERNAL,
+		ID:       netip.MustParseAddr("10.0.0.2"),
+		LocalID:  netip.MustParseAddr("10.0.0.100"), // Different from global RouterId
+		Address:  netip.MustParseAddr("10.0.0.2"),   // Not local path (IsLocal() == false)
 	}
 	nlri := bgp.PathNLRI{NLRI: bgp.NewRouteTargetMembershipNLRI(0, nil)}
-	nlriAttr, _ := bgp.NewPathAttributeMpReachNLRI(bgp.RF_RTC_UC, []bgp.PathNLRI{nlri})
+	nexthop := netip.MustParseAddr("192.168.0.2")
+	nlriAttr, err := bgp.NewPathAttributeMpReachNLRI(bgp.RF_RTC_UC, []bgp.PathNLRI{nlri}, nexthop)
+	require.NoError(t, err)
 	attrs := []bgp.PathAttributeInterface{
 		bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP),
 		nlriAttr,
@@ -488,11 +491,12 @@ func TestUpdatePathAttrsRTCOriginatorIDWithLocalID(t *testing.T) {
 	pathWithLocalID := NewPath(bgp.RF_RTC_UC, sourceWithLocalID, nlri, false, attrs, time.Now(), false)
 	updatedPath1 := UpdatePathAttrs(logger, global, info, pathWithLocalID)
 
-	attr1 := updatedPath1.getPathAttr(bgp.BGP_ATTR_TYPE_ORIGINATOR_ID)
-	originatorID1 := attr1.(*bgp.PathAttributeOriginatorId).Value
+	originatorID1 := updatedPath1.GetOriginatorID()
 	assert.True(t, originatorID1.IsValid(), "Originator ID attribute should be set for RTC route")
 	assert.Equal(t, "10.0.0.100", originatorID1.String(),
 		"Originator ID should be src.LocalID when path is not local")
+	assert.Equal(t, []netip.Addr{clusterID}, updatedPath1.GetClusterList())
+	assert.Equal(t, info.LocalAddress, updatedPath1.GetNexthop())
 
 	// Case 2: Source with LocalID nil - should fall back to global.Config.RouterId
 	sourceWithoutLocalID := &PeerInfo{
@@ -503,11 +507,30 @@ func TestUpdatePathAttrsRTCOriginatorIDWithLocalID(t *testing.T) {
 	pathWithoutLocalID := NewPath(bgp.RF_RTC_UC, sourceWithoutLocalID, nlri, false, attrs, time.Now(), false)
 	updatedPath2 := UpdatePathAttrs(logger, global, info, pathWithoutLocalID)
 
-	attr2 := updatedPath2.getPathAttr(bgp.BGP_ATTR_TYPE_ORIGINATOR_ID)
-	originatorID2 := attr2.(*bgp.PathAttributeOriginatorId).Value
+	originatorID2 := updatedPath2.GetOriginatorID()
 	assert.True(t, originatorID2.IsValid(), "Originator ID attribute should be set for RTC route")
 	assert.Equal(t, "10.0.0.1", originatorID2.String(),
 		"Originator ID should be global.Config.RouterId when path is local")
+
+	// Case 3: An eBGP peer shares the client's AS.
+	ebgpSource := *sourceWithLocalID
+	ebgpSource.AS = info.AS
+	ebgpSource.PeerType = oc.PEER_TYPE_EXTERNAL
+	pathFromEBGP := NewPath(bgp.RF_RTC_UC, &ebgpSource, nlri, false, attrs, time.Now(), false)
+	updatedPath3 := UpdatePathAttrs(logger, global, info, pathFromEBGP)
+
+	assert.False(t, updatedPath3.GetOriginatorID().IsValid())
+	assert.Empty(t, updatedPath3.GetClusterList())
+	assert.Equal(t, nexthop, updatedPath3.GetNexthop())
+
+	// Case 4: An API path has a peer address and a different source AS.
+	apiSource := PeerInfo{AS: 65100, ID: sourceWithLocalID.ID, Address: sourceWithLocalID.Address}
+	pathFromAPI := NewPath(bgp.RF_RTC_UC, &apiSource, nlri, false, attrs, time.Now(), false)
+	updatedPath4 := UpdatePathAttrs(logger, global, info, pathFromAPI)
+
+	assert.False(t, updatedPath4.GetOriginatorID().IsValid())
+	assert.Empty(t, updatedPath4.GetClusterList())
+	assert.Equal(t, nexthop, updatedPath4.GetNexthop())
 }
 
 func TestNLRIToIPNet(t *testing.T) {

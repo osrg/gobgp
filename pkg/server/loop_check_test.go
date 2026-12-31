@@ -464,9 +464,9 @@ func TestExternalPeerReflectionAttrsDiscarded(t *testing.T) {
 				require.Len(t, paths, 1)
 				assert.False(t, paths[0].IsWithdraw)
 				assert.Equal(t, prefix, paths[0].GetPrefix())
-				// What the client gets is what we set as a reflector.
-				assert.Equal(t, netip.MustParseAddr(externalAddr), paths[0].GetOriginatorID())
-				assert.Equal(t, []netip.Addr{netip.MustParseAddr(routerID)}, paths[0].GetClusterList())
+				// An eBGP route sent to a client is not reflected.
+				assert.False(t, paths[0].GetOriginatorID().IsValid())
+				assert.Empty(t, paths[0].GetClusterList())
 			case <-time.After(time.Second):
 				t.Fatal("the route was not sent to the route reflector client")
 			}

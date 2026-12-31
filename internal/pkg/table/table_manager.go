@@ -61,7 +61,7 @@ func ProcessMessage(m *bgp.BGPMessage, peerInfo *PeerInfo, timestamp time.Time, 
 	// RFC 8097 2: "By default, implementations MUST drop the origin
 	// validation state extended community if received from an External
 	// BGP (EBGP) peer, without processing it further."
-	external := peerInfo != nil && peerInfo.PeerType == oc.PEER_TYPE_EXTERNAL && !peerInfo.RouteServerClient
+	external := peerInfo != nil && peerInfo.IsExternal() && !peerInfo.RouteServerClient
 
 	// A peer in a Member-AS of our confederation has PeerType external, but
 	// RFC 4271 5.1.5, quoted above, ignores LOCAL_PREF from an external peer
