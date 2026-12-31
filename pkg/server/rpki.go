@@ -285,7 +285,9 @@ func (m *roaManager) handleRTRMsg(client *roaClient, state *oc.RpkiServerState, 
 		switch msg := m1.(type) {
 		case *rtr.RTRSerialNotify:
 			switch {
-			case client.resetQuery:
+			case client.syncState == roaNoData:
+				client.softReset()
+			case client.syncState == roaSyncing:
 				// The answer to the Reset Query that is in progress
 				// has all the data, so nothing is to be asked. The
 				// Serial Number is not known before its End of Data
@@ -305,7 +307,7 @@ func (m *roaManager) handleRTRMsg(client *roaClient, state *oc.RpkiServerState, 
 		case *rtr.RTRResetQuery:
 		case *rtr.RTRCacheResponse:
 			received.CacheResponse++
-			if client.resetQuery {
+			if client.syncState == roaSyncing {
 				// The answer to a Reset Query starts a new
 				// session, which may have a new Session ID.
 				client.sessionID = msg.SessionID
@@ -369,7 +371,7 @@ func (m *roaManager) handleRTRMsg(client *roaClient, state *oc.RpkiServerState, 
 				m.table.DeleteStale(client.host)
 				client.refreshing = false
 			}
-			client.resetQuery = false
+			client.syncState = roaSynced
 			client.serialNumber = msg.SerialNumber
 			if client.timer != nil {
 				client.timer.Stop()
@@ -380,6 +382,11 @@ func (m *roaManager) handleRTRMsg(client *roaClient, state *oc.RpkiServerState, 
 			received.CacheReset++
 		case *rtr.RTRErrorReport:
 			received.Error++
+			// This error ends the answer to a query: no End of Data
+			// follows it.
+			if msg.ErrorCode == rtr.NO_DATA_AVAILABLE {
+				client.syncState = roaNoData
+			}
 		}
 	} else {
 		m.logger.Info("Failed to parse an RTR message",
@@ -429,6 +436,18 @@ func (m *roaManager) GetServers() []*oc.RpkiServer {
 	return l
 }
 
+// roaSyncState tells what the router expects from an RTR cache.
+type roaSyncState int
+
+const (
+	// No answer to a Reset Query is expected.
+	roaSynced roaSyncState = iota
+	// Waiting for the End of Data answering a Reset Query.
+	roaSyncing
+	// The cache had no data. The next Serial Notify sends a Reset Query.
+	roaNoData
+)
+
 // roaClient is the state of one RTR cache. Only the main loop reads and
 // writes it, except host, eventCh and ctx, which do not change. The
 // goroutines of a connection get what they need as arguments and talk to the
@@ -444,7 +463,7 @@ type roaClient struct {
 	timer        *time.Timer
 	timerGen     uint64 // counts the lifetime timers started
 	lifetime     int64
-	resetQuery   bool // waiting for the End of Data answering a Reset Query
+	syncState    roaSyncState
 	refreshing   bool // the ROAs of the cache are marked stale
 	cancelfnc    context.CancelFunc
 	ctx          context.Context
@@ -480,7 +499,12 @@ func (c *roaClient) send(data []byte) {
 func (c *roaClient) enable(serial uint32) {
 	// A Serial Query would replace a Reset Query that the writer has not
 	// taken yet. The answer to the Reset Query has all the data anyway.
-	if c.conn == nil || c.resetQuery {
+	if c.conn == nil || c.syncState == roaSyncing {
+		return
+	}
+	// The cache had no data, so a Serial Query has nothing to start from.
+	if c.syncState == roaNoData {
+		c.softReset()
 		return
 	}
 	r := rtr.NewRTRSerialQuery(c.sessionID, serial)
@@ -497,7 +521,7 @@ func (c *roaClient) softReset() {
 	data, _ := r.Serialize()
 	c.send(data)
 	c.state.RpkiMessages.RpkiSent.ResetQuery++
-	c.resetQuery = true
+	c.syncState = roaSyncing
 }
 
 func (c *roaClient) reset() {

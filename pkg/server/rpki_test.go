@@ -149,7 +149,7 @@ func TestROAManagerIgnoresBogusPrefix(t *testing.T) {
 	rt := table.NewROATable(slog.Default())
 	serverKey := net.JoinHostPort("192.0.2.1", "323")
 	// A session starts with a Reset Query.
-	client := &roaClient{host: serverKey, resetQuery: true}
+	client := &roaClient{host: serverKey, syncState: roaSyncing}
 	m := &roaManager{
 		clientMap: map[string]*roaClient{serverKey: client},
 		table:     rt,
@@ -218,7 +218,7 @@ func TestROAManagerEndOfDataStopsLifetimeTimer(t *testing.T) {
 		}
 		reload := func(serial uint32) {
 			// A new session starts with a Reset Query.
-			client.resetQuery = true
+			client.syncState = roaSyncing
 			recv(rtr.NewRTRCacheResponse(1))
 			recv(rtr.NewRTRIPPrefix(netip.MustParseAddr("10.0.0.0"), 24, 24, 65000, 1))
 			recv(rtr.NewRTREndOfData(1, serial))
@@ -290,7 +290,7 @@ func TestROAManagerLifetimeEventAfterEndOfData(t *testing.T) {
 		}
 		reload := func(serial uint32) {
 			// A new session starts with a Reset Query.
-			client.resetQuery = true
+			client.syncState = roaSyncing
 			recv(rtr.NewRTRCacheResponse(1))
 			recv(rtr.NewRTRIPPrefix(netip.MustParseAddr("10.0.0.0"), 24, 24, 65000, 1))
 			recv(rtr.NewRTREndOfData(1, serial))
@@ -899,4 +899,83 @@ func TestROAManagerSoftResetKeepsROAs(t *testing.T) {
 	c.expect("10.0.0.0", "10.0.1.0")
 	c.recv(rtr.NewRTREndOfData(1, 2))
 	c.expect("10.0.1.0")
+}
+
+// expectQuery takes the PDU that waits for the writer.
+func (c *roaTestClient) expectQuery(want rtr.RTRMessage) {
+	c.t.Helper()
+	data, err := want.Serialize()
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	select {
+	case got := <-c.client.txCh:
+		if !bytes.Equal(got, data) {
+			c.t.Fatalf("expected the query %v, got %v", data, got)
+		}
+	default:
+		c.t.Fatalf("expected the query %v, got none", data)
+	}
+}
+
+func (c *roaTestClient) expectNoQuery() {
+	c.t.Helper()
+	if n := len(c.client.txCh); n != 0 {
+		c.t.Fatalf("expected no query, got %v", <-c.client.txCh)
+	}
+}
+
+// A cache that has no data yet sends a Serial Notify when it has some. The
+// router must ask again then.
+func TestROAManagerNoDataSerialNotify(t *testing.T) {
+	c := newROATestClient(t, 3600)
+	c.connect()
+	c.expectQuery(rtr.NewRTRResetQuery())
+	c.recv(rtr.NewRTRErrorReport(rtr.NO_DATA_AVAILABLE, nil, nil))
+	c.expectNoQuery()
+
+	c.recv(rtr.NewRTRSerialNotify(1, 1))
+	c.expectQuery(rtr.NewRTRResetQuery())
+	// The answer to the new Reset Query is in progress.
+	c.recv(rtr.NewRTRSerialNotify(1, 1))
+	c.expectNoQuery()
+
+	c.recv(rtr.NewRTRCacheResponse(1))
+	c.announce("10.0.0.0")
+	c.recv(rtr.NewRTREndOfData(1, 1))
+	c.expect("10.0.0.0")
+
+	c.recv(rtr.NewRTRSerialNotify(1, 2))
+	c.expectQuery(rtr.NewRTRSerialQuery(1, 1))
+}
+
+func TestROAManagerNoDataEnable(t *testing.T) {
+	c := newROATestClient(t, 3600)
+	c.connect()
+	c.expectQuery(rtr.NewRTRResetQuery())
+	c.recv(rtr.NewRTRErrorReport(rtr.NO_DATA_AVAILABLE, nil, nil))
+
+	if err := c.m.Enable("192.0.2.1", 323); err != nil {
+		t.Fatal(err)
+	}
+	c.expectQuery(rtr.NewRTRResetQuery())
+}
+
+// The Session ID and the Serial Number of the Serial Notify are the ones the
+// router already has. It still has to ask for the data.
+func TestROAManagerNoDataSameSerial(t *testing.T) {
+	c := newROATestClient(t, 3600)
+	c.connect()
+	c.recv(rtr.NewRTRCacheResponse(1))
+	c.announce("10.0.0.0")
+	c.recv(rtr.NewRTREndOfData(1, 1))
+
+	c.disconnect()
+	c.connect()
+	c.expectQuery(rtr.NewRTRResetQuery())
+	c.recv(rtr.NewRTRErrorReport(rtr.NO_DATA_AVAILABLE, nil, nil))
+	c.expect("10.0.0.0")
+
+	c.recv(rtr.NewRTRSerialNotify(1, 1))
+	c.expectQuery(rtr.NewRTRResetQuery())
 }
