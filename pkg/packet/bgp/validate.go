@@ -348,7 +348,7 @@ func validatePathAttributeFlags(t BGPAttrType, flags BGPAttrFlag) string {
 
 	// check flags are correct
 	if f, ok := PathAttrFlags[t]; ok {
-		if f != flags & ^BGP_ATTR_FLAG_EXTENDED_LENGTH & ^BGP_ATTR_FLAG_PARTIAL {
+		if f != flags&(BGP_ATTR_FLAG_OPTIONAL|BGP_ATTR_FLAG_TRANSITIVE) {
 			eMsg := fmt.Sprintf("flags are invalid. attribute type: %s, expect: %s, actual: %s", t, f, flags)
 			return eMsg
 		}

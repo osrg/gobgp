@@ -2076,6 +2076,21 @@ func Test_LargeCommunitiesAttribute(t *testing.T) {
 	assert.True(proto.Equal(input, output))
 }
 
+func TestOTCAttribute(t *testing.T) {
+	attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeOTC(65551)}
+	encoded, err := MarshalPathAttributes(attrs)
+	require.NoError(t, err)
+	require.Len(t, encoded, 1)
+	assert.Equal(t, uint32(65551), encoded[0].GetOtc().GetAsn())
+
+	decoded, err := UnmarshalPathAttributes(encoded)
+	require.NoError(t, err)
+	require.Equal(t, attrs, decoded)
+	wire, err := decoded[0].Serialize()
+	require.NoError(t, err)
+	assert.Equal(t, []byte{0xc0, 35, 4, 0, 1, 0, 15}, wire)
+}
+
 func Test_UnknownAttribute(t *testing.T) {
 	assert := assert.New(t)
 

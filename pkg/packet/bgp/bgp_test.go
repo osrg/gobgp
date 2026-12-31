@@ -3452,6 +3452,21 @@ func TestUpdatePathAttrLenUnderflow(t *testing.T) {
 	require.Error(t, err)
 }
 
+func TestUpdateReservedAttributeFlags(t *testing.T) {
+	wire := []byte{
+		0, 0, 0, 8,
+		0x4f, 1, 1, 0, // ORIGIN
+		0xe1, 255, 1, 42, // Unknown optional transitive attribute with Partial set.
+	}
+	var update BGPUpdate
+	require.NoError(t, update.DecodeFromBytes(wire))
+	got, err := update.Serialize()
+	require.NoError(t, err)
+	assert.Equal(t, []byte{0, 0, 0, 8, 0x40, 1, 1, 0, 0xe0, 255, 1, 42}, got)
+	assert.Equal(t, BGPAttrFlag(0x4f), update.PathAttributes[0].GetFlags())
+	assert.Equal(t, BGPAttrFlag(0xe1), update.PathAttributes[1].GetFlags())
+}
+
 func TestUpdateRepeatedMpAttribute(t *testing.T) {
 	// ORIGIN: IGP
 	origin := []byte{0x40, 0x01, 0x01, 0x00}
