@@ -89,6 +89,18 @@ func getIPv6LinkLocalAddress(ifname string) (string, error) {
 	return "", fmt.Errorf("no ipv6 link local address for %s", ifname)
 }
 
+// BoolOr returns the value of b, or def if b is not set.
+func BoolOr(b *bool, def bool) bool {
+	if b == nil {
+		return def
+	}
+	return *b
+}
+
+func equalBool(a, b *bool) bool {
+	return a == b || a != nil && b != nil && *a == *b
+}
+
 func (b *BgpConfigSet) getPeerGroup(n string) (*PeerGroup, error) {
 	if n == "" {
 		return nil, nil
@@ -580,6 +592,7 @@ func NewPeerFromConfigStruct(pconf *Neighbor) *api.Peer {
 			ReplacePeerAsn:       pconf.AsPathOptions.Config.ReplacePeerAs,
 			AdminDown:            pconf.Config.AdminDown,
 			SendSoftwareVersion:  pconf.Config.SendSoftwareVersion,
+			TreatAsWithdraw:      pconf.ErrorHandling.Config.TreatAsWithdraw,
 		},
 		State: &api.PeerState{
 			SessionState: sessionState,
@@ -801,6 +814,7 @@ func NewPeerGroupFromConfigStruct(pconf *PeerGroup) *api.PeerGroup {
 			Description:          pconf.Config.Description,
 			PeerGroupName:        pconf.Config.PeerGroupName,
 			SendSoftwareVersion:  pconf.Config.SendSoftwareVersion,
+			TreatAsWithdraw:      pconf.ErrorHandling.Config.TreatAsWithdraw,
 			AllowOwnAsn:          uint32(pconf.AsPathOptions.Config.AllowOwnAs),
 			ReplacePeerAsn:       pconf.AsPathOptions.Config.ReplacePeerAs,
 			AllowAspathLoopLocal: pconf.AsPathOptions.Config.AllowAsPathLoopLocal,
