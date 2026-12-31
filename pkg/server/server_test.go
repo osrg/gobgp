@@ -4054,6 +4054,91 @@ func TestDeletePathRemovesDestination(t *testing.T) {
 	}
 }
 
+// With a single best path, a better path from another peer gets a new local
+// path ID. BMP Loc-RIB sends ADD-PATH, so the previous ID has to be withdrawn
+// before the replacement is announced; otherwise the collector keeps both.
+func TestWatchBestPathWithdrawsOldLocalIDOnSinglePathReplacement(t *testing.T) {
+	const localAS = uint32(65000)
+	ctx := context.Background()
+	s := NewBgpServer()
+	go s.Serve()
+	require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{Global: &api.Global{
+		Asn: localAS, RouterId: "192.0.2.254", ListenPort: -1,
+	}}))
+	t.Cleanup(func() { require.NoError(t, s.StopBgp(ctx, &api.StopBgpRequest{})) })
+
+	w, err := s.watch(WatchBestPath(false))
+	require.NoError(t, err)
+	defer w.Stop()
+	waitEvent := func() *watchEventBestPath {
+		t.Helper()
+		select {
+		case ev := <-w.Event():
+			return ev.(*watchEventBestPath)
+		case <-time.After(10 * time.Second):
+			t.Fatal("timed out waiting for best path event")
+			return nil
+		}
+	}
+
+	nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.0.0.0/24"))
+	require.NoError(t, err)
+	addPeer := func(as uint32, addr string) *peer {
+		p := newPeerandInfo(t, localAS, as, addr, s.globalRib)
+		p.policy = s.policy
+		p.fsm.state.Store(bgp.BGP_FSM_ESTABLISHED)
+		require.NoError(t, s.mgmtOperation(func() error {
+			s.neighborMap[netip.MustParseAddr(addr)] = p
+			return nil
+		}, true))
+		t.Cleanup(func() {
+			require.NoError(t, s.mgmtOperation(func() error {
+				delete(s.neighborMap, netip.MustParseAddr(addr))
+				return nil
+			}, false))
+			cleanInfiniteChannel(p.fsm.outgoingCh)
+		})
+		return p
+	}
+	advertise := func(p *peer, as uint32, addr string, asPath ...uint32) {
+		nexthop, err := bgp.NewPathAttributeNextHop(netip.MustParseAddr(addr))
+		require.NoError(t, err)
+		attrs := []bgp.PathAttributeInterface{
+			bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP),
+			bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
+				bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, asPath),
+			}),
+			nexthop,
+		}
+		s.handleFSMMessage(p, &fsmMsg{
+			MsgType:   fsmMsgBGPMessage,
+			MsgData:   bgp.NewBGPUpdateMessage(nil, attrs, []bgp.PathNLRI{{NLRI: nlri}}),
+			timestamp: time.Now(),
+		})
+	}
+
+	a := addPeer(65001, "192.0.2.1")
+	advertise(a, 65001, "192.0.2.1", 65001, 65001, 65001)
+	ev := waitEvent()
+	require.Len(t, locRIBPathsForBMP(ev), 1)
+	idA := ev.PathList[0].LocalID()
+	require.NotZero(t, idA)
+
+	b := addPeer(65002, "192.0.2.2")
+	advertise(b, 65002, "192.0.2.2", 65002)
+	ev = waitEvent()
+	require.Len(t, ev.UpdatePathList, 1)
+	require.Len(t, ev.WithdrawPathList, 1)
+	paths := locRIBPathsForBMP(ev)
+	require.Len(t, paths, 2)
+	require.True(t, paths[0].IsWithdraw)
+	require.Equal(t, idA, paths[0].LocalID())
+	require.False(t, paths[1].IsWithdraw)
+	idB := paths[1].LocalID()
+	require.NotZero(t, idB)
+	require.NotEqual(t, idA, idB)
+}
+
 // A path that import policy rejects stays in the Adj-RIB-In with the local
 // path ID it had in the global RIB, and that ID is given to the next path.
 // When a later soft reset accepts the rejected path again, it must get a new
