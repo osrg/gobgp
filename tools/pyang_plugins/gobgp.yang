@@ -808,6 +808,17 @@ module gobgp {
     }
   }
 
+  grouping gobgp-tcp-buffers {
+    leaf tcp-recv-buf {
+      description "TCP receive buffer request in bytes. Zero keeps the system default.";
+      type uint32;
+    }
+    leaf tcp-send-buf {
+      description "TCP send buffer request in bytes. Zero keeps the system default.";
+      type uint32;
+    }
+  }
+
   // augment statements
   augment "/bgp:bgp/bgp:neighbors/bgp:neighbor/bgp:state/bgp:messages/bgp:sent" {
     description "additional counters";
@@ -944,6 +955,8 @@ module gobgp {
       description "IPv4 Type of Service/IPv6 Traffic Class value set on BGP TCP socket.";
       type uint8;
     }
+
+    uses gobgp-tcp-buffers;
   }
 
   augment "/bgp:bgp/bgp:neighbors/bgp:neighbor/bgp:timers/bgp:config" {
@@ -1000,6 +1013,10 @@ module gobgp {
     leaf send-software-version {
       type boolean;
     }
+  }
+
+  augment "/bgp:bgp/bgp:peer-groups/bgp:peer-group/bgp:transport/bgp:config" {
+    uses gobgp-tcp-buffers;
   }
 
   augment "/bgp:bgp/bgp:peer-groups/bgp:peer-group/bgp:config" {

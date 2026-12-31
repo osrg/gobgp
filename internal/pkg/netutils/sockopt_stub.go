@@ -39,6 +39,14 @@ func SetTcpMSSSockopt(conn net.Conn, mss uint16) error {
 	return fmt.Errorf("setting tcp mss is not supported")
 }
 
+func SetTcpReceiveBufferSockopt(conn net.Conn, size uint32) error {
+	return fmt.Errorf("setting tcp receive buffer is not supported")
+}
+
+func SetTcpSendBufferSockopt(conn net.Conn, size uint32) error {
+	return fmt.Errorf("setting tcp send buffer is not supported")
+}
+
 func SetIpTOSSockopt(conn net.Conn, tos uint8) error {
 	return fmt.Errorf("setting ip tos is not supported")
 }

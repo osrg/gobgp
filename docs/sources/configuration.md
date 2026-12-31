@@ -80,6 +80,8 @@
         local-address = "192.168.10.1"
         remote-port = 2016
         ip-tos = 192 #DSCP class CS6
+        tcp-recv-buf = 6291456 # bytes
+        tcp-send-buf = 6291456 # bytes
     [neighbors.ebgp-multihop.config]
         enabled = true #directly connection should be set false，if not ，peer will be deleted after hold-time
         multihop-ttl = 100
