@@ -404,6 +404,48 @@ func ParseRTR(data []byte) (RTRMessage, error) {
 	if len(data) < RTR_MIN_LEN {
 		return nil, fmt.Errorf("not all bytes are available for RTR message")
 	}
+	// RFC 6810 defines version 0 and RFC 8210 version 1; a PDU of any
+	// other version must not be applied as if it were one of those.
+	if data[0] > 1 {
+		return nil, fmt.Errorf("unsupported RTR protocol version %d", data[0])
+	}
+	// The Length field must describe exactly the bytes provided, and
+	// every PDU type except Error Report has a fixed length (End of
+	// Data is 12 bytes in version 0 and 24 in version 1). Accepting a
+	// mismatched Length lets a malformed PDU be applied, and leaves a
+	// decoded message whose Serialize panics or over-allocates.
+	length := binary.BigEndian.Uint32(data[4:8])
+	if uint64(length) != uint64(len(data)) {
+		return nil, fmt.Errorf("RTR length %d does not match %d bytes provided", length, len(data))
+	}
+	var wantLen uint32
+	switch data[1] {
+	case RTR_SERIAL_NOTIFY:
+		wantLen = RTR_SERIAL_NOTIFY_LEN
+	case RTR_SERIAL_QUERY:
+		wantLen = RTR_SERIAL_QUERY_LEN
+	case RTR_RESET_QUERY:
+		wantLen = RTR_RESET_QUERY_LEN
+	case RTR_CACHE_RESPONSE:
+		wantLen = RTR_CACHE_RESPONSE_LEN
+	case RTR_IPV4_PREFIX:
+		wantLen = RTR_IPV4_PREFIX_LEN
+	case RTR_IPV6_PREFIX:
+		wantLen = RTR_IPV6_PREFIX_LEN
+	case RTR_END_OF_DATA:
+		if length != RTR_END_OF_DATA_LEN && length != 24 {
+			return nil, fmt.Errorf("invalid RTR End of Data length %d", length)
+		}
+	case RTR_CACHE_RESET:
+		wantLen = RTR_CACHE_RESET_LEN
+	case RTR_ERROR_REPORT:
+		// Variable length; validated in DecodeFromBytes.
+	default:
+		return nil, fmt.Errorf("unknown RTR message type %d", data[1])
+	}
+	if wantLen != 0 && length != wantLen {
+		return nil, fmt.Errorf("invalid RTR message length %d for type %d", length, data[1])
+	}
 	var msg RTRMessage
 	switch data[1] {
 	case RTR_SERIAL_NOTIFY:

@@ -204,3 +204,35 @@ func FuzzDecodeFromBytes(f *testing.F) {
 		(&RTRErrorReport{}).DecodeFromBytes(data)
 	})
 }
+
+func Test_ParseRTRRejectsBadVersionAndLength(t *testing.T) {
+	prefix, err := NewRTRIPPrefix(netip.MustParseAddr("10.0.0.0"), 24, 24, 65000, ANNOUNCEMENT).Serialize()
+	require.NoError(t, err)
+
+	badVersion := append([]byte(nil), prefix...)
+	badVersion[0] = 255
+	_, err = ParseRTR(badVersion)
+	require.Error(t, err)
+
+	badLength := append([]byte(nil), prefix...)
+	putUint32BE(badLength[4:8], 999)
+	_, err = ParseRTR(badLength)
+	require.Error(t, err)
+
+	// Fixed-size PDU with trailing bytes and a matching Length field.
+	cacheResponse, err := NewRTRCacheResponse(1).Serialize()
+	require.NoError(t, err)
+	oversized := append(append([]byte(nil), cacheResponse...), 0, 0, 0, 0)
+	putUint32BE(oversized[4:8], uint32(len(oversized)))
+	_, err = ParseRTR(oversized)
+	require.Error(t, err)
+
+	// Version 1 End of Data (24 bytes) remains accepted.
+	endOfData, err := NewRTREndOfData(1, 1).Serialize()
+	require.NoError(t, err)
+	endOfDataV1 := append(append([]byte(nil), endOfData...), make([]byte, 12)...)
+	endOfDataV1[0] = 1
+	putUint32BE(endOfDataV1[4:8], uint32(len(endOfDataV1)))
+	_, err = ParseRTR(endOfDataV1)
+	require.NoError(t, err)
+}
