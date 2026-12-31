@@ -360,6 +360,53 @@ func TestBGPUpdatePrefixSIDMalformedSubSubTLVLength(t *testing.T) {
 	})
 }
 
+func TestBGPUpdatePrefixSIDErrorHandling(t *testing.T) {
+	// VPNv6 UPDATEs that differ only in the BGP Prefix-SID attribute.
+	tests := []struct {
+		name     string
+		raw      string
+		handling ErrorHandling
+	}{
+		{
+			// RFC 9252 Section 7: SRv6 SID Information Sub-TLV Length 20
+			// (< 21) makes the SRv6 Service TLV malformed, and that MUST
+			// be treat-as-withdraw.
+			name:     "srv6 sid information length 20",
+			raw:      "ffffffffffffffffffffffffffffffff0083020000006c4001010040020040050400000064c010080002fde800000001900e0031000280180000000000000000fd97000100000000000000000000001000980001010000fde800000001fd00009700020000c0281b0500180001001400fc000000000100010000000000000000000012",
+			handling: ERROR_HANDLING_TREAT_AS_WITHDRAW,
+		},
+		{
+			// RFC 8669 Section 6: a Label-Index TLV with Length 6 (!= 7)
+			// is still attribute discard.
+			name:     "label-index length 6",
+			raw:      "ffffffffffffffffffffffffffffffff0071020000005a4001010040020040050400000064c010080002fde800000001900e0031000280180000000000000000fd97000100000000000000000000001000980001010000fde800000001fd00009700020000c02809010006000000000000",
+			handling: ERROR_HANDLING_ATTRIBUTE_DISCARD,
+		},
+		{
+			name: "srv6 sid information length 21",
+			raw:  "ffffffffffffffffffffffffffffffff0084020000006d4001010040020040050400000064c010080002fde800000001900e0031000280180000000000000000fd97000100000000000000000000001000980001010000fde800000001fd00009700020000c0281c0500190001001500fc00000000010001000000000000000000001200",
+		},
+		{
+			name: "label-index length 7",
+			raw:  "ffffffffffffffffffffffffffffffff0072020000005b4001010040020040050400000064c010080002fde800000001900e0031000280180000000000000000fd97000100000000000000000000001000980001010000fde800000001fd00009700020000c0280a01000700000000000064",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			raw, err := hex.DecodeString(tt.raw)
+			assert.NoError(t, err)
+			_, err = ParseBGPMessage(raw)
+			if tt.handling == ERROR_HANDLING_NONE {
+				assert.NoError(t, err)
+				return
+			}
+			if assert.Error(t, err) {
+				assert.Equal(t, tt.handling, err.(*MessageError).ErrorHandling)
+			}
+		})
+	}
+}
+
 // to make label with bottom of stack
 type prefixSidLabel struct {
 	Label uint32

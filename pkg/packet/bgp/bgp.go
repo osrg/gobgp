@@ -17941,7 +17941,14 @@ func (msg *BGPUpdate) DecodeFromBytes(data []byte, options ...*MarshallingOption
 			if e.(*MessageError).SubTypeCode == BGP_ERROR_SUB_ATTRIBUTE_FLAGS_ERROR {
 				e.(*MessageError).ErrorHandling = ERROR_HANDLING_TREAT_AS_WITHDRAW
 			} else {
-				e.(*MessageError).ErrorHandling = getErrorHandlingFromPathAttribute(p.GetType())
+				h := getErrorHandlingFromPathAttribute(p.GetType())
+				// The Prefix-SID decoder asks for treat-as-withdraw when an
+				// SRv6 Service TLV is malformed (RFC 9252 Section 7). Its
+				// other errors keep attribute discard (RFC 8669 Section 6).
+				if p.GetType() == BGP_ATTR_TYPE_PREFIX_SID && e.(*MessageError).ErrorHandling == ERROR_HANDLING_TREAT_AS_WITHDRAW {
+					h = ERROR_HANDLING_TREAT_AS_WITHDRAW
+				}
+				e.(*MessageError).ErrorHandling = h
 				e.(*MessageError).ErrorAttribute = &p
 			}
 			if e.(*MessageError).Stronger(strongestError) {
