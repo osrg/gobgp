@@ -3871,12 +3871,20 @@ func (lhs *LongLivedGracefulRestart) Equal(rhs *LongLivedGracefulRestart) bool {
 type RouteTargetMembershipState struct {
 	// original -> gobgp:deferral-time
 	DeferralTime uint16 `mapstructure:"deferral-time" json:"deferral-time,omitempty"`
+	// original -> gobgp:advertise-default
+	// gobgp:advertise-default's original type is boolean.
+	// Advertise only the default Route Target membership originated for this peer.
+	AdvertiseDefault bool `mapstructure:"advertise-default" json:"advertise-default,omitempty"`
 }
 
 // struct for container gobgp:config.
 type RouteTargetMembershipConfig struct {
 	// original -> gobgp:deferral-time
 	DeferralTime uint16 `mapstructure:"deferral-time" json:"deferral-time,omitempty"`
+	// original -> gobgp:advertise-default
+	// gobgp:advertise-default's original type is boolean.
+	// Advertise only the default Route Target membership originated for this peer.
+	AdvertiseDefault bool `mapstructure:"advertise-default" json:"advertise-default,omitempty"`
 }
 
 func (lhs *RouteTargetMembershipConfig) Equal(rhs *RouteTargetMembershipConfig) bool {
@@ -3884,6 +3892,9 @@ func (lhs *RouteTargetMembershipConfig) Equal(rhs *RouteTargetMembershipConfig) 
 		return false
 	}
 	if lhs.DeferralTime != rhs.DeferralTime {
+		return false
+	}
+	if lhs.AdvertiseDefault != rhs.AdvertiseDefault {
 		return false
 	}
 	return true

@@ -1,8 +1,10 @@
 package table
 
 import (
+	"net/netip"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
 )
@@ -84,6 +86,25 @@ func rtPrefixOf(nlri *bgp.RouteTargetMembershipNLRI) (rtPrefix, bool) {
 		}
 	}
 	return rtPrefix{}, false
+}
+
+// NewRouteTargetMembershipDefaultPath creates a locally originated path
+// for the zero-length Route Target membership NLRI.
+func NewRouteTargetMembershipDefaultPath(as uint32, routerID netip.Addr) *Path {
+	source := &PeerInfo{AS: as, LocalID: routerID}
+	nlri := bgp.NewRouteTargetMembershipNLRI(0, nil)
+	return newRouteTargetMembershipPath(source, nlri)
+}
+
+// newRouteTargetMembershipPath creates a locally originated Route Target membership path.
+func newRouteTargetMembershipPath(info *PeerInfo, nlri *bgp.RouteTargetMembershipNLRI) *Path {
+	attrs := []bgp.PathAttributeInterface{
+		bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP),
+	}
+	path := NewPath(bgp.RF_RTC_UC, info, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+	// Set an unspecified next hop so export can replace it with the local address.
+	path.setNexthops(Nexthops{global: netip.IPv4Unspecified()})
+	return path
 }
 
 // rtmSet tracks which (AS, pathID) pairs are present per rtPrefix.

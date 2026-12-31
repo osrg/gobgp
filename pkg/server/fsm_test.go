@@ -2556,16 +2556,25 @@ func TestOutgoingConnManager_RetryDelay(t *testing.T) {
 }
 
 // readMessage reads one BGP message from conn.
-func readMessage(t *testing.T, conn net.Conn) *bgp.BGPMessage {
+func readMessage(t *testing.T, conn net.Conn, opts ...*bgp.MarshallingOption) *bgp.BGPMessage {
 	t.Helper()
 	require.NoError(t, conn.SetReadDeadline(time.Now().Add(5*time.Second)))
 	hdr, err := readAll(conn, bgp.BGP_HEADER_LENGTH)
 	require.NoError(t, err)
 	body, err := readAll(conn, int(binary.BigEndian.Uint16(hdr[16:18]))-bgp.BGP_HEADER_LENGTH)
 	require.NoError(t, err)
-	msg, err := bgp.ParseBGPMessage(append(hdr, body...))
+	msg, err := bgp.ParseBGPMessage(append(hdr, body...), opts...)
 	require.NoError(t, err)
 	return msg
+}
+
+func writeMessage(t *testing.T, conn net.Conn, msg *bgp.BGPMessage) {
+	t.Helper()
+	data, err := msg.Serialize()
+	require.NoError(t, err)
+	require.NoError(t, conn.SetWriteDeadline(time.Now().Add(5*time.Second)))
+	_, err = conn.Write(data)
+	require.NoError(t, err)
 }
 
 // A manager stopped with a NOTIFICATION sends it on the connection on which
