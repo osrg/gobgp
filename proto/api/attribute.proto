@@ -54,6 +54,7 @@ message Attribute {
     LargeCommunitiesAttribute large_communities = 21;
     LsAttribute ls = 22;
     PrefixSID prefix_sid = 23;
+    OTCAttribute otc = 24;
   }
 }
 
@@ -992,4 +993,8 @@ message PrefixSID {
     }
   }
   repeated TLV tlvs = 1;
+}
+
+message OTCAttribute {
+  uint32 asn = 1;
 }

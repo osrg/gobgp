@@ -12578,6 +12578,7 @@ const (
 	_
 	BGP_ATTR_TYPE_LS                          // = 29
 	BGP_ATTR_TYPE_LARGE_COMMUNITY BGPAttrType = 32
+	BGP_ATTR_TYPE_OTC             BGPAttrType = 35
 	BGP_ATTR_TYPE_PREFIX_SID      BGPAttrType = 40
 )
 
@@ -12782,6 +12783,7 @@ var PathAttrFlags map[BGPAttrType]BGPAttrFlag = map[BGPAttrType]BGPAttrFlag{
 	BGP_ATTR_TYPE_AIGP:                     BGP_ATTR_FLAG_OPTIONAL,
 	BGP_ATTR_TYPE_LARGE_COMMUNITY:          BGP_ATTR_FLAG_TRANSITIVE | BGP_ATTR_FLAG_OPTIONAL,
 	BGP_ATTR_TYPE_LS:                       BGP_ATTR_FLAG_OPTIONAL,
+	BGP_ATTR_TYPE_OTC:                      BGP_ATTR_FLAG_TRANSITIVE | BGP_ATTR_FLAG_OPTIONAL,
 	BGP_ATTR_TYPE_PREFIX_SID:               BGP_ATTR_FLAG_TRANSITIVE | BGP_ATTR_FLAG_OPTIONAL,
 }
 
@@ -17789,6 +17791,8 @@ func GetPathAttribute(data []byte) (PathAttributeInterface, error) {
 		return &PathAttributeLargeCommunities{}, nil
 	case BGP_ATTR_TYPE_LS:
 		return &PathAttributeLs{}, nil
+	case BGP_ATTR_TYPE_OTC:
+		return &PathAttributeOTC{}, nil
 	case BGP_ATTR_TYPE_PREFIX_SID:
 		return &PathAttributePrefixSID{}, nil
 	}
@@ -17892,28 +17896,28 @@ func (msg *BGPUpdate) DecodeFromBytes(data []byte, options ...*MarshallingOption
 	if len(data) < int(msg.TotalPathAttributeLen) {
 		return NewMessageError(eCode, eSubCode, nil, "path total attribute length exceeds message length")
 	}
-	// data still holds the NLRI field after the attributes, and the scan has
-	// no framing of its own, so it has to stop at the declared boundary.
-	attributes := getBGPUpdateAttributes(data[:msg.TotalPathAttributeLen])
+	// Keep the NLRI separate so a malformed attribute cannot consume
+	// the prefixes we need to withdraw.
+	attrs := data[:msg.TotalPathAttributeLen]
+	data = data[msg.TotalPathAttributeLen:]
 	o := MarshallingOption{
-		attributes: attributes,
+		attributes: getBGPUpdateAttributes(attrs),
 	}
 	options = append(options, &o)
 
 	msg.PathAttributes = []PathAttributeInterface{}
 	seenMpReach, seenMpUnreach := false, false
-	for pathlen := msg.TotalPathAttributeLen; pathlen > 0; {
+	for len(attrs) > 0 {
 		var e error
-		if pathlen < 3 {
+		if len(attrs) < 3 {
 			e = NewMessageErrorWithErrorHandling(
-				eCode, BGP_ERROR_SUB_ATTRIBUTE_LENGTH_ERROR, data, ERROR_HANDLING_TREAT_AS_WITHDRAW, nil, "insufficient data to decode")
+				eCode, BGP_ERROR_SUB_ATTRIBUTE_LENGTH_ERROR, attrs, ERROR_HANDLING_TREAT_AS_WITHDRAW, nil, "insufficient data to decode")
 			if e.(*MessageError).Stronger(strongestError) {
 				strongestError = e
 			}
-			data = data[pathlen:]
 			break
 		}
-		p, err := GetPathAttribute(data)
+		p, err := GetPathAttribute(attrs)
 		if err != nil {
 			return err
 		}
@@ -17922,7 +17926,7 @@ func (msg *BGPUpdate) DecodeFromBytes(data []byte, options ...*MarshallingOption
 		// attribute is decoded, so that it is found whatever the other
 		// attributes or this one look like. Decoding goes on so that
 		// the caller still gets the whole message.
-		if t := BGPAttrType(data[1]); t == BGP_ATTR_TYPE_MP_REACH_NLRI || t == BGP_ATTR_TYPE_MP_UNREACH_NLRI {
+		if t := BGPAttrType(attrs[1]); t == BGP_ATTR_TYPE_MP_REACH_NLRI || t == BGP_ATTR_TYPE_MP_UNREACH_NLRI {
 			seen := &seenMpReach
 			if t == BGP_ATTR_TYPE_MP_UNREACH_NLRI {
 				seen = &seenMpUnreach
@@ -17935,7 +17939,7 @@ func (msg *BGPUpdate) DecodeFromBytes(data []byte, options ...*MarshallingOption
 			}
 			*seen = true
 		}
-		err = p.DecodeFromBytes(data, options...)
+		err = p.DecodeFromBytes(attrs, options...)
 		if err != nil {
 			e = err.(*MessageError)
 			if e.(*MessageError).SubTypeCode == BGP_ERROR_SUB_ATTRIBUTE_FLAGS_ERROR {
@@ -17948,25 +17952,16 @@ func (msg *BGPUpdate) DecodeFromBytes(data []byte, options ...*MarshallingOption
 				strongestError = e
 			}
 		}
-		pLen := uint16(p.Len(options...))
-		if pLen > pathlen {
+		pLen := p.Len(options...)
+		if pLen > len(attrs) {
 			e = NewMessageErrorWithErrorHandling(
-				eCode, BGP_ERROR_SUB_ATTRIBUTE_LENGTH_ERROR, data, ERROR_HANDLING_TREAT_AS_WITHDRAW, nil, "path attribute length exceeds path attributes boundary")
+				eCode, BGP_ERROR_SUB_ATTRIBUTE_LENGTH_ERROR, attrs, ERROR_HANDLING_TREAT_AS_WITHDRAW, nil, "path attribute length exceeds path attributes boundary")
 			if e.(*MessageError).Stronger(strongestError) {
 				strongestError = e
 			}
-			return strongestError
+			break
 		}
-		pathlen -= pLen
-		if len(data) < p.Len(options...) {
-			e = NewMessageErrorWithErrorHandling(
-				eCode, BGP_ERROR_SUB_ATTRIBUTE_LENGTH_ERROR, data, ERROR_HANDLING_TREAT_AS_WITHDRAW, nil, "attribute length is short")
-			if e.(*MessageError).Stronger(strongestError) {
-				strongestError = e
-			}
-			return strongestError
-		}
-		data = data[p.Len(options...):]
+		attrs = attrs[pLen:]
 		if e == nil || e.(*MessageError).ErrorHandling != ERROR_HANDLING_ATTRIBUTE_DISCARD {
 			msg.PathAttributes = append(msg.PathAttributes, p)
 		}
@@ -18025,7 +18020,14 @@ func (msg *BGPUpdate) Serialize(options ...*MarshallingOption) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
+		start := len(pbuf)
 		pbuf = append(pbuf, onepbuf...)
+		// Clear the low four flag bits in the UPDATE only. RFC 4271
+		// Section 4.3 says "They MUST be zero when sent and MUST be
+		// ignored when received."
+		if len(onepbuf) > 0 {
+			pbuf[start] &= 0xf0
+		}
 	}
 	msg.TotalPathAttributeLen = uint16(len(pbuf) - 2)
 	binary.BigEndian.PutUint16(pbuf, msg.TotalPathAttributeLen)
@@ -18431,6 +18433,8 @@ func getErrorHandlingFromPathAttribute(t BGPAttrType) ErrorHandling {
 	case BGP_ATTR_TYPE_PMSI_TUNNEL:
 		return ERROR_HANDLING_TREAT_AS_WITHDRAW
 	case BGP_ATTR_TYPE_LARGE_COMMUNITY:
+		return ERROR_HANDLING_TREAT_AS_WITHDRAW
+	case BGP_ATTR_TYPE_OTC:
 		return ERROR_HANDLING_TREAT_AS_WITHDRAW
 	case BGP_ATTR_TYPE_TUNNEL_ENCAP:
 		return ERROR_HANDLING_ATTRIBUTE_DISCARD
