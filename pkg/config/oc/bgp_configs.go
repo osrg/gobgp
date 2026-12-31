@@ -2919,14 +2919,14 @@ type ErrorHandlingConfig struct {
 	// Specify whether erroneous UPDATE messages for which the
 	// NLRI can be extracted are reated as though the NLRI is
 	// withdrawn - avoiding session reset.
-	TreatAsWithdraw bool `mapstructure:"treat-as-withdraw" json:"treat-as-withdraw,omitempty"`
+	TreatAsWithdraw *bool `mapstructure:"treat-as-withdraw" json:"treat-as-withdraw,omitempty"`
 }
 
 func (lhs *ErrorHandlingConfig) Equal(rhs *ErrorHandlingConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.TreatAsWithdraw != rhs.TreatAsWithdraw {
+	if !equalBool(lhs.TreatAsWithdraw, rhs.TreatAsWithdraw) {
 		return false
 	}
 	return true

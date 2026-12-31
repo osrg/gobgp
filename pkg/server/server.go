@@ -4905,6 +4905,12 @@ func (s *BgpServer) updateNeighbor(c *oc.Neighbor) (needsSoftResetIn bool, err e
 		conf.Timers.Config = c.Timers.Config
 	}
 
+	// The next session uses it.
+	if !original.ErrorHandling.Config.Equal(&c.ErrorHandling.Config) {
+		peer.fsm.logger.Info("Update error handling configuration")
+		conf.ErrorHandling.Config = c.ErrorHandling.Config
+	}
+
 	if !original.TcpAo.Config.Equal(&c.TcpAo.Config) {
 		keyBinding, err := s.getTcpAoKeyBinding(&c.TcpAo.Config)
 		if err != nil {
