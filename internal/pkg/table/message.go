@@ -149,16 +149,9 @@ func UpdatePathAttrs4ByteAs(logger *slog.Logger, msg *bgp.BGPUpdate) {
 	}
 
 	asLen := 0
-	asConfedLen := 0
 	asParams := make([]bgp.AsPathParamInterface, 0, len(asAttr.Value))
 	for _, param := range asAttr.Value {
 		asLen += param.ASLen()
-		switch param.GetType() {
-		case bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SET:
-			asConfedLen++
-		case bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ:
-			asConfedLen += len(param.GetAS())
-		}
 		asParams = append(asParams, param)
 	}
 
@@ -191,28 +184,31 @@ func UpdatePathAttrs4ByteAs(logger *slog.Logger, msg *bgp.BGPUpdate) {
 		}
 	}
 
-	if asLen+asConfedLen < as4Len {
+	// RFC 6793 Section 4.2.3: exclude AS_CONFED_SEQUENCE and AS_CONFED_SET
+	// when comparing the number of AS numbers in AS_PATH and AS4_PATH.
+	if asLen < as4Len {
 		logger.Warn("AS4_PATH is longer than AS_PATH. ignore AS4_PATH",
 			slog.String("Topic", "Table"))
 		return
 	}
 
-	keepNum := asLen + asConfedLen - as4Len
+	keepNum := asLen - as4Len
 
 	newParams := make([]bgp.AsPathParamInterface, 0, len(asAttr.Value))
+	seenNonConfed := false
 	for _, param := range asParams {
+		switch param.GetType() {
+		case bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ, bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SET:
+			if !seenNonConfed {
+				newParams = append(newParams, param)
+			}
+			continue
+		}
+		seenNonConfed = true
 		if keepNum <= 0 {
 			break
 		}
-		// keepNum counts confederation segments too, so consume them the
-		// same way here.
 		n := param.ASLen()
-		switch param.GetType() {
-		case bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SET:
-			n = 1
-		case bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ:
-			n = len(param.GetAS())
-		}
 		if n <= keepNum {
 			newParams = append(newParams, param)
 			keepNum -= n

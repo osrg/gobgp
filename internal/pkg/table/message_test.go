@@ -443,6 +443,79 @@ func TestAsPathAs4TransConfed(t *testing.T) {
 	assert.Equal(t, newParams[1].GetAS(), []uint32{65000, 400000})
 }
 
+func TestAsPathAs4TransConfedExcludesConfedFromLengthCheck(t *testing.T) {
+	nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix("198.51.100.0/24"))
+	require.NoError(t, err)
+
+	tests := []struct {
+		name     string
+		asPath   []bgp.AsPathParamInterface
+		as4Path  []*bgp.As4PathParam
+		expected string
+	}{
+		{
+			name: "confed-only ignores AS4_PATH",
+			asPath: []bgp.AsPathParamInterface{
+				bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ, []uint16{65003, 65099}),
+			},
+			as4Path: []*bgp.As4PathParam{
+				bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65003}),
+			},
+			expected: "(65003 65099)",
+		},
+		{
+			name: "confed plus shorter non-confed ignores AS4_PATH",
+			asPath: []bgp.AsPathParamInterface{
+				bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ, []uint16{65003, 65099}),
+				bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint16{bgp.AS_TRANS}),
+			},
+			as4Path: []*bgp.As4PathParam{
+				bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{131072, 131073}),
+			},
+			expected: "(65003 65099) 23456",
+		},
+		{
+			name: "confed preserved while keeping leading non-confed ASNs",
+			asPath: []bgp.AsPathParamInterface{
+				bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ, []uint16{65003, 65099}),
+				bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint16{65002, bgp.AS_TRANS}),
+			},
+			as4Path: []*bgp.As4PathParam{
+				bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{131072}),
+			},
+			expected: "(65003 65099) 65002 131072",
+		},
+		{
+			name: "multiple leading confed segments preserved when keepNum is zero",
+			asPath: []bgp.AsPathParamInterface{
+				bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ, []uint16{65003}),
+				bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SET, []uint16{65004, 65005}),
+				bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint16{bgp.AS_TRANS}),
+			},
+			as4Path: []*bgp.As4PathParam{
+				bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{131072}),
+			},
+			expected: "(65003) [65004,65005] 131072",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := bgp.NewBGPUpdateMessage(nil, []bgp.PathAttributeInterface{
+				bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP),
+				bgp.NewPathAttributeAsPath(tc.asPath),
+				bgp.NewPathAttributeAs4Path(tc.as4Path),
+			}, nil).Body.(*bgp.BGPUpdate)
+
+			UpdatePathAttrs4ByteAs(logger, msg)
+
+			assert.Len(t, msg.PathAttributes, 2)
+			p := NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, msg.PathAttributes, time.Now(), false)
+			assert.Equal(t, tc.expected, p.GetAsString())
+		})
+	}
+}
+
 func TestASPathAs4TransMultipleParams(t *testing.T) {
 	as1 := []uint16{17676, 2914, 174, 50607}
 	as2 := []uint16{bgp.AS_TRANS, bgp.AS_TRANS}
