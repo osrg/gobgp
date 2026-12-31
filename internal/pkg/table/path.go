@@ -352,10 +352,19 @@ func aigpSession(info *PeerInfo) bool {
 }
 
 func UpdatePathAttrs(logger *slog.Logger, global *oc.Global, info *PeerInfo, original *Path) *Path {
+	needsOTC := info.needsEgressOTC(original)
 	if info.RouteServerClient {
-		return original
+		if !needsOTC {
+			return original
+		}
+		path := original.Clone(false)
+		path.setPathAttr(info.egressOTC)
+		return path
 	}
 	path := original.Clone(original.IsWithdraw)
+	if needsOTC {
+		path.setPathAttr(info.egressOTC)
+	}
 
 	// RFC 4456 6: a route from a client is reflected to the non-client
 	// peers as well as to the clients, and Section 8 sets ORIGINATOR_ID

@@ -42,6 +42,66 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// BgpRole is the role of a BGP speaker on an eBGP session (RFC 9234). Each
+// value is the one on the wire plus 1. This holds for the unassigned ones too.
+type BgpRole int32
+
+const (
+	BgpRole_BGP_ROLE_UNSPECIFIED BgpRole = 0
+	BgpRole_BGP_ROLE_PROVIDER    BgpRole = 1
+	BgpRole_BGP_ROLE_RS          BgpRole = 2
+	BgpRole_BGP_ROLE_RS_CLIENT   BgpRole = 3
+	BgpRole_BGP_ROLE_CUSTOMER    BgpRole = 4
+	BgpRole_BGP_ROLE_PEER        BgpRole = 5
+)
+
+// Enum value maps for BgpRole.
+var (
+	BgpRole_name = map[int32]string{
+		0: "BGP_ROLE_UNSPECIFIED",
+		1: "BGP_ROLE_PROVIDER",
+		2: "BGP_ROLE_RS",
+		3: "BGP_ROLE_RS_CLIENT",
+		4: "BGP_ROLE_CUSTOMER",
+		5: "BGP_ROLE_PEER",
+	}
+	BgpRole_value = map[string]int32{
+		"BGP_ROLE_UNSPECIFIED": 0,
+		"BGP_ROLE_PROVIDER":    1,
+		"BGP_ROLE_RS":          2,
+		"BGP_ROLE_RS_CLIENT":   3,
+		"BGP_ROLE_CUSTOMER":    4,
+		"BGP_ROLE_PEER":        5,
+	}
+)
+
+func (x BgpRole) Enum() *BgpRole {
+	p := new(BgpRole)
+	*p = x
+	return p
+}
+
+func (x BgpRole) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (BgpRole) Descriptor() protoreflect.EnumDescriptor {
+	return file_api_capability_proto_enumTypes[0].Descriptor()
+}
+
+func (BgpRole) Type() protoreflect.EnumType {
+	return &file_api_capability_proto_enumTypes[0]
+}
+
+func (x BgpRole) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use BgpRole.Descriptor instead.
+func (BgpRole) EnumDescriptor() ([]byte, []int) {
+	return file_api_capability_proto_rawDescGZIP(), []int{0}
+}
+
 type AddPathCapabilityTuple_Mode int32
 
 const (
@@ -78,11 +138,11 @@ func (x AddPathCapabilityTuple_Mode) String() string {
 }
 
 func (AddPathCapabilityTuple_Mode) Descriptor() protoreflect.EnumDescriptor {
-	return file_api_capability_proto_enumTypes[0].Descriptor()
+	return file_api_capability_proto_enumTypes[1].Descriptor()
 }
 
 func (AddPathCapabilityTuple_Mode) Type() protoreflect.EnumType {
-	return &file_api_capability_proto_enumTypes[0]
+	return &file_api_capability_proto_enumTypes[1]
 }
 
 func (x AddPathCapabilityTuple_Mode) Number() protoreflect.EnumNumber {
@@ -112,6 +172,7 @@ type Capability struct {
 	//	*Capability_Fqdn
 	//	*Capability_SoftwareVersion
 	//	*Capability_ExtendedMessage
+	//	*Capability_Role
 	Cap           isCapability_Cap `protobuf_oneof:"cap"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -280,6 +341,15 @@ func (x *Capability) GetExtendedMessage() *ExtendedMessageCapability {
 	return nil
 }
 
+func (x *Capability) GetRole() *RoleCapability {
+	if x != nil {
+		if x, ok := x.Cap.(*Capability_Role); ok {
+			return x.Role
+		}
+	}
+	return nil
+}
+
 type isCapability_Cap interface {
 	isCapability_Cap()
 }
@@ -340,6 +410,10 @@ type Capability_ExtendedMessage struct {
 	ExtendedMessage *ExtendedMessageCapability `protobuf:"bytes,14,opt,name=extended_message,json=extendedMessage,proto3,oneof"`
 }
 
+type Capability_Role struct {
+	Role *RoleCapability `protobuf:"bytes,15,opt,name=role,proto3,oneof"`
+}
+
 func (*Capability_Unknown) isCapability_Cap() {}
 
 func (*Capability_MultiProtocol) isCapability_Cap() {}
@@ -367,6 +441,8 @@ func (*Capability_Fqdn) isCapability_Cap() {}
 func (*Capability_SoftwareVersion) isCapability_Cap() {}
 
 func (*Capability_ExtendedMessage) isCapability_Cap() {}
+
+func (*Capability_Role) isCapability_Cap() {}
 
 type MultiProtocolCapability struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1147,6 +1223,50 @@ func (x *SoftwareVersionCapability) GetSoftwareVersion() string {
 	return ""
 }
 
+type RoleCapability struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Role          BgpRole                `protobuf:"varint,1,opt,name=role,proto3,enum=api.BgpRole" json:"role,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RoleCapability) Reset() {
+	*x = RoleCapability{}
+	mi := &file_api_capability_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RoleCapability) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RoleCapability) ProtoMessage() {}
+
+func (x *RoleCapability) ProtoReflect() protoreflect.Message {
+	mi := &file_api_capability_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RoleCapability.ProtoReflect.Descriptor instead.
+func (*RoleCapability) Descriptor() ([]byte, []int) {
+	return file_api_capability_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *RoleCapability) GetRole() BgpRole {
+	if x != nil {
+		return x.Role
+	}
+	return BgpRole_BGP_ROLE_UNSPECIFIED
+}
+
 type UnknownCapability struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Code          uint32                 `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"`
@@ -1157,7 +1277,7 @@ type UnknownCapability struct {
 
 func (x *UnknownCapability) Reset() {
 	*x = UnknownCapability{}
-	mi := &file_api_capability_proto_msgTypes[18]
+	mi := &file_api_capability_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1169,7 +1289,7 @@ func (x *UnknownCapability) String() string {
 func (*UnknownCapability) ProtoMessage() {}
 
 func (x *UnknownCapability) ProtoReflect() protoreflect.Message {
-	mi := &file_api_capability_proto_msgTypes[18]
+	mi := &file_api_capability_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1182,7 +1302,7 @@ func (x *UnknownCapability) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnknownCapability.ProtoReflect.Descriptor instead.
 func (*UnknownCapability) Descriptor() ([]byte, []int) {
-	return file_api_capability_proto_rawDescGZIP(), []int{18}
+	return file_api_capability_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *UnknownCapability) GetCode() uint32 {
@@ -1203,7 +1323,7 @@ var File_api_capability_proto protoreflect.FileDescriptor
 
 const file_api_capability_proto_rawDesc = "" +
 	"\n" +
-	"\x14api/capability.proto\x12\x03api\x1a\x10api/common.proto\"\x9a\b\n" +
+	"\x14api/capability.proto\x12\x03api\x1a\x10api/common.proto\"\xc5\b\n" +
 	"\n" +
 	"Capability\x122\n" +
 	"\aunknown\x18\x01 \x01(\v2\x16.api.UnknownCapabilityH\x00R\aunknown\x12E\n" +
@@ -1220,7 +1340,8 @@ const file_api_capability_proto_rawDesc = "" +
 	"\x13route_refresh_cisco\x18\v \x01(\v2 .api.RouteRefreshCiscoCapabilityH\x00R\x11routeRefreshCisco\x12)\n" +
 	"\x04fqdn\x18\f \x01(\v2\x13.api.FqdnCapabilityH\x00R\x04fqdn\x12K\n" +
 	"\x10software_version\x18\r \x01(\v2\x1e.api.SoftwareVersionCapabilityH\x00R\x0fsoftwareVersion\x12K\n" +
-	"\x10extended_message\x18\x0e \x01(\v2\x1e.api.ExtendedMessageCapabilityH\x00R\x0fextendedMessageB\x05\n" +
+	"\x10extended_message\x18\x0e \x01(\v2\x1e.api.ExtendedMessageCapabilityH\x00R\x0fextendedMessage\x12)\n" +
+	"\x04role\x18\x0f \x01(\v2\x13.api.RoleCapabilityH\x00R\x04roleB\x05\n" +
 	"\x03cap\">\n" +
 	"\x17MultiProtocolCapability\x12#\n" +
 	"\x06family\x18\x01 \x01(\v2\v.api.FamilyR\x06family\"\x18\n" +
@@ -1265,10 +1386,19 @@ const file_api_capability_proto_rawDesc = "" +
 	"\vdomain_name\x18\x02 \x01(\tR\n" +
 	"domainName\"F\n" +
 	"\x19SoftwareVersionCapability\x12)\n" +
-	"\x10software_version\x18\x01 \x01(\tR\x0fsoftwareVersion\"=\n" +
+	"\x10software_version\x18\x01 \x01(\tR\x0fsoftwareVersion\"2\n" +
+	"\x0eRoleCapability\x12 \n" +
+	"\x04role\x18\x01 \x01(\x0e2\f.api.BgpRoleR\x04role\"=\n" +
 	"\x11UnknownCapability\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\rR\x04code\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\fR\x05valueB\"Z github.com/osrg/gobgp/v4/api;apib\x06proto3"
+	"\x05value\x18\x02 \x01(\fR\x05value*\x8d\x01\n" +
+	"\aBgpRole\x12\x18\n" +
+	"\x14BGP_ROLE_UNSPECIFIED\x10\x00\x12\x15\n" +
+	"\x11BGP_ROLE_PROVIDER\x10\x01\x12\x0f\n" +
+	"\vBGP_ROLE_RS\x10\x02\x12\x16\n" +
+	"\x12BGP_ROLE_RS_CLIENT\x10\x03\x12\x15\n" +
+	"\x11BGP_ROLE_CUSTOMER\x10\x04\x12\x11\n" +
+	"\rBGP_ROLE_PEER\x10\x05B\"Z github.com/osrg/gobgp/v4/api;apib\x06proto3"
 
 var (
 	file_api_capability_proto_rawDescOnce sync.Once
@@ -1282,62 +1412,66 @@ func file_api_capability_proto_rawDescGZIP() []byte {
 	return file_api_capability_proto_rawDescData
 }
 
-var file_api_capability_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_api_capability_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_api_capability_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_api_capability_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_api_capability_proto_goTypes = []any{
-	(AddPathCapabilityTuple_Mode)(0),                // 0: api.AddPathCapabilityTuple.Mode
-	(*Capability)(nil),                              // 1: api.Capability
-	(*MultiProtocolCapability)(nil),                 // 2: api.MultiProtocolCapability
-	(*RouteRefreshCapability)(nil),                  // 3: api.RouteRefreshCapability
-	(*ExtendedMessageCapability)(nil),               // 4: api.ExtendedMessageCapability
-	(*CarryingLabelInfoCapability)(nil),             // 5: api.CarryingLabelInfoCapability
-	(*ExtendedNexthopCapabilityTuple)(nil),          // 6: api.ExtendedNexthopCapabilityTuple
-	(*ExtendedNexthopCapability)(nil),               // 7: api.ExtendedNexthopCapability
-	(*GracefulRestartCapabilityTuple)(nil),          // 8: api.GracefulRestartCapabilityTuple
-	(*GracefulRestartCapability)(nil),               // 9: api.GracefulRestartCapability
-	(*FourOctetASNCapability)(nil),                  // 10: api.FourOctetASNCapability
-	(*AddPathCapabilityTuple)(nil),                  // 11: api.AddPathCapabilityTuple
-	(*AddPathCapability)(nil),                       // 12: api.AddPathCapability
-	(*EnhancedRouteRefreshCapability)(nil),          // 13: api.EnhancedRouteRefreshCapability
-	(*LongLivedGracefulRestartCapabilityTuple)(nil), // 14: api.LongLivedGracefulRestartCapabilityTuple
-	(*LongLivedGracefulRestartCapability)(nil),      // 15: api.LongLivedGracefulRestartCapability
-	(*RouteRefreshCiscoCapability)(nil),             // 16: api.RouteRefreshCiscoCapability
-	(*FqdnCapability)(nil),                          // 17: api.FqdnCapability
-	(*SoftwareVersionCapability)(nil),               // 18: api.SoftwareVersionCapability
-	(*UnknownCapability)(nil),                       // 19: api.UnknownCapability
-	(*Family)(nil),                                  // 20: api.Family
+	(BgpRole)(0),                                    // 0: api.BgpRole
+	(AddPathCapabilityTuple_Mode)(0),                // 1: api.AddPathCapabilityTuple.Mode
+	(*Capability)(nil),                              // 2: api.Capability
+	(*MultiProtocolCapability)(nil),                 // 3: api.MultiProtocolCapability
+	(*RouteRefreshCapability)(nil),                  // 4: api.RouteRefreshCapability
+	(*ExtendedMessageCapability)(nil),               // 5: api.ExtendedMessageCapability
+	(*CarryingLabelInfoCapability)(nil),             // 6: api.CarryingLabelInfoCapability
+	(*ExtendedNexthopCapabilityTuple)(nil),          // 7: api.ExtendedNexthopCapabilityTuple
+	(*ExtendedNexthopCapability)(nil),               // 8: api.ExtendedNexthopCapability
+	(*GracefulRestartCapabilityTuple)(nil),          // 9: api.GracefulRestartCapabilityTuple
+	(*GracefulRestartCapability)(nil),               // 10: api.GracefulRestartCapability
+	(*FourOctetASNCapability)(nil),                  // 11: api.FourOctetASNCapability
+	(*AddPathCapabilityTuple)(nil),                  // 12: api.AddPathCapabilityTuple
+	(*AddPathCapability)(nil),                       // 13: api.AddPathCapability
+	(*EnhancedRouteRefreshCapability)(nil),          // 14: api.EnhancedRouteRefreshCapability
+	(*LongLivedGracefulRestartCapabilityTuple)(nil), // 15: api.LongLivedGracefulRestartCapabilityTuple
+	(*LongLivedGracefulRestartCapability)(nil),      // 16: api.LongLivedGracefulRestartCapability
+	(*RouteRefreshCiscoCapability)(nil),             // 17: api.RouteRefreshCiscoCapability
+	(*FqdnCapability)(nil),                          // 18: api.FqdnCapability
+	(*SoftwareVersionCapability)(nil),               // 19: api.SoftwareVersionCapability
+	(*RoleCapability)(nil),                          // 20: api.RoleCapability
+	(*UnknownCapability)(nil),                       // 21: api.UnknownCapability
+	(*Family)(nil),                                  // 22: api.Family
 }
 var file_api_capability_proto_depIdxs = []int32{
-	19, // 0: api.Capability.unknown:type_name -> api.UnknownCapability
-	2,  // 1: api.Capability.multi_protocol:type_name -> api.MultiProtocolCapability
-	3,  // 2: api.Capability.route_refresh:type_name -> api.RouteRefreshCapability
-	5,  // 3: api.Capability.carrying_label_info:type_name -> api.CarryingLabelInfoCapability
-	7,  // 4: api.Capability.extended_nexthop:type_name -> api.ExtendedNexthopCapability
-	9,  // 5: api.Capability.graceful_restart:type_name -> api.GracefulRestartCapability
-	10, // 6: api.Capability.four_octet_asn:type_name -> api.FourOctetASNCapability
-	12, // 7: api.Capability.add_path:type_name -> api.AddPathCapability
-	13, // 8: api.Capability.enhanced_route_refresh:type_name -> api.EnhancedRouteRefreshCapability
-	15, // 9: api.Capability.long_lived_graceful_restart:type_name -> api.LongLivedGracefulRestartCapability
-	16, // 10: api.Capability.route_refresh_cisco:type_name -> api.RouteRefreshCiscoCapability
-	17, // 11: api.Capability.fqdn:type_name -> api.FqdnCapability
-	18, // 12: api.Capability.software_version:type_name -> api.SoftwareVersionCapability
-	4,  // 13: api.Capability.extended_message:type_name -> api.ExtendedMessageCapability
-	20, // 14: api.MultiProtocolCapability.family:type_name -> api.Family
-	20, // 15: api.ExtendedNexthopCapabilityTuple.nlri_family:type_name -> api.Family
-	20, // 16: api.ExtendedNexthopCapabilityTuple.nexthop_family:type_name -> api.Family
-	6,  // 17: api.ExtendedNexthopCapability.tuples:type_name -> api.ExtendedNexthopCapabilityTuple
-	20, // 18: api.GracefulRestartCapabilityTuple.family:type_name -> api.Family
-	8,  // 19: api.GracefulRestartCapability.tuples:type_name -> api.GracefulRestartCapabilityTuple
-	20, // 20: api.AddPathCapabilityTuple.family:type_name -> api.Family
-	0,  // 21: api.AddPathCapabilityTuple.mode:type_name -> api.AddPathCapabilityTuple.Mode
-	11, // 22: api.AddPathCapability.tuples:type_name -> api.AddPathCapabilityTuple
-	20, // 23: api.LongLivedGracefulRestartCapabilityTuple.family:type_name -> api.Family
-	14, // 24: api.LongLivedGracefulRestartCapability.tuples:type_name -> api.LongLivedGracefulRestartCapabilityTuple
-	25, // [25:25] is the sub-list for method output_type
-	25, // [25:25] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	21, // 0: api.Capability.unknown:type_name -> api.UnknownCapability
+	3,  // 1: api.Capability.multi_protocol:type_name -> api.MultiProtocolCapability
+	4,  // 2: api.Capability.route_refresh:type_name -> api.RouteRefreshCapability
+	6,  // 3: api.Capability.carrying_label_info:type_name -> api.CarryingLabelInfoCapability
+	8,  // 4: api.Capability.extended_nexthop:type_name -> api.ExtendedNexthopCapability
+	10, // 5: api.Capability.graceful_restart:type_name -> api.GracefulRestartCapability
+	11, // 6: api.Capability.four_octet_asn:type_name -> api.FourOctetASNCapability
+	13, // 7: api.Capability.add_path:type_name -> api.AddPathCapability
+	14, // 8: api.Capability.enhanced_route_refresh:type_name -> api.EnhancedRouteRefreshCapability
+	16, // 9: api.Capability.long_lived_graceful_restart:type_name -> api.LongLivedGracefulRestartCapability
+	17, // 10: api.Capability.route_refresh_cisco:type_name -> api.RouteRefreshCiscoCapability
+	18, // 11: api.Capability.fqdn:type_name -> api.FqdnCapability
+	19, // 12: api.Capability.software_version:type_name -> api.SoftwareVersionCapability
+	5,  // 13: api.Capability.extended_message:type_name -> api.ExtendedMessageCapability
+	20, // 14: api.Capability.role:type_name -> api.RoleCapability
+	22, // 15: api.MultiProtocolCapability.family:type_name -> api.Family
+	22, // 16: api.ExtendedNexthopCapabilityTuple.nlri_family:type_name -> api.Family
+	22, // 17: api.ExtendedNexthopCapabilityTuple.nexthop_family:type_name -> api.Family
+	7,  // 18: api.ExtendedNexthopCapability.tuples:type_name -> api.ExtendedNexthopCapabilityTuple
+	22, // 19: api.GracefulRestartCapabilityTuple.family:type_name -> api.Family
+	9,  // 20: api.GracefulRestartCapability.tuples:type_name -> api.GracefulRestartCapabilityTuple
+	22, // 21: api.AddPathCapabilityTuple.family:type_name -> api.Family
+	1,  // 22: api.AddPathCapabilityTuple.mode:type_name -> api.AddPathCapabilityTuple.Mode
+	12, // 23: api.AddPathCapability.tuples:type_name -> api.AddPathCapabilityTuple
+	22, // 24: api.LongLivedGracefulRestartCapabilityTuple.family:type_name -> api.Family
+	15, // 25: api.LongLivedGracefulRestartCapability.tuples:type_name -> api.LongLivedGracefulRestartCapabilityTuple
+	0,  // 26: api.RoleCapability.role:type_name -> api.BgpRole
+	27, // [27:27] is the sub-list for method output_type
+	27, // [27:27] is the sub-list for method input_type
+	27, // [27:27] is the sub-list for extension type_name
+	27, // [27:27] is the sub-list for extension extendee
+	0,  // [0:27] is the sub-list for field type_name
 }
 
 func init() { file_api_capability_proto_init() }
@@ -1361,14 +1495,15 @@ func file_api_capability_proto_init() {
 		(*Capability_Fqdn)(nil),
 		(*Capability_SoftwareVersion)(nil),
 		(*Capability_ExtendedMessage)(nil),
+		(*Capability_Role)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_capability_proto_rawDesc), len(file_api_capability_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   19,
+			NumEnums:      2,
+			NumMessages:   20,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

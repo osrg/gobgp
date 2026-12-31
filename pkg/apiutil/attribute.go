@@ -331,6 +331,8 @@ func UnmarshalAttribute(attr *api.Attribute) (bgp.PathAttributeInterface, error)
 
 		return pathAttributeLs, nil
 
+	case *api.Attribute_Otc:
+		return bgp.NewPathAttributeOTC(a.Otc.Asn), nil
 	case *api.Attribute_Unknown:
 		return bgp.NewPathAttributeUnknown(bgp.BGPAttrFlag(a.Unknown.Flags), bgp.BGPAttrType(a.Unknown.Type), a.Unknown.Value), nil
 	}
@@ -3562,6 +3564,10 @@ func NewLsAttributeFromNative(a *bgp.PathAttributeLs) (*api.LsAttribute, error) 
 	return apiAttr, nil
 }
 
+func NewOTCAttributeFromNative(a *bgp.PathAttributeOTC) (*api.OTCAttribute, error) {
+	return &api.OTCAttribute{Asn: a.AS}, nil
+}
+
 func NewUnknownAttributeFromNative(a *bgp.PathAttributeUnknown) (*api.UnknownAttribute, error) {
 	return &api.UnknownAttribute{
 		Flags: uint32(a.Flags),
@@ -3707,6 +3713,12 @@ func MarshalPathAttributes(attrList []bgp.PathAttributeInterface) ([]*api.Attrib
 				return nil, err
 			}
 			attribute.Attr = &api.Attribute_PrefixSid{PrefixSid: v}
+		case *bgp.PathAttributeOTC:
+			v, err := NewOTCAttributeFromNative(a)
+			if err != nil {
+				return nil, err
+			}
+			attribute.Attr = &api.Attribute_Otc{Otc: v}
 		case *bgp.PathAttributeUnknown:
 			v, err := NewUnknownAttributeFromNative(a)
 			if err != nil {

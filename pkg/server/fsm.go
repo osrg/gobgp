@@ -92,6 +92,7 @@ const (
 	fsmHardReset
 	fsmDeConfigured
 	fsmBadPeerAS
+	fsmRoleMismatch
 	// ResetPeer. BGPNotification is the NOTIFICATION sent to the peer, or
 	// nil if the session had no connection to send it on.
 	fsmAdminReset
@@ -165,6 +166,8 @@ func (r fsmStateReason) String() string {
 		return "deconfigured"
 	case fsmBadPeerAS:
 		return "bad-peer-as"
+	case fsmRoleMismatch:
+		return "role-mismatch"
 	case fsmAdminReset:
 		if n := r.BGPNotification; n != nil {
 			return fmt.Sprintf("notification-sent %s", bgp.NewNotificationErrorCode(n.ErrorCode, n.ErrorSubcode).String())
@@ -932,7 +935,7 @@ func (fsm *fsm) stateChange(nextState bgp.FSMState, reason *fsmStateReason) {
 
 		fsm.isEBGP = conf.IsEBGPPeer(fsm.gConf)
 		fsm.isConfed = fsm.gConf.IsConfederationMember(conf.State.PeerAs)
-		fsm.isTreatAsWithdraw = conf.ErrorHandling.Config.TreatAsWithdraw
+		fsm.isTreatAsWithdraw = oc.BoolOr(conf.ErrorHandling.Config.TreatAsWithdraw, true)
 		// reset the state set by the previous session
 		fsm.twoByteAsTrans = false
 		if _, y := fsm.capMap[bgp.BGP_CAP_FOUR_OCTET_AS_NUMBER]; !y {
@@ -1090,7 +1093,7 @@ func nextIdleHoldTime(backoff, afterReset float64, reason *fsmStateReason) (floa
 		return idleHoldTimeInitial, idleHoldTimeInitial
 	case fsmAdminReset:
 		return afterReset, idleHoldTimeInitial
-	case fsmNotificationSent, fsmNotificationRecv, fsmHardReset, fsmHoldTimerExpired, fsmInvalidMsg, fsmBadPeerAS:
+	case fsmNotificationSent, fsmNotificationRecv, fsmHardReset, fsmHoldTimerExpired, fsmInvalidMsg, fsmBadPeerAS, fsmRoleMismatch:
 		backoff = min(backoff*2, idleHoldTimeMax)
 	}
 	// The other reasons, for example a closed TCP connection, keep the
@@ -1442,6 +1445,10 @@ func capabilitiesFromConfig(pConf *oc.Neighbor) []bgp.ParameterCapabilityInterfa
 	// cap flip still depends on the negotiation result on the FSM.
 	caps = append(caps, bgp.NewCapExtendedMessage())
 
+	if role := pConf.Config.LocalRole; role != "" {
+		caps = append(caps, bgp.NewCapRole(bgp.BGPRole(role.ToInt())))
+	}
+
 	for _, af := range pConf.AfiSafis {
 		caps = append(caps, bgp.NewCapMultiProtocol(af.State.Family))
 	}
@@ -1767,6 +1774,61 @@ func open2Cap(open *bgp.BGPOpen, n *oc.Neighbor) (map[bgp.BGPCapabilityCode][]bg
 	return capMap, negotiated
 }
 
+// allowedRolePairs is Table 2 of RFC 9234.
+var allowedRolePairs = map[bgp.BGPRole]bgp.BGPRole{
+	bgp.BGP_ROLE_PROVIDER:  bgp.BGP_ROLE_CUSTOMER,
+	bgp.BGP_ROLE_CUSTOMER:  bgp.BGP_ROLE_PROVIDER,
+	bgp.BGP_ROLE_RS:        bgp.BGP_ROLE_RS_CLIENT,
+	bgp.BGP_ROLE_RS_CLIENT: bgp.BGP_ROLE_RS,
+	bgp.BGP_ROLE_PEER:      bgp.BGP_ROLE_PEER,
+}
+
+func (fsm *fsm) validateRole(open *bgp.BGPOpen, conf *oc.Neighbor, peerAS uint32) error {
+	localRole := conf.Config.LocalRole
+	if peerAS == conf.Config.LocalAs || fsm.gConf.IsConfederationMember(peerAS) {
+		if localRole == "" {
+			return nil
+		}
+		// The configuration check cannot see this when peer-as is not set.
+		return bgp.NewMessageError(bgp.BGP_ERROR_OPEN_MESSAGE_ERROR, bgp.BGP_ERROR_SUB_BAD_PEER_AS, nil,
+			fmt.Sprintf("local-role is set, but AS %d is not external", peerAS))
+	}
+
+	mismatch := func(msg string) error {
+		return bgp.NewMessageError(bgp.BGP_ERROR_OPEN_MESSAGE_ERROR, bgp.BGP_ERROR_SUB_ROLE_MISMATCH, nil, msg)
+	}
+	var peerRole *bgp.BGPRole
+	for _, p := range open.OptParams {
+		param, ok := p.(*bgp.OptionParameterCapability)
+		if !ok {
+			continue
+		}
+		for _, c := range param.Capability {
+			role, ok := c.(*bgp.CapRole)
+			if !ok {
+				continue
+			}
+			if peerRole != nil && *peerRole != role.CapValue {
+				return mismatch(fmt.Sprintf("the peer sent both roles %s and %s", *peerRole, role.CapValue))
+			}
+			peerRole = &role.CapValue
+		}
+	}
+	if localRole == "" {
+		return nil
+	}
+	if peerRole == nil {
+		if oc.BoolOr(conf.Config.StrictRoles, true) {
+			return mismatch("the peer sent no role, and strict-roles is on")
+		}
+		return nil
+	}
+	if want, ok := allowedRolePairs[bgp.BGPRole(localRole.ToInt())]; !ok || *peerRole != want {
+		return mismatch(fmt.Sprintf("local role %s does not match role %s of the peer", localRole, *peerRole))
+	}
+	return nil
+}
+
 func (fsm *fsm) handleOpen(fmsg *fsmMsg) (bgp.FSMState, *fsmStateReason, *bgp.BGPMessage) {
 	switch m := fmsg.MsgData.(type) {
 	case *bgp.BGPMessage:
@@ -1778,13 +1840,25 @@ func (fsm *fsm) handleOpen(fmsg *fsmMsg) (bgp.FSMState, *fsmStateReason, *bgp.BG
 			fsmPeerAS := conf.Config.PeerAs
 			localAS := conf.Config.LocalAs
 
-			if _, err := bgp.ValidateOpenMsg(body, fsmPeerAS, localAS, localID); err != nil {
+			peerAS, err := bgp.ValidateOpenMsg(body, fsmPeerAS, localAS, localID)
+			if err == nil {
+				if err = fsm.validateRole(body, conf, peerAS); err != nil {
+					fsm.logger.Warn("rejected the role of the peer", slog.String("Error", err.Error()))
+				}
+			}
+			if err != nil {
 				err := err.(*bgp.MessageError)
 				notif := bgp.NewBGPNotificationMessage(err.TypeCode, err.SubTypeCode, err.Data)
-				if err.TypeCode == bgp.BGP_ERROR_OPEN_MESSAGE_ERROR && err.SubTypeCode == bgp.BGP_ERROR_SUB_BAD_PEER_AS {
-					return bgp.BGP_FSM_IDLE, newfsmStateReason(fsmBadPeerAS, notificationBody(notif), nil), notif
+				reason := fsmInvalidMsg
+				if err.TypeCode == bgp.BGP_ERROR_OPEN_MESSAGE_ERROR {
+					switch err.SubTypeCode {
+					case bgp.BGP_ERROR_SUB_BAD_PEER_AS:
+						reason = fsmBadPeerAS
+					case bgp.BGP_ERROR_SUB_ROLE_MISMATCH:
+						reason = fsmRoleMismatch
+					}
 				}
-				return bgp.BGP_FSM_IDLE, newfsmStateReason(fsmInvalidMsg, notificationBody(notif), nil), notif
+				return bgp.BGP_FSM_IDLE, newfsmStateReason(reason, notificationBody(notif), nil), notif
 			}
 			return bgp.BGP_FSM_OPENCONFIRM, newfsmStateReason(fsmOpenMsgReceived, nil, nil), nil
 		}

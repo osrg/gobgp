@@ -47,6 +47,11 @@ EQUAL_TYPE_MAP = 2
 EQUAL_TYPE_CONTAINER = 3
 
 
+# Booleans that are on by default. They are *bool in Go, so that one that is not
+# set is not the same as false.
+_nullable = {'strict-roles', 'treat-as-withdraw'}
+
+
 def pyang_plugin_init():
     plugin.register_plugin(GolangPlugin())
 
@@ -276,6 +281,9 @@ def emit_class_def(ctx, stmt, struct_name, prefix, fd):
                 tag_name = 'state'
                 val_name_go = 'State'
 
+        if emit_type_name == 'bool' and struct_name.endswith('config') and tag_name in _nullable:
+            emit_type_name = '*bool'
+
         emit_description(child, fd=fd)
         print('  {0}\t{1} `mapstructure:"{2}" json:"{2},omitempty"`'.format(val_name_go, emit_type_name, tag_name), file=fd)
 
@@ -295,6 +303,8 @@ def emit_class_def(ctx, stmt, struct_name, prefix, fd):
             if typ == EQUAL_TYPE_LEAF:
                 if type_name == '[]byte':
                     print('if bytes.Compare(lhs.{0}, rhs.{0}) != 0 {{'.format(val_name), file=fd)
+                elif type_name == '*bool':
+                    print('if !equalBool(lhs.{0}, rhs.{0}) {{'.format(val_name), file=fd)
                 else:
                     print('if lhs.{0} != rhs.{0} {{'.format(val_name), file=fd)
                 print('return false', file=fd)

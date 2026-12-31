@@ -94,6 +94,9 @@ func bmpRouteMonitoring(msg *watchEventUpdate, logger *slog.Logger) []*bmp.BMPMe
 
 	msgs := make([]*bmp.BMPMessage, 0, len(msg.PathList))
 	for _, path := range msg.PathList {
+		if !msg.PostPolicy {
+			path = path.WithoutIngressOTC()
+		}
 		options := bmpAdjRIBInMarshallingOption(msg.Neighbor, path.GetFamily())
 		for _, u := range table.CreateUpdateMsgFromAdjRIBInPaths([]*table.Path{path}, options...) {
 			payload, err := u.Serialize(options...)

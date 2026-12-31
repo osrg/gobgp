@@ -3561,6 +3561,21 @@ func TestUpdatePathAttrLenUnderflow(t *testing.T) {
 	require.Error(t, err)
 }
 
+func TestUpdateReservedAttributeFlags(t *testing.T) {
+	wire := []byte{
+		0, 0, 0, 8,
+		0x4f, 1, 1, 0, // ORIGIN
+		0xe1, 255, 1, 42, // Unknown optional transitive attribute with Partial set.
+	}
+	var update BGPUpdate
+	require.NoError(t, update.DecodeFromBytes(wire))
+	got, err := update.Serialize()
+	require.NoError(t, err)
+	assert.Equal(t, []byte{0, 0, 0, 8, 0x40, 1, 1, 0, 0xe0, 255, 1, 42}, got)
+	assert.Equal(t, BGPAttrFlag(0x4f), update.PathAttributes[0].GetFlags())
+	assert.Equal(t, BGPAttrFlag(0xe1), update.PathAttributes[1].GetFlags())
+}
+
 func TestUpdateRepeatedMpAttribute(t *testing.T) {
 	// ORIGIN: IGP
 	origin := []byte{0x40, 0x01, 0x01, 0x00}
@@ -3660,6 +3675,44 @@ func TestCapSoftwareVersionRoundTrip(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, v, decoded.SoftwareVersion)
 		require.Equal(t, uint8(len(v)), decoded.SoftwareVersionLen)
+	}
+}
+
+func TestCapRole(t *testing.T) {
+	for _, tt := range []struct {
+		value byte
+		role  BGPRole
+		name  string
+	}{
+		{0, BGP_ROLE_PROVIDER, "provider"},
+		{1, BGP_ROLE_RS, "rs"},
+		{2, BGP_ROLE_RS_CLIENT, "rs-client"},
+		{3, BGP_ROLE_CUSTOMER, "customer"},
+		{4, BGP_ROLE_PEER, "peer"},
+		{5, BGPRole(5), "unknown(5)"},
+		{255, BGPRole(255), "unknown(255)"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			data := []byte{0x09, 0x01, tt.value}
+			c, err := DecodeCapability(data)
+			require.NoError(t, err)
+			require.IsType(t, &CapRole{}, c)
+			assert.Equal(t, tt.role, c.(*CapRole).CapValue)
+			assert.Equal(t, tt.name, c.(*CapRole).CapValue.String())
+
+			buf, err := NewCapRole(tt.role).Serialize()
+			require.NoError(t, err)
+			assert.Equal(t, data, buf)
+		})
+	}
+
+	for _, data := range [][]byte{
+		{0x09, 0x00, 0x03},
+		{0x09, 0x02, 0x03, 0x03},
+		{0x09, 0x01},
+	} {
+		_, err := DecodeCapability(data)
+		assert.Error(t, err, "%x", data)
 	}
 }
 
@@ -8859,6 +8912,7 @@ func capabilityLenTestCases() []capabilityTestCase {
 		})},
 		{"fqdn", NewCapFQDN("router1", "example.com")},
 		{"software-version", NewCapSoftwareVersion("GoBGP/4.0.0")},
+		{"role", NewCapRole(BGP_ROLE_CUSTOMER)},
 		{"unknown", NewCapUnknown(BGPCapabilityCode(199), []byte{0x11, 0x22, 0x33})},
 	}
 }
@@ -9635,4 +9689,11 @@ func Test_LsAttributeUnreservedBandwidth(t *testing.T) {
 	assert.Equal(t, zero, decoded.Bandwidth)
 
 	assert.Empty(t, NewLsAttributeTLVs(&LsAttribute{}))
+}
+
+func TestRoleMismatchNotificationString(t *testing.T) {
+	assert.Equal(t, "code 2(open) subcode 11(role mismatch)",
+		NewNotificationErrorCode(BGP_ERROR_OPEN_MESSAGE_ERROR, BGP_ERROR_SUB_ROLE_MISMATCH).String())
+	assert.Equal(t, "code 2(open) subcode 8(undefined)",
+		NewNotificationErrorCode(BGP_ERROR_OPEN_MESSAGE_ERROR, 8).String())
 }

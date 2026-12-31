@@ -503,6 +503,14 @@ func showNeighbor(args []string) error {
 				fmt.Println("      Remote:")
 				fmt.Printf("         %s\n", m.(*bgp.CapSoftwareVersion).SoftwareVersion)
 			}
+		case bgp.BGP_CAP_ROLE:
+			fmt.Printf("    %s:\t%s\n", c.Code(), support)
+			if r, ok := lookup(c, lcaps).(*bgp.CapRole); ok {
+				fmt.Printf("      Local: %s\n", r.CapValue)
+			}
+			if r, ok := lookup(c, rcaps).(*bgp.CapRole); ok {
+				fmt.Printf("      Remote: %s\n", r.CapValue)
+			}
 		default:
 			fmt.Printf("    %s:\t%s\n", c.Code(), support)
 		}
@@ -1292,6 +1300,14 @@ func modNeighborPolicy(remoteIP, policyType, cmdType string, args []string) erro
 	return err
 }
 
+var localRoles = map[string]api.BgpRole{
+	"provider":  api.BgpRole_BGP_ROLE_PROVIDER,
+	"rs":        api.BgpRole_BGP_ROLE_RS,
+	"rs-client": api.BgpRole_BGP_ROLE_RS_CLIENT,
+	"customer":  api.BgpRole_BGP_ROLE_CUSTOMER,
+	"peer":      api.BgpRole_BGP_ROLE_PEER,
+}
+
 func modNeighbor(cmdType string, args []string) error {
 	params := map[string]int{
 		"interface": paramSingle,
@@ -1317,7 +1333,8 @@ func modNeighbor(cmdType string, args []string) error {
 		params["peer-group"] = paramSingle
 		params["tcp-ao-keychain"] = paramSingle
 		params["tcp-ao-send-id"] = paramSingle
-		usage += " [ local-as <VALUE> | family <address-families-list> | vrf <vrf-name> | route-reflector-client [<cluster-id>] | route-server-client | allow-own-as <num> | remove-private-as (all|replace) | replace-peer-as | ebgp-multihop-ttl <ttl> | peer-group <peer-group-name> | tcp-ao-keychain <name> | tcp-ao-send-id <0..255>]"
+		params["local-role"] = paramList
+		usage += " [ local-as <VALUE> | family <address-families-list> | vrf <vrf-name> | route-reflector-client [<cluster-id>] | route-server-client | allow-own-as <num> | remove-private-as (all|replace) | replace-peer-as | ebgp-multihop-ttl <ttl> | peer-group <peer-group-name> | tcp-ao-keychain <name> | tcp-ao-send-id <0..255> | local-role (provider|rs|rs-client|customer|peer) [strict|loose]]"
 	}
 
 	m, err := extractReserved(args, params)
@@ -1424,6 +1441,20 @@ func modNeighbor(cmdType string, args []string) error {
 		}
 		if _, ok := m["replace-peer-as"]; ok {
 			peer.Conf.ReplacePeerAsn = true
+		}
+		if option, ok := m["local-role"]; ok {
+			role, ok := localRoles[option[0]]
+			var strict *bool
+			if len(option) == 2 {
+				on := option[1] == "strict"
+				ok = ok && (on || option[1] == "loose")
+				strict = &on
+			}
+			if !ok || len(option) > 2 {
+				return fmt.Errorf("invalid local-role value: (provider|rs|rs-client|customer|peer) [strict|loose]")
+			}
+			peer.Conf.LocalRole = role
+			peer.Conf.StrictRoles = strict
 		}
 		if len(m["ebgp-multihop-ttl"]) == 1 {
 			ttl, err := strconv.ParseUint(m["ebgp-multihop-ttl"][0], 10, 32)
