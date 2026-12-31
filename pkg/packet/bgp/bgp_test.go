@@ -749,6 +749,63 @@ func Test_MalformedAs4AttrsAreDiscarded(t *testing.T) {
 	}
 }
 
+// RFC 7606 Section 5.2 & 7.11: attribute flags errors in MP_REACH_NLRI or
+// MP_UNREACH_NLRI must not be downgraded to treat-as-withdraw.
+func Test_MpNlriAttributeFlagsError(t *testing.T) {
+	base := []byte{
+		0x40, 0x01, 0x01, 0x00, // ORIGIN: IGP
+		0x40, 0x02, 0x06, 0x02, 0x01, 0x00, 0x00, 0xfd, 0xeb, // AS_PATH: 65003
+	}
+	tests := []struct {
+		name     string
+		attr     []byte
+		nlri     []byte
+		expected ErrorHandling
+	}{
+		{
+			name: "MP_REACH_NLRI with transitive bit set",
+			attr: []byte{
+				0xc0, 0x0e, 0x0d, // invalid flags 0xc0 (expected 0x80)
+				0x00, 0x01, 0x01, 0x04, 192, 0, 2, 1, 0x00, 24, 198, 51, 100,
+			},
+			expected: ERROR_HANDLING_AFISAFI_DISABLE,
+		},
+		{
+			name: "MP_UNREACH_NLRI with transitive bit set",
+			attr: []byte{
+				0xc0, 0x0f, 0x07, // invalid flags 0xc0 (expected 0x80)
+				0x00, 0x01, 0x01, 24, 198, 51, 100,
+			},
+			expected: ERROR_HANDLING_AFISAFI_DISABLE,
+		},
+		{
+			name: "COMMUNITIES with invalid flags stays treat-as-withdraw",
+			attr: []byte{
+				0x40, 0x03, 0x04, 192, 0, 2, 1, // NEXT_HOP
+				0x40, 0x08, 0x04, 0xfd, 0xeb, 0x00, 0x01, // COMMUNITIES with invalid flags 0x40
+			},
+			nlri:     []byte{24, 198, 51, 100},
+			expected: ERROR_HANDLING_TREAT_AS_WITHDRAW,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			attrs := append(slices.Clone(base), tc.attr...)
+			body := append([]byte{0x00, 0x00, 0x00, byte(len(attrs))}, attrs...)
+			body = append(body, tc.nlri...)
+
+			var u BGPUpdate
+			err := u.DecodeFromBytes(body)
+			require.Error(t, err)
+			merr, ok := err.(*MessageError)
+			require.True(t, ok)
+			assert.Equal(t, uint8(BGP_ERROR_SUB_ATTRIBUTE_FLAGS_ERROR), merr.SubTypeCode)
+			assert.Equal(t, tc.expected, merr.ErrorHandling)
+		})
+	}
+}
+
 func Test_RFC5512(t *testing.T) {
 	assert := assert.New(t)
 

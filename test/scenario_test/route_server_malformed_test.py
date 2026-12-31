@@ -93,8 +93,16 @@ class MalformedMpReachNlri(object):
         e1 = env.e1
         e2 = env.e2
 
-        # RFC 7606: gobgp treats malformed attribute flags as withdraw (no session reset)
-        g1.wait_for(BGP_FSM_ESTABLISHED, e1)
+        # RFC 7606 Section 7.11: malformed MP_REACH_NLRI requires session reset
+        def f():
+            log = g1.log()
+            return (
+                'Session will be reset due to malformed BGP message' in log
+                and 'sent notification' in log
+            )
+
+        wait_for(f)
+        # check e2 is still established
         g1.wait_for(BGP_FSM_ESTABLISHED, e2)
         assert len(g1.get_global_rib()) == 0
 
@@ -132,8 +140,16 @@ class MalformedMpUnReachNlri(object):
         e1 = env.e1
         e2 = env.e2
 
-        # RFC 7606: gobgp treats malformed attribute flags as withdraw (no session reset)
-        g1.wait_for(BGP_FSM_ESTABLISHED, e1)
+        # RFC 7606 Section 7.11: malformed MP_UNREACH_NLRI requires session reset
+        def f():
+            log = g1.log()
+            return (
+                'Session will be reset due to malformed BGP message' in log
+                and 'sent notification' in log
+            )
+
+        wait_for(f)
+        # check e2 is still established
         g1.wait_for(BGP_FSM_ESTABLISHED, e2)
         assert len(g1.get_global_rib()) == 0
 
