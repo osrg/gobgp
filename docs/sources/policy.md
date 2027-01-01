@@ -1144,8 +1144,22 @@ Routes accepted or rejected by import policy can be checked using `gobgp neighbo
 
 ## Policy and Soft Reset
 
-When you change an import policy and reset the inbound routing table (aka soft reset in), a withdraw for a route rejected by the latest import policies will be sent to peers. However, when you change an export policy and reset the outbound routing table (aka soft reset out), even if a route is rejected by the latest export policies, a withdraw for the route will not be sent.
+A policy change applies only to routes that are received or sent after the
+change. This is the same for the configuration reload, the gRPC API and the
+CLI. Run a soft reset to apply the new policy to the existing routes.
 
-The outbound routing table doesn't exist for saving memory usage, it's impossible to know whether the route was actually sent to peer or the route also was rejected by the previous export policies and not sent. GoBGP doesn't send such withdraw rather than possible unwilling leaking information.
+After you change an import policy, run `softresetin`. GoBGP runs the import
+policy again for the routes received from the neighbor. If the new policy
+rejects a route, GoBGP withdraws it from the peers that it was sent to.
 
-Please report if other implementations such as bird work in a different way.
+```bash
+$ gobgp neighbor 10.0.255.1 softresetin
+```
+
+After you change an export policy, run `softresetout`. GoBGP sends the routes
+to the neighbor again with the new policy. If the new policy rejects a route
+that was already sent, GoBGP withdraws it.
+
+```bash
+$ gobgp neighbor 10.0.255.1 softresetout
+```

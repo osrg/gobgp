@@ -155,28 +155,22 @@ func deletePeerGroups(ctx context.Context, bgpServer *server.BgpServer, deletedP
 	}
 }
 
-func updatePeerGroups(ctx context.Context, bgpServer *server.BgpServer, updatedPg []oc.PeerGroup) bool {
-	needsSoftResetIn := false
+func updatePeerGroups(ctx context.Context, bgpServer *server.BgpServer, updatedPg []oc.PeerGroup) {
 	for _, pg := range updatedPg {
 		bgpServer.Log().Info("update peer group",
 			slog.String("Topic", "config"),
 			slog.String("Key", pg.Config.PeerGroupName),
 		)
-		u, err := bgpServer.UpdatePeerGroup(ctx, &api.UpdatePeerGroupRequest{
+		if _, err := bgpServer.UpdatePeerGroup(ctx, &api.UpdatePeerGroupRequest{
 			PeerGroup: oc.NewPeerGroupFromConfigStruct(&pg),
-		})
-		if err != nil {
+		}); err != nil {
 			bgpServer.Log().Error("failed to update peer group",
 				slog.String("Topic", "config"),
 				slog.String("Key", pg.Config.PeerGroupName),
 				slog.Any("Error", err),
 			)
-			continue
 		}
-		needsSoftResetIn = needsSoftResetIn || u.NeedsSoftResetIn
 	}
-
-	return needsSoftResetIn
 }
 
 func addDynamicNeighbors(ctx context.Context, bgpServer *server.BgpServer, dynamicNeighbors []oc.DynamicNeighbor, stopOnError bool) error {
@@ -292,26 +286,20 @@ func deleteNeighbors(ctx context.Context, bgpServer *server.BgpServer, deleted [
 	}
 }
 
-func updateNeighbors(ctx context.Context, bgpServer *server.BgpServer, updated []oc.Neighbor) bool {
-	needsSoftResetIn := false
+func updateNeighbors(ctx context.Context, bgpServer *server.BgpServer, updated []oc.Neighbor) {
 	for _, p := range updated {
 		bgpServer.Log().Info("update peer",
 			slog.String("Topic", "config"), slog.String("Key", p.State.NeighborAddress.String()))
-		u, err := bgpServer.UpdatePeer(ctx, &api.UpdatePeerRequest{
+		if _, err := bgpServer.UpdatePeer(ctx, &api.UpdatePeerRequest{
 			Peer: oc.NewPeerFromConfigStruct(&p),
-		})
-		if err != nil {
+		}); err != nil {
 			bgpServer.Log().Error("failed to update peer",
 				slog.String("Topic", "config"),
 				slog.String("Key", p.State.NeighborAddress.String()),
 				slog.Any("Error", err),
 			)
-			continue
 		}
-		needsSoftResetIn = needsSoftResetIn || u.NeedsSoftResetIn
 	}
-
-	return needsSoftResetIn
 }
 
 // InitialConfig applies initial configuration to a pristine gobgp instance. It
@@ -516,6 +504,8 @@ func InitialConfig(ctx context.Context, bgpServer *server.BgpServer, newConfig *
 // config. The new BgpConfigSet can be obtained using ReadConfigFile.
 // Reload keeps the previous runtime behavior: config apply errors are logged,
 // but they do not abort the running daemon or reject the whole reload.
+// UpdateConfig does not re-evaluate the routes that were already received or
+// sent. Call ResetPeer with a soft reset to apply a policy change to them.
 func UpdateConfig(ctx context.Context, bgpServer *server.BgpServer, c, newConfig *oc.BgpConfigSet) (*oc.BgpConfigSet, error) {
 	addedPg, deletedPg, updatedPg := oc.UpdatePeerGroupConfig(bgpServer.Log(), c, newConfig)
 	added, deleted, updated := oc.UpdateNeighborConfig(bgpServer.Log(), c, newConfig)
@@ -523,9 +513,8 @@ func UpdateConfig(ctx context.Context, bgpServer *server.BgpServer, c, newConfig
 	if err != nil {
 		return c, err
 	}
-	updatePolicy := oc.CheckPolicyDifference(bgpServer.Log(), oc.ConfigSetToRoutingPolicy(c), oc.ConfigSetToRoutingPolicy(newConfig))
 
-	if updatePolicy {
+	if oc.CheckPolicyDifference(bgpServer.Log(), oc.ConfigSetToRoutingPolicy(c), oc.ConfigSetToRoutingPolicy(newConfig)) {
 		bgpServer.Log().Info("policy config is updated", slog.String("Topic", "config"))
 		p := oc.ConfigSetToRoutingPolicy(newConfig)
 		rp, err := table.NewAPIRoutingPolicyFromConfigStruct(p)
@@ -543,7 +532,6 @@ func UpdateConfig(ctx context.Context, bgpServer *server.BgpServer, c, newConfig
 	// global policy update
 	if !newConfig.Global.ApplyPolicy.Config.Equal(&c.Global.ApplyPolicy.Config) {
 		_ = assignGlobalpolicy(ctx, bgpServer, &newConfig.Global.ApplyPolicy.Config, continueOnConfigError)
-		updatePolicy = true
 	}
 
 	// keychains and new keys must exist before peers can reference them
@@ -552,8 +540,7 @@ func UpdateConfig(ctx context.Context, bgpServer *server.BgpServer, c, newConfig
 
 	// peer groups must exist before peers can reference them
 	_ = addPeerGroups(ctx, bgpServer, addedPg, continueOnConfigError)
-	needsSoftResetIn := updatePeerGroups(ctx, bgpServer, updatedPg)
-	updatePolicy = updatePolicy || needsSoftResetIn
+	updatePeerGroups(ctx, bgpServer, updatedPg)
 
 	// Removed dynamic neighbors go before the added ones: a prefix that moves
 	// to another peer group is removed from the old group first, so the delete
@@ -563,8 +550,7 @@ func UpdateConfig(ctx context.Context, bgpServer *server.BgpServer, c, newConfig
 	_ = addDynamicNeighbors(ctx, bgpServer, newConfig.DynamicNeighbors, continueOnConfigError)
 	_ = addNeighbors(ctx, bgpServer, added, continueOnConfigError)
 	deleteNeighbors(ctx, bgpServer, deleted)
-	needsSoftResetIn = updateNeighbors(ctx, bgpServer, updated)
-	updatePolicy = updatePolicy || needsSoftResetIn
+	updateNeighbors(ctx, bgpServer, updated)
 
 	// peer groups can only be removed after peers stop referencing them
 	deletePeerGroups(ctx, bgpServer, deletedPg)
@@ -573,16 +559,6 @@ func UpdateConfig(ctx context.Context, bgpServer *server.BgpServer, c, newConfig
 	updateTcpAoKeychains(ctx, bgpServer, deleteKeyUpdates)
 	deleteTcpAoKeychains(ctx, bgpServer, deletedKeychains)
 
-	if updatePolicy {
-		if err := bgpServer.ResetPeer(ctx, &api.ResetPeerRequest{
-			Address:   "",
-			Direction: api.ResetPeerRequest_DIRECTION_IN,
-			Soft:      true,
-		}); err != nil {
-			bgpServer.Log().Error("failed to update policy config",
-				slog.String("Topic", "config"), slog.Any("Error", err))
-		}
-	}
 	return newConfig, nil
 }
 

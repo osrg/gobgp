@@ -101,8 +101,16 @@ class GoBGPTestBase(unittest.TestCase):
         ps0 = {'prefix-set-name': 'ps0', 'prefix-list': [p1]}
         g1.set_prefix_set(ps0)
         g1.create_config()
-        # this will cause g1 to do softresetin for all neighbors (policy is changed)
+        # a reload does not re-evaluate the routes already received
         g1.reload_config()
+
+        time.sleep(1)
+
+        num1 = g2.get_neighbor(g1)['state']['messages']['received'].get('update', 0)
+        self.assertEqual(num, num1)
+
+        # the new import policy rejects 10.0.20.0/24, so g1 withdraws it
+        g1.softreset(g3)
 
         time.sleep(1)
 
