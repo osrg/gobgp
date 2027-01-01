@@ -15,11 +15,11 @@ import (
 	"syscall"
 	"time"
 
-	api "github.com/osrg/gobgp/v4/api"
-	"github.com/osrg/gobgp/v4/internal/pkg/debuglog"
-	"github.com/osrg/gobgp/v4/internal/pkg/netutils"
-	"github.com/osrg/gobgp/v4/pkg/config/oc"
-	"github.com/osrg/gobgp/v4/pkg/packet/bfd"
+	api "github.com/osrg/gobgp/v5/api"
+	"github.com/osrg/gobgp/v5/internal/pkg/debuglog"
+	"github.com/osrg/gobgp/v5/internal/pkg/netutils"
+	"github.com/osrg/gobgp/v5/pkg/config/oc"
+	"github.com/osrg/gobgp/v5/pkg/packet/bfd"
 	"golang.org/x/net/ipv4"
 	"golang.org/x/net/ipv6"
 )

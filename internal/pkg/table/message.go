@@ -23,7 +23,7 @@ import (
 	"reflect"
 	"slices"
 
-	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
+	"github.com/osrg/gobgp/v5/pkg/packet/bgp"
 	"github.com/segmentio/fasthash/fnv1a"
 )
 

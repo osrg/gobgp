@@ -41,8 +41,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
-	"github.com/osrg/gobgp/v4/pkg/packet/mrt"
+	"github.com/osrg/gobgp/v5/pkg/packet/bgp"
+	"github.com/osrg/gobgp/v5/pkg/packet/mrt"
 )
 
 // readRecords calls fn for each MRT record of the file.

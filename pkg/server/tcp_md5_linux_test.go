@@ -26,8 +26,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/osrg/gobgp/v4/api"
-	"github.com/osrg/gobgp/v4/internal/pkg/netutils"
+	"github.com/osrg/gobgp/v5/api"
+	"github.com/osrg/gobgp/v5/internal/pkg/netutils"
 )
 
 // requireMD5Connect checks that the listening socket has the given key for

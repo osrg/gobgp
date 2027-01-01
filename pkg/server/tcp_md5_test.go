@@ -24,7 +24,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/osrg/gobgp/v4/api"
+	"github.com/osrg/gobgp/v5/api"
 )
 
 // md5KeyTooLong is longer than the key field of the kernel TCP-MD5 socket

@@ -21,7 +21,7 @@
 package gr
 
 import (
-	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
+	"github.com/osrg/gobgp/v5/pkg/packet/bgp"
 )
 
 // fBit is the F bit in the flags of an AFI/SAFI tuple of the Graceful

@@ -10,9 +10,9 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
-	"github.com/osrg/gobgp/v4/api"
-	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
-	"github.com/osrg/gobgp/v4/pkg/server"
+	"github.com/osrg/gobgp/v5/api"
+	"github.com/osrg/gobgp/v5/pkg/packet/bgp"
+	"github.com/osrg/gobgp/v5/pkg/server"
 )
 
 type fsmTimingsCollector struct {

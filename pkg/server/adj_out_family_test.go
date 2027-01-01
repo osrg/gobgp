@@ -10,11 +10,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	api "github.com/osrg/gobgp/v4/api"
-	"github.com/osrg/gobgp/v4/internal/pkg/table"
-	"github.com/osrg/gobgp/v4/pkg/apiutil"
-	"github.com/osrg/gobgp/v4/pkg/config/oc"
-	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
+	api "github.com/osrg/gobgp/v5/api"
+	"github.com/osrg/gobgp/v5/internal/pkg/table"
+	"github.com/osrg/gobgp/v5/pkg/apiutil"
+	"github.com/osrg/gobgp/v5/pkg/config/oc"
+	"github.com/osrg/gobgp/v5/pkg/packet/bgp"
 )
 
 // familyCountingAction accepts every path and counts the paths the export

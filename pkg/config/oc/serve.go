@@ -9,7 +9,7 @@ import (
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/spf13/viper"
 
-	"github.com/osrg/gobgp/v4/internal/pkg/debuglog"
+	"github.com/osrg/gobgp/v5/internal/pkg/debuglog"
 )
 
 type BgpConfigSet struct {

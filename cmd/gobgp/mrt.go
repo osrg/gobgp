@@ -28,10 +28,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/osrg/gobgp/v4/api"
-	"github.com/osrg/gobgp/v4/pkg/apiutil"
-	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
-	"github.com/osrg/gobgp/v4/pkg/packet/mrt"
+	"github.com/osrg/gobgp/v5/api"
+	"github.com/osrg/gobgp/v5/pkg/apiutil"
+	"github.com/osrg/gobgp/v5/pkg/packet/bgp"
+	"github.com/osrg/gobgp/v5/pkg/packet/mrt"
 )
 
 func injectMrt() error {

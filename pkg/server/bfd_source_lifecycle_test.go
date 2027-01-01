@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	api "github.com/osrg/gobgp/v4/api"
-	oc "github.com/osrg/gobgp/v4/pkg/config/oc"
-	"github.com/osrg/gobgp/v4/pkg/packet/bfd"
-	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
+	api "github.com/osrg/gobgp/v5/api"
+	oc "github.com/osrg/gobgp/v5/pkg/config/oc"
+	"github.com/osrg/gobgp/v5/pkg/packet/bfd"
+	"github.com/osrg/gobgp/v5/pkg/packet/bgp"
 	"github.com/stretchr/testify/require"
 )
 

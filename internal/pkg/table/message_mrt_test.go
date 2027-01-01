@@ -22,8 +22,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/osrg/gobgp/v4/pkg/config/oc"
-	"github.com/osrg/gobgp/v4/pkg/packet/mrt"
+	"github.com/osrg/gobgp/v5/pkg/config/oc"
+	"github.com/osrg/gobgp/v5/pkg/packet/mrt"
 )
 
 // The benchmarks in this file pack the routes of a real BGP table. The

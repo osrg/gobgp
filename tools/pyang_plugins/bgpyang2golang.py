@@ -771,7 +771,7 @@ def generate_header(fd):
     print('"fmt"', file=fd)
     print('"net/netip"', file=fd)
     print('', file=fd)
-    print('"github.com/osrg/gobgp/v4/pkg/packet/bgp"', file=fd)
+    print('"github.com/osrg/gobgp/v5/pkg/packet/bgp"', file=fd)
     print(')', file=fd)
     print('', file=fd)
 

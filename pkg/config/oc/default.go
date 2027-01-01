@@ -7,11 +7,11 @@ import (
 	"net/netip"
 	"reflect"
 
-	"github.com/osrg/gobgp/v4/internal/pkg/version"
-	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
-	"github.com/osrg/gobgp/v4/pkg/packet/bmp"
-	"github.com/osrg/gobgp/v4/pkg/packet/rtr"
-	"github.com/osrg/gobgp/v4/pkg/zebra"
+	"github.com/osrg/gobgp/v5/internal/pkg/version"
+	"github.com/osrg/gobgp/v5/pkg/packet/bgp"
+	"github.com/osrg/gobgp/v5/pkg/packet/bmp"
+	"github.com/osrg/gobgp/v5/pkg/packet/rtr"
+	"github.com/osrg/gobgp/v5/pkg/zebra"
 	"github.com/spf13/viper"
 )
 

@@ -23,10 +23,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
-	api "github.com/osrg/gobgp/v4/api"
-	"github.com/osrg/gobgp/v4/internal/pkg/table"
-	"github.com/osrg/gobgp/v4/pkg/apiutil"
-	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
+	api "github.com/osrg/gobgp/v5/api"
+	"github.com/osrg/gobgp/v5/internal/pkg/table"
+	"github.com/osrg/gobgp/v5/pkg/apiutil"
+	"github.com/osrg/gobgp/v5/pkg/packet/bgp"
 )
 
 const uuidTestPrefix = "10.0.0.0/24"

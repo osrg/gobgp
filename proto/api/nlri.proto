@@ -5,7 +5,7 @@ package api;
 import "api/common.proto";
 import "api/extcom.proto";
 
-option go_package = "github.com/osrg/gobgp/v4/api;api";
+option go_package = "github.com/osrg/gobgp/v5/api;api";
 
 // Main NLRI type
 

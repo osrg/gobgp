@@ -21,8 +21,8 @@ import (
 	"net/netip"
 	"slices"
 
-	"github.com/osrg/gobgp/v4/api"
-	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
+	"github.com/osrg/gobgp/v5/api"
+	"github.com/osrg/gobgp/v5/pkg/packet/bgp"
 )
 
 // Conversions between the native RFC 9857 (SR Policy Candidate Path) types in

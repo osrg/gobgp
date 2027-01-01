@@ -23,7 +23,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/osrg/gobgp/v4/api"
+	"github.com/osrg/gobgp/v5/api"
 )
 
 func showRPKIServer(args []string) error {

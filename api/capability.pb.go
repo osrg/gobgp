@@ -1268,7 +1268,7 @@ const file_api_capability_proto_rawDesc = "" +
 	"\x10software_version\x18\x01 \x01(\tR\x0fsoftwareVersion\"=\n" +
 	"\x11UnknownCapability\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\rR\x04code\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\fR\x05valueB\"Z github.com/osrg/gobgp/v4/api;apib\x06proto3"
+	"\x05value\x18\x02 \x01(\fR\x05valueB\"Z github.com/osrg/gobgp/v5/api;apib\x06proto3"
 
 var (
 	file_api_capability_proto_rawDescOnce sync.Once

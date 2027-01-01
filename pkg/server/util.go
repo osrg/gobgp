@@ -20,7 +20,7 @@ import (
 
 	"github.com/eapache/channels"
 
-	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
+	"github.com/osrg/gobgp/v5/pkg/packet/bgp"
 )
 
 func randRange(min int, max int) int {

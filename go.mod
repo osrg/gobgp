@@ -1,4 +1,4 @@
-module github.com/osrg/gobgp/v4
+module github.com/osrg/gobgp/v5
 
 go 1.26.0
 

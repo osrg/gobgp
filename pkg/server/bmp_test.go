@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/osrg/gobgp/v4/internal/pkg/table"
-	"github.com/osrg/gobgp/v4/pkg/config/oc"
-	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
-	packetbmp "github.com/osrg/gobgp/v4/pkg/packet/bmp"
+	"github.com/osrg/gobgp/v5/internal/pkg/table"
+	"github.com/osrg/gobgp/v5/pkg/config/oc"
+	"github.com/osrg/gobgp/v5/pkg/packet/bgp"
+	packetbmp "github.com/osrg/gobgp/v5/pkg/packet/bmp"
 	"github.com/stretchr/testify/require"
 )
 

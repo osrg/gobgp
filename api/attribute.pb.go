@@ -9102,7 +9102,7 @@ const file_api_attribute_proto_rawDesc = "" +
 	"#LS_SR_SEGMENT_TYPE_I_IPV6_NODE_SRV6\x10\t\x121\n" +
 	"-LS_SR_SEGMENT_TYPE_J_IPV6_NODE_INTERFACE_SRV6\x10\n" +
 	"\x12,\n" +
-	"(LS_SR_SEGMENT_TYPE_K_IPV6_ADJACENCY_SRV6\x10\vB\"Z github.com/osrg/gobgp/v4/api;apib\x06proto3"
+	"(LS_SR_SEGMENT_TYPE_K_IPV6_ADJACENCY_SRV6\x10\vB\"Z github.com/osrg/gobgp/v5/api;apib\x06proto3"
 
 var (
 	file_api_attribute_proto_rawDescOnce sync.Once

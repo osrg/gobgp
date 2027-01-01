@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	oc "github.com/osrg/gobgp/v4/pkg/config/oc"
-	"github.com/osrg/gobgp/v4/pkg/packet/bfd"
-	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
+	oc "github.com/osrg/gobgp/v5/pkg/config/oc"
+	"github.com/osrg/gobgp/v5/pkg/packet/bfd"
+	"github.com/osrg/gobgp/v5/pkg/packet/bgp"
 	"github.com/stretchr/testify/require"
 )
 

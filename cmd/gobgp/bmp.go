@@ -21,8 +21,8 @@ import (
 	"net"
 	"strconv"
 
-	"github.com/osrg/gobgp/v4/api"
-	"github.com/osrg/gobgp/v4/pkg/packet/bmp"
+	"github.com/osrg/gobgp/v5/api"
+	"github.com/osrg/gobgp/v5/pkg/packet/bmp"
 	"github.com/spf13/cobra"
 )
 

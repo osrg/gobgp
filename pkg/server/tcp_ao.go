@@ -26,8 +26,8 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/osrg/gobgp/v4/api"
-	"github.com/osrg/gobgp/v4/internal/pkg/netutils"
+	"github.com/osrg/gobgp/v5/api"
+	"github.com/osrg/gobgp/v5/internal/pkg/netutils"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )

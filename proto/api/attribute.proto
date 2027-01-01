@@ -27,7 +27,7 @@ import "api/common.proto";
 import "api/extcom.proto";
 import "api/nlri.proto";
 
-option go_package = "github.com/osrg/gobgp/v4/api;api";
+option go_package = "github.com/osrg/gobgp/v5/api;api";
 
 message Attribute {
   oneof attr {

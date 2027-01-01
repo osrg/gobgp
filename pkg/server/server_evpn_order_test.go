@@ -26,9 +26,9 @@ import (
 	"github.com/dgryski/go-farm"
 	"github.com/stretchr/testify/require"
 
-	api "github.com/osrg/gobgp/v4/api"
-	"github.com/osrg/gobgp/v4/internal/pkg/table"
-	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
+	api "github.com/osrg/gobgp/v5/api"
+	"github.com/osrg/gobgp/v5/internal/pkg/table"
+	"github.com/osrg/gobgp/v5/pkg/packet/bgp"
 )
 
 var (

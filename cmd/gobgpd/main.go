@@ -43,11 +43,11 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 
-	"github.com/osrg/gobgp/v4/internal/pkg/debuglog"
-	"github.com/osrg/gobgp/v4/internal/pkg/version"
-	"github.com/osrg/gobgp/v4/pkg/config"
-	"github.com/osrg/gobgp/v4/pkg/metrics"
-	"github.com/osrg/gobgp/v4/pkg/server"
+	"github.com/osrg/gobgp/v5/internal/pkg/debuglog"
+	"github.com/osrg/gobgp/v5/internal/pkg/version"
+	"github.com/osrg/gobgp/v5/pkg/config"
+	"github.com/osrg/gobgp/v5/pkg/metrics"
+	"github.com/osrg/gobgp/v5/pkg/server"
 )
 
 var logger = slog.Default()

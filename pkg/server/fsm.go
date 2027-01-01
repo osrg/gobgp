@@ -34,15 +34,15 @@ import (
 	"time"
 
 	"github.com/eapache/channels"
-	"github.com/osrg/gobgp/v4/internal/pkg/debuglog"
-	"github.com/osrg/gobgp/v4/internal/pkg/gr"
-	"github.com/osrg/gobgp/v4/internal/pkg/netutils"
-	"github.com/osrg/gobgp/v4/internal/pkg/table"
-	"github.com/osrg/gobgp/v4/internal/pkg/version"
-	"github.com/osrg/gobgp/v4/pkg/config/oc"
+	"github.com/osrg/gobgp/v5/internal/pkg/debuglog"
+	"github.com/osrg/gobgp/v5/internal/pkg/gr"
+	"github.com/osrg/gobgp/v5/internal/pkg/netutils"
+	"github.com/osrg/gobgp/v5/internal/pkg/table"
+	"github.com/osrg/gobgp/v5/internal/pkg/version"
+	"github.com/osrg/gobgp/v5/pkg/config/oc"
 
-	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
-	"github.com/osrg/gobgp/v4/pkg/packet/bmp"
+	"github.com/osrg/gobgp/v5/pkg/packet/bgp"
+	"github.com/osrg/gobgp/v5/pkg/packet/bmp"
 )
 
 const (

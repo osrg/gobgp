@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package api;
 
-option go_package = "github.com/osrg/gobgp/v4/api;api";
+option go_package = "github.com/osrg/gobgp/v5/api;api";
 
 // Common types for pretty much everywhere
 

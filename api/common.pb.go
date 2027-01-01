@@ -521,7 +521,7 @@ const file_api_common_proto_rawDesc = "" +
 	"\n" +
 	"ip_address\x18\x02 \x01(\v2 .api.RouteDistinguisherIPAddressH\x00R\tipAddress\x12K\n" +
 	"\x0efour_octet_asn\x18\x03 \x01(\v2#.api.RouteDistinguisherFourOctetASNH\x00R\ffourOctetAsnB\x04\n" +
-	"\x02rdB\"Z github.com/osrg/gobgp/v4/api;apib\x06proto3"
+	"\x02rdB\"Z github.com/osrg/gobgp/v5/api;apib\x06proto3"
 
 var (
 	file_api_common_proto_rawDescOnce sync.Once

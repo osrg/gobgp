@@ -18,7 +18,7 @@ package gr
 import (
 	"time"
 
-	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
+	"github.com/osrg/gobgp/v5/pkg/packet/bgp"
 )
 
 // Phase is the phase of the graceful restart of one family of a peer. It is

@@ -28,9 +28,9 @@ import (
 
 	tspb "google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/osrg/gobgp/v4/api"
-	"github.com/osrg/gobgp/v4/pkg/apiutil"
-	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
+	"github.com/osrg/gobgp/v5/api"
+	"github.com/osrg/gobgp/v5/pkg/apiutil"
+	"github.com/osrg/gobgp/v5/pkg/packet/bgp"
 )
 
 // Returns config file type by retrieving extension from the given path.

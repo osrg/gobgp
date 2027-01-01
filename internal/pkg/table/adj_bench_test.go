@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
+	"github.com/osrg/gobgp/v5/pkg/packet/bgp"
 )
 
 func newBenchAdjRib(b *testing.B, prefixes int) *AdjRib {

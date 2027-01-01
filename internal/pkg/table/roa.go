@@ -23,8 +23,8 @@ import (
 	"strings"
 
 	"github.com/k-sone/critbitgo"
-	"github.com/osrg/gobgp/v4/pkg/config/oc"
-	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
+	"github.com/osrg/gobgp/v5/pkg/config/oc"
+	"github.com/osrg/gobgp/v5/pkg/packet/bgp"
 )
 
 type ROA struct {

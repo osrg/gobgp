@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	api "github.com/osrg/gobgp/v4/api"
-	"github.com/osrg/gobgp/v4/pkg/apiutil"
-	"github.com/osrg/gobgp/v4/pkg/config/oc"
-	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
+	api "github.com/osrg/gobgp/v5/api"
+	"github.com/osrg/gobgp/v5/pkg/apiutil"
+	"github.com/osrg/gobgp/v5/pkg/config/oc"
+	"github.com/osrg/gobgp/v5/pkg/packet/bgp"
 )
 
 // TestSRPolicy_TunnelEncap_SubTLVMatrix runs the same two-server SR-

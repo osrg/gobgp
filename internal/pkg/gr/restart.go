@@ -15,7 +15,7 @@
 
 package gr
 
-import "github.com/osrg/gobgp/v4/pkg/packet/bgp"
+import "github.com/osrg/gobgp/v5/pkg/packet/bgp"
 
 // Restart keeps the graceful restart of this speaker: we are the Restarting
 // Speaker of RFC 4724 Section 4.1. Like Helper it does no I/O: the caller

@@ -30,7 +30,7 @@ import "api/extcom.proto";
 import "api/nlri.proto";
 import "google/protobuf/timestamp.proto";
 
-option go_package = "github.com/osrg/gobgp/v4/api;api";
+option go_package = "github.com/osrg/gobgp/v5/api;api";
 
 // Interface exported by the server.
 service GoBgpService {

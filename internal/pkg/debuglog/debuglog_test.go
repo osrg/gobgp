@@ -22,7 +22,7 @@ import (
 	"net/netip"
 	"testing"
 
-	"github.com/osrg/gobgp/v4/internal/pkg/debuglog"
+	"github.com/osrg/gobgp/v5/internal/pkg/debuglog"
 )
 
 type countedStringer struct{ calls int }

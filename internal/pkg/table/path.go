@@ -33,8 +33,8 @@ import (
 	"github.com/dgryski/go-farm"
 	"github.com/google/uuid"
 
-	"github.com/osrg/gobgp/v4/pkg/config/oc"
-	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
+	"github.com/osrg/gobgp/v5/pkg/config/oc"
+	"github.com/osrg/gobgp/v5/pkg/packet/bgp"
 )
 
 const (

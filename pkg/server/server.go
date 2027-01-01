@@ -38,17 +38,17 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/osrg/gobgp/v4/api"
-	"github.com/osrg/gobgp/v4/internal/pkg/debuglog"
-	"github.com/osrg/gobgp/v4/internal/pkg/gr"
-	"github.com/osrg/gobgp/v4/internal/pkg/netutils"
-	"github.com/osrg/gobgp/v4/internal/pkg/table"
-	"github.com/osrg/gobgp/v4/internal/pkg/version"
-	"github.com/osrg/gobgp/v4/pkg/apiutil"
-	"github.com/osrg/gobgp/v4/pkg/config/oc"
-	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
-	"github.com/osrg/gobgp/v4/pkg/packet/bmp"
-	"github.com/osrg/gobgp/v4/pkg/zebra"
+	"github.com/osrg/gobgp/v5/api"
+	"github.com/osrg/gobgp/v5/internal/pkg/debuglog"
+	"github.com/osrg/gobgp/v5/internal/pkg/gr"
+	"github.com/osrg/gobgp/v5/internal/pkg/netutils"
+	"github.com/osrg/gobgp/v5/internal/pkg/table"
+	"github.com/osrg/gobgp/v5/internal/pkg/version"
+	"github.com/osrg/gobgp/v5/pkg/apiutil"
+	"github.com/osrg/gobgp/v5/pkg/config/oc"
+	"github.com/osrg/gobgp/v5/pkg/packet/bgp"
+	"github.com/osrg/gobgp/v5/pkg/packet/bmp"
+	"github.com/osrg/gobgp/v5/pkg/zebra"
 )
 
 type FSMOperation uint

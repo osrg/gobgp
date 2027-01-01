@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/osrg/gobgp/v4/pkg/config/oc"
-	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
+	"github.com/osrg/gobgp/v5/pkg/config/oc"
+	"github.com/osrg/gobgp/v5/pkg/packet/bgp"
 )
 
 // slowCommunityEvaluate drives the compiled communityMatchers directly,

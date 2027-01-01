@@ -20,7 +20,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/osrg/gobgp/v4/internal/pkg/table"
+	"github.com/osrg/gobgp/v5/internal/pkg/table"
 )
 
 // uuidMap finds the path in the global table by the UUID that AddPath gave

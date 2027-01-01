@@ -2308,7 +2308,7 @@ const file_api_extcom_proto_rawDesc = "" +
 	"\x15two_octet_as_specific\x18\x01 \x01(\v2\x1f.api.TwoOctetAsSpecificExtendedH\x00R\x12twoOctetAsSpecific\x12V\n" +
 	"\x15ipv4_address_specific\x18\x02 \x01(\v2 .api.IPv4AddressSpecificExtendedH\x00R\x13ipv4AddressSpecific\x12W\n" +
 	"\x16four_octet_as_specific\x18\x03 \x01(\v2 .api.FourOctetAsSpecificExtendedH\x00R\x13fourOctetAsSpecificB\x04\n" +
-	"\x02rtB\"Z github.com/osrg/gobgp/v4/api;apib\x06proto3"
+	"\x02rtB\"Z github.com/osrg/gobgp/v5/api;apib\x06proto3"
 
 var (
 	file_api_extcom_proto_rawDescOnce sync.Once
