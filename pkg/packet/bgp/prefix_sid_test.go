@@ -153,26 +153,10 @@ func TestNewPathAttributePrefixSID(t *testing.T) {
 	}
 }
 
-func TestSRv6L3ServiceUnknownSubTLV(t *testing.T) {
-	// SRv6L3ServiceAttribute with an unknown sub-TLV type (0xff).
-	// Previously, the default branch advanced the wrong variable (data
-	// instead of stlvs), causing an infinite loop.
-	input := []byte{
-		0x05,       // Type: TLVTypeSRv6L3Service
-		0x00, 0x07, // Length: 7 (1 reserved + 6 sub-TLV)
-		0x00, // Reserved
-		// Unknown sub-TLV: Type=0xff, Length=3, Value=0x01,0x02,0x03
-		0xff, 0x00, 0x03, 0x01, 0x02, 0x03,
-	}
-	s := &SRv6L3ServiceAttribute{}
-	err := s.DecodeFromBytes(input)
-	assert.NoError(t, err)
-	assert.Equal(t, 0, len(s.SubTLVs))
-}
-
 func TestSRv6ServiceTLVUnknownSubTLV(t *testing.T) {
 	// SRv6ServiceTLV with an unknown sub-TLV type (0xff).
-	// Same bug as SRv6L3ServiceAttribute.
+	// Previously, the default branch advanced the wrong variable (data
+	// instead of stlvs), causing an infinite loop.
 	input := []byte{
 		0x05,       // Type: TLVTypeSRv6L3Service
 		0x00, 0x07, // Length: 7 (1 reserved + 6 sub-TLV)
@@ -412,16 +396,10 @@ func TestLabelBottomWorkaround(t *testing.T) {
 	assert.Equal(label, p.Labels.Labels[0])
 }
 
-func TestSRv6L3ServiceAttribute_LenMatchesSerialize(t *testing.T) {
+func TestSRv6ServiceTLV_LenMatchesSerialize(t *testing.T) {
 	info := NewSRv6InformationSubTLV(netip.MustParseAddr("2001:db8:1::1"), END_DT6)
-	attr := &SRv6L3ServiceAttribute{
-		TLV: TLV{
-			Type:   TLVTypeSRv6L3Service,
-			Length: uint16(1 + info.Len()),
-		},
-		SubTLVs: []PrefixSIDTLVInterface{info},
-	}
-	wire, err := attr.Serialize()
+	tlv := NewSRv6ServiceTLV(TLVTypeSRv6L3Service, info)
+	wire, err := tlv.Serialize()
 	assert.NoError(t, err)
-	assert.Equal(t, len(wire), attr.Len())
+	assert.Equal(t, len(wire), tlv.Len())
 }

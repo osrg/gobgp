@@ -411,13 +411,6 @@ func MarshalSRv6TLVs(tlvs []bgp.PrefixSIDTLVInterface) ([]*api.PrefixSID_TLV, er
 	for _, tlv := range tlvs {
 		var mtlv api.PrefixSID_TLV
 		switch t := tlv.(type) {
-		case *bgp.SRv6L3ServiceAttribute:
-			o := &api.SRv6L3ServiceTLV{}
-			o.SubTlvs, err = MarshalSRv6SubTLVs(t.SubTLVs)
-			if err != nil {
-				return nil, err
-			}
-			mtlv.Tlv = &api.PrefixSID_TLV_L3Service{L3Service: o}
 		case *bgp.SRv6ServiceTLV:
 			switch t.Type {
 			case bgp.TLVTypeSRv6L3Service:

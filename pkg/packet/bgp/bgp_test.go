@@ -7479,7 +7479,6 @@ func FuzzDecodeFromBytes(f *testing.F) {
 			psid.Serialize()
 		}
 		fuzzPrefixSIDRoundTrip(data,
-			&SRv6L3ServiceAttribute{},
 			&SRv6ServiceTLV{},
 			&SRv6InformationSubTLV{},
 			&SRv6SIDStructureSubSubTLV{},
