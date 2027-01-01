@@ -3568,7 +3568,11 @@ func (s *BgpServer) softResetOutPeer(peer *peer, family bgp.Family, deferral boo
 	if notEstablished {
 		return
 	}
-	families := familiesForSoftreset(peer, family)
+	// A family that is not negotiated gets nothing, not even the End-of-RIB
+	// marker.
+	families := slices.DeleteFunc(familiesForSoftreset(peer, family), func(f bgp.Family) bool {
+		return !peer.IsFamilyEnabled(f)
+	})
 
 	if deferral {
 		conf := peer.fsm.pConf.ReadOnly()

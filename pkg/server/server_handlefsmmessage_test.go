@@ -319,6 +319,66 @@ func TestSoftResetOutRefreshesExportPolicyFilteredRoutes(t *testing.T) {
 	requirePaths(requireOutgoing(), true, "192.0.2.0/32", "192.0.2.1/32")
 }
 
+// A soft reset out covers only the families negotiated with the peer. With
+// graceful restart enabled, it must not send the End-of-RIB marker of a family
+// that is configured but not negotiated.
+func TestSoftResetOutSkipsFamilyNotNegotiated(t *testing.T) {
+	ctx := context.Background()
+	s := NewBgpServer()
+	go s.Serve()
+	require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{
+		Global: &api.Global{Asn: 65001, RouterId: "1.1.1.1", ListenPort: -1},
+	}))
+
+	peerAddr := netip.MustParseAddr("10.0.0.1")
+	p := newPeerandInfo(t, 65001, 65002, peerAddr.String(), s.globalRib)
+	p.policy = s.policy
+	p.fsm.lock.Lock()
+	conf := p.fsm.pConf.ReadCopy()
+	conf.GracefulRestart.State.Enabled = true
+	conf.AfiSafis = nil
+	for _, f := range []bgp.Family{bgp.RF_IPv4_UC, bgp.RF_IPv6_UC} {
+		conf.AfiSafis = append(conf.AfiSafis, oc.AfiSafi{
+			Config: oc.AfiSafiConfig{AfiSafiName: oc.AfiSafiType(f.String()), Enabled: true},
+			State:  oc.AfiSafiState{AfiSafiName: oc.AfiSafiType(f.String()), Enabled: true, Family: f},
+		})
+	}
+	p.fsm.pConf.Update(&conf)
+	p.fsm.lock.Unlock()
+	p.fsm.familyMap.Store(map[bgp.Family]bgp.BGPAddPathMode{bgp.RF_IPv4_UC: bgp.BGP_ADD_PATH_NONE})
+	p.fsm.state.Store(bgp.BGP_FSM_ESTABLISHED)
+	require.ElementsMatch(t, []bgp.Family{bgp.RF_IPv4_UC, bgp.RF_IPv6_UC}, p.configuredRFlist())
+
+	require.NoError(t, s.mgmtOperation(func() error {
+		s.neighborMap[peerAddr] = p
+		return nil
+	}, true))
+	t.Cleanup(func() {
+		require.NoError(t, s.mgmtOperation(func() error {
+			delete(s.neighborMap, peerAddr)
+			return nil
+		}, false))
+		cleanInfiniteChannel(p.fsm.outgoingCh)
+		require.NoError(t, s.StopBgp(ctx, &api.StopBgpRequest{}))
+	})
+
+	// The reset of IPv6 alone sends nothing, so the only message is the one
+	// of the reset of all the families.
+	require.NoError(t, s.softResetOut(peerAddr.String(), bgp.RF_IPv6_UC, false))
+	require.NoError(t, s.softResetOut(peerAddr.String(), bgp.Family(0), false))
+
+	select {
+	case o := <-p.fsm.outgoingCh.Out():
+		msg, ok := o.(*fsmOutgoingMsg)
+		require.True(t, ok)
+		require.Len(t, msg.Paths, 1)
+		require.True(t, msg.Paths[0].IsEOR())
+		require.Equal(t, bgp.RF_IPv4_UC, msg.Paths[0].GetFamily())
+	case <-time.After(time.Second):
+		t.Fatal("timed out waiting for the End-of-RIB marker")
+	}
+}
+
 func TestSoftResetOutSecondaryRouteWithdrawsAdvertisedFallback(t *testing.T) {
 	ctx := context.Background()
 	s := NewBgpServer()
