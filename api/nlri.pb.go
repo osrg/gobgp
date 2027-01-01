@@ -227,7 +227,6 @@ type NLRI struct {
 	//	*NLRI_EvpnMulticast
 	//	*NLRI_EvpnEthernetSegment
 	//	*NLRI_EvpnIpPrefix
-	//	*NLRI_EvpnIPmsi
 	//	*NLRI_LabeledVpnIpPrefix
 	//	*NLRI_RouteTargetMembership
 	//	*NLRI_FlowSpec
@@ -357,15 +356,6 @@ func (x *NLRI) GetEvpnIpPrefix() *EVPNIPPrefixRoute {
 	if x != nil {
 		if x, ok := x.Nlri.(*NLRI_EvpnIpPrefix); ok {
 			return x.EvpnIpPrefix
-		}
-	}
-	return nil
-}
-
-func (x *NLRI) GetEvpnIPmsi() *EVPNIPMSIRoute {
-	if x != nil {
-		if x, ok := x.Nlri.(*NLRI_EvpnIPmsi); ok {
-			return x.EvpnIPmsi
 		}
 	}
 	return nil
@@ -510,10 +500,6 @@ type NLRI_EvpnIpPrefix struct {
 	EvpnIpPrefix *EVPNIPPrefixRoute `protobuf:"bytes,9,opt,name=evpn_ip_prefix,json=evpnIpPrefix,proto3,oneof"`
 }
 
-type NLRI_EvpnIPmsi struct {
-	EvpnIPmsi *EVPNIPMSIRoute `protobuf:"bytes,10,opt,name=evpn_i_pmsi,json=evpnIPmsi,proto3,oneof"`
-}
-
 type NLRI_LabeledVpnIpPrefix struct {
 	LabeledVpnIpPrefix *LabeledVPNIPAddressPrefix `protobuf:"bytes,11,opt,name=labeled_vpn_ip_prefix,json=labeledVpnIpPrefix,proto3,oneof"`
 }
@@ -575,8 +561,6 @@ func (*NLRI_EvpnMulticast) isNLRI_Nlri() {}
 func (*NLRI_EvpnEthernetSegment) isNLRI_Nlri() {}
 
 func (*NLRI_EvpnIpPrefix) isNLRI_Nlri() {}
-
-func (*NLRI_EvpnIPmsi) isNLRI_Nlri() {}
 
 func (*NLRI_LabeledVpnIpPrefix) isNLRI_Nlri() {}
 
@@ -1269,68 +1253,6 @@ func (x *EVPNIPPrefixRoute) GetLabel() uint32 {
 	return 0
 }
 
-// EVPNIPMSIRoute represents the NLRI for:
-// - AFI=25, SAFI=70, RouteType=9
-type EVPNIPMSIRoute struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Rd            *RouteDistinguisher    `protobuf:"bytes,1,opt,name=rd,proto3" json:"rd,omitempty"`
-	EthernetTag   uint32                 `protobuf:"varint,2,opt,name=ethernet_tag,json=ethernetTag,proto3" json:"ethernet_tag,omitempty"`
-	Rt            *RouteTarget           `protobuf:"bytes,3,opt,name=rt,proto3" json:"rt,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *EVPNIPMSIRoute) Reset() {
-	*x = EVPNIPMSIRoute{}
-	mi := &file_api_nlri_proto_msgTypes[11]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *EVPNIPMSIRoute) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*EVPNIPMSIRoute) ProtoMessage() {}
-
-func (x *EVPNIPMSIRoute) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[11]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use EVPNIPMSIRoute.ProtoReflect.Descriptor instead.
-func (*EVPNIPMSIRoute) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{11}
-}
-
-func (x *EVPNIPMSIRoute) GetRd() *RouteDistinguisher {
-	if x != nil {
-		return x.Rd
-	}
-	return nil
-}
-
-func (x *EVPNIPMSIRoute) GetEthernetTag() uint32 {
-	if x != nil {
-		return x.EthernetTag
-	}
-	return 0
-}
-
-func (x *EVPNIPMSIRoute) GetRt() *RouteTarget {
-	if x != nil {
-		return x.Rt
-	}
-	return nil
-}
-
 // SRPolicyNLRI represents the NLRI for:
 // - AFI=1, SAFI=73
 // - AFI=2, SAFI=73
@@ -1356,7 +1278,7 @@ type SRPolicyNLRI struct {
 
 func (x *SRPolicyNLRI) Reset() {
 	*x = SRPolicyNLRI{}
-	mi := &file_api_nlri_proto_msgTypes[12]
+	mi := &file_api_nlri_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1368,7 +1290,7 @@ func (x *SRPolicyNLRI) String() string {
 func (*SRPolicyNLRI) ProtoMessage() {}
 
 func (x *SRPolicyNLRI) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[12]
+	mi := &file_api_nlri_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1381,7 +1303,7 @@ func (x *SRPolicyNLRI) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SRPolicyNLRI.ProtoReflect.Descriptor instead.
 func (*SRPolicyNLRI) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{12}
+	return file_api_nlri_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SRPolicyNLRI) GetLength() uint32 {
@@ -1427,7 +1349,7 @@ type LabeledVPNIPAddressPrefix struct {
 
 func (x *LabeledVPNIPAddressPrefix) Reset() {
 	*x = LabeledVPNIPAddressPrefix{}
-	mi := &file_api_nlri_proto_msgTypes[13]
+	mi := &file_api_nlri_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1439,7 +1361,7 @@ func (x *LabeledVPNIPAddressPrefix) String() string {
 func (*LabeledVPNIPAddressPrefix) ProtoMessage() {}
 
 func (x *LabeledVPNIPAddressPrefix) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[13]
+	mi := &file_api_nlri_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1452,7 +1374,7 @@ func (x *LabeledVPNIPAddressPrefix) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LabeledVPNIPAddressPrefix.ProtoReflect.Descriptor instead.
 func (*LabeledVPNIPAddressPrefix) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{13}
+	return file_api_nlri_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *LabeledVPNIPAddressPrefix) GetLabels() []uint32 {
@@ -1495,7 +1417,7 @@ type RouteTargetMembershipNLRI struct {
 
 func (x *RouteTargetMembershipNLRI) Reset() {
 	*x = RouteTargetMembershipNLRI{}
-	mi := &file_api_nlri_proto_msgTypes[14]
+	mi := &file_api_nlri_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1507,7 +1429,7 @@ func (x *RouteTargetMembershipNLRI) String() string {
 func (*RouteTargetMembershipNLRI) ProtoMessage() {}
 
 func (x *RouteTargetMembershipNLRI) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[14]
+	mi := &file_api_nlri_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1520,7 +1442,7 @@ func (x *RouteTargetMembershipNLRI) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RouteTargetMembershipNLRI.ProtoReflect.Descriptor instead.
 func (*RouteTargetMembershipNLRI) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{14}
+	return file_api_nlri_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *RouteTargetMembershipNLRI) GetAsn() uint32 {
@@ -1550,7 +1472,7 @@ type FlowSpecIPPrefix struct {
 
 func (x *FlowSpecIPPrefix) Reset() {
 	*x = FlowSpecIPPrefix{}
-	mi := &file_api_nlri_proto_msgTypes[15]
+	mi := &file_api_nlri_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1562,7 +1484,7 @@ func (x *FlowSpecIPPrefix) String() string {
 func (*FlowSpecIPPrefix) ProtoMessage() {}
 
 func (x *FlowSpecIPPrefix) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[15]
+	mi := &file_api_nlri_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1575,7 +1497,7 @@ func (x *FlowSpecIPPrefix) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FlowSpecIPPrefix.ProtoReflect.Descriptor instead.
 func (*FlowSpecIPPrefix) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{15}
+	return file_api_nlri_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *FlowSpecIPPrefix) GetType() uint32 {
@@ -1616,7 +1538,7 @@ type FlowSpecMAC struct {
 
 func (x *FlowSpecMAC) Reset() {
 	*x = FlowSpecMAC{}
-	mi := &file_api_nlri_proto_msgTypes[16]
+	mi := &file_api_nlri_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1628,7 +1550,7 @@ func (x *FlowSpecMAC) String() string {
 func (*FlowSpecMAC) ProtoMessage() {}
 
 func (x *FlowSpecMAC) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[16]
+	mi := &file_api_nlri_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1641,7 +1563,7 @@ func (x *FlowSpecMAC) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FlowSpecMAC.ProtoReflect.Descriptor instead.
 func (*FlowSpecMAC) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{16}
+	return file_api_nlri_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *FlowSpecMAC) GetType() uint32 {
@@ -1669,7 +1591,7 @@ type FlowSpecComponentItem struct {
 
 func (x *FlowSpecComponentItem) Reset() {
 	*x = FlowSpecComponentItem{}
-	mi := &file_api_nlri_proto_msgTypes[17]
+	mi := &file_api_nlri_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1681,7 +1603,7 @@ func (x *FlowSpecComponentItem) String() string {
 func (*FlowSpecComponentItem) ProtoMessage() {}
 
 func (x *FlowSpecComponentItem) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[17]
+	mi := &file_api_nlri_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1694,7 +1616,7 @@ func (x *FlowSpecComponentItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FlowSpecComponentItem.ProtoReflect.Descriptor instead.
 func (*FlowSpecComponentItem) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{17}
+	return file_api_nlri_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *FlowSpecComponentItem) GetOp() uint32 {
@@ -1721,7 +1643,7 @@ type FlowSpecComponent struct {
 
 func (x *FlowSpecComponent) Reset() {
 	*x = FlowSpecComponent{}
-	mi := &file_api_nlri_proto_msgTypes[18]
+	mi := &file_api_nlri_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1733,7 +1655,7 @@ func (x *FlowSpecComponent) String() string {
 func (*FlowSpecComponent) ProtoMessage() {}
 
 func (x *FlowSpecComponent) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[18]
+	mi := &file_api_nlri_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1746,7 +1668,7 @@ func (x *FlowSpecComponent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FlowSpecComponent.ProtoReflect.Descriptor instead.
 func (*FlowSpecComponent) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{18}
+	return file_api_nlri_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *FlowSpecComponent) GetType() uint32 {
@@ -1777,7 +1699,7 @@ type FlowSpecRule struct {
 
 func (x *FlowSpecRule) Reset() {
 	*x = FlowSpecRule{}
-	mi := &file_api_nlri_proto_msgTypes[19]
+	mi := &file_api_nlri_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1789,7 +1711,7 @@ func (x *FlowSpecRule) String() string {
 func (*FlowSpecRule) ProtoMessage() {}
 
 func (x *FlowSpecRule) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[19]
+	mi := &file_api_nlri_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1802,7 +1724,7 @@ func (x *FlowSpecRule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FlowSpecRule.ProtoReflect.Descriptor instead.
 func (*FlowSpecRule) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{19}
+	return file_api_nlri_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *FlowSpecRule) GetRule() isFlowSpecRule_Rule {
@@ -1873,7 +1795,7 @@ type FlowSpecNLRI struct {
 
 func (x *FlowSpecNLRI) Reset() {
 	*x = FlowSpecNLRI{}
-	mi := &file_api_nlri_proto_msgTypes[20]
+	mi := &file_api_nlri_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1885,7 +1807,7 @@ func (x *FlowSpecNLRI) String() string {
 func (*FlowSpecNLRI) ProtoMessage() {}
 
 func (x *FlowSpecNLRI) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[20]
+	mi := &file_api_nlri_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1898,7 +1820,7 @@ func (x *FlowSpecNLRI) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FlowSpecNLRI.ProtoReflect.Descriptor instead.
 func (*FlowSpecNLRI) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{20}
+	return file_api_nlri_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *FlowSpecNLRI) GetRules() []*FlowSpecRule {
@@ -1922,7 +1844,7 @@ type VPNFlowSpecNLRI struct {
 
 func (x *VPNFlowSpecNLRI) Reset() {
 	*x = VPNFlowSpecNLRI{}
-	mi := &file_api_nlri_proto_msgTypes[21]
+	mi := &file_api_nlri_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1934,7 +1856,7 @@ func (x *VPNFlowSpecNLRI) String() string {
 func (*VPNFlowSpecNLRI) ProtoMessage() {}
 
 func (x *VPNFlowSpecNLRI) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[21]
+	mi := &file_api_nlri_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1947,7 +1869,7 @@ func (x *VPNFlowSpecNLRI) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VPNFlowSpecNLRI.ProtoReflect.Descriptor instead.
 func (*VPNFlowSpecNLRI) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{21}
+	return file_api_nlri_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *VPNFlowSpecNLRI) GetRd() *RouteDistinguisher {
@@ -1976,7 +1898,7 @@ type OpaqueNLRI struct {
 
 func (x *OpaqueNLRI) Reset() {
 	*x = OpaqueNLRI{}
-	mi := &file_api_nlri_proto_msgTypes[22]
+	mi := &file_api_nlri_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1988,7 +1910,7 @@ func (x *OpaqueNLRI) String() string {
 func (*OpaqueNLRI) ProtoMessage() {}
 
 func (x *OpaqueNLRI) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[22]
+	mi := &file_api_nlri_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2001,7 +1923,7 @@ func (x *OpaqueNLRI) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpaqueNLRI.ProtoReflect.Descriptor instead.
 func (*OpaqueNLRI) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{22}
+	return file_api_nlri_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *OpaqueNLRI) GetKey() []byte {
@@ -2036,7 +1958,7 @@ type LsNodeDescriptor struct {
 
 func (x *LsNodeDescriptor) Reset() {
 	*x = LsNodeDescriptor{}
-	mi := &file_api_nlri_proto_msgTypes[23]
+	mi := &file_api_nlri_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2048,7 +1970,7 @@ func (x *LsNodeDescriptor) String() string {
 func (*LsNodeDescriptor) ProtoMessage() {}
 
 func (x *LsNodeDescriptor) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[23]
+	mi := &file_api_nlri_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2061,7 +1983,7 @@ func (x *LsNodeDescriptor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsNodeDescriptor.ProtoReflect.Descriptor instead.
 func (*LsNodeDescriptor) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{23}
+	return file_api_nlri_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *LsNodeDescriptor) GetAsn() uint32 {
@@ -2148,7 +2070,7 @@ type LsLinkDescriptor struct {
 
 func (x *LsLinkDescriptor) Reset() {
 	*x = LsLinkDescriptor{}
-	mi := &file_api_nlri_proto_msgTypes[24]
+	mi := &file_api_nlri_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2160,7 +2082,7 @@ func (x *LsLinkDescriptor) String() string {
 func (*LsLinkDescriptor) ProtoMessage() {}
 
 func (x *LsLinkDescriptor) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[24]
+	mi := &file_api_nlri_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2173,7 +2095,7 @@ func (x *LsLinkDescriptor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsLinkDescriptor.ProtoReflect.Descriptor instead.
 func (*LsLinkDescriptor) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{24}
+	return file_api_nlri_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *LsLinkDescriptor) GetLinkLocalId() uint32 {
@@ -2235,7 +2157,7 @@ type LsPrefixDescriptor struct {
 
 func (x *LsPrefixDescriptor) Reset() {
 	*x = LsPrefixDescriptor{}
-	mi := &file_api_nlri_proto_msgTypes[25]
+	mi := &file_api_nlri_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2247,7 +2169,7 @@ func (x *LsPrefixDescriptor) String() string {
 func (*LsPrefixDescriptor) ProtoMessage() {}
 
 func (x *LsPrefixDescriptor) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[25]
+	mi := &file_api_nlri_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2260,7 +2182,7 @@ func (x *LsPrefixDescriptor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsPrefixDescriptor.ProtoReflect.Descriptor instead.
 func (*LsPrefixDescriptor) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{25}
+	return file_api_nlri_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *LsPrefixDescriptor) GetIpReachability() []string {
@@ -2286,7 +2208,7 @@ type LsNodeNLRI struct {
 
 func (x *LsNodeNLRI) Reset() {
 	*x = LsNodeNLRI{}
-	mi := &file_api_nlri_proto_msgTypes[26]
+	mi := &file_api_nlri_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2298,7 +2220,7 @@ func (x *LsNodeNLRI) String() string {
 func (*LsNodeNLRI) ProtoMessage() {}
 
 func (x *LsNodeNLRI) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[26]
+	mi := &file_api_nlri_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2311,7 +2233,7 @@ func (x *LsNodeNLRI) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsNodeNLRI.ProtoReflect.Descriptor instead.
 func (*LsNodeNLRI) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{26}
+	return file_api_nlri_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *LsNodeNLRI) GetLocalNode() *LsNodeDescriptor {
@@ -2332,7 +2254,7 @@ type LsLinkNLRI struct {
 
 func (x *LsLinkNLRI) Reset() {
 	*x = LsLinkNLRI{}
-	mi := &file_api_nlri_proto_msgTypes[27]
+	mi := &file_api_nlri_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2344,7 +2266,7 @@ func (x *LsLinkNLRI) String() string {
 func (*LsLinkNLRI) ProtoMessage() {}
 
 func (x *LsLinkNLRI) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[27]
+	mi := &file_api_nlri_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2357,7 +2279,7 @@ func (x *LsLinkNLRI) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsLinkNLRI.ProtoReflect.Descriptor instead.
 func (*LsLinkNLRI) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{27}
+	return file_api_nlri_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *LsLinkNLRI) GetLocalNode() *LsNodeDescriptor {
@@ -2391,7 +2313,7 @@ type LsPrefixV4NLRI struct {
 
 func (x *LsPrefixV4NLRI) Reset() {
 	*x = LsPrefixV4NLRI{}
-	mi := &file_api_nlri_proto_msgTypes[28]
+	mi := &file_api_nlri_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2403,7 +2325,7 @@ func (x *LsPrefixV4NLRI) String() string {
 func (*LsPrefixV4NLRI) ProtoMessage() {}
 
 func (x *LsPrefixV4NLRI) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[28]
+	mi := &file_api_nlri_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2416,7 +2338,7 @@ func (x *LsPrefixV4NLRI) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsPrefixV4NLRI.ProtoReflect.Descriptor instead.
 func (*LsPrefixV4NLRI) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{28}
+	return file_api_nlri_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *LsPrefixV4NLRI) GetLocalNode() *LsNodeDescriptor {
@@ -2443,7 +2365,7 @@ type LsPrefixV6NLRI struct {
 
 func (x *LsPrefixV6NLRI) Reset() {
 	*x = LsPrefixV6NLRI{}
-	mi := &file_api_nlri_proto_msgTypes[29]
+	mi := &file_api_nlri_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2455,7 +2377,7 @@ func (x *LsPrefixV6NLRI) String() string {
 func (*LsPrefixV6NLRI) ProtoMessage() {}
 
 func (x *LsPrefixV6NLRI) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[29]
+	mi := &file_api_nlri_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2468,7 +2390,7 @@ func (x *LsPrefixV6NLRI) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsPrefixV6NLRI.ProtoReflect.Descriptor instead.
 func (*LsPrefixV6NLRI) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{29}
+	return file_api_nlri_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *LsPrefixV6NLRI) GetLocalNode() *LsNodeDescriptor {
@@ -2495,7 +2417,7 @@ type LsSrv6SIDInformation struct {
 
 func (x *LsSrv6SIDInformation) Reset() {
 	*x = LsSrv6SIDInformation{}
-	mi := &file_api_nlri_proto_msgTypes[30]
+	mi := &file_api_nlri_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2507,7 +2429,7 @@ func (x *LsSrv6SIDInformation) String() string {
 func (*LsSrv6SIDInformation) ProtoMessage() {}
 
 func (x *LsSrv6SIDInformation) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[30]
+	mi := &file_api_nlri_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2520,7 +2442,7 @@ func (x *LsSrv6SIDInformation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrv6SIDInformation.ProtoReflect.Descriptor instead.
 func (*LsSrv6SIDInformation) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{30}
+	return file_api_nlri_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *LsSrv6SIDInformation) GetSids() []string {
@@ -2539,7 +2461,7 @@ type LsMultiTopologyIdentifier struct {
 
 func (x *LsMultiTopologyIdentifier) Reset() {
 	*x = LsMultiTopologyIdentifier{}
-	mi := &file_api_nlri_proto_msgTypes[31]
+	mi := &file_api_nlri_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2551,7 +2473,7 @@ func (x *LsMultiTopologyIdentifier) String() string {
 func (*LsMultiTopologyIdentifier) ProtoMessage() {}
 
 func (x *LsMultiTopologyIdentifier) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[31]
+	mi := &file_api_nlri_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2564,7 +2486,7 @@ func (x *LsMultiTopologyIdentifier) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsMultiTopologyIdentifier.ProtoReflect.Descriptor instead.
 func (*LsMultiTopologyIdentifier) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{31}
+	return file_api_nlri_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *LsMultiTopologyIdentifier) GetMultiTopoIds() []uint32 {
@@ -2585,7 +2507,7 @@ type LsSrv6SIDNLRI struct {
 
 func (x *LsSrv6SIDNLRI) Reset() {
 	*x = LsSrv6SIDNLRI{}
-	mi := &file_api_nlri_proto_msgTypes[32]
+	mi := &file_api_nlri_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2597,7 +2519,7 @@ func (x *LsSrv6SIDNLRI) String() string {
 func (*LsSrv6SIDNLRI) ProtoMessage() {}
 
 func (x *LsSrv6SIDNLRI) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[32]
+	mi := &file_api_nlri_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2610,7 +2532,7 @@ func (x *LsSrv6SIDNLRI) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrv6SIDNLRI.ProtoReflect.Descriptor instead.
 func (*LsSrv6SIDNLRI) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{32}
+	return file_api_nlri_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *LsSrv6SIDNLRI) GetLocalNode() *LsNodeDescriptor {
@@ -2653,7 +2575,7 @@ type LsSrPolicyCandidatePathDescriptor struct {
 
 func (x *LsSrPolicyCandidatePathDescriptor) Reset() {
 	*x = LsSrPolicyCandidatePathDescriptor{}
-	mi := &file_api_nlri_proto_msgTypes[33]
+	mi := &file_api_nlri_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2665,7 +2587,7 @@ func (x *LsSrPolicyCandidatePathDescriptor) String() string {
 func (*LsSrPolicyCandidatePathDescriptor) ProtoMessage() {}
 
 func (x *LsSrPolicyCandidatePathDescriptor) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[33]
+	mi := &file_api_nlri_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2678,7 +2600,7 @@ func (x *LsSrPolicyCandidatePathDescriptor) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use LsSrPolicyCandidatePathDescriptor.ProtoReflect.Descriptor instead.
 func (*LsSrPolicyCandidatePathDescriptor) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{33}
+	return file_api_nlri_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *LsSrPolicyCandidatePathDescriptor) GetProtocolOrigin() uint32 {
@@ -2735,7 +2657,7 @@ type LsSrPolicyCandidatePathNLRI struct {
 
 func (x *LsSrPolicyCandidatePathNLRI) Reset() {
 	*x = LsSrPolicyCandidatePathNLRI{}
-	mi := &file_api_nlri_proto_msgTypes[34]
+	mi := &file_api_nlri_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2747,7 +2669,7 @@ func (x *LsSrPolicyCandidatePathNLRI) String() string {
 func (*LsSrPolicyCandidatePathNLRI) ProtoMessage() {}
 
 func (x *LsSrPolicyCandidatePathNLRI) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[34]
+	mi := &file_api_nlri_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2760,7 +2682,7 @@ func (x *LsSrPolicyCandidatePathNLRI) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsSrPolicyCandidatePathNLRI.ProtoReflect.Descriptor instead.
 func (*LsSrPolicyCandidatePathNLRI) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{34}
+	return file_api_nlri_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *LsSrPolicyCandidatePathNLRI) GetLocalNode() *LsNodeDescriptor {
@@ -2792,7 +2714,7 @@ type LsAddrPrefix struct {
 
 func (x *LsAddrPrefix) Reset() {
 	*x = LsAddrPrefix{}
-	mi := &file_api_nlri_proto_msgTypes[35]
+	mi := &file_api_nlri_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2804,7 +2726,7 @@ func (x *LsAddrPrefix) String() string {
 func (*LsAddrPrefix) ProtoMessage() {}
 
 func (x *LsAddrPrefix) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[35]
+	mi := &file_api_nlri_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2817,7 +2739,7 @@ func (x *LsAddrPrefix) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsAddrPrefix.ProtoReflect.Descriptor instead.
 func (*LsAddrPrefix) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{35}
+	return file_api_nlri_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *LsAddrPrefix) GetType() LsNLRIType {
@@ -2865,7 +2787,7 @@ type MUPInterworkSegmentDiscoveryRoute struct {
 
 func (x *MUPInterworkSegmentDiscoveryRoute) Reset() {
 	*x = MUPInterworkSegmentDiscoveryRoute{}
-	mi := &file_api_nlri_proto_msgTypes[36]
+	mi := &file_api_nlri_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2877,7 +2799,7 @@ func (x *MUPInterworkSegmentDiscoveryRoute) String() string {
 func (*MUPInterworkSegmentDiscoveryRoute) ProtoMessage() {}
 
 func (x *MUPInterworkSegmentDiscoveryRoute) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[36]
+	mi := &file_api_nlri_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2890,7 +2812,7 @@ func (x *MUPInterworkSegmentDiscoveryRoute) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use MUPInterworkSegmentDiscoveryRoute.ProtoReflect.Descriptor instead.
 func (*MUPInterworkSegmentDiscoveryRoute) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{36}
+	return file_api_nlri_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *MUPInterworkSegmentDiscoveryRoute) GetRd() *RouteDistinguisher {
@@ -2917,7 +2839,7 @@ type MUPDirectSegmentDiscoveryRoute struct {
 
 func (x *MUPDirectSegmentDiscoveryRoute) Reset() {
 	*x = MUPDirectSegmentDiscoveryRoute{}
-	mi := &file_api_nlri_proto_msgTypes[37]
+	mi := &file_api_nlri_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2929,7 +2851,7 @@ func (x *MUPDirectSegmentDiscoveryRoute) String() string {
 func (*MUPDirectSegmentDiscoveryRoute) ProtoMessage() {}
 
 func (x *MUPDirectSegmentDiscoveryRoute) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[37]
+	mi := &file_api_nlri_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2942,7 +2864,7 @@ func (x *MUPDirectSegmentDiscoveryRoute) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MUPDirectSegmentDiscoveryRoute.ProtoReflect.Descriptor instead.
 func (*MUPDirectSegmentDiscoveryRoute) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{37}
+	return file_api_nlri_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *MUPDirectSegmentDiscoveryRoute) GetRd() *RouteDistinguisher {
@@ -2969,7 +2891,7 @@ type MUPSessionParametersTLV struct {
 
 func (x *MUPSessionParametersTLV) Reset() {
 	*x = MUPSessionParametersTLV{}
-	mi := &file_api_nlri_proto_msgTypes[38]
+	mi := &file_api_nlri_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2981,7 +2903,7 @@ func (x *MUPSessionParametersTLV) String() string {
 func (*MUPSessionParametersTLV) ProtoMessage() {}
 
 func (x *MUPSessionParametersTLV) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[38]
+	mi := &file_api_nlri_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2994,7 +2916,7 @@ func (x *MUPSessionParametersTLV) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MUPSessionParametersTLV.ProtoReflect.Descriptor instead.
 func (*MUPSessionParametersTLV) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{38}
+	return file_api_nlri_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *MUPSessionParametersTLV) GetTeid() uint32 {
@@ -3020,7 +2942,7 @@ type MUPInterworkEndpointTLV struct {
 
 func (x *MUPInterworkEndpointTLV) Reset() {
 	*x = MUPInterworkEndpointTLV{}
-	mi := &file_api_nlri_proto_msgTypes[39]
+	mi := &file_api_nlri_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3032,7 +2954,7 @@ func (x *MUPInterworkEndpointTLV) String() string {
 func (*MUPInterworkEndpointTLV) ProtoMessage() {}
 
 func (x *MUPInterworkEndpointTLV) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[39]
+	mi := &file_api_nlri_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3045,7 +2967,7 @@ func (x *MUPInterworkEndpointTLV) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MUPInterworkEndpointTLV.ProtoReflect.Descriptor instead.
 func (*MUPInterworkEndpointTLV) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{39}
+	return file_api_nlri_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *MUPInterworkEndpointTLV) GetAddress() string {
@@ -3064,7 +2986,7 @@ type MUPSourceAddressTLV struct {
 
 func (x *MUPSourceAddressTLV) Reset() {
 	*x = MUPSourceAddressTLV{}
-	mi := &file_api_nlri_proto_msgTypes[40]
+	mi := &file_api_nlri_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3076,7 +2998,7 @@ func (x *MUPSourceAddressTLV) String() string {
 func (*MUPSourceAddressTLV) ProtoMessage() {}
 
 func (x *MUPSourceAddressTLV) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[40]
+	mi := &file_api_nlri_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3089,7 +3011,7 @@ func (x *MUPSourceAddressTLV) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MUPSourceAddressTLV.ProtoReflect.Descriptor instead.
 func (*MUPSourceAddressTLV) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{40}
+	return file_api_nlri_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *MUPSourceAddressTLV) GetAddress() string {
@@ -3109,7 +3031,7 @@ type MUPUnknownTLV struct {
 
 func (x *MUPUnknownTLV) Reset() {
 	*x = MUPUnknownTLV{}
-	mi := &file_api_nlri_proto_msgTypes[41]
+	mi := &file_api_nlri_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3121,7 +3043,7 @@ func (x *MUPUnknownTLV) String() string {
 func (*MUPUnknownTLV) ProtoMessage() {}
 
 func (x *MUPUnknownTLV) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[41]
+	mi := &file_api_nlri_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3134,7 +3056,7 @@ func (x *MUPUnknownTLV) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MUPUnknownTLV.ProtoReflect.Descriptor instead.
 func (*MUPUnknownTLV) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{41}
+	return file_api_nlri_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *MUPUnknownTLV) GetType() uint32 {
@@ -3166,7 +3088,7 @@ type MUPTLV struct {
 
 func (x *MUPTLV) Reset() {
 	*x = MUPTLV{}
-	mi := &file_api_nlri_proto_msgTypes[42]
+	mi := &file_api_nlri_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3178,7 +3100,7 @@ func (x *MUPTLV) String() string {
 func (*MUPTLV) ProtoMessage() {}
 
 func (x *MUPTLV) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[42]
+	mi := &file_api_nlri_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3191,7 +3113,7 @@ func (x *MUPTLV) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MUPTLV.ProtoReflect.Descriptor instead.
 func (*MUPTLV) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{42}
+	return file_api_nlri_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *MUPTLV) GetTlv() isMUPTLV_Tlv {
@@ -3284,7 +3206,7 @@ type MUPType1SessionTransformedRoute struct {
 
 func (x *MUPType1SessionTransformedRoute) Reset() {
 	*x = MUPType1SessionTransformedRoute{}
-	mi := &file_api_nlri_proto_msgTypes[43]
+	mi := &file_api_nlri_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3296,7 +3218,7 @@ func (x *MUPType1SessionTransformedRoute) String() string {
 func (*MUPType1SessionTransformedRoute) ProtoMessage() {}
 
 func (x *MUPType1SessionTransformedRoute) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[43]
+	mi := &file_api_nlri_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3309,7 +3231,7 @@ func (x *MUPType1SessionTransformedRoute) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MUPType1SessionTransformedRoute.ProtoReflect.Descriptor instead.
 func (*MUPType1SessionTransformedRoute) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{43}
+	return file_api_nlri_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *MUPType1SessionTransformedRoute) GetRd() *RouteDistinguisher {
@@ -3396,7 +3318,7 @@ type MUPType2SessionTransformedRoute struct {
 
 func (x *MUPType2SessionTransformedRoute) Reset() {
 	*x = MUPType2SessionTransformedRoute{}
-	mi := &file_api_nlri_proto_msgTypes[44]
+	mi := &file_api_nlri_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3408,7 +3330,7 @@ func (x *MUPType2SessionTransformedRoute) String() string {
 func (*MUPType2SessionTransformedRoute) ProtoMessage() {}
 
 func (x *MUPType2SessionTransformedRoute) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[44]
+	mi := &file_api_nlri_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3421,7 +3343,7 @@ func (x *MUPType2SessionTransformedRoute) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MUPType2SessionTransformedRoute.ProtoReflect.Descriptor instead.
 func (*MUPType2SessionTransformedRoute) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{44}
+	return file_api_nlri_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *MUPType2SessionTransformedRoute) GetRd() *RouteDistinguisher {
@@ -3476,7 +3398,7 @@ type LsAddrPrefix_LsNLRI struct {
 
 func (x *LsAddrPrefix_LsNLRI) Reset() {
 	*x = LsAddrPrefix_LsNLRI{}
-	mi := &file_api_nlri_proto_msgTypes[45]
+	mi := &file_api_nlri_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3488,7 +3410,7 @@ func (x *LsAddrPrefix_LsNLRI) String() string {
 func (*LsAddrPrefix_LsNLRI) ProtoMessage() {}
 
 func (x *LsAddrPrefix_LsNLRI) ProtoReflect() protoreflect.Message {
-	mi := &file_api_nlri_proto_msgTypes[45]
+	mi := &file_api_nlri_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3501,7 +3423,7 @@ func (x *LsAddrPrefix_LsNLRI) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LsAddrPrefix_LsNLRI.ProtoReflect.Descriptor instead.
 func (*LsAddrPrefix_LsNLRI) Descriptor() ([]byte, []int) {
-	return file_api_nlri_proto_rawDescGZIP(), []int{35, 0}
+	return file_api_nlri_proto_rawDescGZIP(), []int{34, 0}
 }
 
 func (x *LsAddrPrefix_LsNLRI) GetNlri() isLsAddrPrefix_LsNLRI_Nlri {
@@ -3609,7 +3531,7 @@ var File_api_nlri_proto protoreflect.FileDescriptor
 
 const file_api_nlri_proto_rawDesc = "" +
 	"\n" +
-	"\x0eapi/nlri.proto\x12\x03api\x1a\x10api/common.proto\x1a\x10api/extcom.proto\"\x87\f\n" +
+	"\x0eapi/nlri.proto\x12\x03api\x1a\x10api/common.proto\x1a\x10api/extcom.proto\"\xe3\v\n" +
 	"\x04NLRI\x12.\n" +
 	"\x06prefix\x18\x01 \x01(\v2\x14.api.IPAddressPrefixH\x00R\x06prefix\x12D\n" +
 	"\x0elabeled_prefix\x18\x02 \x01(\v2\x1b.api.LabeledIPAddressPrefixH\x00R\rlabeledPrefix\x12>\n" +
@@ -3620,9 +3542,7 @@ const file_api_nlri_proto_rawDesc = "" +
 	"evpnMacadv\x12T\n" +
 	"\x0eevpn_multicast\x18\a \x01(\v2+.api.EVPNInclusiveMulticastEthernetTagRouteH\x00R\revpnMulticast\x12S\n" +
 	"\x15evpn_ethernet_segment\x18\b \x01(\v2\x1d.api.EVPNEthernetSegmentRouteH\x00R\x13evpnEthernetSegment\x12>\n" +
-	"\x0eevpn_ip_prefix\x18\t \x01(\v2\x16.api.EVPNIPPrefixRouteH\x00R\fevpnIpPrefix\x125\n" +
-	"\vevpn_i_pmsi\x18\n" +
-	" \x01(\v2\x13.api.EVPNIPMSIRouteH\x00R\tevpnIPmsi\x12S\n" +
+	"\x0eevpn_ip_prefix\x18\t \x01(\v2\x16.api.EVPNIPPrefixRouteH\x00R\fevpnIpPrefix\x12S\n" +
 	"\x15labeled_vpn_ip_prefix\x18\v \x01(\v2\x1e.api.LabeledVPNIPAddressPrefixH\x00R\x12labeledVpnIpPrefix\x12X\n" +
 	"\x17route_target_membership\x18\f \x01(\v2\x1e.api.RouteTargetMembershipNLRIH\x00R\x15routeTargetMembership\x120\n" +
 	"\tflow_spec\x18\r \x01(\v2\x11.api.FlowSpecNLRIH\x00R\bflowSpec\x12:\n" +
@@ -3634,7 +3554,8 @@ const file_api_nlri_proto_rawDesc = "" +
 	"\x1cmup_direct_segment_discovery\x18\x13 \x01(\v2#.api.MUPDirectSegmentDiscoveryRouteH\x00R\x19mupDirectSegmentDiscovery\x12j\n" +
 	"\x1emup_type_1_session_transformed\x18\x14 \x01(\v2$.api.MUPType1SessionTransformedRouteH\x00R\x1amupType1SessionTransformed\x12j\n" +
 	"\x1emup_type_2_session_transformed\x18\x15 \x01(\v2$.api.MUPType2SessionTransformedRouteH\x00R\x1amupType2SessionTransformedB\x06\n" +
-	"\x04nlri\"H\n" +
+	"\x04nlriJ\x04\b\n" +
+	"\x10\vR\vevpn_i_pmsi\"H\n" +
 	"\x0fIPAddressPrefix\x12\x1d\n" +
 	"\n" +
 	"prefix_len\x18\x01 \x01(\rR\tprefixLen\x12\x16\n" +
@@ -3688,10 +3609,6 @@ const file_api_nlri_proto_rawDesc = "" +
 	"\n" +
 	"gw_address\x18\x06 \x01(\tR\tgwAddress\x12\x14\n" +
 	"\x05label\x18\a \x01(\rR\x05label\"~\n" +
-	"\x0eEVPNIPMSIRoute\x12'\n" +
-	"\x02rd\x18\x01 \x01(\v2\x17.api.RouteDistinguisherR\x02rd\x12!\n" +
-	"\fethernet_tag\x18\x02 \x01(\rR\vethernetTag\x12 \n" +
-	"\x02rt\x18\x03 \x01(\v2\x10.api.RouteTargetR\x02rt\"~\n" +
 	"\fSRPolicyNLRI\x12\x16\n" +
 	"\x06length\x18\x01 \x01(\rR\x06length\x12$\n" +
 	"\rdistinguisher\x18\x02 \x01(\rR\rdistinguisher\x12\x14\n" +
@@ -3899,7 +3816,7 @@ func file_api_nlri_proto_rawDescGZIP() []byte {
 }
 
 var file_api_nlri_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_api_nlri_proto_msgTypes = make([]protoimpl.MessageInfo, 46)
+var file_api_nlri_proto_msgTypes = make([]protoimpl.MessageInfo, 45)
 var file_api_nlri_proto_goTypes = []any{
 	(LsNLRIType)(0),                                // 0: api.LsNLRIType
 	(LsProtocolID)(0),                              // 1: api.LsProtocolID
@@ -3915,43 +3832,42 @@ var file_api_nlri_proto_goTypes = []any{
 	(*EVPNInclusiveMulticastEthernetTagRoute)(nil), // 11: api.EVPNInclusiveMulticastEthernetTagRoute
 	(*EVPNEthernetSegmentRoute)(nil),               // 12: api.EVPNEthernetSegmentRoute
 	(*EVPNIPPrefixRoute)(nil),                      // 13: api.EVPNIPPrefixRoute
-	(*EVPNIPMSIRoute)(nil),                         // 14: api.EVPNIPMSIRoute
-	(*SRPolicyNLRI)(nil),                           // 15: api.SRPolicyNLRI
-	(*LabeledVPNIPAddressPrefix)(nil),              // 16: api.LabeledVPNIPAddressPrefix
-	(*RouteTargetMembershipNLRI)(nil),              // 17: api.RouteTargetMembershipNLRI
-	(*FlowSpecIPPrefix)(nil),                       // 18: api.FlowSpecIPPrefix
-	(*FlowSpecMAC)(nil),                            // 19: api.FlowSpecMAC
-	(*FlowSpecComponentItem)(nil),                  // 20: api.FlowSpecComponentItem
-	(*FlowSpecComponent)(nil),                      // 21: api.FlowSpecComponent
-	(*FlowSpecRule)(nil),                           // 22: api.FlowSpecRule
-	(*FlowSpecNLRI)(nil),                           // 23: api.FlowSpecNLRI
-	(*VPNFlowSpecNLRI)(nil),                        // 24: api.VPNFlowSpecNLRI
-	(*OpaqueNLRI)(nil),                             // 25: api.OpaqueNLRI
-	(*LsNodeDescriptor)(nil),                       // 26: api.LsNodeDescriptor
-	(*LsLinkDescriptor)(nil),                       // 27: api.LsLinkDescriptor
-	(*LsPrefixDescriptor)(nil),                     // 28: api.LsPrefixDescriptor
-	(*LsNodeNLRI)(nil),                             // 29: api.LsNodeNLRI
-	(*LsLinkNLRI)(nil),                             // 30: api.LsLinkNLRI
-	(*LsPrefixV4NLRI)(nil),                         // 31: api.LsPrefixV4NLRI
-	(*LsPrefixV6NLRI)(nil),                         // 32: api.LsPrefixV6NLRI
-	(*LsSrv6SIDInformation)(nil),                   // 33: api.LsSrv6SIDInformation
-	(*LsMultiTopologyIdentifier)(nil),              // 34: api.LsMultiTopologyIdentifier
-	(*LsSrv6SIDNLRI)(nil),                          // 35: api.LsSrv6SIDNLRI
-	(*LsSrPolicyCandidatePathDescriptor)(nil),      // 36: api.LsSrPolicyCandidatePathDescriptor
-	(*LsSrPolicyCandidatePathNLRI)(nil),            // 37: api.LsSrPolicyCandidatePathNLRI
-	(*LsAddrPrefix)(nil),                           // 38: api.LsAddrPrefix
-	(*MUPInterworkSegmentDiscoveryRoute)(nil),      // 39: api.MUPInterworkSegmentDiscoveryRoute
-	(*MUPDirectSegmentDiscoveryRoute)(nil),         // 40: api.MUPDirectSegmentDiscoveryRoute
-	(*MUPSessionParametersTLV)(nil),                // 41: api.MUPSessionParametersTLV
-	(*MUPInterworkEndpointTLV)(nil),                // 42: api.MUPInterworkEndpointTLV
-	(*MUPSourceAddressTLV)(nil),                    // 43: api.MUPSourceAddressTLV
-	(*MUPUnknownTLV)(nil),                          // 44: api.MUPUnknownTLV
-	(*MUPTLV)(nil),                                 // 45: api.MUPTLV
-	(*MUPType1SessionTransformedRoute)(nil),        // 46: api.MUPType1SessionTransformedRoute
-	(*MUPType2SessionTransformedRoute)(nil),        // 47: api.MUPType2SessionTransformedRoute
-	(*LsAddrPrefix_LsNLRI)(nil),                    // 48: api.LsAddrPrefix.LsNLRI
-	(*RouteDistinguisher)(nil),                     // 49: api.RouteDistinguisher
-	(*RouteTarget)(nil),                            // 50: api.RouteTarget
+	(*SRPolicyNLRI)(nil),                           // 14: api.SRPolicyNLRI
+	(*LabeledVPNIPAddressPrefix)(nil),              // 15: api.LabeledVPNIPAddressPrefix
+	(*RouteTargetMembershipNLRI)(nil),              // 16: api.RouteTargetMembershipNLRI
+	(*FlowSpecIPPrefix)(nil),                       // 17: api.FlowSpecIPPrefix
+	(*FlowSpecMAC)(nil),                            // 18: api.FlowSpecMAC
+	(*FlowSpecComponentItem)(nil),                  // 19: api.FlowSpecComponentItem
+	(*FlowSpecComponent)(nil),                      // 20: api.FlowSpecComponent
+	(*FlowSpecRule)(nil),                           // 21: api.FlowSpecRule
+	(*FlowSpecNLRI)(nil),                           // 22: api.FlowSpecNLRI
+	(*VPNFlowSpecNLRI)(nil),                        // 23: api.VPNFlowSpecNLRI
+	(*OpaqueNLRI)(nil),                             // 24: api.OpaqueNLRI
+	(*LsNodeDescriptor)(nil),                       // 25: api.LsNodeDescriptor
+	(*LsLinkDescriptor)(nil),                       // 26: api.LsLinkDescriptor
+	(*LsPrefixDescriptor)(nil),                     // 27: api.LsPrefixDescriptor
+	(*LsNodeNLRI)(nil),                             // 28: api.LsNodeNLRI
+	(*LsLinkNLRI)(nil),                             // 29: api.LsLinkNLRI
+	(*LsPrefixV4NLRI)(nil),                         // 30: api.LsPrefixV4NLRI
+	(*LsPrefixV6NLRI)(nil),                         // 31: api.LsPrefixV6NLRI
+	(*LsSrv6SIDInformation)(nil),                   // 32: api.LsSrv6SIDInformation
+	(*LsMultiTopologyIdentifier)(nil),              // 33: api.LsMultiTopologyIdentifier
+	(*LsSrv6SIDNLRI)(nil),                          // 34: api.LsSrv6SIDNLRI
+	(*LsSrPolicyCandidatePathDescriptor)(nil),      // 35: api.LsSrPolicyCandidatePathDescriptor
+	(*LsSrPolicyCandidatePathNLRI)(nil),            // 36: api.LsSrPolicyCandidatePathNLRI
+	(*LsAddrPrefix)(nil),                           // 37: api.LsAddrPrefix
+	(*MUPInterworkSegmentDiscoveryRoute)(nil),      // 38: api.MUPInterworkSegmentDiscoveryRoute
+	(*MUPDirectSegmentDiscoveryRoute)(nil),         // 39: api.MUPDirectSegmentDiscoveryRoute
+	(*MUPSessionParametersTLV)(nil),                // 40: api.MUPSessionParametersTLV
+	(*MUPInterworkEndpointTLV)(nil),                // 41: api.MUPInterworkEndpointTLV
+	(*MUPSourceAddressTLV)(nil),                    // 42: api.MUPSourceAddressTLV
+	(*MUPUnknownTLV)(nil),                          // 43: api.MUPUnknownTLV
+	(*MUPTLV)(nil),                                 // 44: api.MUPTLV
+	(*MUPType1SessionTransformedRoute)(nil),        // 45: api.MUPType1SessionTransformedRoute
+	(*MUPType2SessionTransformedRoute)(nil),        // 46: api.MUPType2SessionTransformedRoute
+	(*LsAddrPrefix_LsNLRI)(nil),                    // 47: api.LsAddrPrefix.LsNLRI
+	(*RouteDistinguisher)(nil),                     // 48: api.RouteDistinguisher
+	(*RouteTarget)(nil),                            // 49: api.RouteTarget
 }
 var file_api_nlri_proto_depIdxs = []int32{
 	4,  // 0: api.NLRI.prefix:type_name -> api.IPAddressPrefix
@@ -3963,77 +3879,74 @@ var file_api_nlri_proto_depIdxs = []int32{
 	11, // 6: api.NLRI.evpn_multicast:type_name -> api.EVPNInclusiveMulticastEthernetTagRoute
 	12, // 7: api.NLRI.evpn_ethernet_segment:type_name -> api.EVPNEthernetSegmentRoute
 	13, // 8: api.NLRI.evpn_ip_prefix:type_name -> api.EVPNIPPrefixRoute
-	14, // 9: api.NLRI.evpn_i_pmsi:type_name -> api.EVPNIPMSIRoute
-	16, // 10: api.NLRI.labeled_vpn_ip_prefix:type_name -> api.LabeledVPNIPAddressPrefix
-	17, // 11: api.NLRI.route_target_membership:type_name -> api.RouteTargetMembershipNLRI
-	23, // 12: api.NLRI.flow_spec:type_name -> api.FlowSpecNLRI
-	24, // 13: api.NLRI.vpn_flow_spec:type_name -> api.VPNFlowSpecNLRI
-	25, // 14: api.NLRI.opaque:type_name -> api.OpaqueNLRI
-	38, // 15: api.NLRI.ls_addr_prefix:type_name -> api.LsAddrPrefix
-	15, // 16: api.NLRI.sr_policy:type_name -> api.SRPolicyNLRI
-	39, // 17: api.NLRI.mup_interwork_segment_discovery:type_name -> api.MUPInterworkSegmentDiscoveryRoute
-	40, // 18: api.NLRI.mup_direct_segment_discovery:type_name -> api.MUPDirectSegmentDiscoveryRoute
-	46, // 19: api.NLRI.mup_type_1_session_transformed:type_name -> api.MUPType1SessionTransformedRoute
-	47, // 20: api.NLRI.mup_type_2_session_transformed:type_name -> api.MUPType2SessionTransformedRoute
-	49, // 21: api.VPLSNLRI.rd:type_name -> api.RouteDistinguisher
-	49, // 22: api.EVPNEthernetAutoDiscoveryRoute.rd:type_name -> api.RouteDistinguisher
-	8,  // 23: api.EVPNEthernetAutoDiscoveryRoute.esi:type_name -> api.EthernetSegmentIdentifier
-	49, // 24: api.EVPNMACIPAdvertisementRoute.rd:type_name -> api.RouteDistinguisher
-	8,  // 25: api.EVPNMACIPAdvertisementRoute.esi:type_name -> api.EthernetSegmentIdentifier
-	49, // 26: api.EVPNInclusiveMulticastEthernetTagRoute.rd:type_name -> api.RouteDistinguisher
-	49, // 27: api.EVPNEthernetSegmentRoute.rd:type_name -> api.RouteDistinguisher
-	8,  // 28: api.EVPNEthernetSegmentRoute.esi:type_name -> api.EthernetSegmentIdentifier
-	49, // 29: api.EVPNIPPrefixRoute.rd:type_name -> api.RouteDistinguisher
-	8,  // 30: api.EVPNIPPrefixRoute.esi:type_name -> api.EthernetSegmentIdentifier
-	49, // 31: api.EVPNIPMSIRoute.rd:type_name -> api.RouteDistinguisher
-	50, // 32: api.EVPNIPMSIRoute.rt:type_name -> api.RouteTarget
-	49, // 33: api.LabeledVPNIPAddressPrefix.rd:type_name -> api.RouteDistinguisher
-	50, // 34: api.RouteTargetMembershipNLRI.rt:type_name -> api.RouteTarget
-	20, // 35: api.FlowSpecComponent.items:type_name -> api.FlowSpecComponentItem
-	18, // 36: api.FlowSpecRule.ip_prefix:type_name -> api.FlowSpecIPPrefix
-	19, // 37: api.FlowSpecRule.mac:type_name -> api.FlowSpecMAC
-	21, // 38: api.FlowSpecRule.component:type_name -> api.FlowSpecComponent
-	22, // 39: api.FlowSpecNLRI.rules:type_name -> api.FlowSpecRule
-	49, // 40: api.VPNFlowSpecNLRI.rd:type_name -> api.RouteDistinguisher
-	22, // 41: api.VPNFlowSpecNLRI.rules:type_name -> api.FlowSpecRule
-	2,  // 42: api.LsPrefixDescriptor.ospf_route_type:type_name -> api.LsOspfRouteType
-	26, // 43: api.LsNodeNLRI.local_node:type_name -> api.LsNodeDescriptor
-	26, // 44: api.LsLinkNLRI.local_node:type_name -> api.LsNodeDescriptor
-	26, // 45: api.LsLinkNLRI.remote_node:type_name -> api.LsNodeDescriptor
-	27, // 46: api.LsLinkNLRI.link_descriptor:type_name -> api.LsLinkDescriptor
-	26, // 47: api.LsPrefixV4NLRI.local_node:type_name -> api.LsNodeDescriptor
-	28, // 48: api.LsPrefixV4NLRI.prefix_descriptor:type_name -> api.LsPrefixDescriptor
-	26, // 49: api.LsPrefixV6NLRI.local_node:type_name -> api.LsNodeDescriptor
-	28, // 50: api.LsPrefixV6NLRI.prefix_descriptor:type_name -> api.LsPrefixDescriptor
-	26, // 51: api.LsSrv6SIDNLRI.local_node:type_name -> api.LsNodeDescriptor
-	33, // 52: api.LsSrv6SIDNLRI.srv6_sid_information:type_name -> api.LsSrv6SIDInformation
-	34, // 53: api.LsSrv6SIDNLRI.multi_topo_id:type_name -> api.LsMultiTopologyIdentifier
-	26, // 54: api.LsSrPolicyCandidatePathNLRI.local_node:type_name -> api.LsNodeDescriptor
-	36, // 55: api.LsSrPolicyCandidatePathNLRI.candidate_path_descriptor:type_name -> api.LsSrPolicyCandidatePathDescriptor
-	0,  // 56: api.LsAddrPrefix.type:type_name -> api.LsNLRIType
-	48, // 57: api.LsAddrPrefix.nlri:type_name -> api.LsAddrPrefix.LsNLRI
-	1,  // 58: api.LsAddrPrefix.protocol_id:type_name -> api.LsProtocolID
-	49, // 59: api.MUPInterworkSegmentDiscoveryRoute.rd:type_name -> api.RouteDistinguisher
-	49, // 60: api.MUPDirectSegmentDiscoveryRoute.rd:type_name -> api.RouteDistinguisher
-	41, // 61: api.MUPTLV.session_parameters:type_name -> api.MUPSessionParametersTLV
-	42, // 62: api.MUPTLV.interwork_endpoint:type_name -> api.MUPInterworkEndpointTLV
-	43, // 63: api.MUPTLV.source_address:type_name -> api.MUPSourceAddressTLV
-	44, // 64: api.MUPTLV.unknown:type_name -> api.MUPUnknownTLV
-	49, // 65: api.MUPType1SessionTransformedRoute.rd:type_name -> api.RouteDistinguisher
-	45, // 66: api.MUPType1SessionTransformedRoute.tlvs:type_name -> api.MUPTLV
-	49, // 67: api.MUPType2SessionTransformedRoute.rd:type_name -> api.RouteDistinguisher
-	45, // 68: api.MUPType2SessionTransformedRoute.tlvs:type_name -> api.MUPTLV
-	29, // 69: api.LsAddrPrefix.LsNLRI.node:type_name -> api.LsNodeNLRI
-	30, // 70: api.LsAddrPrefix.LsNLRI.link:type_name -> api.LsLinkNLRI
-	31, // 71: api.LsAddrPrefix.LsNLRI.prefix_v4:type_name -> api.LsPrefixV4NLRI
-	32, // 72: api.LsAddrPrefix.LsNLRI.prefix_v6:type_name -> api.LsPrefixV6NLRI
-	35, // 73: api.LsAddrPrefix.LsNLRI.srv6_sid:type_name -> api.LsSrv6SIDNLRI
-	37, // 74: api.LsAddrPrefix.LsNLRI.sr_policy_candidate_path:type_name -> api.LsSrPolicyCandidatePathNLRI
-	75, // [75:75] is the sub-list for method output_type
-	75, // [75:75] is the sub-list for method input_type
-	75, // [75:75] is the sub-list for extension type_name
-	75, // [75:75] is the sub-list for extension extendee
-	0,  // [0:75] is the sub-list for field type_name
+	15, // 9: api.NLRI.labeled_vpn_ip_prefix:type_name -> api.LabeledVPNIPAddressPrefix
+	16, // 10: api.NLRI.route_target_membership:type_name -> api.RouteTargetMembershipNLRI
+	22, // 11: api.NLRI.flow_spec:type_name -> api.FlowSpecNLRI
+	23, // 12: api.NLRI.vpn_flow_spec:type_name -> api.VPNFlowSpecNLRI
+	24, // 13: api.NLRI.opaque:type_name -> api.OpaqueNLRI
+	37, // 14: api.NLRI.ls_addr_prefix:type_name -> api.LsAddrPrefix
+	14, // 15: api.NLRI.sr_policy:type_name -> api.SRPolicyNLRI
+	38, // 16: api.NLRI.mup_interwork_segment_discovery:type_name -> api.MUPInterworkSegmentDiscoveryRoute
+	39, // 17: api.NLRI.mup_direct_segment_discovery:type_name -> api.MUPDirectSegmentDiscoveryRoute
+	45, // 18: api.NLRI.mup_type_1_session_transformed:type_name -> api.MUPType1SessionTransformedRoute
+	46, // 19: api.NLRI.mup_type_2_session_transformed:type_name -> api.MUPType2SessionTransformedRoute
+	48, // 20: api.VPLSNLRI.rd:type_name -> api.RouteDistinguisher
+	48, // 21: api.EVPNEthernetAutoDiscoveryRoute.rd:type_name -> api.RouteDistinguisher
+	8,  // 22: api.EVPNEthernetAutoDiscoveryRoute.esi:type_name -> api.EthernetSegmentIdentifier
+	48, // 23: api.EVPNMACIPAdvertisementRoute.rd:type_name -> api.RouteDistinguisher
+	8,  // 24: api.EVPNMACIPAdvertisementRoute.esi:type_name -> api.EthernetSegmentIdentifier
+	48, // 25: api.EVPNInclusiveMulticastEthernetTagRoute.rd:type_name -> api.RouteDistinguisher
+	48, // 26: api.EVPNEthernetSegmentRoute.rd:type_name -> api.RouteDistinguisher
+	8,  // 27: api.EVPNEthernetSegmentRoute.esi:type_name -> api.EthernetSegmentIdentifier
+	48, // 28: api.EVPNIPPrefixRoute.rd:type_name -> api.RouteDistinguisher
+	8,  // 29: api.EVPNIPPrefixRoute.esi:type_name -> api.EthernetSegmentIdentifier
+	48, // 30: api.LabeledVPNIPAddressPrefix.rd:type_name -> api.RouteDistinguisher
+	49, // 31: api.RouteTargetMembershipNLRI.rt:type_name -> api.RouteTarget
+	19, // 32: api.FlowSpecComponent.items:type_name -> api.FlowSpecComponentItem
+	17, // 33: api.FlowSpecRule.ip_prefix:type_name -> api.FlowSpecIPPrefix
+	18, // 34: api.FlowSpecRule.mac:type_name -> api.FlowSpecMAC
+	20, // 35: api.FlowSpecRule.component:type_name -> api.FlowSpecComponent
+	21, // 36: api.FlowSpecNLRI.rules:type_name -> api.FlowSpecRule
+	48, // 37: api.VPNFlowSpecNLRI.rd:type_name -> api.RouteDistinguisher
+	21, // 38: api.VPNFlowSpecNLRI.rules:type_name -> api.FlowSpecRule
+	2,  // 39: api.LsPrefixDescriptor.ospf_route_type:type_name -> api.LsOspfRouteType
+	25, // 40: api.LsNodeNLRI.local_node:type_name -> api.LsNodeDescriptor
+	25, // 41: api.LsLinkNLRI.local_node:type_name -> api.LsNodeDescriptor
+	25, // 42: api.LsLinkNLRI.remote_node:type_name -> api.LsNodeDescriptor
+	26, // 43: api.LsLinkNLRI.link_descriptor:type_name -> api.LsLinkDescriptor
+	25, // 44: api.LsPrefixV4NLRI.local_node:type_name -> api.LsNodeDescriptor
+	27, // 45: api.LsPrefixV4NLRI.prefix_descriptor:type_name -> api.LsPrefixDescriptor
+	25, // 46: api.LsPrefixV6NLRI.local_node:type_name -> api.LsNodeDescriptor
+	27, // 47: api.LsPrefixV6NLRI.prefix_descriptor:type_name -> api.LsPrefixDescriptor
+	25, // 48: api.LsSrv6SIDNLRI.local_node:type_name -> api.LsNodeDescriptor
+	32, // 49: api.LsSrv6SIDNLRI.srv6_sid_information:type_name -> api.LsSrv6SIDInformation
+	33, // 50: api.LsSrv6SIDNLRI.multi_topo_id:type_name -> api.LsMultiTopologyIdentifier
+	25, // 51: api.LsSrPolicyCandidatePathNLRI.local_node:type_name -> api.LsNodeDescriptor
+	35, // 52: api.LsSrPolicyCandidatePathNLRI.candidate_path_descriptor:type_name -> api.LsSrPolicyCandidatePathDescriptor
+	0,  // 53: api.LsAddrPrefix.type:type_name -> api.LsNLRIType
+	47, // 54: api.LsAddrPrefix.nlri:type_name -> api.LsAddrPrefix.LsNLRI
+	1,  // 55: api.LsAddrPrefix.protocol_id:type_name -> api.LsProtocolID
+	48, // 56: api.MUPInterworkSegmentDiscoveryRoute.rd:type_name -> api.RouteDistinguisher
+	48, // 57: api.MUPDirectSegmentDiscoveryRoute.rd:type_name -> api.RouteDistinguisher
+	40, // 58: api.MUPTLV.session_parameters:type_name -> api.MUPSessionParametersTLV
+	41, // 59: api.MUPTLV.interwork_endpoint:type_name -> api.MUPInterworkEndpointTLV
+	42, // 60: api.MUPTLV.source_address:type_name -> api.MUPSourceAddressTLV
+	43, // 61: api.MUPTLV.unknown:type_name -> api.MUPUnknownTLV
+	48, // 62: api.MUPType1SessionTransformedRoute.rd:type_name -> api.RouteDistinguisher
+	44, // 63: api.MUPType1SessionTransformedRoute.tlvs:type_name -> api.MUPTLV
+	48, // 64: api.MUPType2SessionTransformedRoute.rd:type_name -> api.RouteDistinguisher
+	44, // 65: api.MUPType2SessionTransformedRoute.tlvs:type_name -> api.MUPTLV
+	28, // 66: api.LsAddrPrefix.LsNLRI.node:type_name -> api.LsNodeNLRI
+	29, // 67: api.LsAddrPrefix.LsNLRI.link:type_name -> api.LsLinkNLRI
+	30, // 68: api.LsAddrPrefix.LsNLRI.prefix_v4:type_name -> api.LsPrefixV4NLRI
+	31, // 69: api.LsAddrPrefix.LsNLRI.prefix_v6:type_name -> api.LsPrefixV6NLRI
+	34, // 70: api.LsAddrPrefix.LsNLRI.srv6_sid:type_name -> api.LsSrv6SIDNLRI
+	36, // 71: api.LsAddrPrefix.LsNLRI.sr_policy_candidate_path:type_name -> api.LsSrPolicyCandidatePathNLRI
+	72, // [72:72] is the sub-list for method output_type
+	72, // [72:72] is the sub-list for method input_type
+	72, // [72:72] is the sub-list for extension type_name
+	72, // [72:72] is the sub-list for extension extendee
+	0,  // [0:72] is the sub-list for field type_name
 }
 
 func init() { file_api_nlri_proto_init() }
@@ -4053,7 +3966,6 @@ func file_api_nlri_proto_init() {
 		(*NLRI_EvpnMulticast)(nil),
 		(*NLRI_EvpnEthernetSegment)(nil),
 		(*NLRI_EvpnIpPrefix)(nil),
-		(*NLRI_EvpnIPmsi)(nil),
 		(*NLRI_LabeledVpnIpPrefix)(nil),
 		(*NLRI_RouteTargetMembership)(nil),
 		(*NLRI_FlowSpec)(nil),
@@ -4066,19 +3978,19 @@ func file_api_nlri_proto_init() {
 		(*NLRI_MupType_1SessionTransformed)(nil),
 		(*NLRI_MupType_2SessionTransformed)(nil),
 	}
-	file_api_nlri_proto_msgTypes[19].OneofWrappers = []any{
+	file_api_nlri_proto_msgTypes[18].OneofWrappers = []any{
 		(*FlowSpecRule_IpPrefix)(nil),
 		(*FlowSpecRule_Mac)(nil),
 		(*FlowSpecRule_Component)(nil),
 	}
-	file_api_nlri_proto_msgTypes[24].OneofWrappers = []any{}
-	file_api_nlri_proto_msgTypes[42].OneofWrappers = []any{
+	file_api_nlri_proto_msgTypes[23].OneofWrappers = []any{}
+	file_api_nlri_proto_msgTypes[41].OneofWrappers = []any{
 		(*MUPTLV_SessionParameters)(nil),
 		(*MUPTLV_InterworkEndpoint)(nil),
 		(*MUPTLV_SourceAddress)(nil),
 		(*MUPTLV_Unknown)(nil),
 	}
-	file_api_nlri_proto_msgTypes[45].OneofWrappers = []any{
+	file_api_nlri_proto_msgTypes[44].OneofWrappers = []any{
 		(*LsAddrPrefix_LsNLRI_Node)(nil),
 		(*LsAddrPrefix_LsNLRI_Link)(nil),
 		(*LsAddrPrefix_LsNLRI_PrefixV4)(nil),
@@ -4092,7 +4004,7 @@ func file_api_nlri_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_nlri_proto_rawDesc), len(file_api_nlri_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   46,
+			NumMessages:   45,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

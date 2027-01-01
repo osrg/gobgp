@@ -10,6 +10,8 @@ option go_package = "github.com/osrg/gobgp/v5/api;api";
 // Main NLRI type
 
 message NLRI {
+  reserved 10;
+  reserved "evpn_i_pmsi";
   oneof nlri {
     IPAddressPrefix prefix = 1;
     LabeledIPAddressPrefix labeled_prefix = 2;
@@ -20,7 +22,6 @@ message NLRI {
     EVPNInclusiveMulticastEthernetTagRoute evpn_multicast = 7;
     EVPNEthernetSegmentRoute evpn_ethernet_segment = 8;
     EVPNIPPrefixRoute evpn_ip_prefix = 9;
-    EVPNIPMSIRoute evpn_i_pmsi = 10;
     LabeledVPNIPAddressPrefix labeled_vpn_ip_prefix = 11;
     RouteTargetMembershipNLRI route_target_membership = 12;
     FlowSpecNLRI flow_spec = 13;
@@ -120,14 +121,6 @@ message EVPNIPPrefixRoute {
   uint32 ip_prefix_len = 5;
   string gw_address = 6;
   uint32 label = 7;
-}
-
-// EVPNIPMSIRoute represents the NLRI for:
-// - AFI=25, SAFI=70, RouteType=9
-message EVPNIPMSIRoute {
-  RouteDistinguisher rd = 1;
-  uint32 ethernet_tag = 2;
-  RouteTarget rt = 3;
 }
 
 // SRPolicyNLRI represents the NLRI for:

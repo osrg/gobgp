@@ -3356,108 +3356,6 @@ func NewEVPNIPPrefixRoute(rd RouteDistinguisherInterface, esi EthernetSegmentIde
 	}), nil
 }
 
-// EVPNIPMSIRoute is the EVPN type 9 route (RFC 9572).
-//
-// Deprecated: gobgp does not accept this route on receipt, and the API
-// cannot carry it. It will be removed in v5 (issue #3803).
-type EVPNIPMSIRoute struct {
-	RD   RouteDistinguisherInterface
-	ETag uint32
-	EC   ExtendedCommunityInterface
-}
-
-func (er *EVPNIPMSIRoute) Len() int {
-	// RD(8) + ETag(4) + EC(8)
-	return 20
-}
-
-func (er *EVPNIPMSIRoute) DecodeFromBytes(data []byte) error {
-	if len(data) < 8 {
-		return NewMessageError(BGP_ERROR_UPDATE_MESSAGE_ERROR, BGP_ERROR_SUB_MALFORMED_ATTRIBUTE_LIST, nil, "Parse extended community interface failed")
-	}
-	er.RD = GetRouteDistinguisher(data[:8])
-
-	if len(data) < er.RD.Len() {
-		return NewMessageError(BGP_ERROR_UPDATE_MESSAGE_ERROR, BGP_ERROR_SUB_MALFORMED_ATTRIBUTE_LIST, nil, "Parse extended community interface failed")
-	}
-	data = data[er.RD.Len():]
-	if len(data) < 4 {
-		return NewMessageError(BGP_ERROR_UPDATE_MESSAGE_ERROR, BGP_ERROR_SUB_MALFORMED_ATTRIBUTE_LIST, nil, "Parse extended community interface failed")
-	}
-	er.ETag = binary.BigEndian.Uint32(data[:4])
-
-	data = data[4:]
-	if len(data) < 8 {
-		return NewMessageError(BGP_ERROR_UPDATE_MESSAGE_ERROR, BGP_ERROR_SUB_MALFORMED_ATTRIBUTE_LIST, nil, "Parse extended community interface failed")
-	}
-	ec, err := ParseExtended(data[:8])
-	if err != nil {
-		return NewMessageError(BGP_ERROR_UPDATE_MESSAGE_ERROR, BGP_ERROR_SUB_MALFORMED_ATTRIBUTE_LIST, nil, "Parse extended community interface failed")
-	}
-	er.EC = ec
-	return nil
-}
-
-func (er *EVPNIPMSIRoute) Serialize() ([]byte, error) {
-	buf := make([]byte, 20) // RD(8) + ETag(4) + EC(8).
-
-	if er.RD != nil {
-		tbuf, err := er.RD.Serialize()
-		if err != nil {
-			return nil, err
-		}
-		copy(buf[:8], tbuf)
-	}
-
-	binary.BigEndian.PutUint32(buf[8:12], er.ETag)
-
-	ec, err := er.EC.Serialize()
-	if err != nil {
-		return nil, err
-	}
-	if len(ec) != 8 {
-		return nil, fmt.Errorf("invalid I-PMSI extended community length: %d", len(ec))
-	}
-	copy(buf[12:20], ec)
-	return buf, nil
-}
-
-func (er *EVPNIPMSIRoute) String() string {
-	ec := "default"
-	if er.EC != nil {
-		ec = er.EC.String()
-	}
-	return fmt.Sprintf("[type:I-PMSI][rd:%s][etag:%d][EC:%s]", er.RD, er.ETag, ec)
-}
-
-func (er *EVPNIPMSIRoute) MarshalJSON() ([]byte, error) {
-	return json.Marshal(struct {
-		RD   RouteDistinguisherInterface `json:"rd"`
-		ETag uint32                      `json:"etag"`
-		EC   string                      `json:"ec"`
-	}{
-		RD:   er.RD,
-		ETag: er.ETag,
-		EC:   er.EC.String(),
-	})
-}
-
-func (er *EVPNIPMSIRoute) rd() RouteDistinguisherInterface {
-	return er.RD
-}
-
-// NewEVPNIPMSIRoute returns an EVPN type 9 route (RFC 9572).
-//
-// Deprecated: gobgp does not accept this route on receipt, and the API
-// cannot carry it. It will be removed in v5 (issue #3803).
-func NewEVPNIPMSIRoute(rd RouteDistinguisherInterface, etag uint32, ec ExtendedCommunityInterface) *EVPNNLRI {
-	return NewEVPNNLRI(EVPN_I_PMSI, &EVPNIPMSIRoute{
-		RD:   rd,
-		ETag: etag,
-		EC:   ec,
-	})
-}
-
 type EVPNRouteTypeInterface interface {
 	Len() int
 	DecodeFromBytes([]byte) error
@@ -3489,11 +3387,6 @@ const (
 	EVPN_INCLUSIVE_MULTICAST_ETHERNET_TAG   = 3
 	EVPN_ETHERNET_SEGMENT_ROUTE             = 4
 	EVPN_IP_PREFIX                          = 5
-	// EVPN_I_PMSI is the EVPN type 9 route (RFC 9572).
-	//
-	// Deprecated: gobgp does not accept this route on receipt, and the API
-	// cannot carry it. It will be removed in v5 (issue #3803).
-	EVPN_I_PMSI = 9
 )
 
 type EVPNNLRI struct {
@@ -14715,9 +14608,6 @@ func ParseExtendedCommunity(subtype ExtendedCommunityAttrSubType, com string) (E
 	addr, asn, fourOctetAS, localAdmin, err := parseRdAndRt(com)
 	if err != nil {
 		return nil, err
-	}
-	if subtype == EC_SUBTYPE_SOURCE_AS {
-		localAdmin = 0
 	}
 	isTransitive := true
 	switch {
