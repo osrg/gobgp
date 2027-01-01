@@ -291,32 +291,6 @@ func setDefaultNeighborConfigValuesWithViper(v *viper.Viper, n *Neighbor, g *Glo
 	return nil
 }
 
-// SetPeerGroupStateValues fills the State fields of pg that follow from
-// its configuration: the local and peer AS, the peer type and the route
-// reflector cluster ID.
-//
-// Deprecated: nothing in gobgp uses it. It will be removed in v5.
-func SetPeerGroupStateValues(pg *PeerGroup, g *Global) error {
-	if pg.Config.LocalAs == 0 {
-		pg.Config.LocalAs = getLocalAsForPeer(g, pg.Config.PeerAs)
-	}
-	pg.State.LocalAs = pg.Config.LocalAs
-	pg.State.PeerAs = pg.Config.PeerAs
-
-	pg.Config.PeerType = getConfigPeerType(pg.Config.PeerAs, pg.Config.LocalAs)
-	pg.State.PeerType = pg.Config.PeerType
-
-	if pg.RouteReflector.Config.RouteReflectorClient {
-		clusterId, err := getConfigClusterId(g, pg.RouteReflector.Config.RouteReflectorClusterId)
-		if err != nil {
-			return err
-		}
-		pg.RouteReflector.State.RouteReflectorClusterId = clusterId
-	}
-
-	return nil
-}
-
 func getLocalAsForPeer(g *Global, peerAs uint32) uint32 {
 	if g.Confederation.Config.Enabled && !g.IsConfederation(peerAs) {
 		return g.Confederation.Config.Identifier
