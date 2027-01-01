@@ -10106,11 +10106,11 @@ func (x *RouteTargetMembership) GetState() *RouteTargetMembershipState {
 }
 
 type LongLivedGracefulRestartConfig struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Enabled       bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	RestartTime   uint32                 `protobuf:"varint,2,opt,name=restart_time,json=restartTime,proto3" json:"restart_time,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Enabled            bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	LongLivedStaleTime uint32                 `protobuf:"varint,2,opt,name=long_lived_stale_time,json=longLivedStaleTime,proto3" json:"long_lived_stale_time,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *LongLivedGracefulRestartConfig) Reset() {
@@ -10150,9 +10150,9 @@ func (x *LongLivedGracefulRestartConfig) GetEnabled() bool {
 	return false
 }
 
-func (x *LongLivedGracefulRestartConfig) GetRestartTime() uint32 {
+func (x *LongLivedGracefulRestartConfig) GetLongLivedStaleTime() uint32 {
 	if x != nil {
-		return x.RestartTime
+		return x.LongLivedStaleTime
 	}
 	return 0
 }
@@ -10162,7 +10162,7 @@ type LongLivedGracefulRestartState struct {
 	Enabled                 bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
 	Received                bool                   `protobuf:"varint,2,opt,name=received,proto3" json:"received,omitempty"`
 	Advertised              bool                   `protobuf:"varint,3,opt,name=advertised,proto3" json:"advertised,omitempty"`
-	PeerRestartTime         uint32                 `protobuf:"varint,4,opt,name=peer_restart_time,json=peerRestartTime,proto3" json:"peer_restart_time,omitempty"`
+	PeerLongLivedStaleTime  uint32                 `protobuf:"varint,4,opt,name=peer_long_lived_stale_time,json=peerLongLivedStaleTime,proto3" json:"peer_long_lived_stale_time,omitempty"`
 	PeerRestartTimerExpired bool                   `protobuf:"varint,5,opt,name=peer_restart_timer_expired,json=peerRestartTimerExpired,proto3" json:"peer_restart_timer_expired,omitempty"`
 	Running                 bool                   `protobuf:"varint,6,opt,name=running,proto3" json:"running,omitempty"`
 	unknownFields           protoimpl.UnknownFields
@@ -10220,9 +10220,9 @@ func (x *LongLivedGracefulRestartState) GetAdvertised() bool {
 	return false
 }
 
-func (x *LongLivedGracefulRestartState) GetPeerRestartTime() uint32 {
+func (x *LongLivedGracefulRestartState) GetPeerLongLivedStaleTime() uint32 {
 	if x != nil {
-		return x.PeerRestartTime
+		return x.PeerLongLivedStaleTime
 	}
 	return 0
 }
@@ -14645,17 +14645,17 @@ const file_api_gobgp_proto_rawDesc = "" +
 	"\rdeferral_time\x18\x01 \x01(\rR\fdeferralTime\"\x88\x01\n" +
 	"\x15RouteTargetMembership\x128\n" +
 	"\x06config\x18\x01 \x01(\v2 .api.RouteTargetMembershipConfigR\x06config\x125\n" +
-	"\x05state\x18\x02 \x01(\v2\x1f.api.RouteTargetMembershipStateR\x05state\"]\n" +
+	"\x05state\x18\x02 \x01(\v2\x1f.api.RouteTargetMembershipStateR\x05state\"m\n" +
 	"\x1eLongLivedGracefulRestartConfig\x12\x18\n" +
-	"\aenabled\x18\x01 \x01(\bR\aenabled\x12!\n" +
-	"\frestart_time\x18\x02 \x01(\rR\vrestartTime\"\xf8\x01\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\x121\n" +
+	"\x15long_lived_stale_time\x18\x02 \x01(\rR\x12longLivedStaleTime\"\x88\x02\n" +
 	"\x1dLongLivedGracefulRestartState\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x1a\n" +
 	"\breceived\x18\x02 \x01(\bR\breceived\x12\x1e\n" +
 	"\n" +
 	"advertised\x18\x03 \x01(\bR\n" +
-	"advertised\x12*\n" +
-	"\x11peer_restart_time\x18\x04 \x01(\rR\x0fpeerRestartTime\x12;\n" +
+	"advertised\x12:\n" +
+	"\x1apeer_long_lived_stale_time\x18\x04 \x01(\rR\x16peerLongLivedStaleTime\x12;\n" +
 	"\x1apeer_restart_timer_expired\x18\x05 \x01(\bR\x17peerRestartTimerExpired\x12\x18\n" +
 	"\arunning\x18\x06 \x01(\bR\arunning\"\x91\x01\n" +
 	"\x18LongLivedGracefulRestart\x12;\n" +

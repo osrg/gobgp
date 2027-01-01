@@ -247,7 +247,7 @@ func (h *Helper) SessionDown(n Negotiated) Actions {
 		llgr := n.llgrTuples()
 		for f := range gr {
 			if t, ok := llgr[f]; ok {
-				families[f] = t.RestartTime
+				families[f] = t.LLST
 			} else {
 				families[f] = 0
 			}
@@ -260,8 +260,8 @@ func (h *Helper) SessionDown(n Negotiated) Actions {
 		// only the procedures particular to LLGR would apply." With an
 		// LLST of zero too, "none of these procedures would apply".
 		for f, t := range llgr {
-			if _, ok := gr[f]; !ok && t.RestartTime != 0 {
-				llgrOnly[f] = t.RestartTime
+			if _, ok := gr[f]; !ok && t.LLST != 0 {
+				llgrOnly[f] = t.LLST
 			}
 		}
 		restartTime = time.Duration(n.GR.Time) * time.Second

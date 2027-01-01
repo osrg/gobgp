@@ -257,8 +257,8 @@ connection is closed.
 
 ### Long Lived Graceful Restart Restarting Speaker Configuration
 
-Unlike normal graceful restart, long-lived graceful restart supports
-restart-time as per address family.
+Unlike `restart-time` of normal graceful restart, `long-lived-stale-time` of
+long-lived graceful restart is set per address family.
 
 ```toml
 [global.config]
@@ -277,7 +277,7 @@ restart-time as per address family.
     afi-safi-name = "ipv4-unicast"
     [neighbors.afi-safis.long-lived-graceful-restart.config]
         enabled = true
-        restart-time = 100000
+        long-lived-stale-time = 100000
 ```
 
 ### Combination with normal Graceful Restart
@@ -304,5 +304,5 @@ You can also use long lived graceful restart with normal graceful restart.
         enabled = true
     [neighbors.afi-safis.long-lived-graceful-restart.config]
         enabled = true
-        restart-time = 100000
+        long-lived-stale-time = 100000
 ```

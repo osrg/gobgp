@@ -897,7 +897,7 @@ func readLongLivedGracefulRestartFromAPIStruct(c *oc.LongLivedGracefulRestart, a
 	}
 	if a.Config != nil {
 		c.Config.Enabled = a.Config.Enabled
-		c.Config.RestartTime = a.Config.RestartTime
+		c.Config.LongLivedStaleTime = a.Config.LongLivedStaleTime
 	}
 }
 

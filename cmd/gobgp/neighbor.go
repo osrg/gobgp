@@ -418,7 +418,7 @@ func showNeighbor(args []string) error {
 			grStr := func(g *bgp.CapLongLivedGracefulRestart) string {
 				var str string
 				for _, t := range g.Tuples {
-					str += fmt.Sprintf("	    %s, restart time %d sec", bgp.NewFamily(t.AFI, t.SAFI), t.RestartTime)
+					str += fmt.Sprintf("	    %s, long-lived stale time %d sec", bgp.NewFamily(t.AFI, t.SAFI), t.LLST)
 					if t.Flags == 0x80 {
 						str += ", forward flag set"
 					}

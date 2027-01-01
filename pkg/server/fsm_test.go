@@ -2854,7 +2854,7 @@ func grAfiSafi(name oc.AfiSafiType, family bgp.Family) oc.AfiSafi {
 	a.State.Family = family
 	a.MpGracefulRestart.Config.Enabled = true
 	a.LongLivedGracefulRestart.Config.Enabled = true
-	a.LongLivedGracefulRestart.Config.RestartTime = 3600
+	a.LongLivedGracefulRestart.Config.LongLivedStaleTime = 3600
 	return a
 }
 
@@ -2972,7 +2972,7 @@ func TestFSMStateChange_GracefulRestartCapabilityRemoved(t *testing.T) {
 		assert.False(t, a.MpGracefulRestart.State.Received, a.State.Family)
 		assert.False(t, a.LongLivedGracefulRestart.State.Enabled, a.State.Family)
 		assert.False(t, a.LongLivedGracefulRestart.State.Received, a.State.Family)
-		assert.Zero(t, a.LongLivedGracefulRestart.State.PeerRestartTime, a.State.Family)
+		assert.Zero(t, a.LongLivedGracefulRestart.State.PeerLongLivedStaleTime, a.State.Family)
 	}
 	n := p.grNegotiated()
 	assert.Nil(t, n.GR)

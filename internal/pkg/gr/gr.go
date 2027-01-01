@@ -65,7 +65,7 @@ func (n *Negotiated) HasFamilies() bool {
 		return true
 	}
 	for _, t := range n.llgrTuples() {
-		if t.RestartTime != 0 {
+		if t.LLST != 0 {
 			return true
 		}
 	}

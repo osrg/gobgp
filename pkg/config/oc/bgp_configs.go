@@ -3817,8 +3817,8 @@ type LongLivedGracefulRestartState struct {
 	// original -> gobgp:advertised
 	// gobgp:advertised's original type is boolean.
 	Advertised bool `mapstructure:"advertised" json:"advertised,omitempty"`
-	// original -> gobgp:peer-restart-time
-	PeerRestartTime uint32 `mapstructure:"peer-restart-time" json:"peer-restart-time,omitempty"`
+	// original -> gobgp:peer-long-lived-stale-time
+	PeerLongLivedStaleTime uint32 `mapstructure:"peer-long-lived-stale-time" json:"peer-long-lived-stale-time,omitempty"`
 	// original -> gobgp:running
 	// gobgp:running's original type is boolean.
 	Running bool `mapstructure:"running" json:"running,omitempty"`
@@ -3832,8 +3832,8 @@ type LongLivedGracefulRestartConfig struct {
 	// original -> gobgp:enabled
 	// gobgp:enabled's original type is boolean.
 	Enabled bool `mapstructure:"enabled" json:"enabled,omitempty"`
-	// original -> gobgp:restart-time
-	RestartTime uint32 `mapstructure:"restart-time" json:"restart-time,omitempty"`
+	// original -> gobgp:long-lived-stale-time
+	LongLivedStaleTime uint32 `mapstructure:"long-lived-stale-time" json:"long-lived-stale-time,omitempty"`
 }
 
 func (lhs *LongLivedGracefulRestartConfig) Equal(rhs *LongLivedGracefulRestartConfig) bool {
@@ -3843,7 +3843,7 @@ func (lhs *LongLivedGracefulRestartConfig) Equal(rhs *LongLivedGracefulRestartCo
 	if lhs.Enabled != rhs.Enabled {
 		return false
 	}
-	if lhs.RestartTime != rhs.RestartTime {
+	if lhs.LongLivedStaleTime != rhs.LongLivedStaleTime {
 		return false
 	}
 	return true

@@ -458,7 +458,7 @@ class GoBGPContainer(BGPContainer):
                     n['graceful-restart']['config']['restart-time'] = 1
                     n['graceful-restart']['config']['long-lived-enabled'] = True
                     for afi_safi in afi_safi_list:
-                        afi_safi['long-lived-graceful-restart'] = {'config': {'enabled': True, 'restart-time': LONG_LIVED_GRACEFUL_RESTART_TIME}}
+                        afi_safi['long-lived-graceful-restart'] = {'config': {'enabled': True, 'long-lived-stale-time': LONG_LIVED_GRACEFUL_RESTART_TIME}}
 
             if info['is_rr_client']:
                 cluster_id = self.router_id

@@ -1039,34 +1039,34 @@ func NewCapRouteRefreshCisco() *CapRouteRefreshCisco {
 }
 
 type CapLongLivedGracefulRestartTuple struct {
-	AFI         uint16
-	SAFI        uint8
-	Flags       uint8
-	RestartTime uint32
+	AFI   uint16
+	SAFI  uint8
+	Flags uint8
+	LLST  uint32
 }
 
 func (c *CapLongLivedGracefulRestartTuple) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
-		Family      Family `json:"route_family"`
-		Flags       uint8  `json:"flags"`
-		RestartTime uint32 `json:"restart_time"`
+		Family             Family `json:"route_family"`
+		Flags              uint8  `json:"flags"`
+		LongLivedStaleTime uint32 `json:"long_lived_stale_time"`
 	}{
-		Family:      NewFamily(c.AFI, c.SAFI),
-		Flags:       c.Flags,
-		RestartTime: c.RestartTime,
+		Family:             NewFamily(c.AFI, c.SAFI),
+		Flags:              c.Flags,
+		LongLivedStaleTime: c.LLST,
 	})
 }
 
-func NewCapLongLivedGracefulRestartTuple(rf Family, forward bool, restartTime uint32) *CapLongLivedGracefulRestartTuple {
+func NewCapLongLivedGracefulRestartTuple(rf Family, forward bool, llst uint32) *CapLongLivedGracefulRestartTuple {
 	flags := 0
 	if forward {
 		flags = 0x80
 	}
 	return &CapLongLivedGracefulRestartTuple{
-		AFI:         rf.Afi(),
-		SAFI:        rf.Safi(),
-		Flags:       uint8(flags),
-		RestartTime: restartTime,
+		AFI:   rf.Afi(),
+		SAFI:  rf.Safi(),
+		Flags: uint8(flags),
+		LLST:  llst,
 	}
 }
 
@@ -1104,9 +1104,9 @@ func (c *CapLongLivedGracefulRestart) Serialize() ([]byte, error) {
 		binary.BigEndian.PutUint16(buf[idx*7:], t.AFI)
 		buf[idx*7+2] = t.SAFI
 		buf[idx*7+3] = t.Flags
-		buf[idx*7+4] = uint8(t.RestartTime >> 16 & 0xff)
-		buf[idx*7+5] = uint8(t.RestartTime >> 8 & 0xff)
-		buf[idx*7+6] = uint8(t.RestartTime & 0xff)
+		buf[idx*7+4] = uint8(t.LLST >> 16 & 0xff)
+		buf[idx*7+5] = uint8(t.LLST >> 8 & 0xff)
+		buf[idx*7+6] = uint8(t.LLST & 0xff)
 	}
 	return c.serializeValue(buf)
 }

@@ -109,8 +109,8 @@
            enabled = true
         [neighbors.afi-safis.long-lived-graceful-restart.config]
            enabled = true
-           # long lived graceful restart restart time
-           restart-time = 100000
+           # Long-Lived Stale Time in seconds
+           long-lived-stale-time = 100000
         [neighbors.afi-safis.add-paths.config]
            # override neighbors.add-paths.config
            receive = true

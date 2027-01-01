@@ -380,14 +380,14 @@ func newRouteTargetMembershipFromConfigStruct(c *RouteTargetMembership) *api.Rou
 func newLongLivedGracefulRestartFromConfigStruct(c *LongLivedGracefulRestart) *api.LongLivedGracefulRestart {
 	return &api.LongLivedGracefulRestart{
 		Config: &api.LongLivedGracefulRestartConfig{
-			Enabled:     c.Config.Enabled,
-			RestartTime: c.Config.RestartTime,
+			Enabled:            c.Config.Enabled,
+			LongLivedStaleTime: c.Config.LongLivedStaleTime,
 		},
 		State: &api.LongLivedGracefulRestartState{
 			Enabled:                 c.State.Enabled,
 			Received:                c.State.Received,
 			Advertised:              c.State.Advertised,
-			PeerRestartTime:         c.State.PeerRestartTime,
+			PeerLongLivedStaleTime:  c.State.PeerLongLivedStaleTime,
 			PeerRestartTimerExpired: c.State.PeerRestartTimerExpired,
 			Running:                 c.State.Running,
 		},

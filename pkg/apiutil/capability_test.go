@@ -219,7 +219,7 @@ func Test_LongLivedGracefulRestartCapability(t *testing.T) {
 	assert.Equal(uint16(bgp.AFI_IP), c.Tuples[0].AFI)
 	assert.Equal(uint8(bgp.SAFI_UNICAST), c.Tuples[0].SAFI)
 	assert.Equal(uint8(0x80), c.Tuples[0].Flags)
-	assert.Equal(uint32(90), c.Tuples[0].RestartTime)
+	assert.Equal(uint32(90), c.Tuples[0].LLST)
 
 	output := NewLongLivedGracefulRestartCapability(c)
 	assert.True(proto.Equal(input, output))

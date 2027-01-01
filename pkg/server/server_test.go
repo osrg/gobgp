@@ -2828,8 +2828,8 @@ func TestGracefulRestartTimerExpired(t *testing.T) {
 			},
 			LongLivedGracefulRestart: &api.LongLivedGracefulRestart{
 				Config: &api.LongLivedGracefulRestartConfig{
-					Enabled:     true,
-					RestartTime: 10,
+					Enabled:            true,
+					LongLivedStaleTime: 10,
 				},
 			},
 		},

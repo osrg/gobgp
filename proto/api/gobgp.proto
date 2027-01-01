@@ -1073,14 +1073,14 @@ message RouteTargetMembership {
 
 message LongLivedGracefulRestartConfig {
   bool enabled = 1;
-  uint32 restart_time = 2;
+  uint32 long_lived_stale_time = 2;
 }
 
 message LongLivedGracefulRestartState {
   bool enabled = 1;
   bool received = 2;
   bool advertised = 3;
-  uint32 peer_restart_time = 4;
+  uint32 peer_long_lived_stale_time = 4;
   bool peer_restart_timer_expired = 5;
   bool running = 6;
 }

@@ -887,7 +887,7 @@ func (fsm *fsm) stateChange(nextState bgp.FSMState, reason *fsmStateReason) {
 			conf.AfiSafis[i].MpGracefulRestart.State.Received = false
 			conf.AfiSafis[i].LongLivedGracefulRestart.State.Enabled = false
 			conf.AfiSafis[i].LongLivedGracefulRestart.State.Received = false
-			conf.AfiSafis[i].LongLivedGracefulRestart.State.PeerRestartTime = 0
+			conf.AfiSafis[i].LongLivedGracefulRestart.State.PeerLongLivedStaleTime = 0
 		}
 
 		gr, ok := fsm.capMap[bgp.BGP_CAP_GRACEFUL_RESTART]
@@ -922,7 +922,7 @@ func (fsm *fsm) stateChange(nextState bgp.FSMState, reason *fsmStateReason) {
 					if string(a.Config.AfiSafiName) == n {
 						conf.AfiSafis[i].LongLivedGracefulRestart.State.Enabled = true
 						conf.AfiSafis[i].LongLivedGracefulRestart.State.Received = true
-						conf.AfiSafis[i].LongLivedGracefulRestart.State.PeerRestartTime = t.RestartTime
+						conf.AfiSafis[i].LongLivedGracefulRestart.State.PeerLongLivedStaleTime = t.LLST
 						break
 					}
 				}
@@ -1473,7 +1473,7 @@ func capabilitiesFromConfig(pConf *oc.Neighbor) []bgp.ParameterCapabilityInterfa
 				pConf.AfiSafis[i].MpGracefulRestart.State.Advertised = rf.MpGracefulRestart.Config.Enabled
 
 				if m := rf.LongLivedGracefulRestart.Config; m.Enabled {
-					ltuples = append(ltuples, bgp.NewCapLongLivedGracefulRestartTuple(rf.State.Family, restarting, m.RestartTime))
+					ltuples = append(ltuples, bgp.NewCapLongLivedGracefulRestartTuple(rf.State.Family, restarting, m.LongLivedStaleTime))
 				}
 				pConf.AfiSafis[i].LongLivedGracefulRestart.State.Advertised = rf.LongLivedGracefulRestart.Config.Enabled
 			}

@@ -1438,8 +1438,8 @@ func TestHandleFSMMessage_GRStateRace(t *testing.T) {
 						},
 						LongLivedGracefulRestart: &api.LongLivedGracefulRestart{
 							Config: &api.LongLivedGracefulRestartConfig{
-								Enabled:     true,
-								RestartTime: 1, // 1 second for faster test
+								Enabled:            true,
+								LongLivedStaleTime: 1, // 1 second for faster test
 							},
 						},
 					},

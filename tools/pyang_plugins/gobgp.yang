@@ -740,7 +740,7 @@ module gobgp {
 	      leaf enabled {
 		  type boolean;
 	      }
-	      leaf restart-time {
+	      leaf long-lived-stale-time {
 		  type uint32;
 	      }
 	  }
@@ -754,7 +754,7 @@ module gobgp {
 	      leaf advertised {
 		  type boolean;
 	      }
-	      leaf peer-restart-time {
+	      leaf peer-long-lived-stale-time {
 		  type uint32;
 	      }
         leaf running {

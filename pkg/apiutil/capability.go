@@ -101,7 +101,7 @@ func NewLongLivedGracefulRestartCapability(a *bgp.CapLongLivedGracefulRestart) *
 		tuples = append(tuples, &api.LongLivedGracefulRestartCapabilityTuple{
 			Family: ToApiFamily(t.AFI, t.SAFI),
 			Flags:  uint32(t.Flags),
-			Time:   t.RestartTime,
+			Time:   t.LLST,
 		})
 	}
 	return &api.LongLivedGracefulRestartCapability{
