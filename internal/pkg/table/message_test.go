@@ -443,6 +443,62 @@ func TestAsPathAs4TransConfed(t *testing.T) {
 	assert.Equal(t, newParams[1].GetAS(), []uint32{65000, 400000})
 }
 
+// Confederation segments are not counted when AS_PATH and AS4_PATH are
+// compared (RFC 6793 4.2.3). In the comments below they are in parentheses.
+func TestAsPathAs4TransConfedCount(t *testing.T) {
+	confed := func(as ...uint16) bgp.AsPathParamInterface {
+		return bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ, as)
+	}
+	seq := func(as ...uint16) bgp.AsPathParamInterface {
+		return bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as)
+	}
+
+	tests := []struct {
+		name     string
+		asPath   []bgp.AsPathParamInterface
+		as4Path  []uint32
+		expected string
+	}{
+		{
+			// (65001) 23456 and 400000
+			name:     "the leading segment is kept",
+			asPath:   []bgp.AsPathParamInterface{confed(65001), seq(bgp.AS_TRANS)},
+			as4Path:  []uint32{400000},
+			expected: "(65001) 400000",
+		},
+		{
+			// 65000 (65001) 23456 and 400000
+			name:     "a segment next to a kept segment is kept",
+			asPath:   []bgp.AsPathParamInterface{seq(65000), confed(65001), seq(bgp.AS_TRANS)},
+			as4Path:  []uint32{400000},
+			expected: "65000 (65001) 400000",
+		},
+		{
+			// (65001) 23456 and 400000 400001
+			name:     "a longer AS4_PATH is ignored",
+			asPath:   []bgp.AsPathParamInterface{confed(65001), seq(bgp.AS_TRANS)},
+			as4Path:  []uint32{400000, 400001},
+			expected: "(65001) 23456",
+		},
+		{
+			// (65001 65002 65003) 23456 and 400000 400001 400002
+			name:     "a longer AS4_PATH does not split the segment",
+			asPath:   []bgp.AsPathParamInterface{confed(65001, 65002, 65003), seq(bgp.AS_TRANS)},
+			as4Path:  []uint32{400000, 400001, 400002},
+			expected: "(65001 65002 65003) 23456",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			as4path := bgp.NewPathAttributeAs4Path([]*bgp.As4PathParam{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, tt.as4Path)})
+			msg := bgp.NewBGPUpdateMessage(nil, []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath(tt.asPath), as4path}, nil).Body.(*bgp.BGPUpdate)
+			UpdatePathAttrs4ByteAs(logger, msg)
+			require.Len(t, msg.PathAttributes, 1)
+			assert.Equal(t, tt.expected, bgp.AsPathString(msg.PathAttributes[0].(*bgp.PathAttributeAsPath)))
+		})
+	}
+}
+
 func TestASPathAs4TransMultipleParams(t *testing.T) {
 	as1 := []uint16{17676, 2914, 174, 50607}
 	as2 := []uint16{bgp.AS_TRANS, bgp.AS_TRANS}

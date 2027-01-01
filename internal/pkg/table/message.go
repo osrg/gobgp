@@ -148,17 +148,13 @@ func UpdatePathAttrs4ByteAs(logger *slog.Logger, msg *bgp.BGPUpdate) {
 		return
 	}
 
+	// RFC 6793 4.2.3 counts the AS numbers "using the method specified in
+	// Section 9.1.2.2 of [RFC4271] and in [RFC5065] for route selection", so
+	// a confederation segment counts as 0. ASLen() does that.
 	asLen := 0
-	asConfedLen := 0
 	asParams := make([]bgp.AsPathParamInterface, 0, len(asAttr.Value))
 	for _, param := range asAttr.Value {
 		asLen += param.ASLen()
-		switch param.GetType() {
-		case bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SET:
-			asConfedLen++
-		case bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ:
-			asConfedLen += len(param.GetAS())
-		}
 		asParams = append(asParams, param)
 	}
 
@@ -191,36 +187,31 @@ func UpdatePathAttrs4ByteAs(logger *slog.Logger, msg *bgp.BGPUpdate) {
 		}
 	}
 
-	if asLen+asConfedLen < as4Len {
+	if asLen < as4Len {
 		logger.Warn("AS4_PATH is longer than AS_PATH. ignore AS4_PATH",
 			slog.String("Topic", "Table"))
 		return
 	}
 
-	keepNum := asLen + asConfedLen - as4Len
+	keepNum := asLen - as4Len
 
 	newParams := make([]bgp.AsPathParamInterface, 0, len(asAttr.Value))
 	for _, param := range asParams {
-		if keepNum <= 0 {
+		// RFC 6793 4.2.3: "Note that a valid AS_CONFED_SEQUENCE or
+		// AS_CONFED_SET path segment SHALL be prepended if it is either
+		// the leading path segment or is adjacent to a path segment that
+		// is prepended." Its length is 0, so it is kept even when
+		// keepNum is 0.
+		n := param.ASLen()
+		if n > keepNum {
+			if keepNum > 0 {
+				// only a sequence reaches here
+				newParams = append(newParams, bgp.NewAs4PathParam(param.GetType(), param.GetAS()[:keepNum]))
+			}
 			break
 		}
-		// keepNum counts confederation segments too, so consume them the
-		// same way here.
-		n := param.ASLen()
-		switch param.GetType() {
-		case bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SET:
-			n = 1
-		case bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ:
-			n = len(param.GetAS())
-		}
-		if n <= keepNum {
-			newParams = append(newParams, param)
-			keepNum -= n
-		} else {
-			// only a sequence reaches here
-			newParams = append(newParams, bgp.NewAs4PathParam(param.GetType(), param.GetAS()[:keepNum]))
-			keepNum = 0
-		}
+		newParams = append(newParams, param)
+		keepNum -= n
 	}
 
 	for _, param := range as4Params {
