@@ -19,6 +19,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/binary"
+	"fmt"
 	"io"
 	"net/netip"
 	"reflect"
@@ -27,6 +28,7 @@ import (
 
 	"github.com/osrg/gobgp/v5/pkg/packet/bgp"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestMrtHdr(t *testing.T) {
@@ -494,6 +496,61 @@ func TestMrtBgp4mpMessage(t *testing.T) {
 		t.Fatal(err)
 	}
 	assert.Equal(t, reflect.DeepEqual(m1, m2), true)
+}
+
+// The subtype gives the size of the AS numbers in the BGP message.
+func TestMrtBgp4mpMessageASSize(t *testing.T) {
+	addr := netip.MustParseAddr("192.168.0.1")
+	nh, err := bgp.NewPathAttributeNextHop(addr)
+	require.NoError(t, err)
+	agg, err := bgp.NewPathAttributeAggregator(65001, addr)
+	require.NoError(t, err)
+	nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.0.0.0/24"))
+	require.NoError(t, err)
+	msg := bgp.NewBGPUpdateMessage(nil, []bgp.PathAttributeInterface{
+		bgp.NewPathAttributeOrigin(0),
+		bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001, 65002, 65003})}),
+		nh,
+		agg,
+	}, []bgp.PathNLRI{{NLRI: nlri}})
+
+	for _, isAS4 := range []bool{false, true} {
+		t.Run(fmt.Sprintf("isAS4=%v", isAS4), func(t *testing.T) {
+			m1, err := NewBGP4MPMessage(65000, 65001, 1, addr, addr, isAS4, msg)
+			require.NoError(t, err)
+			b1, err := m1.Serialize()
+			require.NoError(t, err)
+
+			m2, err := parseBGP4MPMessage(&BGP4MPHeader{isAS4: isAS4}, false, false, b1)
+			require.NoError(t, err)
+			attrs := m2.BGPMessage.Body.(*bgp.BGPUpdate).PathAttributes
+			require.Len(t, attrs, 4)
+			assert.Equal(t, []uint32{65001, 65002, 65003}, attrs[1].(*bgp.PathAttributeAsPath).Value[0].GetAS())
+			assert.Equal(t, uint32(65001), attrs[3].(*bgp.PathAttributeAggregator).Value.AS)
+
+			b2, err := m2.Serialize()
+			require.NoError(t, err)
+			assert.Equal(t, b1, b2)
+		})
+	}
+
+	// A discarded attribute does not lose the message. The BGP message has
+	// an AGGREGATOR for a two-octet session in a four-octet record.
+	t.Run("discarded attribute", func(t *testing.T) {
+		m1, err := NewBGP4MPMessage(65000, 65001, 1, addr, addr, true, nil)
+		require.NoError(t, err)
+		body := []byte{0, 0, 0, 13, 0x40, 1, 1, 0, 0xc0, 7, 6, 0xfd, 0xe9, 10, 0, 0, 1}
+		m1.BGPMessagePayload = append(bytes.Repeat([]byte{0xff}, 16), 0, byte(bgp.BGP_HEADER_LENGTH+len(body)), bgp.BGP_MSG_UPDATE)
+		m1.BGPMessagePayload = append(m1.BGPMessagePayload, body...)
+		b1, err := m1.Serialize()
+		require.NoError(t, err)
+
+		m2, err := parseBGP4MPMessage(&BGP4MPHeader{isAS4: true}, false, false, b1)
+		require.NoError(t, err)
+		attrs := m2.BGPMessage.Body.(*bgp.BGPUpdate).PathAttributes
+		require.Len(t, attrs, 1)
+		assert.Equal(t, bgp.BGP_ATTR_TYPE_ORIGIN, attrs[0].GetType())
+	})
 }
 
 func TestMrtSplit(t *testing.T) {

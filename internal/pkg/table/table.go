@@ -622,19 +622,6 @@ func (t *Table) validatePath(path *Path) {
 			slog.String("ReceivedRf", path.GetFamily().String()),
 		)
 	}
-	if attr := path.getPathAttr(bgp.BGP_ATTR_TYPE_AS_PATH); attr != nil {
-		pathParam := attr.(*bgp.PathAttributeAsPath).Value
-		for _, as := range pathParam {
-			_, y := as.(*bgp.As4PathParam)
-			if !y {
-				t.logger.Error("AsPathParam must be converted to As4PathParam",
-					slog.String("Topic", "Table"),
-					slog.String("Key", t.Family.String()),
-					slog.Any("As", as),
-				)
-			}
-		}
-	}
 	if attr := path.getPathAttr(bgp.BGP_ATTR_TYPE_AS4_PATH); attr != nil {
 		t.logger.Error("AS4_PATH must be converted to AS_PATH",
 			slog.String("Topic", "Table"),

@@ -25,7 +25,6 @@ import (
 	"math"
 	"net"
 	"net/netip"
-	"reflect"
 	"regexp"
 	"slices"
 	"sort"
@@ -34,9 +33,13 @@ import (
 )
 
 type MarshallingOption struct {
-	AddPath    map[Family]BGPAddPathMode
-	MRT        bool
-	Use2ByteAS bool // true if peer does NOT support 4-byte AS capability
+	AddPath map[Family]BGPAddPathMode
+	MRT     bool
+	// Use2ByteAS selects two-octet AS numbers in AS_PATH and AGGREGATOR on
+	// the wire. Set it if the four-octet AS number capability is not
+	// negotiated on the session. An AS number that does not fit in two
+	// octets is serialized as AS_TRANS.
+	Use2ByteAS bool
 	// ExtendedMessage signals that the BGP Extended Message Capability
 	// (RFC 8654) is negotiated on the session this serialisation is
 	// for. When true the per-message-type length cap rises from 4096
@@ -57,6 +60,17 @@ func IsExtendedMessageSerialization(options []*MarshallingOption) bool {
 			continue
 		}
 		if opt.ExtendedMessage {
+			return true
+		}
+	}
+	return false
+}
+
+// isTwoOctetAS reports whether AS_PATH and AGGREGATOR use two-octet AS
+// numbers on the wire.
+func isTwoOctetAS(options []*MarshallingOption) bool {
+	for _, opt := range options {
+		if opt != nil && opt.Use2ByteAS {
 			return true
 		}
 	}
@@ -12966,9 +12980,9 @@ var asPathParamFormatMap = map[uint8]*AsPathParamFormat{
 type AsPathParamInterface interface {
 	GetType() uint8
 	GetAS() []uint32
-	Serialize() ([]byte, error)
-	DecodeFromBytes([]byte) error
-	Len() int
+	Serialize(...*MarshallingOption) ([]byte, error)
+	DecodeFromBytes([]byte, ...*MarshallingOption) error
+	Len(...*MarshallingOption) int
 	ASLen() int
 	MarshalJSON() ([]byte, error)
 	String() string
@@ -13012,103 +13026,12 @@ func AsPathString(aspath *PathAttributeAsPath) string {
 	return s.String()
 }
 
-type AsPathParam struct {
-	Type uint8
-	Num  uint8
-	AS   []uint16
-}
-
-func (a *AsPathParam) GetType() uint8 {
-	return a.Type
-}
-
-func (a *AsPathParam) GetAS() []uint32 {
-	nums := make([]uint32, 0, len(a.AS))
-	for _, as := range a.AS {
-		nums = append(nums, uint32(as))
+// toTwoOctetAS returns as in two octets, or AS_TRANS if it does not fit.
+func toTwoOctetAS(as uint32) uint16 {
+	if as > math.MaxUint16 {
+		return AS_TRANS
 	}
-	return nums
-}
-
-func (a *AsPathParam) Serialize() ([]byte, error) {
-	buf := make([]byte, 2+len(a.AS)*2)
-	buf[0] = a.Type
-	buf[1] = a.Num
-	for j, as := range a.AS {
-		binary.BigEndian.PutUint16(buf[2+j*2:], as)
-	}
-	return buf, nil
-}
-
-func (a *AsPathParam) DecodeFromBytes(data []byte) error {
-	eCode := uint8(BGP_ERROR_UPDATE_MESSAGE_ERROR)
-	eSubCode := uint8(BGP_ERROR_SUB_MALFORMED_AS_PATH)
-	if len(data) < 2 {
-		return NewMessageError(eCode, eSubCode, nil, "AS param header length is short")
-	}
-	a.Type = data[0]
-	a.Num = data[1]
-	data = data[2:]
-	if len(data) < int(a.Num)*2 {
-		return NewMessageError(eCode, eSubCode, nil, "AS param data length is short")
-	}
-	for range a.Num {
-		a.AS = append(a.AS, binary.BigEndian.Uint16(data))
-		data = data[2:]
-	}
-	return nil
-}
-
-func (a *AsPathParam) Len() int {
-	return 2 + len(a.AS)*2
-}
-
-func (a *AsPathParam) ASLen() int {
-	switch a.Type {
-	case BGP_ASPATH_ATTR_TYPE_SEQ:
-		return len(a.AS)
-	case BGP_ASPATH_ATTR_TYPE_SET:
-		return 1
-	case BGP_ASPATH_ATTR_TYPE_CONFED_SET, BGP_ASPATH_ATTR_TYPE_CONFED_SEQ:
-		return 0
-	}
-	return 0
-}
-
-func (a *AsPathParam) String() string {
-	format, ok := asPathParamFormatMap[a.Type]
-	if !ok {
-		return fmt.Sprintf("%v", a.AS)
-	}
-	aspath := make([]string, 0, len(a.AS))
-	for _, asn := range a.AS {
-		aspath = append(aspath, strconv.FormatUint(uint64(asn), 10))
-	}
-	s := bytes.NewBuffer(make([]byte, 0, 32))
-	s.WriteString(format.start)
-	s.WriteString(strings.Join(aspath, format.separator))
-	s.WriteString(format.end)
-	return s.String()
-}
-
-func (a *AsPathParam) MarshalJSON() ([]byte, error) {
-	return json.Marshal(struct {
-		Type uint8    `json:"segment_type"`
-		Num  uint8    `json:"num"`
-		AS   []uint16 `json:"asns"`
-	}{
-		Type: a.Type,
-		Num:  a.Num,
-		AS:   a.AS,
-	})
-}
-
-func NewAsPathParam(segType uint8, as []uint16) *AsPathParam {
-	return &AsPathParam{
-		Type: segType,
-		Num:  uint8(len(as)),
-		AS:   as,
-	}
+	return uint16(as)
 }
 
 type As4PathParam struct {
@@ -13125,36 +13048,54 @@ func (a *As4PathParam) GetAS() []uint32 {
 	return a.AS
 }
 
-func (a *As4PathParam) Serialize() ([]byte, error) {
-	buf := make([]byte, 2+len(a.AS)*4)
+func (a *As4PathParam) Serialize(options ...*MarshallingOption) ([]byte, error) {
+	buf := make([]byte, a.Len(options...))
 	buf[0] = a.Type
 	buf[1] = a.Num
+	if isTwoOctetAS(options) {
+		for j, as := range a.AS {
+			binary.BigEndian.PutUint16(buf[2+j*2:], toTwoOctetAS(as))
+		}
+		return buf, nil
+	}
 	for j, as := range a.AS {
 		binary.BigEndian.PutUint32(buf[2+j*4:], as)
 	}
 	return buf, nil
 }
 
-func (a *As4PathParam) DecodeFromBytes(data []byte) error {
+func (a *As4PathParam) DecodeFromBytes(data []byte, options ...*MarshallingOption) error {
 	eCode := uint8(BGP_ERROR_UPDATE_MESSAGE_ERROR)
 	eSubCode := uint8(BGP_ERROR_SUB_MALFORMED_AS_PATH)
 	if len(data) < 2 {
-		return NewMessageError(eCode, eSubCode, nil, "AS4 param header length is short")
+		return NewMessageError(eCode, eSubCode, nil, "AS param header length is short")
 	}
 	a.Type = data[0]
 	a.Num = data[1]
 	data = data[2:]
-	if len(data) < int(a.Num)*4 {
-		return NewMessageError(eCode, eSubCode, nil, "AS4 param data length is short")
+	twoOctet := isTwoOctetAS(options)
+	asLen := 4
+	if twoOctet {
+		asLen = 2
+	}
+	if len(data) < int(a.Num)*asLen {
+		return NewMessageError(eCode, eSubCode, nil, "AS param data length is short")
 	}
 	for range a.Num {
-		a.AS = append(a.AS, binary.BigEndian.Uint32(data))
-		data = data[4:]
+		if twoOctet {
+			a.AS = append(a.AS, uint32(binary.BigEndian.Uint16(data)))
+		} else {
+			a.AS = append(a.AS, binary.BigEndian.Uint32(data))
+		}
+		data = data[asLen:]
 	}
 	return nil
 }
 
-func (a *As4PathParam) Len() int {
+func (a *As4PathParam) Len(options ...*MarshallingOption) int {
+	if isTwoOctetAS(options) {
+		return 2 + len(a.AS)*2
+	}
 	return 2 + len(a.AS)*4
 }
 
@@ -13220,24 +13161,18 @@ func (p *PathAttributeAsPath) DecodeFromBytes(data []byte, options ...*Marshalli
 		// ibgp or something
 		return nil
 	}
-	isAs4, err := validateAsPathValueBytes(value, options...)
-	if err != nil {
+	if err := validateAsPathValueBytes(value, options...); err != nil {
 		err.(*MessageError).Data, _ = p.PathAttribute.Serialize(value, options...)
 		return err
 	}
 	for len(value) > 0 {
-		var tuple AsPathParamInterface
-		if isAs4 {
-			tuple = &As4PathParam{}
-		} else {
-			tuple = &AsPathParam{}
-		}
-		err := tuple.DecodeFromBytes(value)
+		tuple := &As4PathParam{}
+		err := tuple.DecodeFromBytes(value, options...)
 		if err != nil {
 			return err
 		}
 		p.Value = append(p.Value, tuple)
-		value = value[tuple.Len():]
+		value = value[tuple.Len(options...):]
 	}
 	return nil
 }
@@ -13245,7 +13180,7 @@ func (p *PathAttributeAsPath) DecodeFromBytes(data []byte, options ...*Marshalli
 func (p *PathAttributeAsPath) Serialize(options ...*MarshallingOption) ([]byte, error) {
 	buf := make([]byte, 0)
 	for _, v := range p.Value {
-		vbuf, err := v.Serialize()
+		vbuf, err := v.Serialize(options...)
 		if err != nil {
 			return nil, err
 		}
@@ -13504,7 +13439,6 @@ func NewPathAttributeAtomicAggregate() *PathAttributeAtomicAggregate {
 
 type PathAttributeAggregatorParam struct {
 	AS      uint32
-	Askind  reflect.Kind
 	Address netip.Addr
 }
 
@@ -13518,13 +13452,19 @@ func (p *PathAttributeAggregator) DecodeFromBytes(data []byte, options ...*Marsh
 	if err != nil {
 		return err
 	}
-	switch p.Length {
-	case 6:
-		p.Value.Askind = reflect.Uint16
+	// RFC 7606 7.7: "Its length is not 6 (when the 4-octet AS number
+	// capability is not advertised to or not received from the peer
+	// [RFC6793])" and "Its length is not 8 (when the 4-octet AS number
+	// capability is both advertised to and received from the peer)" are
+	// malformed. An MRT RIB entry has no session. RFC 6396 4.3.4 requires
+	// four-octet AS numbers there only for AS_PATH, so accept both lengths.
+	isMRT := IsMRTSerialization(options)
+	twoOctet := isTwoOctetAS(options)
+	switch {
+	case p.Length == 6 && (twoOctet || isMRT):
 		p.Value.AS = uint32(binary.BigEndian.Uint16(value[:2]))
 		p.Value.Address, _ = netip.AddrFromSlice(value[2:])
-	case 8:
-		p.Value.Askind = reflect.Uint32
+	case p.Length == 8 && (!twoOctet || isMRT):
 		p.Value.AS = binary.BigEndian.Uint32(value[:4])
 		p.Value.Address, _ = netip.AddrFromSlice(value[4:])
 	default:
@@ -13537,12 +13477,11 @@ func (p *PathAttributeAggregator) DecodeFromBytes(data []byte, options ...*Marsh
 
 func (p *PathAttributeAggregator) Serialize(options ...*MarshallingOption) ([]byte, error) {
 	var buf []byte
-	switch p.Value.Askind {
-	case reflect.Uint16:
+	if isTwoOctetAS(options) {
 		buf = make([]byte, 6)
-		binary.BigEndian.PutUint16(buf, uint16(p.Value.AS))
+		binary.BigEndian.PutUint16(buf, toTwoOctetAS(p.Value.AS))
 		copy(buf[2:], p.Value.Address.AsSlice())
-	case reflect.Uint32:
+	} else {
 		buf = make([]byte, 8)
 		binary.BigEndian.PutUint32(buf, p.Value.AS)
 		copy(buf[4:], p.Value.Address.AsSlice())
@@ -13567,19 +13506,7 @@ func (p *PathAttributeAggregator) MarshalJSON() ([]byte, error) {
 	})
 }
 
-func NewPathAttributeAggregator(as any, address netip.Addr) (*PathAttributeAggregator, error) {
-	v := reflect.ValueOf(as)
-	asKind := v.Kind()
-	var l uint16
-	switch asKind {
-	case reflect.Uint16:
-		l = 6
-	case reflect.Uint32:
-		l = 8
-	default:
-		// Invalid type
-		return nil, fmt.Errorf("invalid as type: %v", asKind)
-	}
+func NewPathAttributeAggregator(as uint32, address netip.Addr) (*PathAttributeAggregator, error) {
 	if !address.Is4() {
 		return nil, fmt.Errorf("invalid address: %v", address)
 	}
@@ -13588,11 +13515,10 @@ func NewPathAttributeAggregator(as any, address netip.Addr) (*PathAttributeAggre
 		PathAttribute: PathAttribute{
 			Flags:  PathAttrFlags[t],
 			Type:   t,
-			Length: l,
+			Length: 8,
 		},
 		Value: PathAttributeAggregatorParam{
-			AS:      uint32(v.Uint()),
-			Askind:  asKind,
+			AS:      as,
 			Address: address,
 		},
 	}, nil
@@ -16289,13 +16215,10 @@ func (p *PathAttributeAs4Path) DecodeFromBytes(data []byte, options ...*Marshall
 	}
 	eCode := uint8(BGP_ERROR_UPDATE_MESSAGE_ERROR)
 	eSubCode := uint8(BGP_ERROR_SUB_MALFORMED_ATTRIBUTE_LIST)
-	isAs4, err := validateAsPathValueBytes(value)
-	if err != nil {
+	// AS4_PATH always has four-octet AS numbers, so the options are not
+	// passed.
+	if err := validateAsPathValueBytes(value); err != nil {
 		return err
-	}
-
-	if !isAs4 {
-		return NewMessageError(eCode, eSubCode, nil, "AS4 PATH param is malformed")
 	}
 
 	for len(value) > 0 {

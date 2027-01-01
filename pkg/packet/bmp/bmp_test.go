@@ -478,7 +478,7 @@ func Test_RouteMonitoringTwoByteASFlag(t *testing.T) {
 	require.NoError(t, err)
 
 	asPath2 := bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-		bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint16{65001, 23456}),
+		bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001, 23456}),
 	})
 	as4Path := bgp.NewPathAttributeAs4Path([]*bgp.As4PathParam{
 		bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{4200000001}),
@@ -504,9 +504,7 @@ func Test_RouteMonitoringTwoByteASFlag(t *testing.T) {
 		gotUpdate := m.Body.(*BMPRouteMonitoring).BGPUpdate.Body.(*bgp.BGPUpdate)
 		gotAsPath := gotUpdate.PathAttributes[1].(*bgp.PathAttributeAsPath)
 		require.Len(t, gotAsPath.Value, 1)
-		param, ok := gotAsPath.Value[0].(*bgp.AsPathParam)
-		require.True(t, ok, "expected 2-byte AsPathParam, got %T", gotAsPath.Value[0])
-		assert.Equal(t, []uint16{65001, 23456}, param.AS)
+		assert.Equal(t, []uint32{65001, 23456}, gotAsPath.Value[0].GetAS())
 
 		gotAs4Path := gotUpdate.PathAttributes[3].(*bgp.PathAttributeAs4Path)
 		require.Len(t, gotAs4Path.Value, 1)

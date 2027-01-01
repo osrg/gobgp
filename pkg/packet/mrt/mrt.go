@@ -892,12 +892,24 @@ func parseBGP4MPMessage(hdr *BGP4MPHeader, isLocal bool, isAddPath bool, data []
 		return nil, fmt.Errorf("not all BGP4MPMessageAS4 bytes available")
 	}
 
-	msg, err := bgp.ParseBGPMessage(rest)
+	msg, err := bgp.ParseBGPMessage(rest, m.marshallingOption())
 	if err != nil {
-		return nil, err
+		// The rest of the message can be used if only an attribute was
+		// discarded.
+		var e *bgp.MessageError
+		if msg == nil || !errors.As(err, &e) || e.ErrorHandling != bgp.ERROR_HANDLING_ATTRIBUTE_DISCARD {
+			return nil, err
+		}
 	}
 	m.BGPMessage = msg
 	return m, nil
+}
+
+// marshallingOption returns the option for the BGP message. RFC 6396 4.4.2
+// says about the BGP4MP_MESSAGE subtype: "The AS_PATH contained in these
+// messages MUST only consist of 2-byte AS numbers."
+func (m *BGP4MPMessage) marshallingOption() *bgp.MarshallingOption {
+	return &bgp.MarshallingOption{Use2ByteAS: !m.isAS4}
 }
 
 func (m *BGP4MPMessage) Serialize() ([]byte, error) {
@@ -908,7 +920,7 @@ func (m *BGP4MPMessage) Serialize() ([]byte, error) {
 	if m.BGPMessagePayload != nil {
 		return append(buf, m.BGPMessagePayload...), nil
 	}
-	bbuf, err := m.BGPMessage.Serialize()
+	bbuf, err := m.BGPMessage.Serialize(m.marshallingOption())
 	if err != nil {
 		return nil, err
 	}

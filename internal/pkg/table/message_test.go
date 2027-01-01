@@ -18,7 +18,6 @@ package table
 import (
 	"fmt"
 	"net/netip"
-	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -35,7 +34,7 @@ import (
 //
 // expected result:
 //
-//	as-path  : 65000, 4000, 23456, 23456, 40001
+//	as-path  : 65000, 4000, 400000, 300000, 40001
 //	as4-path : 65000, 4000, 400000, 300000, 40001
 func TestAsPathAs2Trans1(t *testing.T) {
 	as := []uint32{65000, 4000, 400000, 300000, 40001}
@@ -45,12 +44,12 @@ func TestAsPathAs2Trans1(t *testing.T) {
 	UpdatePathAttrs2ByteAs(msg)
 	assert.Equal(t, len(msg.PathAttributes), 2)
 	assert.Equal(t, len(msg.PathAttributes[0].(*bgp.PathAttributeAsPath).Value), 1)
-	assert.Equal(t, len(msg.PathAttributes[0].(*bgp.PathAttributeAsPath).Value[0].(*bgp.AsPathParam).AS), 5)
-	assert.Equal(t, msg.PathAttributes[0].(*bgp.PathAttributeAsPath).Value[0].(*bgp.AsPathParam).AS[0], uint16(65000))
-	assert.Equal(t, msg.PathAttributes[0].(*bgp.PathAttributeAsPath).Value[0].(*bgp.AsPathParam).AS[1], uint16(4000))
-	assert.Equal(t, msg.PathAttributes[0].(*bgp.PathAttributeAsPath).Value[0].(*bgp.AsPathParam).AS[2], uint16(bgp.AS_TRANS))
-	assert.Equal(t, msg.PathAttributes[0].(*bgp.PathAttributeAsPath).Value[0].(*bgp.AsPathParam).AS[3], uint16(bgp.AS_TRANS))
-	assert.Equal(t, msg.PathAttributes[0].(*bgp.PathAttributeAsPath).Value[0].(*bgp.AsPathParam).AS[4], uint16(40001))
+	assert.Equal(t, len(msg.PathAttributes[0].(*bgp.PathAttributeAsPath).Value[0].(*bgp.As4PathParam).AS), 5)
+	assert.Equal(t, msg.PathAttributes[0].(*bgp.PathAttributeAsPath).Value[0].(*bgp.As4PathParam).AS[0], uint32(65000))
+	assert.Equal(t, msg.PathAttributes[0].(*bgp.PathAttributeAsPath).Value[0].(*bgp.As4PathParam).AS[1], uint32(4000))
+	assert.Equal(t, msg.PathAttributes[0].(*bgp.PathAttributeAsPath).Value[0].(*bgp.As4PathParam).AS[2], uint32(400000))
+	assert.Equal(t, msg.PathAttributes[0].(*bgp.PathAttributeAsPath).Value[0].(*bgp.As4PathParam).AS[3], uint32(300000))
+	assert.Equal(t, msg.PathAttributes[0].(*bgp.PathAttributeAsPath).Value[0].(*bgp.As4PathParam).AS[4], uint32(40001))
 	assert.Equal(t, len(msg.PathAttributes[1].(*bgp.PathAttributeAs4Path).Value), 1)
 	assert.Equal(t, len(msg.PathAttributes[1].(*bgp.PathAttributeAs4Path).Value[0].AS), 5)
 	assert.Equal(t, msg.PathAttributes[1].(*bgp.PathAttributeAs4Path).Value[0].AS[0], uint32(65000))
@@ -75,12 +74,12 @@ func TestAsPathAs2Trans2(t *testing.T) {
 	UpdatePathAttrs2ByteAs(msg)
 	assert.Equal(t, len(msg.PathAttributes), 1)
 	assert.Equal(t, len(msg.PathAttributes[0].(*bgp.PathAttributeAsPath).Value), 1)
-	assert.Equal(t, len(msg.PathAttributes[0].(*bgp.PathAttributeAsPath).Value[0].(*bgp.AsPathParam).AS), 5)
-	assert.Equal(t, msg.PathAttributes[0].(*bgp.PathAttributeAsPath).Value[0].(*bgp.AsPathParam).AS[0], uint16(65000))
-	assert.Equal(t, msg.PathAttributes[0].(*bgp.PathAttributeAsPath).Value[0].(*bgp.AsPathParam).AS[1], uint16(4000))
-	assert.Equal(t, msg.PathAttributes[0].(*bgp.PathAttributeAsPath).Value[0].(*bgp.AsPathParam).AS[2], uint16(40000))
-	assert.Equal(t, msg.PathAttributes[0].(*bgp.PathAttributeAsPath).Value[0].(*bgp.AsPathParam).AS[3], uint16(30000))
-	assert.Equal(t, msg.PathAttributes[0].(*bgp.PathAttributeAsPath).Value[0].(*bgp.AsPathParam).AS[4], uint16(40001))
+	assert.Equal(t, len(msg.PathAttributes[0].(*bgp.PathAttributeAsPath).Value[0].(*bgp.As4PathParam).AS), 5)
+	assert.Equal(t, msg.PathAttributes[0].(*bgp.PathAttributeAsPath).Value[0].(*bgp.As4PathParam).AS[0], uint32(65000))
+	assert.Equal(t, msg.PathAttributes[0].(*bgp.PathAttributeAsPath).Value[0].(*bgp.As4PathParam).AS[1], uint32(4000))
+	assert.Equal(t, msg.PathAttributes[0].(*bgp.PathAttributeAsPath).Value[0].(*bgp.As4PathParam).AS[2], uint32(40000))
+	assert.Equal(t, msg.PathAttributes[0].(*bgp.PathAttributeAsPath).Value[0].(*bgp.As4PathParam).AS[3], uint32(30000))
+	assert.Equal(t, msg.PathAttributes[0].(*bgp.PathAttributeAsPath).Value[0].(*bgp.As4PathParam).AS[4], uint32(40001))
 }
 
 // before:
@@ -92,8 +91,8 @@ func TestAsPathAs2Trans2(t *testing.T) {
 //
 //	as-path  : 65000, 4000, 400000, 300000, 40001
 func TestAsPathAs4Trans1(t *testing.T) {
-	as := []uint16{65000, 4000, bgp.AS_TRANS, bgp.AS_TRANS, 40001}
-	params := []bgp.AsPathParamInterface{bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as)}
+	as := []uint32{65000, 4000, bgp.AS_TRANS, bgp.AS_TRANS, 40001}
+	params := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as)}
 	aspath := bgp.NewPathAttributeAsPath(params)
 
 	as4 := []uint32{400000, 300000, 40001}
@@ -120,12 +119,12 @@ func TestAsPathAs4Trans1(t *testing.T) {
 //
 //	as-path  : 65000, 4000, {10, 20, 30}, 400000, 300000, 40001
 func TestAsPathAs4Trans2(t *testing.T) {
-	as1 := []uint16{65000, 4000}
-	param1 := bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as1)
-	as2 := []uint16{10, 20, 30}
-	param2 := bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SET, as2)
-	as3 := []uint16{bgp.AS_TRANS, bgp.AS_TRANS, 40001}
-	param3 := bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as3)
+	as1 := []uint32{65000, 4000}
+	param1 := bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as1)
+	as2 := []uint32{10, 20, 30}
+	param2 := bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SET, as2)
+	as3 := []uint32{bgp.AS_TRANS, bgp.AS_TRANS, 40001}
+	param3 := bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as3)
 	params := []bgp.AsPathParamInterface{param1, param2, param3}
 	aspath := bgp.NewPathAttributeAsPath(params)
 
@@ -158,12 +157,12 @@ func TestAsPathAs4Trans2(t *testing.T) {
 //
 //	as-path  : 65000, 4000, 3000, 400000, 300000, 40001
 func TestAsPathAs4Trans3(t *testing.T) {
-	as1 := []uint16{65000, 4000}
-	param1 := bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as1)
-	as2 := []uint16{10, 20, 30}
-	param2 := bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SET, as2)
-	as3 := []uint16{bgp.AS_TRANS, bgp.AS_TRANS, 40001}
-	param3 := bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as3)
+	as1 := []uint32{65000, 4000}
+	param1 := bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as1)
+	as2 := []uint32{10, 20, 30}
+	param2 := bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SET, as2)
+	as3 := []uint32{bgp.AS_TRANS, bgp.AS_TRANS, 40001}
+	param3 := bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as3)
 	params := []bgp.AsPathParamInterface{param1, param2, param3}
 	aspath := bgp.NewPathAttributeAsPath(params)
 
@@ -192,8 +191,8 @@ func TestAsPathAs4Trans3(t *testing.T) {
 //
 //	as-path  : 65000, 400000, 300000, 40001, {10, 20, 30}
 func TestAsPathAs4Trans4(t *testing.T) {
-	as := []uint16{65000, 4000, bgp.AS_TRANS, bgp.AS_TRANS, 40001}
-	params := []bgp.AsPathParamInterface{bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as)}
+	as := []uint32{65000, 4000, bgp.AS_TRANS, bgp.AS_TRANS, 40001}
+	params := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as)}
 	aspath := bgp.NewPathAttributeAsPath(params)
 
 	as4 := []uint32{400000, 300000, 40001}
@@ -226,8 +225,8 @@ func TestAsPathAs4Trans4(t *testing.T) {
 //
 //	as-path  : 65000, {10, 20, 30}, 400000, 300000, 40001
 func TestAsPathAs4Trans5(t *testing.T) {
-	as := []uint16{65000, 4000, bgp.AS_TRANS, bgp.AS_TRANS, 40001}
-	params := []bgp.AsPathParamInterface{bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as)}
+	as := []uint32{65000, 4000, bgp.AS_TRANS, bgp.AS_TRANS, 40001}
+	params := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as)}
 	aspath := bgp.NewPathAttributeAsPath(params)
 
 	as4 := []uint32{400000, 300000, 40001}
@@ -261,8 +260,8 @@ func TestAsPathAs4Trans5(t *testing.T) {
 //
 //	as-path  : 65000, 4000, 23456, 23456, 40001
 func TestAsPathAs4TransInvalid1(t *testing.T) {
-	as := []uint16{65000, 4000, bgp.AS_TRANS, bgp.AS_TRANS, 40001}
-	params := []bgp.AsPathParamInterface{bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as)}
+	as := []uint32{65000, 4000, bgp.AS_TRANS, bgp.AS_TRANS, 40001}
+	params := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as)}
 	aspath := bgp.NewPathAttributeAsPath(params)
 
 	as4 := []uint32{100000, 65000, 4000, 400000, 300000, 40001}
@@ -290,8 +289,8 @@ func TestAsPathAs4TransInvalid1(t *testing.T) {
 //
 //	as-path  : 65000, 4000, 23456, 300000, 40001
 func TestAsPathAs4TransInvalid2(t *testing.T) {
-	as := []uint16{65000, 4000, bgp.AS_TRANS, bgp.AS_TRANS, 40001}
-	params := []bgp.AsPathParamInterface{bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as)}
+	as := []uint32{65000, 4000, bgp.AS_TRANS, bgp.AS_TRANS, 40001}
+	params := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as)}
 	aspath := bgp.NewPathAttributeAsPath(params)
 
 	as4 := []uint32{300000, 40001}
@@ -319,8 +318,8 @@ func TestAsPathAs4TransInvalid2(t *testing.T) {
 //
 //	as-path  : 65000, 4000, 23456, 23456, 40001
 func TestAsPathAs4TransInvalid3(t *testing.T) {
-	as := []uint16{65000, 4000, bgp.AS_TRANS, bgp.AS_TRANS, 40001}
-	params := []bgp.AsPathParamInterface{bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as)}
+	as := []uint32{65000, 4000, bgp.AS_TRANS, bgp.AS_TRANS, 40001}
+	params := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as)}
 	aspath := bgp.NewPathAttributeAsPath(params)
 
 	msg := bgp.NewBGPUpdateMessage(nil, []bgp.PathAttributeInterface{aspath}, nil).Body.(*bgp.BGPUpdate)
@@ -344,8 +343,8 @@ func TestAsPathAs4TransInvalid3(t *testing.T) {
 //
 //	as-path  : 65000, 4000, 23456, 23456, 40001
 func TestAsPathAs4TransInvalid4(t *testing.T) {
-	as := []uint16{65000, 4000, bgp.AS_TRANS, bgp.AS_TRANS, 40001}
-	params := []bgp.AsPathParamInterface{bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as)}
+	as := []uint32{65000, 4000, bgp.AS_TRANS, bgp.AS_TRANS, 40001}
+	params := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as)}
 	aspath := bgp.NewPathAttributeAsPath(params)
 
 	as4 := []uint32{}
@@ -373,8 +372,8 @@ func TestAsPathAs4TransInvalid4(t *testing.T) {
 //
 //	as-path  : 400000
 func TestAsPathAs4TransLeadingSet(t *testing.T) {
-	as := []uint16{65001, 65002}
-	params := []bgp.AsPathParamInterface{bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SET, as)}
+	as := []uint32{65001, 65002}
+	params := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SET, as)}
 	aspath := bgp.NewPathAttributeAsPath(params)
 
 	as4 := []uint32{400000}
@@ -398,8 +397,8 @@ func TestAsPathAs4TransLeadingSet(t *testing.T) {
 //
 //	as-path  : {400000, 400001}
 func TestAsPathAs4TransAs4LeadingSet(t *testing.T) {
-	as := []uint16{bgp.AS_TRANS}
-	params := []bgp.AsPathParamInterface{bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as)}
+	as := []uint32{bgp.AS_TRANS}
+	params := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as)}
 	aspath := bgp.NewPathAttributeAsPath(params)
 
 	as4 := []uint32{400000, 400001}
@@ -424,8 +423,8 @@ func TestAsPathAs4TransAs4LeadingSet(t *testing.T) {
 //	as-path  : (65001) 65000, 400000
 func TestAsPathAs4TransConfed(t *testing.T) {
 	params := []bgp.AsPathParamInterface{
-		bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ, []uint16{65001}),
-		bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint16{65000, bgp.AS_TRANS}),
+		bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ, []uint32{65001}),
+		bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65000, bgp.AS_TRANS}),
 	}
 	aspath := bgp.NewPathAttributeAsPath(params)
 
@@ -446,11 +445,11 @@ func TestAsPathAs4TransConfed(t *testing.T) {
 // Confederation segments are not counted when AS_PATH and AS4_PATH are
 // compared (RFC 6793 4.2.3). In the comments below they are in parentheses.
 func TestAsPathAs4TransConfedCount(t *testing.T) {
-	confed := func(as ...uint16) bgp.AsPathParamInterface {
-		return bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ, as)
+	confed := func(as ...uint32) bgp.AsPathParamInterface {
+		return bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ, as)
 	}
-	seq := func(as ...uint16) bgp.AsPathParamInterface {
-		return bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as)
+	seq := func(as ...uint32) bgp.AsPathParamInterface {
+		return bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as)
 	}
 
 	tests := []struct {
@@ -500,9 +499,9 @@ func TestAsPathAs4TransConfedCount(t *testing.T) {
 }
 
 func TestASPathAs4TransMultipleParams(t *testing.T) {
-	as1 := []uint16{17676, 2914, 174, 50607}
-	as2 := []uint16{bgp.AS_TRANS, bgp.AS_TRANS}
-	params := []bgp.AsPathParamInterface{bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as1), bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as2)}
+	as1 := []uint32{17676, 2914, 174, 50607}
+	as2 := []uint32{bgp.AS_TRANS, bgp.AS_TRANS}
+	params := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as1), bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as2)}
 	aspath := bgp.NewPathAttributeAsPath(params)
 
 	as41 := []uint32{2914, 174, 50607}
@@ -520,13 +519,13 @@ func TestASPathAs4TransMultipleParams(t *testing.T) {
 }
 
 func TestASPathAs4TransMultipleLargeParams(t *testing.T) {
-	as1 := make([]uint16, 0, 255)
+	as1 := make([]uint32, 0, 255)
 	for i := range 255 - 5 {
-		as1 = append(as1, uint16(i+1))
+		as1 = append(as1, uint32(i+1))
 	}
-	as1 = append(as1, []uint16{17676, 2914, 174, 50607}...)
-	as2 := []uint16{bgp.AS_TRANS, bgp.AS_TRANS}
-	params := []bgp.AsPathParamInterface{bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as1), bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as2)}
+	as1 = append(as1, []uint32{17676, 2914, 174, 50607}...)
+	as2 := []uint32{bgp.AS_TRANS, bgp.AS_TRANS}
+	params := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as1), bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as2)}
 	aspath := bgp.NewPathAttributeAsPath(params)
 
 	as41 := []uint32{2914, 174, 50607}
@@ -577,28 +576,24 @@ func TestAggregator4BytesASes(t *testing.T) {
 
 	// 4byte capable to 2byte capable for 4 bytes AS
 	UpdatePathAggregator2ByteAs(msg)
-	assert.Equal(t, getAggr(msg).Value.AS, uint32(bgp.AS_TRANS))
-	assert.Equal(t, getAggr(msg).Value.Askind, reflect.Uint16)
+	assert.Equal(t, getAggr(msg).Value.AS, as4)
 	assert.Equal(t, getAggr4(msg).Value.AS, as4)
 	assert.Equal(t, getAggr4(msg).Value.Address, addr)
 
-	attr1, _ := bgp.NewPathAttributeAggregator(uint16(bgp.AS_TRANS), addr)
+	attr1, _ := bgp.NewPathAttributeAggregator(bgp.AS_TRANS, addr)
 	attr2, _ := bgp.NewPathAttributeAs4Aggregator(as4, addr)
 	msg = bgp.NewBGPUpdateMessage(nil, []bgp.PathAttributeInterface{attr1, attr2}, nil).Body.(*bgp.BGPUpdate)
 	assert.Equal(t, getAggr(msg).Value.AS, uint32(bgp.AS_TRANS))
-	assert.Equal(t, getAggr(msg).Value.Askind, reflect.Uint16)
 
 	// non 4byte capable to 4byte capable for 4 bytes AS
 	UpdatePathAggregator4ByteAs(msg)
 	assert.Equal(t, getAggr(msg).Value.AS, as4)
-	assert.Equal(t, getAggr(msg).Value.Askind, reflect.Uint32)
 	assert.Equal(t, getAggr(msg).Value.Address, addr)
 	assert.Equal(t, getAggr4(msg), (*bgp.PathAttributeAs4Aggregator)(nil))
 
 	// non 4byte capable to non 4byte capable for 4 bytes AS
 	UpdatePathAggregator2ByteAs(msg)
-	assert.Equal(t, getAggr(msg).Value.AS, uint32(bgp.AS_TRANS))
-	assert.Equal(t, getAggr(msg).Value.Askind, reflect.Uint16)
+	assert.Equal(t, getAggr(msg).Value.AS, as4)
 	assert.Equal(t, getAggr4(msg).Value.AS, as4)
 	assert.Equal(t, getAggr4(msg).Value.Address, addr)
 
@@ -606,31 +601,25 @@ func TestAggregator4BytesASes(t *testing.T) {
 	msg = bgp.NewBGPUpdateMessage(nil, []bgp.PathAttributeInterface{attr}, nil).Body.(*bgp.BGPUpdate)
 	// 4byte capable to 4byte capable for 2 bytes AS
 	assert.Equal(t, getAggr(msg).Value.AS, as)
-	assert.Equal(t, getAggr(msg).Value.Askind, reflect.Uint32)
 	UpdatePathAggregator4ByteAs(msg)
 	assert.Equal(t, getAggr(msg).Value.AS, as)
-	assert.Equal(t, getAggr(msg).Value.Askind, reflect.Uint32)
 
 	// 4byte capable to non 4byte capable for 2 bytes AS
 	UpdatePathAggregator2ByteAs(msg)
 	assert.Equal(t, getAggr4(msg), (*bgp.PathAttributeAs4Aggregator)(nil))
-	assert.Equal(t, getAggr(msg).Value.Askind, reflect.Uint16)
 	assert.Equal(t, getAggr(msg).Value.AS, as)
 
-	attr, _ = bgp.NewPathAttributeAggregator(uint16(as), addr)
+	attr, _ = bgp.NewPathAttributeAggregator(as, addr)
 	msg = bgp.NewBGPUpdateMessage(nil, []bgp.PathAttributeInterface{attr}, nil).Body.(*bgp.BGPUpdate)
 	// non 4byte capable to 4byte capable for 2 bytes AS
 	assert.Equal(t, getAggr(msg).Value.AS, as)
-	assert.Equal(t, getAggr(msg).Value.Askind, reflect.Uint16)
 	UpdatePathAggregator4ByteAs(msg)
 
 	assert.Equal(t, getAggr(msg).Value.AS, as)
-	assert.Equal(t, getAggr(msg).Value.Askind, reflect.Uint32)
 
 	// non 4byte capable to non 4byte capable for 2 bytes AS
 	UpdatePathAggregator2ByteAs(msg)
 	assert.Equal(t, getAggr(msg).Value.AS, as)
-	assert.Equal(t, getAggr(msg).Value.Askind, reflect.Uint16)
 	assert.Equal(t, getAggr4(msg), (*bgp.PathAttributeAs4Aggregator)(nil))
 }
 
@@ -642,7 +631,7 @@ func TestAggregator4BytesASFromOldSpeaker(t *testing.T) {
 
 	newMsg := func(attrs ...bgp.PathAttributeInterface) *bgp.BGPUpdate {
 		aspath := bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-			bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint16{1000, bgp.AS_TRANS}),
+			bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{1000, bgp.AS_TRANS}),
 		})
 		as4path := bgp.NewPathAttributeAs4Path([]*bgp.As4PathParam{
 			bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{as4}),
@@ -664,7 +653,7 @@ func TestAggregator4BytesASFromOldSpeaker(t *testing.T) {
 	}
 
 	t.Run("AGGREGATOR is AS_TRANS", func(t *testing.T) {
-		agg, _ := bgp.NewPathAttributeAggregator(uint16(bgp.AS_TRANS), addr)
+		agg, _ := bgp.NewPathAttributeAggregator(bgp.AS_TRANS, addr)
 		agg4, _ := bgp.NewPathAttributeAs4Aggregator(as4, addr)
 		msg := newMsg(agg, agg4)
 		process(msg)
@@ -678,7 +667,7 @@ func TestAggregator4BytesASFromOldSpeaker(t *testing.T) {
 	})
 
 	t.Run("AGGREGATOR is not AS_TRANS", func(t *testing.T) {
-		agg, _ := bgp.NewPathAttributeAggregator(uint16(2000), addr)
+		agg, _ := bgp.NewPathAttributeAggregator(2000, addr)
 		agg4, _ := bgp.NewPathAttributeAs4Aggregator(as4, addr)
 		msg := newMsg(agg, agg4)
 		process(msg)
@@ -1095,8 +1084,8 @@ func TestMergeV4Withdraw(t *testing.T) {
 //	as-path  : 65000, 4000, 400000, 300000, 40001
 func TestAsPathAs4PathOrdering(t *testing.T) {
 	// Create AS_PATH with AS_TRANS
-	as := []uint16{65000, 4000, bgp.AS_TRANS, bgp.AS_TRANS, 40001}
-	params := []bgp.AsPathParamInterface{bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as)}
+	as := []uint32{65000, 4000, bgp.AS_TRANS, bgp.AS_TRANS, 40001}
+	params := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, as)}
 	aspath := bgp.NewPathAttributeAsPath(params)
 
 	// Create AS4_PATH

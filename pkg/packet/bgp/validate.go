@@ -356,52 +356,40 @@ func validatePathAttributeFlags(t BGPAttrType, flags BGPAttrFlag) string {
 	return ""
 }
 
-func validateAsPathValueBytes(data []byte, options ...*MarshallingOption) (bool, error) {
+func validateAsPathValueBytes(data []byte, options ...*MarshallingOption) error {
 	eCode := uint8(BGP_ERROR_UPDATE_MESSAGE_ERROR)
 	eSubCode := uint8(BGP_ERROR_SUB_MALFORMED_AS_PATH)
 	if len(data)%2 != 0 {
-		return false, NewMessageError(eCode, eSubCode, nil, "AS PATH length is not odd")
+		return NewMessageError(eCode, eSubCode, nil, "AS PATH length is not odd")
 	}
 
-	// Determine AS encoding format
-	// Default: 4-byte AS (modern standard)
-	// Use2ByteAS=true: 2-byte AS (legacy peers without 4-byte AS capability)
-	use2ByteAS := false
-	for _, opt := range options {
-		if opt != nil && opt.Use2ByteAS {
-			use2ByteAS = true
-			break
-		}
+	asLen := 4
+	if isTwoOctetAS(options) {
+		asLen = 2
 	}
-	use4ByteAS := !use2ByteAS
 
 	// Validate AS_PATH structure
 	d := data
 	for len(d) > 0 {
 		if len(d) < 2 {
-			return false, NewMessageError(eCode, eSubCode, nil, "AS PATH header is short")
+			return NewMessageError(eCode, eSubCode, nil, "AS PATH header is short")
 		}
 		segType := d[0]
 		if segType == 0 || segType > 4 {
-			return false, NewMessageError(eCode, eSubCode, nil, "unknown AS_PATH seg type")
+			return NewMessageError(eCode, eSubCode, nil, "unknown AS_PATH seg type")
 		}
 		asNum := d[1]
 		d = d[2:]
 		if asNum == 0 {
-			return false, NewMessageError(eCode, eSubCode, nil, "AS PATH segment has zero AS count")
+			return NewMessageError(eCode, eSubCode, nil, "AS PATH segment has zero AS count")
 		}
-		segLength := int(asNum)
-		if use4ByteAS {
-			segLength *= 4
-		} else {
-			segLength *= 2
-		}
+		segLength := int(asNum) * asLen
 		if segLength > len(d) {
-			return false, NewMessageError(eCode, eSubCode, nil, "seg length is short")
+			return NewMessageError(eCode, eSubCode, nil, "seg length is short")
 		}
 		d = d[segLength:]
 	}
-	return use4ByteAS, nil
+	return nil
 }
 
 func ValidateOpenMsg(m *BGPOpen, expectedAS uint32, myAS uint32, myId netip.Addr) (uint32, error) {

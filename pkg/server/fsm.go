@@ -2141,6 +2141,7 @@ func (h *fsmHandler) sendMessageloop(ctx context.Context, conn net.Conn, stateRe
 
 		options := &bgp.MarshallingOption{
 			AddPath:         fsm.familyMap.Load().(map[bgp.Family]bgp.BGPAddPathMode),
+			Use2ByteAS:      fsm.twoByteAsTrans,
 			ExtendedMessage: fsm.extendedMessage.Load(),
 		}
 		b, err := m.Serialize(options)

@@ -1402,7 +1402,7 @@ func TestListPathEnableMultipath(t *testing.T) {
 		Attrs: []bgp.PathAttributeInterface{
 			bgp.NewPathAttributeOrigin(0),
 			bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-				bgp.NewAsPathParam(2, []uint16{65001}),
+				bgp.NewAs4PathParam(2, []uint32{65001}),
 			}),
 			nh0,
 		},
@@ -1416,7 +1416,7 @@ func TestListPathEnableMultipath(t *testing.T) {
 		Attrs: []bgp.PathAttributeInterface{
 			bgp.NewPathAttributeOrigin(0),
 			bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-				bgp.NewAsPathParam(2, []uint16{65002}),
+				bgp.NewAs4PathParam(2, []uint32{65002}),
 			}),
 			nh1,
 		},
@@ -1513,7 +1513,7 @@ func TestListPathEnableMultipath_DifferentLocalPref(t *testing.T) {
 		Attrs: []bgp.PathAttributeInterface{
 			bgp.NewPathAttributeOrigin(0),
 			bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-				bgp.NewAsPathParam(2, []uint16{65001}),
+				bgp.NewAs4PathParam(2, []uint32{65001}),
 			}),
 			nh0,
 			bgp.NewPathAttributeLocalPref(200),
@@ -1528,7 +1528,7 @@ func TestListPathEnableMultipath_DifferentLocalPref(t *testing.T) {
 		Attrs: []bgp.PathAttributeInterface{
 			bgp.NewPathAttributeOrigin(0),
 			bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-				bgp.NewAsPathParam(2, []uint16{65002}),
+				bgp.NewAs4PathParam(2, []uint32{65002}),
 			}),
 			nh1,
 			bgp.NewPathAttributeLocalPref(100),
@@ -1543,7 +1543,7 @@ func TestListPathEnableMultipath_DifferentLocalPref(t *testing.T) {
 		Attrs: []bgp.PathAttributeInterface{
 			bgp.NewPathAttributeOrigin(0),
 			bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-				bgp.NewAsPathParam(2, []uint16{65003}),
+				bgp.NewAs4PathParam(2, []uint32{65003}),
 			}),
 			nh2,
 			bgp.NewPathAttributeLocalPref(100),
@@ -5810,7 +5810,7 @@ func TestRTCImplicitWithdrawForAcceptedPathWillWithdrawVPNPaths(t *testing.T) {
 	// pathRtc2 -- has AS_PATH length 1, rejected by import policy on s1.
 	// This implicitly withdraws pathRtc1 for the same (AS=1, RT=100:100) NLRI.
 	attrsRtc2 := append(attrsRtc1, bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-		bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint16{2}),
+		bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{2}),
 	}))
 	pathRtc2, _ := apiutil.NewPath(bgp.RF_RTC_UC, bgp.NewRouteTargetMembershipNLRI(1, rt100), false, attrsRtc2, time.Now())
 	if _, err := s2.AddPath(apiutil.AddPathRequest{Paths: []*apiutil.Path{mustApi2apiutilPath(pathRtc2)}}); err != nil {
@@ -5889,7 +5889,7 @@ func TestRTCShouldNotAdvertiseVPNRouteWhenRTCIsNotPassImportPolicies(t *testing.
 		bgp.NewPathAttributeOrigin(0),
 		panh2,
 		bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-			bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint16{2}),
+			bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{2}),
 		}),
 	}
 

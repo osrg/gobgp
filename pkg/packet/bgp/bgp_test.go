@@ -877,22 +877,6 @@ func Test_TunnelEncapDecodesWholeValue(t *testing.T) {
 func Test_ASLen(t *testing.T) {
 	assert := assert.New(t)
 
-	aspath := AsPathParam{
-		Num: 2,
-		AS:  []uint16{65000, 65001},
-	}
-	aspath.Type = BGP_ASPATH_ATTR_TYPE_SEQ
-	assert.Equal(2, aspath.ASLen())
-
-	aspath.Type = BGP_ASPATH_ATTR_TYPE_SET
-	assert.Equal(1, aspath.ASLen())
-
-	aspath.Type = BGP_ASPATH_ATTR_TYPE_CONFED_SEQ
-	assert.Equal(0, aspath.ASLen())
-
-	aspath.Type = BGP_ASPATH_ATTR_TYPE_CONFED_SET
-	assert.Equal(0, aspath.ASLen())
-
 	as4path := As4PathParam{
 		Num: 2,
 		AS:  []uint32{65000, 65001},
@@ -7472,7 +7456,6 @@ func FuzzDecodeFromBytes(f *testing.F) {
 		(&PathAttributeLs{}).DecodeFromBytes(data)
 		(&PathAttribute{}).DecodeFromBytes(data)
 		(&PathAttributeOrigin{}).DecodeFromBytes(data)
-		(&AsPathParam{}).DecodeFromBytes(data)
 		(&As4PathParam{}).DecodeFromBytes(data)
 		(&PathAttributeAsPath{}).DecodeFromBytes(data)
 		(&PathAttributeNextHop{}).DecodeFromBytes(data)
@@ -8078,6 +8061,90 @@ func TestAsPathDecoding2Byte(t *testing.T) {
 			t.Errorf("AS[%d]: expected %d, got %d", i, as, actualAS[i])
 		}
 	}
+}
+
+// Use2ByteAS selects the format on the wire. The value always has four-octet
+// AS numbers.
+func TestAsPathTwoOctetAS(t *testing.T) {
+	twoOctet := &MarshallingOption{Use2ByteAS: true}
+	asPath := NewPathAttributeAsPath([]AsPathParamInterface{
+		NewAs4PathParam(BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001, 400000}),
+		NewAs4PathParam(BGP_ASPATH_ATTR_TYPE_SET, []uint32{100}),
+	})
+
+	buf, err := asPath.Serialize(twoOctet)
+	require.NoError(t, err)
+	assert.Equal(t, []byte{
+		0x40, 0x02, 0x0a,
+		0x02, 0x02, 0xfd, 0xe9, 0x5b, 0xa0, // 65001 AS_TRANS
+		0x01, 0x01, 0x00, 0x64, // {100}
+	}, buf)
+
+	got := &PathAttributeAsPath{}
+	require.NoError(t, got.DecodeFromBytes(buf, twoOctet))
+	require.Len(t, got.Value, 2)
+	assert.Equal(t, []uint32{65001, AS_TRANS}, got.Value[0].GetAS())
+	assert.Equal(t, []uint32{100}, got.Value[1].GetAS())
+
+	// AS4_PATH has four-octet AS numbers with any option.
+	as4Path := NewPathAttributeAs4Path([]*As4PathParam{NewAs4PathParam(BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{400000})})
+	want, err := as4Path.Serialize()
+	require.NoError(t, err)
+	buf, err = as4Path.Serialize(twoOctet)
+	require.NoError(t, err)
+	assert.Equal(t, want, buf)
+	got4 := &PathAttributeAs4Path{}
+	require.NoError(t, got4.DecodeFromBytes(buf, twoOctet))
+	assert.Equal(t, []uint32{400000}, got4.Value[0].AS)
+}
+
+// RFC 7606 7.7: the length of AGGREGATOR must be the one of the session.
+func TestAggregatorTwoOctetAS(t *testing.T) {
+	two := []byte{0xc0, 0x07, 0x06, 0xfd, 0xe9, 0x0a, 0x00, 0x00, 0x01}
+	four := []byte{0xc0, 0x07, 0x08, 0x00, 0x00, 0xfd, 0xe9, 0x0a, 0x00, 0x00, 0x01}
+	addr := netip.MustParseAddr("10.0.0.1")
+
+	tests := []struct {
+		name   string
+		option *MarshallingOption
+		data   []byte
+		ok     bool
+	}{
+		{"four-octet session, length 8", &MarshallingOption{}, four, true},
+		{"four-octet session, length 6", &MarshallingOption{}, two, false},
+		{"two-octet session, length 6", &MarshallingOption{Use2ByteAS: true}, two, true},
+		{"two-octet session, length 8", &MarshallingOption{Use2ByteAS: true}, four, false},
+		{"MRT RIB entry, length 8", &MarshallingOption{MRT: true}, four, true},
+		{"MRT RIB entry, length 6", &MarshallingOption{MRT: true}, two, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			agg := &PathAttributeAggregator{}
+			err := agg.DecodeFromBytes(tt.data, tt.option)
+			if !tt.ok {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, uint32(65001), agg.Value.AS)
+			assert.Equal(t, addr, agg.Value.Address)
+		})
+	}
+
+	agg, err := NewPathAttributeAggregator(65001, addr)
+	require.NoError(t, err)
+	buf, err := agg.Serialize()
+	require.NoError(t, err)
+	assert.Equal(t, four, buf)
+	buf, err = agg.Serialize(&MarshallingOption{Use2ByteAS: true})
+	require.NoError(t, err)
+	assert.Equal(t, two, buf)
+
+	agg, err = NewPathAttributeAggregator(400000, addr)
+	require.NoError(t, err)
+	buf, err = agg.Serialize(&MarshallingOption{Use2ByteAS: true})
+	require.NoError(t, err)
+	assert.Equal(t, []byte{0xc0, 0x07, 0x06, 0x5b, 0xa0, 0x0a, 0x00, 0x00, 0x01}, buf)
 }
 
 // Test for issue #3292: 4-byte AS_PATH decoding with explicit option

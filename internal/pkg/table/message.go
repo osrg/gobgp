@@ -19,8 +19,7 @@ import (
 	"bytes"
 	"fmt"
 	"log/slog"
-	"net/netip"
-	"reflect"
+	"math"
 	"slices"
 
 	"github.com/osrg/gobgp/v5/pkg/packet/bgp"
@@ -39,16 +38,17 @@ func maxUpdateMessageLength(options []*bgp.MarshallingOption) int {
 	return bgp.BGP_MAX_MESSAGE_LENGTH
 }
 
+// UpdatePathAttrs2ByteAs adds AS4_PATH to an UPDATE for a two-octet AS peer
+// if AS_PATH has an AS number that does not fit in two octets. AS_PATH is not
+// changed: MarshallingOption.Use2ByteAS gives its format on the wire.
 func UpdatePathAttrs2ByteAs(msg *bgp.BGPUpdate) {
 	ps := msg.PathAttributes
 	msg.PathAttributes = make([]bgp.PathAttributeInterface, len(ps))
 	copy(msg.PathAttributes, ps)
 	var asAttr *bgp.PathAttributeAsPath
-	idx := 0
-	for i, attr := range msg.PathAttributes {
+	for _, attr := range msg.PathAttributes {
 		if a, ok := attr.(*bgp.PathAttributeAsPath); ok {
 			asAttr = a
-			idx = i
 			break
 		}
 	}
@@ -58,21 +58,12 @@ func UpdatePathAttrs2ByteAs(msg *bgp.BGPUpdate) {
 	}
 
 	as4Params := make([]*bgp.As4PathParam, 0, len(asAttr.Value))
-	as2Params := make([]bgp.AsPathParamInterface, 0, len(asAttr.Value))
 	mkAs4 := false
 	for _, param := range asAttr.Value {
 		segType := param.GetType()
-		asList := param.GetAS()
-		as2Path := make([]uint16, 0, len(asList))
-		for _, as := range asList {
-			if as > 1<<16-1 {
-				mkAs4 = true
-				as2Path = append(as2Path, bgp.AS_TRANS)
-			} else {
-				as2Path = append(as2Path, uint16(as))
-			}
+		if slices.ContainsFunc(param.GetAS(), func(as uint32) bool { return as > math.MaxUint16 }) {
+			mkAs4 = true
 		}
-		as2Params = append(as2Params, bgp.NewAsPathParam(segType, as2Path))
 
 		// RFC 6793 4.2.2 Generating Updates
 		//
@@ -88,7 +79,6 @@ func UpdatePathAttrs2ByteAs(msg *bgp.BGPUpdate) {
 			}
 		}
 	}
-	msg.PathAttributes[idx] = bgp.NewPathAttributeAsPath(as2Params)
 	if mkAs4 {
 		msg.PathAttributes = append(msg.PathAttributes, bgp.NewPathAttributeAs4Path(as4Params))
 	}
@@ -107,6 +97,7 @@ func DiscardAs4Attrs(msg *bgp.BGPUpdate) {
 	})
 }
 
+// UpdatePathAttrs4ByteAs merges AS4_PATH into AS_PATH and removes AS4_PATH.
 func UpdatePathAttrs4ByteAs(logger *slog.Logger, msg *bgp.BGPUpdate) {
 	var asAttr *bgp.PathAttributeAsPath
 	var as4Attr *bgp.PathAttributeAs4Path
@@ -116,19 +107,7 @@ func UpdatePathAttrs4ByteAs(logger *slog.Logger, msg *bgp.BGPUpdate) {
 		switch a := attr.(type) {
 		case *bgp.PathAttributeAsPath:
 			asAttr = a
-			for j, param := range asAttr.Value {
-				as2Param, ok := param.(*bgp.AsPathParam)
-				if ok {
-					asPath := make([]uint32, 0, len(as2Param.AS))
-					for _, as := range as2Param.AS {
-						asPath = append(asPath, uint32(as))
-					}
-					as4Param := bgp.NewAs4PathParam(as2Param.Type, asPath)
-					asAttr.Value[j] = as4Param
-				}
-			}
 			asAttrPos = i
-			msg.PathAttributes[i] = asAttr
 		case *bgp.PathAttributeAs4Path:
 			as4AttrPos = i
 			as4Attr = a
@@ -241,26 +220,16 @@ func UpdatePathAttrs4ByteAs(logger *slog.Logger, msg *bgp.BGPUpdate) {
 	msg.PathAttributes[asAttrPos] = bgp.NewPathAttributeAsPath(newIntfParams)
 }
 
+// UpdatePathAggregator2ByteAs adds AS4_AGGREGATOR to an UPDATE for a two-octet
+// AS peer if the AS number of AGGREGATOR does not fit in two octets. It must
+// be called after UpdatePathAttrs2ByteAs, which copies the attribute list.
 func UpdatePathAggregator2ByteAs(msg *bgp.BGPUpdate) {
-	as := uint32(0)
-	var addr netip.Addr
-	for i, attr := range msg.PathAttributes {
-		switch agg := attr.(type) {
-		case *bgp.PathAttributeAggregator:
-			addr = agg.Value.Address
-			if agg.Value.AS > 1<<16-1 {
-				as = agg.Value.AS
-				attr, _ := bgp.NewPathAttributeAggregator(uint16(bgp.AS_TRANS), addr)
-				msg.PathAttributes[i] = attr
-			} else {
-				attr, _ := bgp.NewPathAttributeAggregator(uint16(agg.Value.AS), addr)
-				msg.PathAttributes[i] = attr
-			}
+	for _, attr := range msg.PathAttributes {
+		if agg, ok := attr.(*bgp.PathAttributeAggregator); ok && agg.Value.AS > math.MaxUint16 {
+			as4Attr, _ := bgp.NewPathAttributeAs4Aggregator(agg.Value.AS, agg.Value.Address)
+			msg.PathAttributes = append(msg.PathAttributes, as4Attr)
+			return
 		}
-	}
-	if as != 0 {
-		attr, _ := bgp.NewPathAttributeAs4Aggregator(as, addr)
-		msg.PathAttributes = append(msg.PathAttributes, attr)
 	}
 }
 
@@ -284,14 +253,7 @@ func UpdatePathAggregator4ByteAs(msg *bgp.BGPUpdate) {
 	for _, attr := range msg.PathAttributes {
 		switch agg := attr.(type) {
 		case *bgp.PathAttributeAggregator:
-			attr := agg
-			switch attr.Value.Askind {
-			case reflect.Uint16:
-				aggAttr = attr
-				aggAttr.Value.Askind = reflect.Uint32
-			case reflect.Uint32:
-				aggAttr = attr
-			}
+			aggAttr = agg
 		case *bgp.PathAttributeAs4Aggregator:
 			agg4Attr = agg
 		}

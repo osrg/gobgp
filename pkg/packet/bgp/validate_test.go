@@ -14,7 +14,7 @@ import (
 
 func bgpupdate() *BGPMessage {
 	aspath := []AsPathParamInterface{
-		NewAsPathParam(2, []uint16{65001}),
+		NewAs4PathParam(2, []uint32{65001}),
 	}
 
 	panh, _ := NewPathAttributeNextHop(netip.MustParseAddr("192.168.1.1"))
@@ -31,7 +31,7 @@ func bgpupdate() *BGPMessage {
 
 func bgpupdateV6() *BGPMessage {
 	aspath := []AsPathParamInterface{
-		NewAsPathParam(2, []uint16{65001}),
+		NewAs4PathParam(2, []uint32{65001}),
 	}
 
 	nlri, _ := NewIPAddrPrefix(netip.MustParsePrefix("fe80:1234:1234:5667:8967:af12:8912:1023/100"))
@@ -490,7 +490,7 @@ func Test_Validate_aspath(t *testing.T) {
 	for _, attr := range attrs {
 		if _, y := attr.(*PathAttributeAsPath); y {
 			aspath := []AsPathParamInterface{
-				NewAsPathParam(BGP_ASPATH_ATTR_TYPE_CONFED_SET, []uint16{65001}),
+				NewAs4PathParam(BGP_ASPATH_ATTR_TYPE_CONFED_SET, []uint32{65001}),
 			}
 			newAttrs = append(newAttrs, NewPathAttributeAsPath(aspath))
 		} else {
@@ -522,7 +522,7 @@ func Test_Validate_aspath(t *testing.T) {
 	for _, attr := range attrs {
 		if _, y := attr.(*PathAttributeAsPath); y {
 			aspath := []AsPathParamInterface{
-				NewAsPathParam(BGP_ASPATH_ATTR_TYPE_CONFED_SEQ, []uint16{65001}),
+				NewAs4PathParam(BGP_ASPATH_ATTR_TYPE_CONFED_SEQ, []uint32{65001}),
 			}
 			newAttrs = append(newAttrs, NewPathAttributeAsPath(aspath))
 		} else {
@@ -717,7 +717,7 @@ func Test_Validate_zero_as(t *testing.T) {
 	}{
 		{
 			name:     "AS_PATH",
-			attr:     NewPathAttributeAsPath([]AsPathParamInterface{NewAsPathParam(BGP_ASPATH_ATTR_TYPE_SEQ, []uint16{65001, 0})}),
+			attr:     NewPathAttributeAsPath([]AsPathParamInterface{NewAs4PathParam(BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001, 0})}),
 			replace:  true,
 			subCode:  BGP_ERROR_SUB_MALFORMED_AS_PATH,
 			handling: ERROR_HANDLING_TREAT_AS_WITHDRAW,

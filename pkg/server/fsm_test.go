@@ -16,6 +16,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"errors"
@@ -1944,6 +1945,60 @@ func TestSendMessageloop_WithdrawsTooLongUpdate(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestSendMessageloop_TwoOctetAS checks the UPDATE sent to a peer without the
+// four-octet AS number capability (RFC 6793 Section 4.2.2). The path must not
+// change, because the other peers use it too.
+func TestSendMessageloop_TwoOctetAS(t *testing.T) {
+	m := NewMockConnection()
+	_, h := makePeerAndHandler(m)
+	t.Cleanup(func() { h.outgoing.Close(); m.Close() })
+	h.fsm.twoByteAsTrans = true
+
+	ctx, cancel := context.WithCancel(context.Background())
+	stateReasonCh := make(chan fsmStateReason, 3)
+	wg := &sync.WaitGroup{}
+	wg.Add(1)
+
+	go h.sendMessageloop(ctx, m, stateReasonCh, wg)
+
+	addr := netip.MustParseAddr("192.0.2.1")
+	nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.1.0.0/24"))
+	require.NoError(t, err)
+	nh, err := bgp.NewPathAttributeNextHop(addr)
+	require.NoError(t, err)
+	agg, err := bgp.NewPathAttributeAggregator(400000, addr)
+	require.NoError(t, err)
+	path := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, []bgp.PathAttributeInterface{
+		bgp.NewPathAttributeOrigin(0),
+		bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001, 400000})}),
+		nh,
+		agg,
+	}, time.Now(), false)
+	h.outgoing.In() <- &fsmOutgoingMsg{Paths: []*table.Path{path}}
+
+	select {
+	case <-m.bufReady.C:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for the UPDATE")
+	}
+
+	cancel()
+	wg.Wait()
+
+	sent := bytes.Join(m.GetSentMessages(), nil)
+	for _, attr := range [][]byte{
+		{0x40, 0x02, 0x06, 0x02, 0x02, 0xfd, 0xe9, 0x5b, 0xa0},                         // AS_PATH: 65001 AS_TRANS
+		{0xc0, 0x07, 0x06, 0x5b, 0xa0, 0xc0, 0x00, 0x02, 0x01},                         // AGGREGATOR: AS_TRANS
+		{0xc0, 0x11, 0x0a, 0x02, 0x02, 0x00, 0x00, 0xfd, 0xe9, 0x00, 0x06, 0x1a, 0x80}, // AS4_PATH: 65001 400000
+		{0xc0, 0x12, 0x08, 0x00, 0x06, 0x1a, 0x80, 0xc0, 0x00, 0x02, 0x01},             // AS4_AGGREGATOR: 400000
+	} {
+		assert.Equal(t, 1, bytes.Count(sent, attr), "attribute % x in % x", attr, sent)
+	}
+	assert.Equal(t, []uint32{65001, 400000}, path.GetAsList())
+	assert.Equal(t, uint32(400000), agg.Value.AS)
+	assert.Len(t, path.GetPathAttrs(), 3)
 }
 
 // TestSendMessageloop_KillSignal verifies that a non-path message causes

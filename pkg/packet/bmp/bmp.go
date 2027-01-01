@@ -1205,6 +1205,10 @@ func (msg *BMPMessage) Serialize(options ...*bgp.MarshallingOption) ([]byte, err
 		buf = append(buf, p...)
 	}
 
+	// The A flag gives the AS_PATH format, as in BMPRouteMonitoring.ParseBody.
+	if msg.Header.Type == BMP_MSG_ROUTE_MONITORING && msg.PeerHeader.hasAFlag() {
+		options = append(slices.Clone(options), &bgp.MarshallingOption{Use2ByteAS: true})
+	}
 	b, err := msg.Body.Serialize(options...)
 	if err != nil {
 		return nil, err
