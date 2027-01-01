@@ -1165,7 +1165,8 @@ func stateChangeNeighbor(cmd string, remoteIP string, args []string) error {
 		return err
 	case cmdDisable:
 		_, err := client.DisablePeer(ctx, &api.DisablePeerRequest{
-			Address: remoteIP,
+			Address:       remoteIP,
+			Communication: neighborsOpts.Reason,
 		})
 		return err
 	}

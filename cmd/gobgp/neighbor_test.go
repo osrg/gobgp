@@ -17,6 +17,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"net/netip"
 	"os"
@@ -30,6 +31,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc"
 )
 
 func testIPv4Path(t *testing.T, prefix string, identifier, localIdentifier uint32) *api.Path {
@@ -137,4 +139,30 @@ func Test_showRoutePathIDsBothColumns(t *testing.T) {
 	// identifier=0 must be printed, and the two local_identifiers must differ.
 	require.Regexp(t, `(?m)^\S*\s+0\s+1\s+192\.0\.2\.0/24\b`, out)
 	require.Regexp(t, `(?m)^\S*\s+7\s+2\s+192\.0\.2\.0/24\b`, out)
+}
+
+type testDisablePeerClient struct {
+	api.GoBgpServiceClient
+	request *api.DisablePeerRequest
+}
+
+func (c *testDisablePeerClient) DisablePeer(_ context.Context, request *api.DisablePeerRequest, _ ...grpc.CallOption) (*api.DisablePeerResponse, error) {
+	c.request = request
+	return &api.DisablePeerResponse{}, nil
+}
+
+func Test_disableNeighborSendsReason(t *testing.T) {
+	previousClient, previousReason := client, neighborsOpts.Reason
+	t.Cleanup(func() {
+		client = previousClient
+		neighborsOpts.Reason = previousReason
+	})
+	fake := &testDisablePeerClient{}
+	client = fake
+	neighborsOpts.Reason = "maintenance"
+
+	require.NoError(t, stateChangeNeighbor(cmdDisable, "192.0.2.1", nil))
+	require.NotNil(t, fake.request)
+	assert.Equal(t, "192.0.2.1", fake.request.Address)
+	assert.Equal(t, "maintenance", fake.request.Communication)
 }
