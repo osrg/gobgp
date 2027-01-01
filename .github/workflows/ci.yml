@@ -92,7 +92,7 @@ jobs:
           go-version: "stable"
       - uses: actions/setup-python@v6
         with:
-          python-version: "3.13"
+          python-version: "3.14"
 
       # The model repositories are pinned. osrg/public and osrg/yang are forks
       # that stopped tracking upstream, but osrg/pyang follows upstream pyang,
@@ -112,12 +112,11 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: osrg/pyang
-          ref: fc9a965c3ae80688cc2889aefa183cf1aa6d55c2
+          ref: 76240aa4e38a234c5ff8c626dfed293c98eef863
           path: .yang-models/pyang
 
-      # pyang imports pkg_resources, which setuptools 82 removes.
       - name: install pyang dependencies
-        run: python -m pip install 'setuptools<82' -r .yang-models/pyang/requirements.txt
+        run: python -m pip install -r .yang-models/pyang/requirements.txt
 
       # shell: bash adds -o pipefail, so pyang's exit status is not hidden by
       # gofmt. Write to a temporary file so a failed run leaves the checked-in
