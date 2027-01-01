@@ -7254,6 +7254,39 @@ func TestUpdatePeerGroupSkipsDynamicNeighbor(t *testing.T) {
 	assert.Equal([]string{static}, members)
 }
 
+// A dynamic neighbor takes the ADD-PATH settings of the afi-safi list of its
+// peer group.
+func TestDynamicPeerAddPaths(t *testing.T) {
+	s := NewBgpServer()
+	go s.Serve()
+	require.NoError(t, s.StartBgp(context.Background(), &api.StartBgpRequest{
+		Global: &api.Global{Asn: 1, RouterId: "1.1.1.1", ListenPort: -1},
+	}))
+	defer s.StopBgp(context.Background(), &api.StopBgpRequest{})
+
+	require.NoError(t, s.AddPeerGroup(context.Background(), &api.AddPeerGroupRequest{
+		PeerGroup: oc.NewPeerGroupFromConfigStruct(&oc.PeerGroup{
+			Config: oc.PeerGroupConfig{PeerGroupName: "g", PeerAs: 2},
+			AfiSafis: []oc.AfiSafi{{
+				Config:   oc.AfiSafiConfig{AfiSafiName: oc.AFI_SAFI_TYPE_IPV4_UNICAST, Enabled: true},
+				AddPaths: oc.AddPaths{Config: oc.AddPathsConfig{Receive: true, SendMax: 8}},
+			}},
+		}),
+	}))
+
+	var afiSafis []oc.AfiSafi
+	require.NoError(t, s.mgmtOperation(func() error {
+		p := newDynamicPeer(&s.bgpConfig.Global, "127.0.0.9", s.peerGroupMap["g"].Conf, s.globalRib, s.policy, s.logger)
+		if p == nil {
+			return fmt.Errorf("failed to create the dynamic peer")
+		}
+		afiSafis = p.fsm.pConf.ReadCopy().AfiSafis
+		return nil
+	}, true))
+	require.Len(t, afiSafis, 1)
+	require.Equal(t, oc.AddPathsState{Receive: true, SendMax: 8}, afiSafis[0].AddPaths.State)
+}
+
 // Serve runs once per server. A second run would close closeCh twice and
 // would leave the server unusable, because mgmtOperation returns an error as
 // soon as closeCh is closed.

@@ -90,9 +90,6 @@
     [neighbors.route-reflector.config]
         route-reflector-client = true
         route-reflector-cluster-id = "192.168.0.1"
-    [neighbors.add-paths.config]
-        send-max = 8
-        receive = true
     [neighbors.graceful-restart.config]
         enabled = true
         notification-enabled = true
@@ -112,7 +109,6 @@
            # Long-Lived Stale Time in seconds (0-16777215)
            long-lived-stale-time = 100000
         [neighbors.afi-safis.add-paths.config]
-           # override neighbors.add-paths.config
            receive = true
            send-max = 8
     [[neighbors.afi-safis]]

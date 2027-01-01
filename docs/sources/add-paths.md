@@ -19,11 +19,24 @@ Assumed that you finished [Getting Started](getting-started.md).
 
 ## Configuration
 
-In order to advertise multiple paths to the specific neighbors, you need to
-configure `[neighbors.add-paths.config]` section for each neighbor.
-In the following example, `send-max = 8` means GoBGP will advertise up to 8
-paths per prefix towards this neighbor and `receive = true` enables to
-receive multiple paths from this neighbor.
+ADD-PATH is configured for each address family. Add the
+`[neighbors.afi-safis.add-paths.config]` section to each address family that
+uses it. In the following example, `send-max = 8` means GoBGP will advertise
+up to 8 paths per prefix towards this neighbor and `receive = true` enables to
+receive multiple paths from this neighbor. Both apply only to the IPv4 unicast
+family.
+
+```toml
+[[neighbors]]
+  [neighbors.config]
+    neighbor-address = "10.0.0.2"
+  [[neighbors.afi-safis]]
+    [neighbors.afi-safis.config]
+      afi-safi-name = "ipv4-unicast"
+    [neighbors.afi-safis.add-paths.config]
+      receive = true
+      send-max = 8
+```
 
 GoBGP chooses the paths to advertise in best path order: the best path and
 the next paths, up to `send-max` paths. The paths are chosen before the
@@ -32,34 +45,15 @@ path is not advertised in its place. When a better path comes, GoBGP
 advertises it and withdraws the path that is no longer one of the first
 `send-max` paths.
 
-```toml
-[[neighbors]]
-  [neighbors.config]
-    neighbor-address = "10.0.0.2"
-    [neighbors.add-paths.config]
-      send-max = 8
-      receive = true
-```
+A peer group can have the same setting in
+`[peer-groups.afi-safis.add-paths.config]`. A neighbor that has its own
+`afi-safis` list does not take it. See
+[Inheritance rules](peer-group.md#inheritance-rules).
 
-Also, BGP Additional Paths features are configurable per AFI-SAFI and the per
-AFI-SAFI configuration overrides the per neighbor configuration.
-The following example enables BGP Additional Paths features for only IPv4
-unicast family.
-
-```toml
-[[neighbors]]
-  [neighbors.config]
-    neighbor-address = "10.0.0.2"
-  [neighbors.add-paths.config]
-    receive = false
-    send-max = 0
-  [[neighbors.afi-safis]]
-    [neighbors.afi-safis.config]
-      afi-safi-name = "ipv4-unicast"
-    [neighbors.afi-safis.add-paths.config]
-      receive = true
-      send-max = 8
-```
+GoBGP v4 also had `[neighbors.add-paths.config]` and
+`[peer-groups.add-paths.config]`, which applied to all the address families.
+They were removed in v5, and a configuration file that has them is rejected.
+Move the setting to each address family.
 
 ## Verification
 
@@ -95,12 +89,12 @@ Configuration on r1:
   [neighbors.config]
     neighbor-address = "10.0.0.2"
     peer-as = 65002
-  [neighbors.add-paths.config]
-    receive = true
-    send-max = 8
   [[neighbors.afi-safis]]
     [neighbors.afi-safis.config]
       afi-safi-name = "ipv4-unicast"
+    [neighbors.afi-safis.add-paths.config]
+      receive = true
+      send-max = 8
 ```
 
 Configuration on r2:
@@ -114,12 +108,12 @@ Configuration on r2:
   [neighbors.config]
     neighbor-address = "10.0.0.1"
     peer-as = 65001
-  [neighbors.add-paths.config]
-    receive = true
-    send-max = 8
   [[neighbors.afi-safis]]
     [neighbors.afi-safis.config]
       afi-safi-name = "ipv4-unicast"
+    [neighbors.afi-safis.add-paths.config]
+      receive = true
+      send-max = 8
 
 [[neighbors]]
   [neighbors.config]

@@ -205,12 +205,6 @@ func setDefaultNeighborConfigValuesWithViper(v *viper.Viper, n *Neighbor, g *Glo
 		} else {
 			n.AfiSafis = []AfiSafi{defaultAfiSafi(AFI_SAFI_TYPE_IPV6_UNICAST, true)}
 		}
-		for i := range n.AfiSafis {
-			n.AfiSafis[i].AddPaths.Config.Receive = n.AddPaths.Config.Receive
-			n.AfiSafis[i].AddPaths.State.Receive = n.AddPaths.Config.Receive
-			n.AfiSafis[i].AddPaths.Config.SendMax = n.AddPaths.Config.SendMax
-			n.AfiSafis[i].AddPaths.State.SendMax = n.AddPaths.Config.SendMax
-		}
 	} else {
 		afs, err := extractArray(v.Get("neighbor.afi-safis"))
 		if err != nil {
@@ -231,17 +225,7 @@ func setDefaultNeighborConfigValuesWithViper(v *viper.Viper, n *Neighbor, g *Glo
 				n.AfiSafis[i].Config.Enabled = true
 			}
 			n.AfiSafis[i].MpGracefulRestart.State.Enabled = n.AfiSafis[i].MpGracefulRestart.Config.Enabled
-			if !vv.IsSet("afi-safi.add-paths.config.receive") {
-				if n.AddPaths.Config.Receive {
-					n.AfiSafis[i].AddPaths.Config.Receive = n.AddPaths.Config.Receive
-				}
-			}
 			n.AfiSafis[i].AddPaths.State.Receive = n.AfiSafis[i].AddPaths.Config.Receive
-			if !vv.IsSet("afi-safi.add-paths.config.send-max") {
-				if n.AddPaths.Config.SendMax != 0 {
-					n.AfiSafis[i].AddPaths.Config.SendMax = n.AddPaths.Config.SendMax
-				}
-			}
 			n.AfiSafis[i].AddPaths.State.SendMax = n.AfiSafis[i].AddPaths.Config.SendMax
 		}
 	}
@@ -603,7 +587,6 @@ func OverwriteNeighborConfigWithPeerGroup(c *Neighbor, pg *PeerGroup) error {
 	overwriteConfig(&c.EbgpMultihop.Config, &pg.EbgpMultihop.Config, "neighbor.ebgp-multihop.config", v, configured)
 	overwriteConfig(&c.RouteReflector.Config, &pg.RouteReflector.Config, "neighbor.route-reflector.config", v, configured)
 	overwriteConfig(&c.AsPathOptions.Config, &pg.AsPathOptions.Config, "neighbor.as-path-options.config", v, configured)
-	overwriteConfig(&c.AddPaths.Config, &pg.AddPaths.Config, "neighbor.add-paths.config", v, configured)
 	overwriteConfig(&c.GracefulRestart.Config, &pg.GracefulRestart.Config, "neighbor.graceful-restart.config", v, configured)
 	overwriteConfig(&c.ApplyPolicy.Config, &pg.ApplyPolicy.Config, "neighbor.apply-policy.config", v, configured)
 	overwriteConfig(&c.UseMultiplePaths.Config, &pg.UseMultiplePaths.Config, "neighbor.use-multiple-paths.config", v, configured)

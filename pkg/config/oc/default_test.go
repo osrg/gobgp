@@ -584,3 +584,75 @@ func TestReadConfigLongLivedStaleTimeRange(t *testing.T) {
 		})
 	}
 }
+
+// add-paths is only in the afi-safi list. A file that still has it at the
+// neighbor or peer-group level must fail, not lose the setting silently.
+func TestReadConfigAddPathsOutsideAfiSafi(t *testing.T) {
+	for name, config := range map[string]string{
+		"neighbors": `
+[[neighbors]]
+  [neighbors.config]
+    neighbor-address = "192.0.2.1"
+    peer-as = 65001
+  [neighbors.add-paths.config]
+    receive = true
+`,
+		"peer-groups": `
+[[peer-groups]]
+  [peer-groups.config]
+    peer-group-name = "g"
+    peer-as = 65001
+  [peer-groups.add-paths.config]
+    receive = true
+`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := ReadConfig(strings.NewReader(config), "toml")
+			require.ErrorContains(t, err, "'"+name+"[0]' has invalid keys: add-paths")
+		})
+	}
+}
+
+func TestReadConfigAddPathsPeerGroup(t *testing.T) {
+	const config = `
+[global.config]
+  as = 65000
+  router-id = "192.0.2.254"
+
+[[peer-groups]]
+  [peer-groups.config]
+    peer-group-name = "g"
+    peer-as = 65001
+  [[peer-groups.afi-safis]]
+    [peer-groups.afi-safis.config]
+      afi-safi-name = "ipv4-unicast"
+    [peer-groups.afi-safis.add-paths.config]
+      receive = true
+      send-max = 8
+
+[[neighbors]]
+  [neighbors.config]
+    neighbor-address = "192.0.2.1"
+    peer-group = "g"
+
+[[neighbors]]
+  [neighbors.config]
+    neighbor-address = "192.0.2.2"
+    peer-group = "g"
+  [[neighbors.afi-safis]]
+    [neighbors.afi-safis.config]
+      afi-safi-name = "ipv4-unicast"
+`
+	c, err := ReadConfig(strings.NewReader(config), "toml")
+	require.NoError(t, err)
+	require.Len(t, c.Neighbors, 2)
+
+	// The first neighbor has no afi-safis and takes the list of the group.
+	require.Len(t, c.Neighbors[0].AfiSafis, 1)
+	assert.Equal(t, AddPathsConfig{Receive: true, SendMax: 8}, c.Neighbors[0].AfiSafis[0].AddPaths.Config)
+	assert.Equal(t, AddPathsState{Receive: true, SendMax: 8}, c.Neighbors[0].AfiSafis[0].AddPaths.State)
+
+	// The second neighbor has its own list, so nothing comes from the group.
+	require.Len(t, c.Neighbors[1].AfiSafis, 1)
+	assert.Equal(t, AddPaths{}, c.Neighbors[1].AfiSafis[0].AddPaths)
+}

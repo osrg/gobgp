@@ -468,9 +468,10 @@ class GoBGPContainer(BGPContainer):
                                                    'route-reflector-cluster-id': cluster_id}}
 
             if info["addpath"] > 0:
-                n["add-paths"] = {
-                    "config": {"receive": True, "send-max": info["addpath"]}
-                }
+                for afi_safi in afi_safi_list:
+                    afi_safi["add-paths"] = {
+                        "config": {"receive": True, "send-max": info["addpath"]}
+                    }
 
             if len(info.get('default-policy', [])) + len(info.get('policies', [])) > 0:
                 n['apply-policy'] = {'config': {}}

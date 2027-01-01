@@ -1416,6 +1416,20 @@ module gobgp {
     uses long-lived-graceful-restart;
   }
 
+  deviation "/bgp:bgp/bgp:neighbors/bgp:neighbor/bgp:add-paths" {
+    description
+      "The ADD-PATH capability is per address family. Use add-paths of
+      the afi-safi list.";
+    deviate not-supported;
+  }
+
+  deviation "/bgp:bgp/bgp:peer-groups/bgp:peer-group/bgp:add-paths" {
+    description
+      "The ADD-PATH capability is per address family. Use add-paths of
+      the afi-safi list.";
+    deviate not-supported;
+  }
+
   augment "/bgp:bgp/bgp:global/bgp:afi-safis/bgp:afi-safi" {
     container add-paths {
       description

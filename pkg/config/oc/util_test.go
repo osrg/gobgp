@@ -100,7 +100,6 @@ func TestNeedsResendOpenMessageASPathOptions(t *testing.T) {
 		{"local-as", func(n *Neighbor) { n.Config.LocalAs = 65000 }, true},
 		{"admin-down", func(n *Neighbor) { n.Config.AdminDown = true }, true},
 		{"transport", func(n *Neighbor) { n.Transport.Config.RemotePort = 1179 }, true},
-		{"add-path", func(n *Neighbor) { n.AddPaths.Config.Receive = true }, true},
 		{"graceful-restart", func(n *Neighbor) { n.GracefulRestart.Config.Enabled = true }, true},
 		{"afi-safi", func(n *Neighbor) {
 			n.AfiSafis = []AfiSafi{{Config: AfiSafiConfig{AfiSafiName: AFI_SAFI_TYPE_IPV4_UNICAST}}}
@@ -540,4 +539,17 @@ func TestNewGlobalFromConfigStruct_UnsetAddresses(t *testing.T) {
 	require.NotNil(t, g)
 	assert.Equal(t, "", g.GetRouterId(), "router_id")
 	assert.Empty(t, g.GetListenAddresses(), "listen_addresses")
+}
+
+func TestNewPeerGroupFromConfigStruct_AddPaths(t *testing.T) {
+	v4 := defaultAfiSafi(AFI_SAFI_TYPE_IPV4_UNICAST, true)
+	v4.AddPaths.Config = AddPathsConfig{Receive: true, SendMax: 8}
+	v6 := defaultAfiSafi(AFI_SAFI_TYPE_IPV6_UNICAST, true)
+
+	pg := NewPeerGroupFromConfigStruct(&PeerGroup{AfiSafis: []AfiSafi{v4, v6}})
+	require.Len(t, pg.AfiSafis, 2)
+	assert.True(t, pg.AfiSafis[0].AddPaths.Config.Receive)
+	assert.Equal(t, uint32(8), pg.AfiSafis[0].AddPaths.Config.SendMax)
+	assert.False(t, pg.AfiSafis[1].AddPaths.Config.Receive)
+	assert.Zero(t, pg.AfiSafis[1].AddPaths.Config.SendMax)
 }

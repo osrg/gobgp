@@ -70,12 +70,15 @@ the peer group.
 A neighbor added through the API therefore cannot turn a peer group
 setting off. If the peer group enables `ttl-security` and the caller asks
 for `false`, the neighbor still gets `true`. The same applies to
-`auth-password`, `graceful-restart`, `route-reflector-client`, the policy
-lists and `add-paths`. Put such a neighbor in its own peer group, or
-configure it without one.
+`auth-password`, `graceful-restart`, `route-reflector-client` and the policy
+lists. Put such a neighbor in its own peer group, or configure it without one.
 
-The `afi-safis` list follows the same rule. A caller that lists families
-keeps them. A caller that lists none takes the peer group's.
+### afi-safis
+
+The `afi-safis` list is inherited as a whole, for both kinds of neighbors. A
+neighbor that lists families keeps its own list, and takes no setting of a
+family, such as `add-paths`, from the peer group. A neighbor that lists none
+takes the list of the peer group.
 
 ### peer-as
 

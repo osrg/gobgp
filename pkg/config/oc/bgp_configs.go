@@ -2084,10 +2084,6 @@ type PeerGroup struct {
 	// AS_PATH manipulation parameters for the BGP neighbor or
 	// group.
 	AsPathOptions AsPathOptions `mapstructure:"as-path-options" json:"as-path-options,omitempty"`
-	// original -> bgp:add-paths
-	// Parameters relating to the advertisement and receipt of
-	// multiple paths for a single NLRI (add-paths).
-	AddPaths AddPaths `mapstructure:"add-paths" json:"add-paths,omitempty"`
 	// original -> bgp:afi-safis
 	// Per-address-family configuration parameters associated with
 	// the neighbor or group.
@@ -2145,9 +2141,6 @@ func (lhs *PeerGroup) Equal(rhs *PeerGroup) bool {
 		return false
 	}
 	if !lhs.AsPathOptions.Equal(&(rhs.AsPathOptions)) {
-		return false
-	}
-	if !lhs.AddPaths.Equal(&(rhs.AddPaths)) {
 		return false
 	}
 	if len(lhs.AfiSafis) != len(rhs.AfiSafis) {
@@ -2546,69 +2539,6 @@ func (lhs *Prefixes) Equal(rhs *Prefixes) bool {
 		return false
 	}
 	if lhs.Installed != rhs.Installed {
-		return false
-	}
-	return true
-}
-
-// struct for container bgp:state.
-// State information associated with ADD_PATHS.
-type AddPathsState struct {
-	// original -> bgp:receive
-	// bgp:receive's original type is boolean.
-	// Enable ability to receive multiple path advertisements
-	// for an NLRI from the neighbor or group.
-	Receive bool `mapstructure:"receive" json:"receive,omitempty"`
-	// original -> bgp:send-max
-	// The maximum number of paths to advertise to neighbors
-	// for a single NLRI.
-	SendMax uint8 `mapstructure:"send-max" json:"send-max,omitempty"`
-}
-
-// struct for container bgp:config.
-// Configuration parameters relating to ADD_PATHS.
-type AddPathsConfig struct {
-	// original -> bgp:receive
-	// bgp:receive's original type is boolean.
-	// Enable ability to receive multiple path advertisements
-	// for an NLRI from the neighbor or group.
-	Receive bool `mapstructure:"receive" json:"receive,omitempty"`
-	// original -> bgp:send-max
-	// The maximum number of paths to advertise to neighbors
-	// for a single NLRI.
-	SendMax uint8 `mapstructure:"send-max" json:"send-max,omitempty"`
-}
-
-func (lhs *AddPathsConfig) Equal(rhs *AddPathsConfig) bool {
-	if lhs == nil || rhs == nil {
-		return false
-	}
-	if lhs.Receive != rhs.Receive {
-		return false
-	}
-	if lhs.SendMax != rhs.SendMax {
-		return false
-	}
-	return true
-}
-
-// struct for container bgp:add-paths.
-// Parameters relating to the advertisement and receipt of
-// multiple paths for a single NLRI (add-paths).
-type AddPaths struct {
-	// original -> bgp:add-paths-config
-	// Configuration parameters relating to ADD_PATHS.
-	Config AddPathsConfig `mapstructure:"config" json:"config,omitempty"`
-	// original -> bgp:add-paths-state
-	// State information associated with ADD_PATHS.
-	State AddPathsState `mapstructure:"state" json:"state,omitempty"`
-}
-
-func (lhs *AddPaths) Equal(rhs *AddPaths) bool {
-	if lhs == nil || rhs == nil {
-		return false
-	}
-	if !lhs.Config.Equal(&(rhs.Config)) {
 		return false
 	}
 	return true
@@ -3708,10 +3638,6 @@ type Neighbor struct {
 	// AS_PATH manipulation parameters for the BGP neighbor or
 	// group.
 	AsPathOptions AsPathOptions `mapstructure:"as-path-options" json:"as-path-options,omitempty"`
-	// original -> bgp:add-paths
-	// Parameters relating to the advertisement and receipt of
-	// multiple paths for a single NLRI (add-paths).
-	AddPaths AddPaths `mapstructure:"add-paths" json:"add-paths,omitempty"`
 	// original -> bgp:afi-safis
 	// Per-address-family configuration parameters associated with
 	// the neighbor or group.
@@ -3771,9 +3697,6 @@ func (lhs *Neighbor) Equal(rhs *Neighbor) bool {
 	if !lhs.AsPathOptions.Equal(&(rhs.AsPathOptions)) {
 		return false
 	}
-	if !lhs.AddPaths.Equal(&(rhs.AddPaths)) {
-		return false
-	}
 	if len(lhs.AfiSafis) != len(rhs.AfiSafis) {
 		return false
 	}
@@ -3801,6 +3724,64 @@ func (lhs *Neighbor) Equal(rhs *Neighbor) bool {
 		return false
 	}
 	if !lhs.TcpAo.Equal(&(rhs.TcpAo)) {
+		return false
+	}
+	return true
+}
+
+// struct for container gobgp:state.
+type AddPathsState struct {
+	// original -> bgp:receive
+	// bgp:receive's original type is boolean.
+	// Enable ability to receive multiple path advertisements
+	// for an NLRI from the neighbor or group.
+	Receive bool `mapstructure:"receive" json:"receive,omitempty"`
+	// original -> bgp:send-max
+	// The maximum number of paths to advertise to neighbors
+	// for a single NLRI.
+	SendMax uint8 `mapstructure:"send-max" json:"send-max,omitempty"`
+}
+
+// struct for container gobgp:config.
+type AddPathsConfig struct {
+	// original -> bgp:receive
+	// bgp:receive's original type is boolean.
+	// Enable ability to receive multiple path advertisements
+	// for an NLRI from the neighbor or group.
+	Receive bool `mapstructure:"receive" json:"receive,omitempty"`
+	// original -> bgp:send-max
+	// The maximum number of paths to advertise to neighbors
+	// for a single NLRI.
+	SendMax uint8 `mapstructure:"send-max" json:"send-max,omitempty"`
+}
+
+func (lhs *AddPathsConfig) Equal(rhs *AddPathsConfig) bool {
+	if lhs == nil || rhs == nil {
+		return false
+	}
+	if lhs.Receive != rhs.Receive {
+		return false
+	}
+	if lhs.SendMax != rhs.SendMax {
+		return false
+	}
+	return true
+}
+
+// struct for container gobgp:add-paths.
+// add-paths configuration options related to a particular AFI-SAFI.
+type AddPaths struct {
+	// original -> gobgp:add-paths-config
+	Config AddPathsConfig `mapstructure:"config" json:"config,omitempty"`
+	// original -> gobgp:add-paths-state
+	State AddPathsState `mapstructure:"state" json:"state,omitempty"`
+}
+
+func (lhs *AddPaths) Equal(rhs *AddPaths) bool {
+	if lhs == nil || rhs == nil {
+		return false
+	}
+	if !lhs.Config.Equal(&(rhs.Config)) {
 		return false
 	}
 	return true
