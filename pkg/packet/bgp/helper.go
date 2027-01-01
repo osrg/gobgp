@@ -48,12 +48,6 @@ func NewTestBGPUpdateMessage() *BGPMessage {
 		NewAs4PathParam(2, []uint32{1003, 100004}),
 	}
 
-	aspath3 := []*As4PathParam{
-		NewAs4PathParam(2, []uint32{1000000}),
-		NewAs4PathParam(1, []uint32{1000001, 1002}),
-		NewAs4PathParam(2, []uint32{1003, 100004}),
-	}
-
 	isTransitive := true
 
 	ex3, _ := NewIPv4AddressSpecificExtended(EC_SUBTYPE_ROUTE_TARGET, netip.MustParseAddr("192.2.1.2"), 3000, isTransitive)
@@ -72,7 +66,6 @@ func NewTestBGPUpdateMessage() *BGPMessage {
 	panh, _ := NewPathAttributeNextHop(netip.MustParseAddr("129.1.1.2"))
 	paag2, _ := NewPathAttributeAggregator(30002, netip.MustParseAddr("129.0.2.99"))
 	paag3, _ := NewPathAttributeAggregator(300020, netip.MustParseAddr("129.0.2.99"))
-	paag4, _ := NewPathAttributeAs4Aggregator(10000, netip.MustParseAddr("112.22.2.1"))
 	paorig, _ := NewPathAttributeOriginatorId(netip.MustParseAddr("10.10.0.1"))
 	pacluster, _ := NewPathAttributeClusterList([]netip.Addr{netip.MustParseAddr("10.10.0.2"), netip.MustParseAddr("10.10.0.3")})
 	p := []PathAttributeInterface{
@@ -88,8 +81,6 @@ func NewTestBGPUpdateMessage() *BGPMessage {
 		paorig,
 		pacluster,
 		NewPathAttributeExtendedCommunities(ecommunities),
-		NewPathAttributeAs4Path(aspath3),
-		paag4,
 	}
 	toList := func(l []NLRI) []PathNLRI {
 		r := make([]PathNLRI, 0, len(l))

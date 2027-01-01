@@ -38,7 +38,9 @@ type MarshallingOption struct {
 	// Use2ByteAS selects two-octet AS numbers in AS_PATH and AGGREGATOR on
 	// the wire. Set it if the four-octet AS number capability is not
 	// negotiated on the session. An AS number that does not fit in two
-	// octets is serialized as AS_TRANS.
+	// octets is serialized as AS_TRANS, and BGPUpdate also serializes
+	// AS4_PATH and AS4_AGGREGATOR. Decoding a BGPUpdate merges the two into
+	// AS_PATH and AGGREGATOR.
 	Use2ByteAS bool
 	// ExtendedMessage signals that the BGP Extended Message Capability
 	// (RFC 8654) is negotiated on the session this serialisation is
@@ -13026,14 +13028,6 @@ func AsPathString(aspath *PathAttributeAsPath) string {
 	return s.String()
 }
 
-// toTwoOctetAS returns as in two octets, or AS_TRANS if it does not fit.
-func toTwoOctetAS(as uint32) uint16 {
-	if as > math.MaxUint16 {
-		return AS_TRANS
-	}
-	return uint16(as)
-}
-
 type As4PathParam struct {
 	Type uint8
 	Num  uint8
@@ -13437,14 +13431,10 @@ func NewPathAttributeAtomicAggregate() *PathAttributeAtomicAggregate {
 	}
 }
 
-type PathAttributeAggregatorParam struct {
-	AS      uint32
-	Address netip.Addr
-}
-
 type PathAttributeAggregator struct {
 	PathAttribute
-	Value PathAttributeAggregatorParam
+	AS      uint32
+	Address netip.Addr
 }
 
 func (p *PathAttributeAggregator) DecodeFromBytes(data []byte, options ...*MarshallingOption) error {
@@ -13462,11 +13452,11 @@ func (p *PathAttributeAggregator) DecodeFromBytes(data []byte, options ...*Marsh
 	twoOctet := isTwoOctetAS(options)
 	switch {
 	case p.Length == 6 && (twoOctet || isMRT):
-		p.Value.AS = uint32(binary.BigEndian.Uint16(value[:2]))
-		p.Value.Address, _ = netip.AddrFromSlice(value[2:])
+		p.AS = uint32(binary.BigEndian.Uint16(value[:2]))
+		p.Address, _ = netip.AddrFromSlice(value[2:])
 	case p.Length == 8 && (!twoOctet || isMRT):
-		p.Value.AS = binary.BigEndian.Uint32(value[:4])
-		p.Value.Address, _ = netip.AddrFromSlice(value[4:])
+		p.AS = binary.BigEndian.Uint32(value[:4])
+		p.Address, _ = netip.AddrFromSlice(value[4:])
 	default:
 		eCode := uint8(BGP_ERROR_UPDATE_MESSAGE_ERROR)
 		eSubCode := uint8(BGP_ERROR_SUB_ATTRIBUTE_LENGTH_ERROR)
@@ -13479,19 +13469,19 @@ func (p *PathAttributeAggregator) Serialize(options ...*MarshallingOption) ([]by
 	var buf []byte
 	if isTwoOctetAS(options) {
 		buf = make([]byte, 6)
-		binary.BigEndian.PutUint16(buf, toTwoOctetAS(p.Value.AS))
-		copy(buf[2:], p.Value.Address.AsSlice())
+		binary.BigEndian.PutUint16(buf, toTwoOctetAS(p.AS))
+		copy(buf[2:], p.Address.AsSlice())
 	} else {
 		buf = make([]byte, 8)
-		binary.BigEndian.PutUint32(buf, p.Value.AS)
-		copy(buf[4:], p.Value.Address.AsSlice())
+		binary.BigEndian.PutUint32(buf, p.AS)
+		copy(buf[4:], p.Address.AsSlice())
 	}
 	return p.PathAttribute.Serialize(buf, options...)
 }
 
 func (p *PathAttributeAggregator) String() string {
-	return "{Aggregate: {AS: " + strconv.FormatUint(uint64(p.Value.AS), 10) +
-		", Address: " + p.Value.Address.String() + "}}"
+	return "{Aggregate: {AS: " + strconv.FormatUint(uint64(p.AS), 10) +
+		", Address: " + p.Address.String() + "}}"
 }
 
 func (p *PathAttributeAggregator) MarshalJSON() ([]byte, error) {
@@ -13501,8 +13491,8 @@ func (p *PathAttributeAggregator) MarshalJSON() ([]byte, error) {
 		Address string      `json:"address"`
 	}{
 		Type:    p.GetType(),
-		AS:      p.Value.AS,
-		Address: p.Value.Address.String(),
+		AS:      p.AS,
+		Address: p.Address.String(),
 	})
 }
 
@@ -13517,11 +13507,255 @@ func NewPathAttributeAggregator(as uint32, address netip.Addr) (*PathAttributeAg
 			Type:   t,
 			Length: 8,
 		},
-		Value: PathAttributeAggregatorParam{
-			AS:      as,
-			Address: address,
-		},
+		AS:      as,
+		Address: address,
 	}, nil
+}
+
+// The functions below convert between AS_PATH and AGGREGATOR with four-octet
+// AS numbers and their format on a session that uses two-octet AS numbers,
+// where AS4_PATH and AS4_AGGREGATOR carry the four-octet AS numbers (RFC
+// 6793). BGPUpdate decodes and serializes the two attributes here, so they are
+// never in BGPUpdate.PathAttributes.
+
+// toTwoOctetAS returns as in two octets, or AS_TRANS if it does not fit.
+func toTwoOctetAS(as uint32) uint16 {
+	if as > math.MaxUint16 {
+		return AS_TRANS
+	}
+	return uint16(as)
+}
+
+func newAs4Error(t BGPAttrType, subCode uint8, msg string) error {
+	return NewMessageErrorWithErrorHandling(BGP_ERROR_UPDATE_MESSAGE_ERROR, subCode, nil, getErrorHandlingFromPathAttribute(t), nil, msg)
+}
+
+func isConfedSegment(param AsPathParamInterface) bool {
+	t := param.GetType()
+	return t == BGP_ASPATH_ATTR_TYPE_CONFED_SEQ || t == BGP_ASPATH_ATTR_TYPE_CONFED_SET
+}
+
+// decodeAs4Path decodes the value of AS4_PATH. It can return both segments
+// and an error: the error then says what was removed from the segments.
+func decodeAs4Path(value []byte) ([]AsPathParamInterface, error) {
+	// RFC 6793 6: "the attribute length is not a multiple of two or is too
+	// small (i.e., less than 6) for the attribute to carry at least one AS
+	// number"
+	if len(value) < 6 {
+		return nil, newAs4Error(BGP_ATTR_TYPE_AS4_PATH, BGP_ERROR_SUB_MALFORMED_AS_PATH, "AS4_PATH length is too small")
+	}
+	// The options are not passed, because AS4_PATH always has four-octet AS
+	// numbers.
+	if err := validateAsPathValueBytes(value); err != nil {
+		return nil, err
+	}
+
+	var params []AsPathParamInterface
+	confed := false
+	for len(value) > 0 {
+		param := &As4PathParam{}
+		if err := param.DecodeFromBytes(value); err != nil {
+			return nil, err
+		}
+		value = value[param.Len():]
+		// RFC 7607 2: AS 0 makes AS4_PATH malformed.
+		if slices.Contains(param.AS, 0) {
+			return nil, newAs4Error(BGP_ATTR_TYPE_AS4_PATH, BGP_ERROR_SUB_MALFORMED_AS_PATH, "AS4_PATH contains AS 0")
+		}
+		// RFC 6793 6: "A NEW BGP speaker that receives these path segment
+		// types in the AS4_PATH attribute of an UPDATE message from an OLD
+		// BGP speaker MUST discard these path segments, adjust the relevant
+		// attribute fields accordingly, and continue processing the UPDATE
+		// message. This case SHOULD be logged locally for analysis."
+		if isConfedSegment(param) {
+			confed = true
+			continue
+		}
+		params = append(params, param)
+	}
+	if confed {
+		return params, newAs4Error(BGP_ATTR_TYPE_AS4_PATH, BGP_ERROR_SUB_MALFORMED_AS_PATH, "confederation segments in AS4_PATH were discarded")
+	}
+	return params, nil
+}
+
+// decodeAs4Aggregator decodes the value of AS4_AGGREGATOR.
+func decodeAs4Aggregator(value []byte) (*PathAttributeAggregator, error) {
+	if len(value) != 8 {
+		return nil, newAs4Error(BGP_ATTR_TYPE_AS4_AGGREGATOR, BGP_ERROR_SUB_MALFORMED_ATTRIBUTE_LIST, "AS4_AGGREGATOR length is incorrect")
+	}
+	as := binary.BigEndian.Uint32(value)
+	// RFC 7607 2: AS 0 makes AS4_AGGREGATOR malformed.
+	if as == 0 {
+		return nil, newAs4Error(BGP_ATTR_TYPE_AS4_AGGREGATOR, BGP_ERROR_SUB_MALFORMED_ATTRIBUTE_LIST, "AS4_AGGREGATOR has AS 0")
+	}
+	addr, _ := netip.AddrFromSlice(value[4:])
+	return NewPathAttributeAggregator(as, addr)
+}
+
+// mergeAs4 merges the values of AS4_PATH and AS4_AGGREGATOR into AS_PATH and
+// AGGREGATOR. A nil value means that the UPDATE does not have the attribute.
+func (msg *BGPUpdate) mergeAs4(as4Path []AsPathParamInterface, as4Aggregator *PathAttributeAggregator) {
+	asPathPos, aggregatorPos := -1, -1
+	for i, attr := range msg.PathAttributes {
+		switch attr.(type) {
+		case *PathAttributeAsPath:
+			if asPathPos < 0 {
+				asPathPos = i
+			}
+		case *PathAttributeAggregator:
+			if aggregatorPos < 0 {
+				aggregatorPos = i
+			}
+		}
+	}
+
+	// RFC 6793 does not cover AS4_AGGREGATOR without AGGREGATOR. A NEW BGP
+	// speaker never sends it that way, so it is ignored.
+	if as4Aggregator != nil && aggregatorPos >= 0 {
+		// RFC 6793 4.2.3: "if the AS number in the AGGREGATOR attribute is
+		// not AS_TRANS, then:" "the AS4_AGGREGATOR attribute and the AS4_PATH
+		// attribute SHALL be ignored"
+		if msg.PathAttributes[aggregatorPos].(*PathAttributeAggregator).AS != AS_TRANS {
+			return
+		}
+		msg.PathAttributes[aggregatorPos] = as4Aggregator
+	}
+
+	if len(as4Path) == 0 || asPathPos < 0 {
+		return
+	}
+	asPath := msg.PathAttributes[asPathPos].(*PathAttributeAsPath).Value
+	if merged := mergeAs4Path(asPath, as4Path); merged != nil {
+		msg.PathAttributes[asPathPos] = NewPathAttributeAsPath(merged)
+	}
+}
+
+// mergeAs4Path returns the AS path information of asPath and as4Path, or nil
+// if as4Path must be ignored.
+func mergeAs4Path(asPath, as4Path []AsPathParamInterface) []AsPathParamInterface {
+	// RFC 6793 4.2.3 counts the AS numbers "using the method specified in
+	// Section 9.1.2.2 of [RFC4271] and in [RFC5065] for route selection", so
+	// a confederation segment counts as 0. ASLen() does that.
+	keepNum := 0
+	for _, param := range asPath {
+		// An AS_PATH with AS 0 is malformed. Keep it as it is, so that
+		// ValidateUpdateMsg finds the AS 0.
+		if slices.Contains(param.GetAS(), 0) {
+			return nil
+		}
+		keepNum += param.ASLen()
+	}
+	for _, param := range as4Path {
+		keepNum -= param.ASLen()
+	}
+	// RFC 6793 4.2.3: "If the number of AS numbers in the AS_PATH attribute
+	// is less than the number of AS numbers in the AS4_PATH attribute, then
+	// the AS4_PATH attribute SHALL be ignored"
+	if keepNum < 0 {
+		return nil
+	}
+
+	merged := make([]AsPathParamInterface, 0, len(asPath)+len(as4Path))
+	for _, param := range asPath {
+		// RFC 6793 4.2.3: "Note that a valid AS_CONFED_SEQUENCE or
+		// AS_CONFED_SET path segment SHALL be prepended if it is either
+		// the leading path segment or is adjacent to a path segment that
+		// is prepended." Its length is 0, so it is kept even when
+		// keepNum is 0.
+		n := param.ASLen()
+		if n > keepNum {
+			if keepNum > 0 {
+				// only a sequence reaches here
+				merged = append(merged, NewAs4PathParam(param.GetType(), param.GetAS()[:keepNum]))
+			}
+			break
+		}
+		merged = append(merged, param)
+		keepNum -= n
+	}
+
+	for _, param := range as4Path {
+		if len(merged) > 0 && param.GetType() == BGP_ASPATH_ATTR_TYPE_SEQ {
+			if last := merged[len(merged)-1]; last.GetType() == BGP_ASPATH_ATTR_TYPE_SEQ {
+				// A segment holds at most 255 AS numbers.
+				as := slices.Concat(last.GetAS(), param.GetAS())
+				n := min(len(as), math.MaxUint8)
+				merged[len(merged)-1] = NewAs4PathParam(BGP_ASPATH_ATTR_TYPE_SEQ, as[:n])
+				if n < len(as) {
+					merged = append(merged, NewAs4PathParam(BGP_ASPATH_ATTR_TYPE_SEQ, as[n:]))
+				}
+				continue
+			}
+		}
+		merged = append(merged, param)
+	}
+	return merged
+}
+
+// serializeAs4 returns AS4_PATH and AS4_AGGREGATOR on the wire for an UPDATE
+// that is serialized with two-octet AS numbers. RFC 6793 4.2.2 requires each
+// of them only if AS_PATH or AGGREGATOR has an AS number that does not fit in
+// two octets.
+func (msg *BGPUpdate) serializeAs4() ([]byte, error) {
+	var buf []byte
+	add := func(t BGPAttrType, value []byte) error {
+		attr := NewPathAttributeUnknown(PathAttrFlags[t], t, value)
+		b, err := attr.Serialize()
+		buf = append(buf, b...)
+		return err
+	}
+	for _, attr := range msg.PathAttributes {
+		switch a := attr.(type) {
+		case *PathAttributeAsPath:
+			needed := false
+			var value []byte
+			for _, param := range a.Value {
+				needed = needed || slices.ContainsFunc(param.GetAS(), func(as uint32) bool { return as > math.MaxUint16 })
+				// RFC 6793 4.2.2: "Whenever the AS path information
+				// contains the AS_CONFED_SEQUENCE or AS_CONFED_SET path
+				// segment, the NEW BGP speaker MUST exclude such path
+				// segments from the AS4_PATH attribute being constructed."
+				if isConfedSegment(param) {
+					continue
+				}
+				b, err := param.Serialize()
+				if err != nil {
+					return nil, err
+				}
+				value = append(value, b...)
+			}
+			// RFC 6793 does not say what to do if no segment is left. An
+			// empty AS4_PATH is malformed, so do not send it.
+			if needed && len(value) > 0 {
+				if err := add(BGP_ATTR_TYPE_AS4_PATH, value); err != nil {
+					return nil, err
+				}
+			}
+		case *PathAttributeAggregator:
+			if a.AS <= math.MaxUint16 {
+				continue
+			}
+			value := append(binary.BigEndian.AppendUint32(nil, a.AS), a.Address.AsSlice()...)
+			if err := add(BGP_ATTR_TYPE_AS4_AGGREGATOR, value); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return buf, nil
+}
+
+// isAs4Attr reports whether t is AS4_PATH or AS4_AGGREGATOR.
+func isAs4Attr(t BGPAttrType) bool {
+	return t == BGP_ATTR_TYPE_AS4_PATH || t == BGP_ATTR_TYPE_AS4_AGGREGATOR
+}
+
+func errAs4FromNewSpeaker(t BGPAttrType) error {
+	// RFC 6793 6: "A NEW BGP speaker that receives the AS4_PATH attribute or
+	// the AS4_AGGREGATOR attribute in an UPDATE message from another NEW BGP
+	// speaker MUST discard the path attribute and continue processing the
+	// UPDATE message. This case SHOULD be logged locally for analysis."
+	return newAs4Error(t, BGP_ERROR_SUB_MALFORMED_ATTRIBUTE_LIST, fmt.Sprintf("%s on a session with four-octet AS numbers", t))
 }
 
 type PathAttributeCommunities struct {
@@ -16199,151 +16433,6 @@ func NewPathAttributeExtendedCommunities(value []ExtendedCommunityInterface) *Pa
 	}
 }
 
-type PathAttributeAs4Path struct {
-	PathAttribute
-	Value []*As4PathParam
-}
-
-func (p *PathAttributeAs4Path) DecodeFromBytes(data []byte, options ...*MarshallingOption) error {
-	value, err := p.PathAttribute.DecodeFromBytes(data, options...)
-	if err != nil {
-		return err
-	}
-	if p.Length == 0 {
-		// ibgp or something
-		return nil
-	}
-	eCode := uint8(BGP_ERROR_UPDATE_MESSAGE_ERROR)
-	eSubCode := uint8(BGP_ERROR_SUB_MALFORMED_ATTRIBUTE_LIST)
-	// AS4_PATH always has four-octet AS numbers, so the options are not
-	// passed.
-	if err := validateAsPathValueBytes(value); err != nil {
-		return err
-	}
-
-	for len(value) > 0 {
-		tuple := &As4PathParam{}
-		if err := tuple.DecodeFromBytes(value); err != nil {
-			return err
-		}
-		p.Value = append(p.Value, tuple)
-		if len(value) < tuple.Len() {
-			return NewMessageError(eCode, eSubCode, nil, "AS4 PATH param is malformed")
-		}
-		value = value[tuple.Len():]
-	}
-	return nil
-}
-
-func (p *PathAttributeAs4Path) Serialize(options ...*MarshallingOption) ([]byte, error) {
-	buf := make([]byte, 0)
-	for _, v := range p.Value {
-		vbuf, err := v.Serialize()
-		if err != nil {
-			return nil, err
-		}
-		buf = append(buf, vbuf...)
-	}
-	return p.PathAttribute.Serialize(buf, options...)
-}
-
-func (p *PathAttributeAs4Path) String() string {
-	params := make([]string, 0, len(p.Value))
-	for _, param := range p.Value {
-		params = append(params, param.String())
-	}
-	return strings.Join(params, " ")
-}
-
-func (p *PathAttributeAs4Path) MarshalJSON() ([]byte, error) {
-	return json.Marshal(struct {
-		Type  BGPAttrType     `json:"type"`
-		Value []*As4PathParam `json:"as_paths"`
-	}{
-		Type:  p.GetType(),
-		Value: p.Value,
-	})
-}
-
-func NewPathAttributeAs4Path(value []*As4PathParam) *PathAttributeAs4Path {
-	var l int
-	for _, v := range value {
-		l += v.Len()
-	}
-	t := BGP_ATTR_TYPE_AS4_PATH
-	return &PathAttributeAs4Path{
-		PathAttribute: PathAttribute{
-			Flags:  getPathAttrFlags(t, l),
-			Type:   t,
-			Length: uint16(l),
-		},
-		Value: value,
-	}
-}
-
-type PathAttributeAs4Aggregator struct {
-	PathAttribute
-	Value PathAttributeAggregatorParam
-}
-
-func (p *PathAttributeAs4Aggregator) DecodeFromBytes(data []byte, options ...*MarshallingOption) error {
-	value, err := p.PathAttribute.DecodeFromBytes(data, options...)
-	if err != nil {
-		return err
-	}
-	if p.Length != 8 {
-		eCode := uint8(BGP_ERROR_UPDATE_MESSAGE_ERROR)
-		eSubCode := uint8(BGP_ERROR_SUB_MALFORMED_ATTRIBUTE_LIST)
-		return NewMessageError(eCode, eSubCode, nil, "AS4 Aggregator length is incorrect")
-	}
-	p.Value.AS = binary.BigEndian.Uint32(value[:4])
-	// The length was validated above.
-	p.Value.Address, _ = netip.AddrFromSlice(value[4:])
-	return nil
-}
-
-func (p *PathAttributeAs4Aggregator) Serialize(options ...*MarshallingOption) ([]byte, error) {
-	buf := make([]byte, 8)
-	binary.BigEndian.PutUint32(buf[0:], p.Value.AS)
-	copy(buf[4:], p.Value.Address.AsSlice())
-	return p.PathAttribute.Serialize(buf, options...)
-}
-
-func (p *PathAttributeAs4Aggregator) String() string {
-	return "{As4Aggregator: {AS: " +
-		strconv.FormatUint(uint64(p.Value.AS), 10) + ", Address: " + p.Value.Address.String() + "}}"
-}
-
-func (p *PathAttributeAs4Aggregator) MarshalJSON() ([]byte, error) {
-	return json.Marshal(struct {
-		Type    BGPAttrType `json:"type"`
-		AS      uint32      `json:"as"`
-		Address string      `json:"address"`
-	}{
-		Type:    p.GetType(),
-		AS:      p.Value.AS,
-		Address: p.Value.Address.String(),
-	})
-}
-
-func NewPathAttributeAs4Aggregator(as uint32, address netip.Addr) (*PathAttributeAs4Aggregator, error) {
-	if !address.Is4() {
-		return nil, fmt.Errorf("invalid address: %v", address)
-	}
-	t := BGP_ATTR_TYPE_AS4_AGGREGATOR
-	return &PathAttributeAs4Aggregator{
-		PathAttribute: PathAttribute{
-			Flags:  PathAttrFlags[t],
-			Type:   t,
-			Length: 8,
-		},
-		Value: PathAttributeAggregatorParam{
-			AS:      as,
-			Address: address,
-		},
-	}, nil
-}
-
 // ParseAs4Value parses a four-octet AS in asplain or asdot (high.low) form.
 func ParseAs4Value(s string) (uint32, error) {
 	if strings.Contains(s, ".") {
@@ -17708,10 +17797,6 @@ func GetPathAttribute(data []byte) (PathAttributeInterface, error) {
 		return &PathAttributeMpUnreachNLRI{}, nil
 	case BGP_ATTR_TYPE_EXTENDED_COMMUNITIES:
 		return &PathAttributeExtendedCommunities{}, nil
-	case BGP_ATTR_TYPE_AS4_PATH:
-		return &PathAttributeAs4Path{}, nil
-	case BGP_ATTR_TYPE_AS4_AGGREGATOR:
-		return &PathAttributeAs4Aggregator{}, nil
 	case BGP_ATTR_TYPE_TUNNEL_ENCAP:
 		return &PathAttributeTunnelEncap{}, nil
 	case BGP_ATTR_TYPE_PMSI_TUNNEL:
@@ -17837,6 +17922,11 @@ func (msg *BGPUpdate) DecodeFromBytes(data []byte, options ...*MarshallingOption
 
 	msg.PathAttributes = []PathAttributeInterface{}
 	seenMpReach, seenMpUnreach := false, false
+	// The values of AS4_PATH and AS4_AGGREGATOR are kept here until all
+	// attributes are decoded. They are not added to msg.PathAttributes.
+	var as4Path []AsPathParamInterface
+	var as4Aggregator *PathAttributeAggregator
+	seenAs4 := make(map[BGPAttrType]bool)
 	for pathlen := msg.TotalPathAttributeLen; pathlen > 0; {
 		var e error
 		if pathlen < 3 {
@@ -17871,6 +17961,21 @@ func (msg *BGPUpdate) DecodeFromBytes(data []byte, options ...*MarshallingOption
 			*seen = true
 		}
 		err = p.DecodeFromBytes(data, options...)
+		isAs4 := isAs4Attr(p.GetType())
+		if isAs4 && err == nil {
+			value := p.(*PathAttributeUnknown).Value
+			switch {
+			case seenAs4[p.GetType()]:
+				err = newAs4Error(p.GetType(), eSubCode, fmt.Sprintf("the path attribute appears twice. Type : %d", p.GetType()))
+			case !isTwoOctetAS(options):
+				err = errAs4FromNewSpeaker(p.GetType())
+			case p.GetType() == BGP_ATTR_TYPE_AS4_PATH:
+				as4Path, err = decodeAs4Path(value)
+			default:
+				as4Aggregator, err = decodeAs4Aggregator(value)
+			}
+			seenAs4[p.GetType()] = true
+		}
 		if err != nil {
 			e = err.(*MessageError)
 			if e.(*MessageError).SubTypeCode == BGP_ERROR_SUB_ATTRIBUTE_FLAGS_ERROR {
@@ -17902,9 +18007,14 @@ func (msg *BGPUpdate) DecodeFromBytes(data []byte, options ...*MarshallingOption
 			return strongestError
 		}
 		data = data[p.Len(options...):]
-		if e == nil || e.(*MessageError).ErrorHandling != ERROR_HANDLING_ATTRIBUTE_DISCARD {
+		if !isAs4 && (e == nil || e.(*MessageError).ErrorHandling != ERROR_HANDLING_ATTRIBUTE_DISCARD) {
 			msg.PathAttributes = append(msg.PathAttributes, p)
 		}
+	}
+
+	// Do not merge into an AS_PATH that failed to decode.
+	if strongestError == nil || strongestError.(*MessageError).ErrorHandling == ERROR_HANDLING_ATTRIBUTE_DISCARD {
+		msg.mergeAs4(as4Path, as4Aggregator)
 	}
 
 	msg.NLRI = make([]PathNLRI, 0)
@@ -17961,6 +18071,13 @@ func (msg *BGPUpdate) Serialize(options ...*MarshallingOption) ([]byte, error) {
 			return nil, err
 		}
 		pbuf = append(pbuf, onepbuf...)
+	}
+	if isTwoOctetAS(options) {
+		as4buf, err := msg.serializeAs4()
+		if err != nil {
+			return nil, err
+		}
+		pbuf = append(pbuf, as4buf...)
 	}
 	msg.TotalPathAttributeLen = uint16(len(pbuf) - 2)
 	binary.BigEndian.PutUint16(pbuf, msg.TotalPathAttributeLen)

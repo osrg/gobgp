@@ -526,7 +526,7 @@ func TestMrtBgp4mpMessageASSize(t *testing.T) {
 			attrs := m2.BGPMessage.Body.(*bgp.BGPUpdate).PathAttributes
 			require.Len(t, attrs, 4)
 			assert.Equal(t, []uint32{65001, 65002, 65003}, attrs[1].(*bgp.PathAttributeAsPath).Value[0].GetAS())
-			assert.Equal(t, uint32(65001), attrs[3].(*bgp.PathAttributeAggregator).Value.AS)
+			assert.Equal(t, uint32(65001), attrs[3].(*bgp.PathAttributeAggregator).AS)
 
 			b2, err := m2.Serialize()
 			require.NoError(t, err)

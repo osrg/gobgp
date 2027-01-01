@@ -480,8 +480,8 @@ func Test_RouteMonitoringTwoByteASFlag(t *testing.T) {
 	asPath2 := bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
 		bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001, 23456}),
 	})
-	as4Path := bgp.NewPathAttributeAs4Path([]*bgp.As4PathParam{
-		bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{4200000001}),
+	asPath2As4 := bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
+		bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001, 4200000001}),
 	})
 	asPath4 := bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
 		bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{4200000001, 4200000002}),
@@ -489,7 +489,7 @@ func Test_RouteMonitoringTwoByteASFlag(t *testing.T) {
 
 	t.Run("a-flag decodes 2-byte AS_PATH", func(t *testing.T) {
 		update := bgp.NewBGPUpdateMessage(nil, []bgp.PathAttributeInterface{
-			bgp.NewPathAttributeOrigin(0), asPath2, nh, as4Path,
+			bgp.NewPathAttributeOrigin(0), asPath2As4, nh,
 		}, []bgp.PathNLRI{{NLRI: nlri}})
 		ph := NewBMPPeerHeader(BMP_PEER_TYPE_GLOBAL, BMP_PEER_FLAG_TWO_AS, 0,
 			netip.MustParseAddr("192.0.2.1"), 65001,
@@ -504,11 +504,9 @@ func Test_RouteMonitoringTwoByteASFlag(t *testing.T) {
 		gotUpdate := m.Body.(*BMPRouteMonitoring).BGPUpdate.Body.(*bgp.BGPUpdate)
 		gotAsPath := gotUpdate.PathAttributes[1].(*bgp.PathAttributeAsPath)
 		require.Len(t, gotAsPath.Value, 1)
-		assert.Equal(t, []uint32{65001, 23456}, gotAsPath.Value[0].GetAS())
-
-		gotAs4Path := gotUpdate.PathAttributes[3].(*bgp.PathAttributeAs4Path)
-		require.Len(t, gotAs4Path.Value, 1)
-		assert.Equal(t, []uint32{4200000001}, gotAs4Path.Value[0].AS)
+		// AS4_PATH is merged into AS_PATH.
+		assert.Equal(t, []uint32{65001, 4200000001}, gotAsPath.Value[0].GetAS())
+		assert.Len(t, gotUpdate.PathAttributes, 3)
 
 		buf2, err := m.Serialize()
 		require.NoError(t, err)

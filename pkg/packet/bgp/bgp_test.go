@@ -713,42 +713,6 @@ func Test_MalformedUpdateMsg(t *testing.T) {
 	assert.Equal(ERROR_HANDLING_TREAT_AS_WITHDRAW, err.(*MessageError).ErrorHandling)
 }
 
-// RFC 6793 Section 6: a malformed AS4_PATH or AS4_AGGREGATOR is discarded
-// and the rest of the UPDATE is processed.
-func Test_MalformedAs4AttrsAreDiscarded(t *testing.T) {
-	head := []byte{
-		0x40, 0x01, 0x01, 0x00, // ORIGIN: IGP
-		0x40, 0x02, 0x06, 0x02, 0x01, 0x00, 0x00, 0xfd, 0xe9, // AS_PATH: 65001
-		0x40, 0x03, 0x04, 0x0a, 0x00, 0x00, 0x01, // NEXT_HOP: 10.0.0.1
-	}
-	for _, tc := range []struct {
-		name string
-		typ  BGPAttrType
-		attr []byte
-	}{
-		// a segment of two ASes with room for one
-		{"AS4_PATH", BGP_ATTR_TYPE_AS4_PATH, []byte{0xc0, 0x11, 0x06, 0x02, 0x02, 0x00, 0x00, 0xfd, 0xeb}},
-		// length 7 instead of 8
-		{"AS4_AGGREGATOR", BGP_ATTR_TYPE_AS4_AGGREGATOR, []byte{0xc0, 0x12, 0x07, 0x00, 0x00, 0xfd, 0xed, 0x0a, 0x00, 0x00}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			attrs := append(slices.Clone(head), tc.attr...)
-			bufin := append([]byte{0x00, 0x00, 0x00, byte(len(attrs))}, attrs...)
-			bufin = append(bufin, 0x18, 0xc0, 0xa8, 0x01) // NLRI: 192.168.1.0/24
-
-			u := &BGPUpdate{}
-			err := u.DecodeFromBytes(bufin)
-			require.Error(t, err)
-			assert.Equal(t, ERROR_HANDLING_ATTRIBUTE_DISCARD, err.(*MessageError).ErrorHandling)
-			for _, a := range u.PathAttributes {
-				assert.NotEqual(t, tc.typ, a.GetType())
-			}
-			assert.Len(t, u.PathAttributes, 3)
-			assert.Len(t, u.NLRI, 1)
-		})
-	}
-}
-
 func Test_RFC5512(t *testing.T) {
 	assert := assert.New(t)
 
@@ -2924,7 +2888,7 @@ func TestIsEndOfRibRejectsDiscardedAttributes(t *testing.T) {
 		t.Run(family.String(), func(t *testing.T) {
 			msg := NewEndOfRib(family)
 			update := msg.Body.(*BGPUpdate)
-			attr, err := NewPathAttributeAs4Aggregator(0, netip.MustParseAddr("192.0.2.1"))
+			attr, err := NewPathAttributeAggregator(0, netip.MustParseAddr("192.0.2.1"))
 			require.NoError(t, err)
 			update.PathAttributes = append([]PathAttributeInterface{attr}, update.PathAttributes...)
 			wire, err := msg.Serialize()
@@ -2932,7 +2896,7 @@ func TestIsEndOfRibRejectsDiscardedAttributes(t *testing.T) {
 			parsed, err := ParseBGPMessage(wire)
 			require.NoError(t, err)
 			update = parsed.Body.(*BGPUpdate)
-			// AS4_AGGREGATOR with AS 0 is handled as attribute-discard,
+			// AGGREGATOR with AS 0 is handled as attribute-discard,
 			// so validation removes it. The decoded UPDATE then has the
 			// same attributes as an EOR.
 			rfs := map[Family]BGPAddPathMode{family: BGP_ADD_PATH_NONE}
@@ -2940,7 +2904,7 @@ func TestIsEndOfRibRejectsDiscardedAttributes(t *testing.T) {
 			require.Error(t, err)
 			require.Equal(t, ERROR_HANDLING_ATTRIBUTE_DISCARD, err.(*MessageError).ErrorHandling)
 			require.False(t, slices.ContainsFunc(update.PathAttributes, func(a PathAttributeInterface) bool {
-				return a.GetType() == BGP_ATTR_TYPE_AS4_AGGREGATOR
+				return a.GetType() == BGP_ATTR_TYPE_AGGREGATOR
 			}))
 			ok, _ := update.IsEndOfRib()
 			require.False(t, ok, "the original UPDATE carried another attribute")
@@ -7469,8 +7433,8 @@ func FuzzDecodeFromBytes(f *testing.F) {
 		(&PathAttributeMpReachNLRI{}).DecodeFromBytes(data)
 		(&PathAttributeMpUnreachNLRI{}).DecodeFromBytes(data)
 		(&PathAttributeExtendedCommunities{}).DecodeFromBytes(data)
-		(&PathAttributeAs4Path{}).DecodeFromBytes(data)
-		(&PathAttributeAs4Aggregator{}).DecodeFromBytes(data)
+		decodeAs4Path(data)
+		decodeAs4Aggregator(data)
 		(&TunnelEncapSubTLV{}).DecodeFromBytes(data)
 		(&TunnelEncapSubTLVUnknown{}).DecodeFromBytes(data)
 		(&TunnelEncapSubTLVEncapsulation{}).DecodeFromBytes(data)
@@ -8085,17 +8049,6 @@ func TestAsPathTwoOctetAS(t *testing.T) {
 	require.Len(t, got.Value, 2)
 	assert.Equal(t, []uint32{65001, AS_TRANS}, got.Value[0].GetAS())
 	assert.Equal(t, []uint32{100}, got.Value[1].GetAS())
-
-	// AS4_PATH has four-octet AS numbers with any option.
-	as4Path := NewPathAttributeAs4Path([]*As4PathParam{NewAs4PathParam(BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{400000})})
-	want, err := as4Path.Serialize()
-	require.NoError(t, err)
-	buf, err = as4Path.Serialize(twoOctet)
-	require.NoError(t, err)
-	assert.Equal(t, want, buf)
-	got4 := &PathAttributeAs4Path{}
-	require.NoError(t, got4.DecodeFromBytes(buf, twoOctet))
-	assert.Equal(t, []uint32{400000}, got4.Value[0].AS)
 }
 
 // RFC 7606 7.7: the length of AGGREGATOR must be the one of the session.
@@ -8126,8 +8079,8 @@ func TestAggregatorTwoOctetAS(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, uint32(65001), agg.Value.AS)
-			assert.Equal(t, addr, agg.Value.Address)
+			assert.Equal(t, uint32(65001), agg.AS)
+			assert.Equal(t, addr, agg.Address)
 		})
 	}
 
@@ -9702,4 +9655,439 @@ func Test_LsAttributeUnreservedBandwidth(t *testing.T) {
 	assert.Equal(t, zero, decoded.Bandwidth)
 
 	assert.Empty(t, NewLsAttributeTLVs(&LsAttribute{}))
+}
+
+func as4Seq(as ...uint32) AsPathParamInterface {
+	return NewAs4PathParam(BGP_ASPATH_ATTR_TYPE_SEQ, as)
+}
+
+func as4Set(as ...uint32) AsPathParamInterface {
+	return NewAs4PathParam(BGP_ASPATH_ATTR_TYPE_SET, as)
+}
+
+func as4Confed(as ...uint32) AsPathParamInterface {
+	return NewAs4PathParam(BGP_ASPATH_ATTR_TYPE_CONFED_SEQ, as)
+}
+
+// as4Range returns n AS numbers that start at first.
+func as4Range(first uint32, n int) []uint32 {
+	as := make([]uint32, n)
+	for i := range as {
+		as[i] = first + uint32(i)
+	}
+	return as
+}
+
+func asPathWire(t *testing.T, params ...AsPathParamInterface) []byte {
+	t.Helper()
+	buf, err := NewPathAttributeAsPath(params).Serialize(&MarshallingOption{Use2ByteAS: true})
+	require.NoError(t, err)
+	return buf
+}
+
+func as4PathWire(t *testing.T, params ...AsPathParamInterface) []byte {
+	t.Helper()
+	var value []byte
+	for _, param := range params {
+		buf, err := param.Serialize()
+		require.NoError(t, err)
+		value = append(value, buf...)
+	}
+	buf, err := NewPathAttributeUnknown(PathAttrFlags[BGP_ATTR_TYPE_AS4_PATH], BGP_ATTR_TYPE_AS4_PATH, value).Serialize()
+	require.NoError(t, err)
+	return buf
+}
+
+// updateWire returns the body of an UPDATE for 192.168.1.0/24 with ORIGIN,
+// NEXT_HOP and attrs.
+func updateWire(attrs ...[]byte) []byte {
+	pathAttrs := []byte{
+		0x40, 0x01, 0x01, 0x00, // ORIGIN: IGP
+		0x40, 0x03, 0x04, 0x0a, 0x00, 0x00, 0x01, // NEXT_HOP: 10.0.0.1
+	}
+	for _, attr := range attrs {
+		pathAttrs = append(pathAttrs, attr...)
+	}
+	buf := binary.BigEndian.AppendUint16([]byte{0x00, 0x00}, uint16(len(pathAttrs)))
+	buf = append(buf, pathAttrs...)
+	return append(buf, 0x18, 0xc0, 0xa8, 0x01)
+}
+
+func findAttr[T PathAttributeInterface](u *BGPUpdate) (attr T, ok bool) {
+	for _, a := range u.PathAttributes {
+		if attr, ok = a.(T); ok {
+			return attr, true
+		}
+	}
+	return attr, false
+}
+
+func requireNoAs4Attrs(t *testing.T, u *BGPUpdate) {
+	t.Helper()
+	for _, a := range u.PathAttributes {
+		require.False(t, isAs4Attr(a.GetType()), "%s is in PathAttributes", a.GetType())
+	}
+}
+
+func requireAttributeDiscard(t *testing.T, err error) {
+	t.Helper()
+	require.Error(t, err)
+	require.Equal(t, ERROR_HANDLING_ATTRIBUTE_DISCARD, err.(*MessageError).ErrorHandling)
+}
+
+// An UPDATE from an OLD BGP speaker (RFC 6793 Section 4.2.3).
+func TestDecodeAs4Path(t *testing.T) {
+	params := func(p ...AsPathParamInterface) []AsPathParamInterface { return p }
+
+	tests := []struct {
+		name     string
+		asPath   []AsPathParamInterface
+		as4Path  []AsPathParamInterface // no AS4_PATH if nil
+		expected []AsPathParamInterface
+		discard  bool
+	}{
+		{
+			name:     "AS4_PATH is as long as AS_PATH",
+			asPath:   params(as4Seq(65000, 4000, AS_TRANS, AS_TRANS, 40001)),
+			as4Path:  params(as4Seq(65000, 4000, 400000, 300000, 40001)),
+			expected: params(as4Seq(65000, 4000, 400000, 300000, 40001)),
+		},
+		{
+			name:     "AS4_PATH is shorter",
+			asPath:   params(as4Seq(65000, 4000, AS_TRANS, AS_TRANS, 40001)),
+			as4Path:  params(as4Seq(400000, 300000, 40001)),
+			expected: params(as4Seq(65000, 4000, 400000, 300000, 40001)),
+		},
+		{
+			name:     "the AS_SET is replaced",
+			asPath:   params(as4Seq(65000, 4000), as4Set(10, 20, 30), as4Seq(AS_TRANS, AS_TRANS, 40001)),
+			as4Path:  params(as4Seq(3000, 400000, 300000, 40001)),
+			expected: params(as4Seq(65000, 4000, 3000, 400000, 300000, 40001)),
+		},
+		{
+			name:     "AS4_PATH ends with an AS_SET",
+			asPath:   params(as4Seq(65000, 4000, AS_TRANS, AS_TRANS, 40001)),
+			as4Path:  params(as4Seq(400000, 300000, 40001), as4Set(10, 20, 30)),
+			expected: params(as4Seq(65000, 400000, 300000, 40001), as4Set(10, 20, 30)),
+		},
+		{
+			name:     "AS4_PATH starts with an AS_SET",
+			asPath:   params(as4Seq(65000, 4000, AS_TRANS, AS_TRANS, 40001)),
+			as4Path:  params(as4Set(10, 20, 30), as4Seq(400000, 300000, 40001)),
+			expected: params(as4Seq(65000), as4Set(10, 20, 30), as4Seq(400000, 300000, 40001)),
+		},
+		{
+			name:     "AS_PATH is one AS_SET",
+			asPath:   params(as4Set(65001, 65002)),
+			as4Path:  params(as4Seq(400000)),
+			expected: params(as4Seq(400000)),
+		},
+		{
+			name:     "AS4_PATH is one AS_SET",
+			asPath:   params(as4Seq(AS_TRANS)),
+			as4Path:  params(as4Set(400000, 400001)),
+			expected: params(as4Set(400000, 400001)),
+		},
+		{
+			name:     "two segments in both",
+			asPath:   params(as4Seq(17676, 2914, 174, 50607), as4Seq(AS_TRANS, AS_TRANS)),
+			as4Path:  params(as4Seq(2914, 174, 50607), as4Seq(198035, 198035)),
+			expected: params(as4Seq(17676, 2914, 174, 50607, 198035, 198035)),
+		},
+		{
+			name:     "the joined segment is split at 255",
+			asPath:   params(as4Seq(as4Range(1, 254)...), as4Seq(AS_TRANS, AS_TRANS)),
+			as4Path:  params(as4Seq(400000, 400001)),
+			expected: params(as4Seq(append(as4Range(1, 254), 400000)...), as4Seq(400001)),
+		},
+		{
+			name:     "a longer AS4_PATH is ignored",
+			asPath:   params(as4Seq(65000, 4000, AS_TRANS, AS_TRANS, 40001)),
+			as4Path:  params(as4Seq(100000, 65000, 4000, 400000, 300000, 40001)),
+			expected: params(as4Seq(65000, 4000, AS_TRANS, AS_TRANS, 40001)),
+		},
+		{
+			name:     "no AS4_PATH",
+			asPath:   params(as4Seq(65000, 4000, AS_TRANS, AS_TRANS, 40001)),
+			expected: params(as4Seq(65000, 4000, AS_TRANS, AS_TRANS, 40001)),
+		},
+		{
+			name:     "an empty AS4_PATH is discarded",
+			asPath:   params(as4Seq(65000, AS_TRANS)),
+			as4Path:  []AsPathParamInterface{},
+			expected: params(as4Seq(65000, AS_TRANS)),
+			discard:  true,
+		},
+		{
+			name:     "AS4_PATH with AS 0 is discarded",
+			asPath:   params(as4Seq(65000, AS_TRANS)),
+			as4Path:  params(as4Seq(400000, 0)),
+			expected: params(as4Seq(65000, AS_TRANS)),
+			discard:  true,
+		},
+		{
+			name:     "a confederation segment in AS4_PATH is discarded",
+			asPath:   params(as4Seq(65000, AS_TRANS)),
+			as4Path:  params(as4Confed(65001), as4Seq(400000)),
+			expected: params(as4Seq(65000, 400000)),
+			discard:  true,
+		},
+
+		// Confederation segments of AS_PATH are not counted.
+		{
+			name:     "the leading confederation segment is kept",
+			asPath:   params(as4Confed(65001), as4Seq(65000, AS_TRANS)),
+			as4Path:  params(as4Seq(65000, 400000)),
+			expected: params(as4Confed(65001), as4Seq(65000, 400000)),
+		},
+		{
+			name:     "a confederation segment next to a kept segment is kept",
+			asPath:   params(as4Seq(65000), as4Confed(65001), as4Seq(AS_TRANS)),
+			as4Path:  params(as4Seq(400000)),
+			expected: params(as4Seq(65000), as4Confed(65001), as4Seq(400000)),
+		},
+		{
+			name:     "a longer AS4_PATH is ignored with a confederation segment",
+			asPath:   params(as4Confed(65001), as4Seq(AS_TRANS)),
+			as4Path:  params(as4Seq(400000, 400001)),
+			expected: params(as4Confed(65001), as4Seq(AS_TRANS)),
+		},
+		{
+			name:     "a longer AS4_PATH does not split the confederation segment",
+			asPath:   params(as4Confed(65001, 65002, 65003), as4Seq(AS_TRANS)),
+			as4Path:  params(as4Seq(400000, 400001, 400002)),
+			expected: params(as4Confed(65001, 65002, 65003), as4Seq(AS_TRANS)),
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			wires := [][]byte{updateWire(asPathWire(t, tt.asPath...))}
+			if tt.as4Path != nil {
+				asPath, as4Path := asPathWire(t, tt.asPath...), as4PathWire(t, tt.as4Path...)
+				// The order of the attributes does not matter (issue #3308).
+				wires = [][]byte{updateWire(asPath, as4Path), updateWire(as4Path, asPath)}
+			}
+			for _, wire := range wires {
+				u := &BGPUpdate{}
+				err := u.DecodeFromBytes(wire, &MarshallingOption{Use2ByteAS: true})
+				if tt.discard {
+					requireAttributeDiscard(t, err)
+				} else {
+					require.NoError(t, err)
+				}
+				requireNoAs4Attrs(t, u)
+				require.Len(t, u.PathAttributes, 3)
+				require.Len(t, u.NLRI, 1)
+				asPath, ok := findAttr[*PathAttributeAsPath](u)
+				require.True(t, ok)
+				assert.Equal(t, tt.expected, asPath.Value)
+			}
+		})
+	}
+}
+
+// AGGREGATOR and AS4_AGGREGATOR from an OLD BGP speaker (RFC 6793
+// Section 4.2.3).
+func TestDecodeAs4Aggregator(t *testing.T) {
+	aggregator := func(as uint16) []byte {
+		return []byte{0xc0, 0x07, 0x06, byte(as >> 8), byte(as), 0x0a, 0x00, 0x00, 0x01}
+	}
+	as4Aggregator := []byte{0xc0, 0x12, 0x08, 0x00, 0x06, 0x1a, 0x80, 0x0a, 0x00, 0x00, 0x02} // 400000 10.0.0.2
+
+	tests := []struct {
+		name    string
+		attrs   [][]byte
+		as      uint32 // no AGGREGATOR if 0
+		addr    string
+		asPath  []uint32
+		discard bool
+	}{
+		{
+			name:   "AGGREGATOR is AS_TRANS",
+			attrs:  [][]byte{aggregator(AS_TRANS), as4Aggregator},
+			as:     400000,
+			addr:   "10.0.0.2",
+			asPath: []uint32{1000, 400000},
+		},
+		{
+			name:   "AGGREGATOR is not AS_TRANS",
+			attrs:  [][]byte{aggregator(2000), as4Aggregator},
+			as:     2000,
+			addr:   "10.0.0.1",
+			asPath: []uint32{1000, AS_TRANS},
+		},
+		{
+			name:   "no AS4_AGGREGATOR",
+			attrs:  [][]byte{aggregator(2000)},
+			as:     2000,
+			addr:   "10.0.0.1",
+			asPath: []uint32{1000, 400000},
+		},
+		{
+			name:   "no AGGREGATOR",
+			attrs:  [][]byte{as4Aggregator},
+			asPath: []uint32{1000, 400000},
+		},
+		{
+			name:    "a malformed AGGREGATOR",
+			attrs:   [][]byte{{0xc0, 0x07, 0x05, 0x5b, 0xa0, 0x0a, 0x00, 0x00}, as4Aggregator},
+			asPath:  []uint32{1000, 400000},
+			discard: true,
+		},
+		{
+			name:    "AS4_AGGREGATOR with AS 0",
+			attrs:   [][]byte{aggregator(AS_TRANS), {0xc0, 0x12, 0x08, 0x00, 0x00, 0x00, 0x00, 0x0a, 0x00, 0x00, 0x02}},
+			as:      AS_TRANS,
+			addr:    "10.0.0.1",
+			asPath:  []uint32{1000, 400000},
+			discard: true,
+		},
+		{
+			name:    "AS4_AGGREGATOR of length 7",
+			attrs:   [][]byte{aggregator(AS_TRANS), {0xc0, 0x12, 0x07, 0x00, 0x06, 0x1a, 0x80, 0x0a, 0x00, 0x00}},
+			as:      AS_TRANS,
+			addr:    "10.0.0.1",
+			asPath:  []uint32{1000, 400000},
+			discard: true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			attrs := append([][]byte{asPathWire(t, as4Seq(1000, AS_TRANS)), as4PathWire(t, as4Seq(400000))}, tt.attrs...)
+			u := &BGPUpdate{}
+			err := u.DecodeFromBytes(updateWire(attrs...), &MarshallingOption{Use2ByteAS: true})
+			if tt.discard {
+				requireAttributeDiscard(t, err)
+			} else {
+				require.NoError(t, err)
+			}
+			requireNoAs4Attrs(t, u)
+			asPath, ok := findAttr[*PathAttributeAsPath](u)
+			require.True(t, ok)
+			require.Len(t, asPath.Value, 1)
+			assert.Equal(t, tt.asPath, asPath.Value[0].GetAS())
+			agg, ok := findAttr[*PathAttributeAggregator](u)
+			require.Equal(t, tt.as != 0, ok)
+			if ok {
+				assert.Equal(t, tt.as, agg.AS)
+				assert.Equal(t, tt.addr, agg.Address.String())
+			}
+		})
+	}
+}
+
+// RFC 6793 Section 6: AS4_PATH and AS4_AGGREGATOR that are malformed or come
+// from a NEW BGP speaker are discarded, and the rest of the UPDATE is used.
+func TestDecodeDiscardsAs4Attrs(t *testing.T) {
+	asPath2 := []byte{0x40, 0x02, 0x04, 0x02, 0x01, 0x5b, 0xa0}             // AS_TRANS
+	asPath4 := []byte{0x40, 0x02, 0x06, 0x02, 0x01, 0x00, 0x00, 0x5b, 0xa0} // AS_TRANS
+	as4Path := []byte{0xc0, 0x11, 0x06, 0x02, 0x01, 0x00, 0x06, 0x1a, 0x80} // 400000
+	as4Path2 := []byte{0xc0, 0x11, 0x06, 0x02, 0x01, 0x00, 0x06, 0x1a, 0x81}
+	as4Aggregator := []byte{0xc0, 0x12, 0x08, 0x00, 0x06, 0x1a, 0x80, 0x0a, 0x00, 0x00, 0x02}
+	// a segment of two AS numbers with room for one
+	badAs4Path := []byte{0xc0, 0x11, 0x06, 0x02, 0x02, 0x00, 0x00, 0xfd, 0xeb}
+
+	for _, tt := range []struct {
+		name     string
+		twoOctet bool
+		attrs    [][]byte
+		expected uint32
+	}{
+		{"malformed AS4_PATH", true, [][]byte{asPath2, badAs4Path}, AS_TRANS},
+		{"the second AS4_PATH", true, [][]byte{asPath2, as4Path, as4Path2}, 400000},
+		{"AS4_PATH from a NEW speaker", false, [][]byte{asPath4, as4Path}, AS_TRANS},
+		{"AS4_AGGREGATOR from a NEW speaker", false, [][]byte{asPath4, as4Aggregator}, AS_TRANS},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			u := &BGPUpdate{}
+			err := u.DecodeFromBytes(updateWire(tt.attrs...), &MarshallingOption{Use2ByteAS: tt.twoOctet})
+			requireAttributeDiscard(t, err)
+			requireNoAs4Attrs(t, u)
+			require.Len(t, u.PathAttributes, 3)
+			require.Len(t, u.NLRI, 1)
+			asPath, ok := findAttr[*PathAttributeAsPath](u)
+			require.True(t, ok)
+			assert.Equal(t, []uint32{tt.expected}, asPath.Value[0].GetAS())
+		})
+	}
+}
+
+// RFC 7607 2: the merge must not hide AS 0 in AS_PATH.
+func TestDecodeAs4PathKeepsZeroASInAsPath(t *testing.T) {
+	u := &BGPUpdate{}
+	err := u.DecodeFromBytes(updateWire(asPathWire(t, as4Seq(65000, 0)), as4PathWire(t, as4Seq(400000))), &MarshallingOption{Use2ByteAS: true})
+	require.NoError(t, err)
+	_, err = ValidateUpdateMsg(u, map[Family]BGPAddPathMode{RF_IPv4_UC: BGP_ADD_PATH_NONE}, true, false, false)
+	require.Error(t, err)
+	assert.Equal(t, ERROR_HANDLING_TREAT_AS_WITHDRAW, err.(*MessageError).ErrorHandling)
+}
+
+// An UPDATE to an OLD BGP speaker (RFC 6793 Section 4.2.2).
+func TestSerializeAs4(t *testing.T) {
+	tests := []struct {
+		name       string
+		asPath     []AsPathParamInterface
+		aggregator uint32
+		expected   []byte // after the attributes of the message
+	}{
+		{
+			name:       "two-octet AS numbers only",
+			asPath:     []AsPathParamInterface{as4Seq(65000, 4000)},
+			aggregator: 1000,
+		},
+		{
+			name:       "AS4_PATH",
+			asPath:     []AsPathParamInterface{as4Seq(65000, 400000)},
+			aggregator: 1000,
+			expected:   []byte{0xc0, 0x11, 0x0a, 0x02, 0x02, 0x00, 0x00, 0xfd, 0xe8, 0x00, 0x06, 0x1a, 0x80},
+		},
+		{
+			name:       "AS4_AGGREGATOR",
+			asPath:     []AsPathParamInterface{as4Seq(65000)},
+			aggregator: 400000,
+			expected:   []byte{0xc0, 0x12, 0x08, 0x00, 0x06, 0x1a, 0x80, 0x0a, 0x00, 0x00, 0x01},
+		},
+		{
+			name:       "a confederation segment is not in AS4_PATH",
+			asPath:     []AsPathParamInterface{as4Confed(65001), as4Seq(400000)},
+			aggregator: 1000,
+			expected:   []byte{0xc0, 0x11, 0x06, 0x02, 0x01, 0x00, 0x06, 0x1a, 0x80},
+		},
+		{
+			name:       "no empty AS4_PATH",
+			asPath:     []AsPathParamInterface{as4Confed(400000)},
+			aggregator: 1000,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			twoOctet := &MarshallingOption{Use2ByteAS: true}
+			asPath := NewPathAttributeAsPath(tt.asPath)
+			aggregator, err := NewPathAttributeAggregator(tt.aggregator, netip.MustParseAddr("10.0.0.1"))
+			require.NoError(t, err)
+			attrs := []PathAttributeInterface{asPath, aggregator}
+			u := NewBGPUpdateMessage(nil, attrs, nil).Body.(*BGPUpdate)
+
+			var expected []byte
+			for _, attr := range attrs {
+				buf, err := attr.Serialize(twoOctet)
+				require.NoError(t, err)
+				expected = append(expected, buf...)
+			}
+			expected = append(expected, tt.expected...)
+			expected = append(binary.BigEndian.AppendUint16([]byte{0x00, 0x00}, uint16(len(expected))), expected...)
+
+			got, err := u.Serialize(twoOctet)
+			require.NoError(t, err)
+			assert.Equal(t, expected, got)
+			// The message is not changed.
+			assert.Equal(t, attrs, u.PathAttributes)
+
+			got, err = u.Serialize()
+			require.NoError(t, err)
+			decoded := &BGPUpdate{}
+			require.NoError(t, decoded.DecodeFromBytes(got))
+			require.Len(t, decoded.PathAttributes, 2)
+		})
+	}
 }

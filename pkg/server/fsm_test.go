@@ -1997,7 +1997,7 @@ func TestSendMessageloop_TwoOctetAS(t *testing.T) {
 		assert.Equal(t, 1, bytes.Count(sent, attr), "attribute % x in % x", attr, sent)
 	}
 	assert.Equal(t, []uint32{65001, 400000}, path.GetAsList())
-	assert.Equal(t, uint32(400000), agg.Value.AS)
+	assert.Equal(t, uint32(400000), agg.AS)
 	assert.Len(t, path.GetPathAttrs(), 3)
 }
 
@@ -2708,7 +2708,7 @@ func TestRecvMessageloop_DiscardsAs4AttrsFromNewSpeaker(t *testing.T) {
 	if !assert.NotNil(fmsg) {
 		return
 	}
-	assert.Equal(bgp.ERROR_HANDLING_NONE, fmsg.handling)
+	assert.Equal(bgp.ERROR_HANDLING_ATTRIBUTE_DISCARD, fmsg.handling)
 	body := fmsg.MsgData.(*bgp.BGPMessage).Body.(*bgp.BGPUpdate)
 	var asPath *bgp.PathAttributeAsPath
 	var aggregator *bgp.PathAttributeAggregator
@@ -2718,16 +2718,18 @@ func TestRecvMessageloop_DiscardsAs4AttrsFromNewSpeaker(t *testing.T) {
 			asPath = a
 		case *bgp.PathAttributeAggregator:
 			aggregator = a
-		case *bgp.PathAttributeAs4Path, *bgp.PathAttributeAs4Aggregator:
-			t.Errorf("%s was not discarded", a.GetType())
+		}
+		switch typ := a.GetType(); typ {
+		case bgp.BGP_ATTR_TYPE_AS4_PATH, bgp.BGP_ATTR_TYPE_AS4_AGGREGATOR:
+			t.Errorf("%s was not discarded", typ)
 		}
 	}
 	if assert.NotNil(asPath) && assert.Len(asPath.Value, 1) {
 		assert.Equal([]uint32{65001, 65002}, asPath.Value[0].GetAS())
 	}
 	if assert.NotNil(aggregator) {
-		assert.Equal(uint32(65001), aggregator.Value.AS)
-		assert.Equal(netip.MustParseAddr("10.0.0.1"), aggregator.Value.Address)
+		assert.Equal(uint32(65001), aggregator.AS)
+		assert.Equal(netip.MustParseAddr("10.0.0.1"), aggregator.Address)
 	}
 }
 

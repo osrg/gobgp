@@ -1603,46 +1603,6 @@ func Test_ExtendedCommunitiesAttribute(t *testing.T) {
 	assert.True(proto.Equal(input, output))
 }
 
-func Test_As4PathAttribute(t *testing.T) {
-	assert := assert.New(t)
-
-	input := &api.As4PathAttribute{
-		Segments: []*api.AsSegment{
-			{
-				Type:    1, // SET
-				Numbers: []uint32{100, 200},
-			},
-			{
-				Type:    2, // SEQ
-				Numbers: []uint32{300, 400},
-			},
-		},
-	}
-
-	a := &api.Attribute{Attr: &api.Attribute_As4Path{As4Path: input}}
-	n, err := UnmarshalAttribute(a)
-	assert.NoError(err)
-
-	output, _ := NewAs4PathAttributeFromNative(n.(*bgp.PathAttributeAs4Path))
-	assert.True(proto.Equal(input, output))
-}
-
-func Test_As4AggregatorAttribute(t *testing.T) {
-	assert := assert.New(t)
-
-	input := &api.As4AggregatorAttribute{
-		Asn:     65000,
-		Address: "1.1.1.1",
-	}
-
-	a := &api.Attribute{Attr: &api.Attribute_As4Aggregator{As4Aggregator: input}}
-	n, err := UnmarshalAttribute(a)
-	assert.NoError(err)
-
-	output, _ := NewAs4AggregatorAttributeFromNative(n.(*bgp.PathAttributeAs4Aggregator))
-	assert.True(proto.Equal(input, output))
-}
-
 func Test_PmsiTunnelAttribute(t *testing.T) {
 	assert := assert.New(t)
 

@@ -128,18 +128,6 @@ func UnmarshalAttribute(attr *api.Attribute) (bgp.PathAttributeInterface, error)
 		return bgp.NewPathAttributeMpUnreachNLRI(rf, l)
 	case *api.Attribute_ExtendedCommunities:
 		return unmarshalExComm(a.ExtendedCommunities)
-	case *api.Attribute_As4Path:
-		params := make([]*bgp.As4PathParam, 0, len(a.As4Path.Segments))
-		for _, segment := range a.As4Path.Segments {
-			params = append(params, bgp.NewAs4PathParam(uint8(segment.Type), segment.Numbers))
-		}
-		return bgp.NewPathAttributeAs4Path(params), nil
-	case *api.Attribute_As4Aggregator:
-		address, err := netip.ParseAddr(a.As4Aggregator.Address)
-		if err != nil || !address.Is4() {
-			return nil, fmt.Errorf("invalid as4 aggregator address: %s", a.As4Aggregator.Address)
-		}
-		return bgp.NewPathAttributeAs4Aggregator(a.As4Aggregator.Asn, address)
 	case *api.Attribute_PmsiTunnel:
 		typ := bgp.PmsiTunnelType(a.PmsiTunnel.Type)
 		var isLeafInfoRequired bool
@@ -380,8 +368,8 @@ func NewAtomicAggregateAttributeFromNative(a *bgp.PathAttributeAtomicAggregate) 
 
 func NewAggregatorAttributeFromNative(a *bgp.PathAttributeAggregator) (*api.AggregatorAttribute, error) {
 	return &api.AggregatorAttribute{
-		Asn:     a.Value.AS,
-		Address: a.Value.Address.String(),
+		Asn:     a.AS,
+		Address: a.Address.String(),
 	}, nil
 }
 
@@ -3036,26 +3024,6 @@ func unmarshalExComm(a *api.ExtendedCommunitiesAttribute) (*bgp.PathAttributeExt
 	return bgp.NewPathAttributeExtendedCommunities(communities), nil
 }
 
-func NewAs4PathAttributeFromNative(a *bgp.PathAttributeAs4Path) (*api.As4PathAttribute, error) {
-	segments := make([]*api.AsSegment, 0, len(a.Value))
-	for _, param := range a.Value {
-		segments = append(segments, &api.AsSegment{
-			Type:    api.AsSegment_Type(param.Type),
-			Numbers: param.AS,
-		})
-	}
-	return &api.As4PathAttribute{
-		Segments: segments,
-	}, nil
-}
-
-func NewAs4AggregatorAttributeFromNative(a *bgp.PathAttributeAs4Aggregator) (*api.As4AggregatorAttribute, error) {
-	return &api.As4AggregatorAttribute{
-		Asn:     a.Value.AS,
-		Address: a.Value.Address.String(),
-	}, nil
-}
-
 func NewPmsiTunnelAttributeFromNative(a *bgp.PathAttributePmsiTunnel) (*api.PmsiTunnelAttribute, error) {
 	var flags uint32
 	if a.IsLeafInfoRequired {
@@ -3653,18 +3621,6 @@ func MarshalPathAttributes(attrList []bgp.PathAttributeInterface) ([]*api.Attrib
 				return nil, err
 			}
 			attribute.Attr = &api.Attribute_ExtendedCommunities{ExtendedCommunities: v}
-		case *bgp.PathAttributeAs4Path:
-			v, err := NewAs4PathAttributeFromNative(a)
-			if err != nil {
-				return nil, err
-			}
-			attribute.Attr = &api.Attribute_As4Path{As4Path: v}
-		case *bgp.PathAttributeAs4Aggregator:
-			v, err := NewAs4AggregatorAttributeFromNative(a)
-			if err != nil {
-				return nil, err
-			}
-			attribute.Attr = &api.Attribute_As4Aggregator{As4Aggregator: v}
 		case *bgp.PathAttributePmsiTunnel:
 			v, err := NewPmsiTunnelAttributeFromNative(a)
 			if err != nil {

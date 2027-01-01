@@ -450,6 +450,12 @@ func parseRibEntry(data []byte, family bgp.Family, isAddPath bool, prefix ...bgp
 		}
 		attrLen -= uint16(pLen)
 		data = data[pLen:]
+		// The AS numbers of AS_PATH are four-octet here, so AS4_PATH and
+		// AS4_AGGREGATOR have no use.
+		switch p.GetType() {
+		case bgp.BGP_ATTR_TYPE_AS4_PATH, bgp.BGP_ATTR_TYPE_AS4_AGGREGATOR:
+			continue
+		}
 		e.PathAttributes = append(e.PathAttributes, p)
 	}
 	return e, data, nil

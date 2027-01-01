@@ -2131,14 +2131,6 @@ func (h *fsmHandler) sendMessageloop(ctx context.Context, conn net.Conn, stateRe
 	fsm := h.fsm
 	ticker := keepaliveTicker(fsm)
 	send := func(m *bgp.BGPMessage) error {
-		if fsm.twoByteAsTrans && m.Header.Type == bgp.BGP_MSG_UPDATE {
-			debuglog.Log(fsm.logger, "update for 2byte AS peer",
-				slog.Any("State", debuglog.Lazy(fsm.state.Load())),
-				slog.Any("Data", m))
-			table.UpdatePathAttrs2ByteAs(m.Body.(*bgp.BGPUpdate))
-			table.UpdatePathAggregator2ByteAs(m.Body.(*bgp.BGPUpdate))
-		}
-
 		options := &bgp.MarshallingOption{
 			AddPath:         fsm.familyMap.Load().(map[bgp.Family]bgp.BGPAddPathMode),
 			Use2ByteAS:      fsm.twoByteAsTrans,
@@ -2327,11 +2319,6 @@ func (h *fsmHandler) recvMessageloop(ctx context.Context, conn net.Conn, holdtim
 						}
 					}
 
-					if !h.fsm.twoByteAsTrans {
-						table.DiscardAs4Attrs(body)
-					}
-					table.UpdatePathAggregator4ByteAs(body)
-					table.UpdatePathAttrs4ByteAs(h.fsm.logger, body)
 					fallthrough
 				case bgp.BGP_MSG_KEEPALIVE:
 					// if the length of holdtimerResetCh

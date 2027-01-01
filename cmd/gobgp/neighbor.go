@@ -573,7 +573,7 @@ func getPathAttributeString(nlri bgp.NLRI, attrs []bgp.PathAttributeInterface) s
 	s := make([]string, 0)
 	for _, a := range attrs {
 		switch a.GetType() {
-		case bgp.BGP_ATTR_TYPE_NEXT_HOP, bgp.BGP_ATTR_TYPE_MP_REACH_NLRI, bgp.BGP_ATTR_TYPE_AS_PATH, bgp.BGP_ATTR_TYPE_AS4_PATH:
+		case bgp.BGP_ATTR_TYPE_NEXT_HOP, bgp.BGP_ATTR_TYPE_MP_REACH_NLRI, bgp.BGP_ATTR_TYPE_AS_PATH:
 			continue
 		default:
 			s = append(s, a.String())

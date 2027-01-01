@@ -30,6 +30,8 @@ import "api/nlri.proto";
 option go_package = "github.com/osrg/gobgp/v5/api;api";
 
 message Attribute {
+  reserved 15, 16;
+  reserved "as4_path", "as4_aggregator";
   oneof attr {
     UnknownAttribute unknown = 1;
     OriginAttribute origin = 2;
@@ -45,8 +47,6 @@ message Attribute {
     MpReachNLRIAttribute mp_reach = 12;
     MpUnreachNLRIAttribute mp_unreach = 13;
     ExtendedCommunitiesAttribute extended_communities = 14;
-    As4PathAttribute as4_path = 15;
-    As4AggregatorAttribute as4_aggregator = 16;
     PmsiTunnelAttribute pmsi_tunnel = 17;
     TunnelEncapAttribute tunnel_encap = 18;
     IP6ExtendedCommunitiesAttribute ip6_extended_communities = 19;
@@ -122,15 +122,6 @@ message MpUnreachNLRIAttribute {
 
 message ExtendedCommunitiesAttribute {
   repeated ExtendedCommunity communities = 1;
-}
-
-message As4PathAttribute {
-  repeated AsSegment segments = 1;
-}
-
-message As4AggregatorAttribute {
-  uint32 asn = 2;
-  string address = 3;
 }
 
 message PmsiTunnelAttribute {

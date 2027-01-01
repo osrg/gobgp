@@ -903,7 +903,6 @@ func TestAsPathLengthConditionEvaluate(t *testing.T) {
 	pathAttributes := []bgp.PathAttributeInterface{origin, aspath, nexthop, med}
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.101/24"))
 	updateMsg := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
-	UpdatePathAttrs4ByteAs(logger, updateMsg.Body.(*bgp.BGPUpdate))
 	path := ProcessMessage(updateMsg, peer, time.Now(), false)[0]
 
 	// create match condition
@@ -1171,7 +1170,6 @@ func TestOriginConditionEvaluate(t *testing.T) {
 	pathAttributes := []bgp.PathAttributeInterface{origin, aspath, nexthop, med}
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.101/24"))
 	updateMsg := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
-	UpdatePathAttrs4ByteAs(logger, updateMsg.Body.(*bgp.BGPUpdate))
 	path := ProcessMessage(updateMsg, peer, time.Now(), false)[0]
 
 	// create match condition
@@ -1387,7 +1385,6 @@ func TestAsPathLengthConditionWithOtherCondition(t *testing.T) {
 	pathAttributes := []bgp.PathAttributeInterface{origin, aspath, nexthop, med}
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.101/24"))
 	updateMsg := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
-	UpdatePathAttrs4ByteAs(logger, updateMsg.Body.(*bgp.BGPUpdate))
 	path := ProcessMessage(updateMsg, peer, time.Now(), false)[0]
 
 	// create policy
@@ -1444,7 +1441,6 @@ func TestAs4PathLengthConditionEvaluate(t *testing.T) {
 	pathAttributes := []bgp.PathAttributeInterface{origin, aspath, nexthop, med}
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.101/24"))
 	updateMsg := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
-	UpdatePathAttrs4ByteAs(logger, updateMsg.Body.(*bgp.BGPUpdate))
 	path := ProcessMessage(updateMsg, peer, time.Now(), false)[0]
 
 	// create match condition
@@ -1513,7 +1509,6 @@ func TestAs4PathLengthConditionWithOtherCondition(t *testing.T) {
 	pathAttributes := []bgp.PathAttributeInterface{origin, aspath, nexthop, med}
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.101/24"))
 	updateMsg := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
-	UpdatePathAttrs4ByteAs(logger, updateMsg.Body.(*bgp.BGPUpdate))
 	path := ProcessMessage(updateMsg, peer, time.Now(), false)[0]
 
 	// create policy
@@ -1560,7 +1555,6 @@ func TestAsPathConditionEvaluate(t *testing.T) {
 	pathAttributes := []bgp.PathAttributeInterface{origin, aspath, nexthop, med}
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.101/24"))
 	updateMsg1 := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
-	UpdatePathAttrs4ByteAs(logger, updateMsg1.Body.(*bgp.BGPUpdate))
 	path1 := ProcessMessage(updateMsg1, peer, time.Now(), false)[0]
 
 	aspathParam2 := []bgp.AsPathParamInterface{
@@ -1569,7 +1563,6 @@ func TestAsPathConditionEvaluate(t *testing.T) {
 	aspath2 := bgp.NewPathAttributeAsPath(aspathParam2)
 	pathAttributes = []bgp.PathAttributeInterface{origin, aspath2, nexthop, med}
 	updateMsg2 := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
-	UpdatePathAttrs4ByteAs(logger, updateMsg2.Body.(*bgp.BGPUpdate))
 	path2 := ProcessMessage(updateMsg2, peer, time.Now(), false)[0]
 
 	// create match condition
@@ -1658,7 +1651,6 @@ func TestMultipleAsPathConditionEvaluate(t *testing.T) {
 	pathAttributes := []bgp.PathAttributeInterface{origin, aspath, nexthop, med}
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.101/24"))
 	updateMsg1 := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
-	UpdatePathAttrs4ByteAs(logger, updateMsg1.Body.(*bgp.BGPUpdate))
 	path1 := ProcessMessage(updateMsg1, peer, time.Now(), false)[0]
 
 	// create match condition
@@ -1845,7 +1837,6 @@ func TestAsPathConditionWithOtherCondition(t *testing.T) {
 	pathAttributes := []bgp.PathAttributeInterface{origin, aspath, nexthop, med}
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.101/24"))
 	updateMsg := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
-	UpdatePathAttrs4ByteAs(logger, updateMsg.Body.(*bgp.BGPUpdate))
 	path := ProcessMessage(updateMsg, peer, time.Now(), false)[0]
 
 	// create policy
@@ -1899,7 +1890,6 @@ func TestAs4PathConditionEvaluate(t *testing.T) {
 	pathAttributes := []bgp.PathAttributeInterface{origin, aspath, nexthop, med}
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.101/24"))
 	updateMsg1 := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
-	UpdatePathAttrs4ByteAs(logger, updateMsg1.Body.(*bgp.BGPUpdate))
 	path1 := ProcessMessage(updateMsg1, peer, time.Now(), false)[0]
 
 	aspathParam2 := []bgp.AsPathParamInterface{
@@ -1910,7 +1900,6 @@ func TestAs4PathConditionEvaluate(t *testing.T) {
 	aspath2 := bgp.NewPathAttributeAsPath(aspathParam2)
 	pathAttributes = []bgp.PathAttributeInterface{origin, aspath2, nexthop, med}
 	updateMsg2 := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
-	UpdatePathAttrs4ByteAs(logger, updateMsg2.Body.(*bgp.BGPUpdate))
 	path2 := ProcessMessage(updateMsg2, peer, time.Now(), false)[0]
 
 	// create match condition
@@ -2017,7 +2006,6 @@ func TestMultipleAs4PathConditionEvaluate(t *testing.T) {
 	pathAttributes := []bgp.PathAttributeInterface{origin, aspath, nexthop, med}
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.101/24"))
 	updateMsg1 := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
-	UpdatePathAttrs4ByteAs(logger, updateMsg1.Body.(*bgp.BGPUpdate))
 	path1 := ProcessMessage(updateMsg1, peer, time.Now(), false)[0]
 
 	// create match condition
@@ -2146,7 +2134,6 @@ func TestAs4PathConditionWithOtherCondition(t *testing.T) {
 	pathAttributes := []bgp.PathAttributeInterface{origin, aspath, nexthop, med}
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.101/24"))
 	updateMsg := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
-	UpdatePathAttrs4ByteAs(logger, updateMsg.Body.(*bgp.BGPUpdate))
 	path := ProcessMessage(updateMsg, peer, time.Now(), false)[0]
 
 	// create policy
@@ -2204,7 +2191,6 @@ func TestAs4PathConditionEvaluateMixedWith2byteAS(t *testing.T) {
 	pathAttributes := []bgp.PathAttributeInterface{origin, aspath, nexthop, med}
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.101/24"))
 	updateMsg1 := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
-	UpdatePathAttrs4ByteAs(logger, updateMsg1.Body.(*bgp.BGPUpdate))
 	path1 := ProcessMessage(updateMsg1, peer, time.Now(), false)[0]
 
 	// create match condition
@@ -2307,7 +2293,6 @@ func TestCommunityConditionEvaluate(t *testing.T) {
 	pathAttributes := []bgp.PathAttributeInterface{origin, aspath, nexthop, med, communities}
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.101/24"))
 	updateMsg1 := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
-	UpdatePathAttrs4ByteAs(logger, updateMsg1.Body.(*bgp.BGPUpdate))
 	path1 := ProcessMessage(updateMsg1, peer, time.Now(), false)[0]
 
 	communities2 := bgp.NewPathAttributeCommunities([]uint32{
@@ -2319,7 +2304,6 @@ func TestCommunityConditionEvaluate(t *testing.T) {
 
 	pathAttributes2 := []bgp.PathAttributeInterface{origin, aspath, nexthop, med, communities2}
 	updateMsg2 := bgp.NewBGPUpdateMessage(nil, pathAttributes2, []bgp.PathNLRI{{NLRI: nlri}})
-	UpdatePathAttrs4ByteAs(logger, updateMsg2.Body.(*bgp.BGPUpdate))
 	path2 := ProcessMessage(updateMsg2, peer, time.Now(), false)[0]
 
 	// create match condition
@@ -2452,7 +2436,6 @@ func TestCommunityCountConditionEvaluate(t *testing.T) {
 			pathAttributes := []bgp.PathAttributeInterface{origin, aspath, nexthop, med}
 			nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.101/24"))
 			updateMsg := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
-			UpdatePathAttrs4ByteAs(logger, updateMsg.Body.(*bgp.BGPUpdate))
 			return ProcessMessage(updateMsg, peer, time.Now(), false)[0]
 		}(),
 		inCommunityCount: 0,
@@ -2470,7 +2453,6 @@ func TestCommunityCountConditionEvaluate(t *testing.T) {
 			pathAttributes := []bgp.PathAttributeInterface{origin, aspath, nexthop, med, extCommunities}
 			nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.101/24"))
 			updateMsg := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
-			UpdatePathAttrs4ByteAs(logger, updateMsg.Body.(*bgp.BGPUpdate))
 			return ProcessMessage(updateMsg, peer, time.Now(), false)[0]
 		}(),
 		inCommunityCount: 0,
@@ -2481,7 +2463,6 @@ func TestCommunityCountConditionEvaluate(t *testing.T) {
 			pathAttributes := []bgp.PathAttributeInterface{origin, aspath, nexthop, med, communities}
 			nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.101/24"))
 			updateMsg := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
-			UpdatePathAttrs4ByteAs(logger, updateMsg.Body.(*bgp.BGPUpdate))
 			return ProcessMessage(updateMsg, peer, time.Now(), false)[0]
 		}(),
 		inCommunityCount: 1,
@@ -2504,7 +2485,6 @@ func TestCommunityCountConditionEvaluate(t *testing.T) {
 			pathAttributes := []bgp.PathAttributeInterface{origin, aspath, nexthop, med, communities, extCommunities, largeCommunities}
 			nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.101/24"))
 			updateMsg := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
-			UpdatePathAttrs4ByteAs(logger, updateMsg.Body.(*bgp.BGPUpdate))
 			return ProcessMessage(updateMsg, peer, time.Now(), false)[0]
 		}(),
 		inCommunityCount: 1,
@@ -2526,7 +2506,6 @@ func TestCommunityCountConditionEvaluate(t *testing.T) {
 			pathAttributes := []bgp.PathAttributeInterface{origin, aspath, nexthop, med, communities, extCommunities}
 			nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.101/24"))
 			updateMsg := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
-			UpdatePathAttrs4ByteAs(logger, updateMsg.Body.(*bgp.BGPUpdate))
 			return ProcessMessage(updateMsg, peer, time.Now(), false)[0]
 		}(),
 		inCommunityCount: 2,
@@ -2560,7 +2539,6 @@ func TestCommunityCountConditionEvaluate(t *testing.T) {
 			pathAttributes := []bgp.PathAttributeInterface{origin, aspath, nexthop, med, communities, extCommunities, largeCommunities}
 			nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.101/24"))
 			updateMsg := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
-			UpdatePathAttrs4ByteAs(logger, updateMsg.Body.(*bgp.BGPUpdate))
 			return ProcessMessage(updateMsg, peer, time.Now(), false)[0]
 		}(),
 		inCommunityCount: 10,
@@ -2648,7 +2626,6 @@ func TestCommunityConditionEvaluateWithOtherCondition(t *testing.T) {
 	pathAttributes := []bgp.PathAttributeInterface{origin, aspath, nexthop, med, communities}
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.101/24"))
 	updateMsg := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
-	UpdatePathAttrs4ByteAs(logger, updateMsg.Body.(*bgp.BGPUpdate))
 	path := ProcessMessage(updateMsg, peer, time.Now(), false)[0]
 
 	// create policy
@@ -3425,7 +3402,6 @@ func TestExtCommunityConditionEvaluate(t *testing.T) {
 	pathAttributes := []bgp.PathAttributeInterface{origin, aspath, nexthop, med, extCommunities}
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.101/24"))
 	updateMsg1 := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
-	UpdatePathAttrs4ByteAs(logger, updateMsg1.Body.(*bgp.BGPUpdate))
 	path1 := ProcessMessage(updateMsg1, peer, time.Now(), false)[0]
 
 	convUintStr := func(as uint32) string {
@@ -3876,7 +3852,6 @@ func TestExtCommunityConditionEvaluateWithOtherCondition(t *testing.T) {
 	pathAttributes := []bgp.PathAttributeInterface{origin, aspath, nexthop, med, extCommunities}
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.101/24"))
 	updateMsg := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
-	UpdatePathAttrs4ByteAs(logger, updateMsg.Body.(*bgp.BGPUpdate))
 	path := ProcessMessage(updateMsg, peer, time.Now(), false)[0]
 
 	// create policy
@@ -4205,8 +4180,6 @@ func TestPolicyAsPathPrepend(t *testing.T) {
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.101/24"))
 	updateMsg := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
 
-	body := updateMsg.Body.(*bgp.BGPUpdate)
-	UpdatePathAttrs4ByteAs(logger, body)
 	path := ProcessMessage(updateMsg, peer, time.Now(), false)[0]
 
 	// create policy
@@ -4249,8 +4222,6 @@ func TestPolicyAsPathPrependLastAs(t *testing.T) {
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.101/24"))
 	updateMsg := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
 
-	body := updateMsg.Body.(*bgp.BGPUpdate)
-	UpdatePathAttrs4ByteAs(logger, body)
 	path := ProcessMessage(updateMsg, peer, time.Now(), false)[0]
 
 	// create policy
@@ -4299,8 +4270,6 @@ func TestPolicyAs4PathPrepend(t *testing.T) {
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.101/24"))
 	updateMsg := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
 
-	body := updateMsg.Body.(*bgp.BGPUpdate)
-	UpdatePathAttrs4ByteAs(logger, body)
 	path := ProcessMessage(updateMsg, peer, time.Now(), false)[0]
 
 	// create policy
@@ -4356,8 +4325,6 @@ func TestPolicyAs4PathPrependLastAs(t *testing.T) {
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.101/24"))
 	updateMsg := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
 
-	body := updateMsg.Body.(*bgp.BGPUpdate)
-	UpdatePathAttrs4ByteAs(logger, body)
 	path := ProcessMessage(updateMsg, peer, time.Now(), false)[0]
 
 	// create policy
@@ -5450,7 +5417,6 @@ func TestReplaceDefinedSetUpdatesPolicy(t *testing.T) {
 		attrs = append(attrs, extra...)
 		nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix(prefix))
 		msg := bgp.NewBGPUpdateMessage(nil, attrs, []bgp.PathNLRI{{NLRI: nlri}})
-		UpdatePathAttrs4ByteAs(logger, msg.Body.(*bgp.BGPUpdate))
 		return ProcessMessage(msg, peer, time.Now(), false)[0]
 	}
 	rt := func(admin uint32) bgp.PathAttributeInterface {
