@@ -17,9 +17,6 @@
 import collections
 import json
 from itertools import chain
-from threading import Thread
-import subprocess
-import os
 
 import netaddr
 import toml
@@ -253,28 +250,6 @@ class GoBGPContainer(BGPContainer):
         cmd = 'gobgp -j global rib {0} -a {1}'.format(prefix, rf)
         output = self.local(cmd, capture=True)
         return self._get_rib(json.loads(output))
-
-    def monitor_global_rib(self, queue, rf='ipv4'):
-        host = self.ip_addrs[0][1].split('/')[0]
-
-        if not os.path.exists('{0}/gobgp'.format(self.config_dir)):
-            self.local('cp /go/bin/gobgp {0}/'.format(self.SHARED_VOLUME))
-
-        args = '{0}/gobgp -u {1} -j monitor global rib -a {2}'.format(self.config_dir, host, rf).split(' ')
-
-        def monitor():
-            process = subprocess.Popen(args, stdout=subprocess.PIPE)
-            for line in iter(process.stdout.readline, ''):
-                p = json.loads(line)[0]
-                p["nexthop"] = self._get_nexthop(p)
-                p["aspath"] = self._get_as_path(p)
-                p["local-pref"] = self._get_local_pref(p)
-                p["med"] = self._get_med(p)
-                queue.put(p)
-
-        t = Thread(target=monitor)
-        t.daemon = True
-        t.start()
 
     def _get_adj_rib(self, adj_type, peer, prefix='', rf='ipv4', add_path_enabled=False):
         peer_addr = self.peer_name(peer)
