@@ -271,12 +271,12 @@ func (path *Path) IsEOR() bool {
 }
 
 func cloneAsPath(asAttr *bgp.PathAttributeAsPath) *bgp.PathAttributeAsPath {
-	newASparams := make([]bgp.AsPathParamInterface, len(asAttr.Value))
+	newASparams := make([]*bgp.AsPathParam, len(asAttr.Value))
 	for i, param := range asAttr.Value {
 		asList := param.GetAS()
 		as := make([]uint32, len(asList))
 		copy(as, asList)
-		newASparams[i] = bgp.NewAs4PathParam(param.GetType(), as)
+		newASparams[i] = bgp.NewAsPathParam(param.GetType(), as)
 	}
 	return bgp.NewPathAttributeAsPath(newASparams)
 }
@@ -1019,7 +1019,7 @@ func (path *Path) PrependAsn(asn uint32, repeat uint8, confed bool) {
 
 	var asPath *bgp.PathAttributeAsPath
 	if original == nil {
-		asPath = bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{})
+		asPath = bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{})
 	} else {
 		asPath = cloneAsPath(original)
 	}
@@ -1031,14 +1031,14 @@ func (path *Path) PrependAsn(asn uint32, repeat uint8, confed bool) {
 			// A segment holds at most 255 AS numbers. Put what does not
 			// fit into a new segment in front.
 			n := min(int(repeat), max(255-len(asList), 0))
-			asPath.Value[0] = bgp.NewAs4PathParam(segType, slices.Concat(asns[:n], asList))
+			asPath.Value[0] = bgp.NewAsPathParam(segType, slices.Concat(asns[:n], asList))
 			asns = asns[n:]
 		}
 	}
 
 	if len(asns) > 0 {
-		p := bgp.NewAs4PathParam(segType, asns)
-		asPath.Value = append([]bgp.AsPathParamInterface{p}, asPath.Value...)
+		p := bgp.NewAsPathParam(segType, asns)
+		asPath.Value = append([]*bgp.AsPathParam{p}, asPath.Value...)
 	}
 	path.setPathAttr(asPath)
 }
@@ -1054,7 +1054,7 @@ func (path *Path) RemovePrivateAS(localAS uint32, option oc.RemovePrivateAsOptio
 	}
 	switch option {
 	case oc.REMOVE_PRIVATE_AS_OPTION_ALL, oc.REMOVE_PRIVATE_AS_OPTION_REPLACE:
-		newASParams := make([]bgp.AsPathParamInterface, 0, len(original.Value))
+		newASParams := make([]*bgp.AsPathParam, 0, len(original.Value))
 		for _, param := range original.Value {
 			asList := param.GetAS()
 			newASParam := make([]uint32, 0, len(asList))
@@ -1068,7 +1068,7 @@ func (path *Path) RemovePrivateAS(localAS uint32, option oc.RemovePrivateAsOptio
 				}
 			}
 			if len(newASParam) > 0 {
-				newASParams = append(newASParams, bgp.NewAs4PathParam(param.GetType(), newASParam))
+				newASParams = append(newASParams, bgp.NewAsPathParam(param.GetType(), newASParam))
 			}
 		}
 		path.setPathAttr(bgp.NewPathAttributeAsPath(newASParams))
@@ -1080,7 +1080,7 @@ func (path *Path) removeConfedAs() {
 	if original == nil {
 		return
 	}
-	newAsParams := make([]bgp.AsPathParamInterface, 0, len(original.Value))
+	newAsParams := make([]*bgp.AsPathParam, 0, len(original.Value))
 	for _, param := range original.Value {
 		switch param.GetType() {
 		case bgp.BGP_ASPATH_ATTR_TYPE_SEQ, bgp.BGP_ASPATH_ATTR_TYPE_SET:
@@ -1095,7 +1095,7 @@ func (path *Path) ReplaceAS(localAS, peerAS uint32) *Path {
 	if original == nil {
 		return path
 	}
-	newASParams := make([]bgp.AsPathParamInterface, 0, len(original.Value))
+	newASParams := make([]*bgp.AsPathParam, 0, len(original.Value))
 	changed := false
 	for _, param := range original.Value {
 		segType := param.GetType()
@@ -1108,7 +1108,7 @@ func (path *Path) ReplaceAS(localAS, peerAS uint32) *Path {
 			}
 			newASParam = append(newASParam, as)
 		}
-		newASParams = append(newASParams, bgp.NewAs4PathParam(segType, newASParam))
+		newASParams = append(newASParams, bgp.NewAsPathParam(segType, newASParam))
 	}
 	if changed {
 		path = path.Clone(path.IsWithdraw)

@@ -12979,17 +12979,6 @@ var asPathParamFormatMap = map[uint8]*AsPathParamFormat{
 	BGP_ASPATH_ATTR_TYPE_CONFED_SEQ: {"[", "]", ","},
 }
 
-type AsPathParamInterface interface {
-	GetType() uint8
-	GetAS() []uint32
-	Serialize(...*MarshallingOption) ([]byte, error)
-	DecodeFromBytes([]byte, ...*MarshallingOption) error
-	Len(...*MarshallingOption) int
-	ASLen() int
-	MarshalJSON() ([]byte, error)
-	String() string
-}
-
 func AsPathString(aspath *PathAttributeAsPath) string {
 	s := bytes.NewBuffer(make([]byte, 0, 64))
 	for i, param := range aspath.Value {
@@ -13028,21 +13017,21 @@ func AsPathString(aspath *PathAttributeAsPath) string {
 	return s.String()
 }
 
-type As4PathParam struct {
+type AsPathParam struct {
 	Type uint8
 	Num  uint8
 	AS   []uint32
 }
 
-func (a *As4PathParam) GetType() uint8 {
+func (a *AsPathParam) GetType() uint8 {
 	return a.Type
 }
 
-func (a *As4PathParam) GetAS() []uint32 {
+func (a *AsPathParam) GetAS() []uint32 {
 	return a.AS
 }
 
-func (a *As4PathParam) Serialize(options ...*MarshallingOption) ([]byte, error) {
+func (a *AsPathParam) Serialize(options ...*MarshallingOption) ([]byte, error) {
 	buf := make([]byte, a.Len(options...))
 	buf[0] = a.Type
 	buf[1] = a.Num
@@ -13058,7 +13047,7 @@ func (a *As4PathParam) Serialize(options ...*MarshallingOption) ([]byte, error) 
 	return buf, nil
 }
 
-func (a *As4PathParam) DecodeFromBytes(data []byte, options ...*MarshallingOption) error {
+func (a *AsPathParam) DecodeFromBytes(data []byte, options ...*MarshallingOption) error {
 	eCode := uint8(BGP_ERROR_UPDATE_MESSAGE_ERROR)
 	eSubCode := uint8(BGP_ERROR_SUB_MALFORMED_AS_PATH)
 	if len(data) < 2 {
@@ -13086,14 +13075,14 @@ func (a *As4PathParam) DecodeFromBytes(data []byte, options ...*MarshallingOptio
 	return nil
 }
 
-func (a *As4PathParam) Len(options ...*MarshallingOption) int {
+func (a *AsPathParam) Len(options ...*MarshallingOption) int {
 	if isTwoOctetAS(options) {
 		return 2 + len(a.AS)*2
 	}
 	return 2 + len(a.AS)*4
 }
 
-func (a *As4PathParam) ASLen() int {
+func (a *AsPathParam) ASLen() int {
 	switch a.Type {
 	case BGP_ASPATH_ATTR_TYPE_SEQ:
 		return len(a.AS)
@@ -13105,7 +13094,7 @@ func (a *As4PathParam) ASLen() int {
 	return 0
 }
 
-func (a *As4PathParam) String() string {
+func (a *AsPathParam) String() string {
 	format, ok := asPathParamFormatMap[a.Type]
 	if !ok {
 		return fmt.Sprintf("%v", a.AS)
@@ -13121,7 +13110,7 @@ func (a *As4PathParam) String() string {
 	return s.String()
 }
 
-func (a *As4PathParam) MarshalJSON() ([]byte, error) {
+func (a *AsPathParam) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
 		Type uint8    `json:"segment_type"`
 		Num  uint8    `json:"num"`
@@ -13133,8 +13122,8 @@ func (a *As4PathParam) MarshalJSON() ([]byte, error) {
 	})
 }
 
-func NewAs4PathParam(segType uint8, as []uint32) *As4PathParam {
-	return &As4PathParam{
+func NewAsPathParam(segType uint8, as []uint32) *AsPathParam {
+	return &AsPathParam{
 		Type: segType,
 		Num:  uint8(len(as)),
 		AS:   as,
@@ -13143,7 +13132,7 @@ func NewAs4PathParam(segType uint8, as []uint32) *As4PathParam {
 
 type PathAttributeAsPath struct {
 	PathAttribute
-	Value []AsPathParamInterface
+	Value []*AsPathParam
 }
 
 func (p *PathAttributeAsPath) DecodeFromBytes(data []byte, options ...*MarshallingOption) error {
@@ -13160,7 +13149,7 @@ func (p *PathAttributeAsPath) DecodeFromBytes(data []byte, options ...*Marshalli
 		return err
 	}
 	for len(value) > 0 {
-		tuple := &As4PathParam{}
+		tuple := &AsPathParam{}
 		err := tuple.DecodeFromBytes(value, options...)
 		if err != nil {
 			return err
@@ -13193,15 +13182,15 @@ func (p *PathAttributeAsPath) String() string {
 
 func (p *PathAttributeAsPath) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
-		Type  BGPAttrType            `json:"type"`
-		Value []AsPathParamInterface `json:"as_paths"`
+		Type  BGPAttrType    `json:"type"`
+		Value []*AsPathParam `json:"as_paths"`
 	}{
 		Type:  p.GetType(),
 		Value: p.Value,
 	})
 }
 
-func NewPathAttributeAsPath(value []AsPathParamInterface) *PathAttributeAsPath {
+func NewPathAttributeAsPath(value []*AsPathParam) *PathAttributeAsPath {
 	var l int
 	for _, v := range value {
 		l += v.Len()
@@ -13530,14 +13519,14 @@ func newAs4Error(t BGPAttrType, subCode uint8, msg string) error {
 	return NewMessageErrorWithErrorHandling(BGP_ERROR_UPDATE_MESSAGE_ERROR, subCode, nil, getErrorHandlingFromPathAttribute(t), nil, msg)
 }
 
-func isConfedSegment(param AsPathParamInterface) bool {
+func isConfedSegment(param *AsPathParam) bool {
 	t := param.GetType()
 	return t == BGP_ASPATH_ATTR_TYPE_CONFED_SEQ || t == BGP_ASPATH_ATTR_TYPE_CONFED_SET
 }
 
 // decodeAs4Path decodes the value of AS4_PATH. It can return both segments
 // and an error: the error then says what was removed from the segments.
-func decodeAs4Path(value []byte) ([]AsPathParamInterface, error) {
+func decodeAs4Path(value []byte) ([]*AsPathParam, error) {
 	// RFC 6793 6: "the attribute length is not a multiple of two or is too
 	// small (i.e., less than 6) for the attribute to carry at least one AS
 	// number"
@@ -13550,10 +13539,10 @@ func decodeAs4Path(value []byte) ([]AsPathParamInterface, error) {
 		return nil, err
 	}
 
-	var params []AsPathParamInterface
+	var params []*AsPathParam
 	confed := false
 	for len(value) > 0 {
-		param := &As4PathParam{}
+		param := &AsPathParam{}
 		if err := param.DecodeFromBytes(value); err != nil {
 			return nil, err
 		}
@@ -13595,7 +13584,7 @@ func decodeAs4Aggregator(value []byte) (*PathAttributeAggregator, error) {
 
 // mergeAs4 merges the values of AS4_PATH and AS4_AGGREGATOR into AS_PATH and
 // AGGREGATOR. A nil value means that the UPDATE does not have the attribute.
-func (msg *BGPUpdate) mergeAs4(as4Path []AsPathParamInterface, as4Aggregator *PathAttributeAggregator) {
+func (msg *BGPUpdate) mergeAs4(as4Path []*AsPathParam, as4Aggregator *PathAttributeAggregator) {
 	asPathPos, aggregatorPos := -1, -1
 	for i, attr := range msg.PathAttributes {
 		switch attr.(type) {
@@ -13633,7 +13622,7 @@ func (msg *BGPUpdate) mergeAs4(as4Path []AsPathParamInterface, as4Aggregator *Pa
 
 // mergeAs4Path returns the AS path information of asPath and as4Path, or nil
 // if as4Path must be ignored.
-func mergeAs4Path(asPath, as4Path []AsPathParamInterface) []AsPathParamInterface {
+func mergeAs4Path(asPath, as4Path []*AsPathParam) []*AsPathParam {
 	// RFC 6793 4.2.3 counts the AS numbers "using the method specified in
 	// Section 9.1.2.2 of [RFC4271] and in [RFC5065] for route selection", so
 	// a confederation segment counts as 0. ASLen() does that.
@@ -13656,7 +13645,7 @@ func mergeAs4Path(asPath, as4Path []AsPathParamInterface) []AsPathParamInterface
 		return nil
 	}
 
-	merged := make([]AsPathParamInterface, 0, len(asPath)+len(as4Path))
+	merged := make([]*AsPathParam, 0, len(asPath)+len(as4Path))
 	for _, param := range asPath {
 		// RFC 6793 4.2.3: "Note that a valid AS_CONFED_SEQUENCE or
 		// AS_CONFED_SET path segment SHALL be prepended if it is either
@@ -13667,7 +13656,7 @@ func mergeAs4Path(asPath, as4Path []AsPathParamInterface) []AsPathParamInterface
 		if n > keepNum {
 			if keepNum > 0 {
 				// only a sequence reaches here
-				merged = append(merged, NewAs4PathParam(param.GetType(), param.GetAS()[:keepNum]))
+				merged = append(merged, NewAsPathParam(param.GetType(), param.GetAS()[:keepNum]))
 			}
 			break
 		}
@@ -13681,9 +13670,9 @@ func mergeAs4Path(asPath, as4Path []AsPathParamInterface) []AsPathParamInterface
 				// A segment holds at most 255 AS numbers.
 				as := slices.Concat(last.GetAS(), param.GetAS())
 				n := min(len(as), math.MaxUint8)
-				merged[len(merged)-1] = NewAs4PathParam(BGP_ASPATH_ATTR_TYPE_SEQ, as[:n])
+				merged[len(merged)-1] = NewAsPathParam(BGP_ASPATH_ATTR_TYPE_SEQ, as[:n])
 				if n < len(as) {
-					merged = append(merged, NewAs4PathParam(BGP_ASPATH_ATTR_TYPE_SEQ, as[n:]))
+					merged = append(merged, NewAsPathParam(BGP_ASPATH_ATTR_TYPE_SEQ, as[n:]))
 				}
 				continue
 			}
@@ -17924,7 +17913,7 @@ func (msg *BGPUpdate) DecodeFromBytes(data []byte, options ...*MarshallingOption
 	seenMpReach, seenMpUnreach := false, false
 	// The values of AS4_PATH and AS4_AGGREGATOR are kept here until all
 	// attributes are decoded. They are not added to msg.PathAttributes.
-	var as4Path []AsPathParamInterface
+	var as4Path []*AsPathParam
 	var as4Aggregator *PathAttributeAggregator
 	seenAs4 := make(map[BGPAttrType]bool)
 	for pathlen := msg.TotalPathAttributeLen; pathlen > 0; {

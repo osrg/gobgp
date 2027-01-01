@@ -29,10 +29,10 @@ import (
 )
 
 func TestBMP(t *testing.T) {
-	aspath1 := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{1000000}),
-		bgp.NewAs4PathParam(1, []uint32{1000001, 1002}),
-		bgp.NewAs4PathParam(2, []uint32{1003, 100004}),
+	aspath1 := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{1000000}),
+		bgp.NewAsPathParam(1, []uint32{1000001, 1002}),
+		bgp.NewAsPathParam(2, []uint32{1003, 100004}),
 	}
 	mp_nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("fe80:1234:1234:5667:8967:af12:8912:1023/100"))
 
@@ -60,8 +60,8 @@ func unreachIndex(msgs []*bgp.BGPMessage) int {
 }
 
 func TestMixedMPReachMPUnreach(t *testing.T) {
-	aspath1 := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{100}),
+	aspath1 := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{100}),
 	}
 	nlri1, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("2222::/32"))
 	nlri2, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("1111::/32"))
@@ -91,8 +91,8 @@ func TestMixedMPReachMPUnreach(t *testing.T) {
 }
 
 func TestMixedNLRIAndMPUnreach(t *testing.T) {
-	aspath1 := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{100}),
+	aspath1 := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{100}),
 	}
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.0.0.0/24"))
 	nlri1 := []bgp.PathNLRI{{NLRI: nlri}}
@@ -126,8 +126,8 @@ func TestMixedNLRIAndMPUnreach(t *testing.T) {
 }
 
 func TestMergeV4NLRIs(t *testing.T) {
-	aspath1 := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{100}),
+	aspath1 := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{100}),
 	}
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("1.1.1.1"))
 	attrs := []bgp.PathAttributeInterface{
@@ -166,8 +166,8 @@ func TestMergeV4NLRIs(t *testing.T) {
 }
 
 func TestMergeMPReachNLRIs(t *testing.T) {
-	aspath1 := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{100}),
+	aspath1 := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{100}),
 	}
 	attrs := []bgp.PathAttributeInterface{
 		bgp.NewPathAttributeOrigin(0),
@@ -236,8 +236,8 @@ func TestMergeMPUnreachNLRIs(t *testing.T) {
 }
 
 func TestMergeMPReachNLRIsWithAddPath(t *testing.T) {
-	aspath1 := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{100}),
+	aspath1 := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{100}),
 	}
 	attrs := []bgp.PathAttributeInterface{
 		bgp.NewPathAttributeOrigin(0),
@@ -287,8 +287,8 @@ func TestMergeMPReachNLRIsWithAddPath(t *testing.T) {
 func TestNotMergeMPReachNLRIs(t *testing.T) {
 	paths := make([]*Path, 0, 2)
 
-	aspath1 := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{100}),
+	aspath1 := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{100}),
 	}
 
 	// Path 1: nexthop 2001:db8::1
@@ -331,8 +331,8 @@ func TestNotMergeMPReachNLRIs(t *testing.T) {
 func TestNotMergeV4NLRIs(t *testing.T) {
 	paths := make([]*Path, 0, 2)
 
-	aspath1 := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{100}),
+	aspath1 := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{100}),
 	}
 	nexthop1, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("1.1.1.1"))
 	attrs1 := []bgp.PathAttributeInterface{
@@ -370,8 +370,8 @@ func TestMergeV4Withdraw(t *testing.T) {
 		addrs = append(addrs, fmt.Sprintf("1.1.%d.%d", i>>8&0xff, i&0xff))
 		nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix(addrs[i] + "/32"))
 		// use different attribute for each nlri
-		aspath1 := []bgp.AsPathParamInterface{
-			bgp.NewAs4PathParam(2, []uint32{uint32(i)}),
+		aspath1 := []*bgp.AsPathParam{
+			bgp.NewAsPathParam(2, []uint32{uint32(i)}),
 		}
 		nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("1.1.1.1"))
 		attrs := []bgp.PathAttributeInterface{
@@ -468,8 +468,8 @@ func TestCreateUpdateMsgFromPathsKeepsLastAction(t *testing.T) {
 func TestCreateUpdateMsgFromPathsKeepsLastPathOfPrefix(t *testing.T) {
 	via := func(as uint32, id uint32) *Path {
 		path := newIPv4UpdatePath(t, "10.0.0.0/24")
-		path.setPathAttr(bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-			bgp.NewAs4PathParam(2, []uint32{as}),
+		path.setPathAttr(bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+			bgp.NewAsPathParam(2, []uint32{as}),
 		}))
 		path.localID = id
 		return path
@@ -550,8 +550,8 @@ func newIPv4UpdatePath(t *testing.T, prefix string) *Path {
 	}
 	attrs := []bgp.PathAttributeInterface{
 		bgp.NewPathAttributeOrigin(0),
-		bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-			bgp.NewAs4PathParam(2, []uint32{65001}),
+		bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+			bgp.NewAsPathParam(2, []uint32{65001}),
 		}),
 		nexthop,
 	}
@@ -564,8 +564,8 @@ func newIPv4UpdatePath(t *testing.T, prefix string) *Path {
 func TestCreateUpdateMsgFromAdjRIBInPathsUsesTheReceivedPathID(t *testing.T) {
 	attrs := []bgp.PathAttributeInterface{
 		bgp.NewPathAttributeOrigin(0),
-		bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-			bgp.NewAs4PathParam(2, []uint32{100}),
+		bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+			bgp.NewAsPathParam(2, []uint32{100}),
 		}),
 	}
 	nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.0.0.0/24"))
@@ -620,7 +620,7 @@ func TestNotMergeMPReachNLRIsWithDifferentLinkLocalNexthop(t *testing.T) {
 	global := netip.MustParseAddr("2001:db8::1")
 	attrs := []bgp.PathAttributeInterface{
 		bgp.NewPathAttributeOrigin(0),
-		bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{100})}),
+		bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{100})}),
 	}
 
 	paths := make([]*Path, 0, 3)
@@ -662,7 +662,7 @@ func TestNotMergeMPReachNLRIsWithDifferentLinkLocalNexthop(t *testing.T) {
 func TestNotMergeV4NLRIsWithDifferentNexthop(t *testing.T) {
 	attrs := []bgp.PathAttributeInterface{
 		bgp.NewPathAttributeOrigin(0),
-		bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{100})}),
+		bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{100})}),
 	}
 
 	paths := make([]*Path, 0, 3)
@@ -701,7 +701,7 @@ func BenchmarkCreateUpdateMsgFromPathsV4(b *testing.B) {
 		nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("192.0.2.1"))
 		attrs := []bgp.PathAttributeInterface{
 			bgp.NewPathAttributeOrigin(0),
-			bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001, 65002})}),
+			bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001, 65002})}),
 			nexthop,
 			bgp.NewPathAttributeMultiExitDisc(100),
 			bgp.NewPathAttributeCommunities([]uint32{100, 200}),
@@ -727,7 +727,7 @@ func BenchmarkCreateUpdateMsgFromPathsMP(b *testing.B) {
 		mpreach, _ := bgp.NewPathAttributeMpReachNLRI(bgp.RF_IPv6_UC, nlris, netip.MustParseAddr("2001:db8::1"))
 		attrs := []bgp.PathAttributeInterface{
 			bgp.NewPathAttributeOrigin(0),
-			bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001, 65002})}),
+			bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001, 65002})}),
 			bgp.NewPathAttributeMultiExitDisc(100),
 			bgp.NewPathAttributeCommunities([]uint32{100, 200}),
 			mpreach,
@@ -764,7 +764,7 @@ func TestCreateUpdateMsgFromPathsAttrsTooLong(t *testing.T) {
 			nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix(tt.prefix))
 			attrs := []bgp.PathAttributeInterface{
 				bgp.NewPathAttributeOrigin(0),
-				bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{100})}),
+				bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{100})}),
 				bgp.NewPathAttributeCommunities(communities),
 			}
 			var msg *bgp.BGPMessage
@@ -808,7 +808,7 @@ func TestMergeV4NLRIsWithIPv6Nexthop(t *testing.T) {
 	require.NoError(t, err)
 	attrs := []bgp.PathAttributeInterface{
 		bgp.NewPathAttributeOrigin(0),
-		bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{100})}),
+		bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{100})}),
 		reach,
 	}
 	paths := ProcessMessage(bgp.NewBGPUpdateMessage(nil, attrs, nil), peerR1(), time.Now(), false)
@@ -842,7 +842,7 @@ func TestMergeV4NLRIsByLength(t *testing.T) {
 	nh, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("192.0.2.1"))
 	attrs := []bgp.PathAttributeInterface{
 		bgp.NewPathAttributeOrigin(0),
-		bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{100})}),
+		bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{100})}),
 		nh,
 	}
 	paths := ProcessMessage(bgp.NewBGPUpdateMessage(nil, attrs, nlris), peerR1(), time.Now(), false)
@@ -879,7 +879,7 @@ func TestCreateUpdateMsgFromPathsReflectedFullUpdate(t *testing.T) {
 	nh, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("192.0.2.1"))
 	attrs := []bgp.PathAttributeInterface{
 		bgp.NewPathAttributeOrigin(0),
-		bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65000})}),
+		bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65000})}),
 		nh,
 	}
 	used := 0
@@ -944,7 +944,7 @@ func TestCreateUpdateMsgFromPathsAfterPrepend(t *testing.T) {
 			}
 			attrs := []bgp.PathAttributeInterface{
 				bgp.NewPathAttributeOrigin(0),
-				bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65100})}),
+				bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65100})}),
 			}
 			var msg *bgp.BGPMessage
 			if tt.family == bgp.RF_IPv4_UC {

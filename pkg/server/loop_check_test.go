@@ -60,8 +60,8 @@ func TestIngressLoopCheckWithdrawsInstalledPath(t *testing.T) {
 			looping: func(t *testing.T) []bgp.PathAttributeInterface {
 				t.Helper()
 				return []bgp.PathAttributeInterface{
-					bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-						bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001, localAS}),
+					bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+						bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001, localAS}),
 					}),
 				}
 			},
@@ -135,8 +135,8 @@ func TestIngressLoopCheckWithdrawsInstalledPath(t *testing.T) {
 			}
 
 			// A plain advertisement the loop checks accept.
-			advertise(bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-				bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001}),
+			advertise(bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+				bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001}),
 			}))
 			require.NoError(t, s.mgmtOperation(func() error {
 				require.Len(t, s.globalRib.GetPathList(table.GLOBAL_RIB_NAME, 0, families), 1)
@@ -157,8 +157,8 @@ func TestIngressLoopCheckWithdrawsInstalledPath(t *testing.T) {
 			}, true))
 
 			// Advertising something acceptable again brings the path back.
-			advertise(bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-				bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001}),
+			advertise(bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+				bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001}),
 			}))
 			require.NoError(t, s.mgmtOperation(func() error {
 				assert.Len(t, s.globalRib.GetPathList(table.GLOBAL_RIB_NAME, 0, families), 1)
@@ -227,8 +227,8 @@ func TestOwnNexthopWithdrawsInstalledPath(t *testing.T) {
 				require.NoError(t, err)
 				attrs := []bgp.PathAttributeInterface{
 					bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP),
-					bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-						bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001}),
+					bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+						bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001}),
 					}),
 					nh,
 				}
@@ -426,8 +426,8 @@ func TestExternalPeerReflectionAttrsDiscarded(t *testing.T) {
 				MsgType: fsmMsgBGPMessage,
 				MsgData: bgp.NewBGPUpdateMessage(nil, []bgp.PathAttributeInterface{
 					bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP),
-					bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-						bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001}),
+					bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+						bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001}),
 					}),
 					nexthop,
 					tc.attr(t),
@@ -521,9 +521,9 @@ func TestExternalPeerOriginValidationStateDiscarded(t *testing.T) {
 			require.NoError(t, err)
 			nexthop, err := bgp.NewPathAttributeNextHop(netip.MustParseAddr("192.0.2.1"))
 			require.NoError(t, err)
-			var asPath []bgp.AsPathParamInterface
+			var asPath []*bgp.AsPathParam
 			if tc.as != localAS {
-				asPath = []bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{tc.as})}
+				asPath = []*bgp.AsPathParam{bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{tc.as})}
 			}
 			s.handleFSMMessage(p, &fsmMsg{
 				MsgType: fsmMsgBGPMessage,

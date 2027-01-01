@@ -3481,7 +3481,7 @@ func newAsPath(aspath string) (bgp.PathAttributeInterface, error) {
 	// For the first step, parses "aspath" into a list of uint32 list.
 	// e.g.) "10 20 {30,40} 50" -> [][]uint32{{10, 20}, {30, 40}, {50}}
 	segments := _regexpASPathGroups.Split(aspath, -1)
-	asPathPrams := make([]bgp.AsPathParamInterface, 0, len(segments))
+	asPathPrams := make([]*bgp.AsPathParam, 0, len(segments))
 	for idx, segment := range segments {
 		if segment == "" {
 			continue
@@ -3502,9 +3502,9 @@ func newAsPath(aspath string) (bgp.PathAttributeInterface, error) {
 		// otherwise AS_SET, because the "segment" enclosed in parentheses is
 		// of type AS_SET.
 		if idx%2 == 0 {
-			asPathPrams = append(asPathPrams, bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, asNums))
+			asPathPrams = append(asPathPrams, bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, asNums))
 		} else {
-			asPathPrams = append(asPathPrams, bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SET, asNums))
+			asPathPrams = append(asPathPrams, bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SET, asNums))
 		}
 	}
 	return bgp.NewPathAttributeAsPath(asPathPrams), nil

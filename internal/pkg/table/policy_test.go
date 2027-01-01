@@ -424,7 +424,7 @@ func TestPrefixCalcurateNoRange(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(0)
@@ -448,7 +448,7 @@ func TestPrefixCalcurateAddress(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(0)
@@ -469,7 +469,7 @@ func TestPrefixCalcurateLength(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(0)
@@ -490,7 +490,7 @@ func TestPrefixCalcurateLengthRange(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(0)
@@ -514,7 +514,7 @@ func TestPrefixCalcurateNoRangeIPv6(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("2001::192:168:50:1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	mpnlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("2001:123:123:1::/64"))
 	mpreach, _ := bgp.NewPathAttributeMpReachNLRI(bgp.RF_IPv6_UC, []bgp.PathNLRI{{NLRI: mpnlri}}, netip.MustParseAddr("2001::192:168:50:1"))
@@ -538,7 +538,7 @@ func TestPrefixCalcurateAddressIPv6(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("2001::192:168:50:1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	mpnlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("2001:123:123:1::/64"))
 	mpreach, _ := bgp.NewPathAttributeMpReachNLRI(bgp.RF_IPv6_UC, []bgp.PathNLRI{{NLRI: mpnlri}}, netip.MustParseAddr("2001::192:168:50:1"))
@@ -559,7 +559,7 @@ func TestPrefixCalcurateLengthIPv6(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("2001::192:168:50:1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	mpnlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("2001:123:123:1::/64"))
 	mpreach, _ := bgp.NewPathAttributeMpReachNLRI(bgp.RF_IPv6_UC, []bgp.PathNLRI{{NLRI: mpnlri}}, netip.MustParseAddr("2001::192:168:50:1"))
@@ -580,7 +580,7 @@ func TestPrefixCalcurateLengthRangeIPv6(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("2001::192:168:50:1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	mpnlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("2001:123:123:1::/64"))
 	mpreach, _ := bgp.NewPathAttributeMpReachNLRI(bgp.RF_IPv6_UC, []bgp.PathNLRI{{NLRI: mpnlri}}, netip.MustParseAddr("2001::192:168:50:1"))
@@ -604,7 +604,7 @@ func TestPolicyNotMatch(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(0)
@@ -635,7 +635,7 @@ func TestPolicyMatchAndReject(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(0)
@@ -666,7 +666,7 @@ func TestPolicyMatchAndAccept(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(0)
@@ -698,7 +698,7 @@ func TestPolicyRejectOnlyPrefixSet(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.1.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.1.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(0)
@@ -709,7 +709,7 @@ func TestPolicyRejectOnlyPrefixSet(t *testing.T) {
 
 	peer = &PeerInfo{AS: 65002, Address: netip.MustParseAddr("10.0.2.2")}
 	origin = bgp.NewPathAttributeOrigin(0)
-	aspathParam = []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65002})}
+	aspathParam = []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65002})}
 	aspath = bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ = bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.2.2"))
 	med = bgp.NewPathAttributeMultiExitDisc(0)
@@ -792,7 +792,7 @@ func TestPolicyRejectOnlyNeighborSet(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.1.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.1.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(0)
@@ -803,7 +803,7 @@ func TestPolicyRejectOnlyNeighborSet(t *testing.T) {
 
 	peer = &PeerInfo{AS: 65002, Address: netip.MustParseAddr("10.0.2.2")}
 	origin = bgp.NewPathAttributeOrigin(0)
-	aspathParam = []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65002})}
+	aspathParam = []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65002})}
 	aspath = bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ = bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.2.2"))
 	med = bgp.NewPathAttributeMultiExitDisc(0)
@@ -838,7 +838,7 @@ func TestPolicyDifferentRoutefamilyOfPathAndPolicy(t *testing.T) {
 	// create path ipv4
 	peerIPv4 := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	originIPv4 := bgp.NewPathAttributeOrigin(0)
-	aspathParamIPv4 := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParamIPv4 := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspathIPv4 := bgp.NewPathAttributeAsPath(aspathParamIPv4)
 	nexthopIPv4, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	medIPv4 := bgp.NewPathAttributeMultiExitDisc(0)
@@ -849,7 +849,7 @@ func TestPolicyDifferentRoutefamilyOfPathAndPolicy(t *testing.T) {
 	// create path ipv6
 	peerIPv6 := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("2001::192:168:50:1")}
 	originIPv6 := bgp.NewPathAttributeOrigin(0)
-	aspathParamIPv6 := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParamIPv6 := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspathIPv6 := bgp.NewPathAttributeAsPath(aspathParamIPv6)
 	mpnlriIPv6, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("2001:123:123:1::/64"))
 	mpreachIPv6, _ := bgp.NewPathAttributeMpReachNLRI(bgp.RF_IPv6_UC, []bgp.PathNLRI{{NLRI: mpnlriIPv6}}, netip.MustParseAddr("2001::192:168:50:1"))
@@ -893,9 +893,9 @@ func TestAsPathLengthConditionEvaluate(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{65001, 65000, 65004, 65005}),
-		bgp.NewAs4PathParam(1, []uint32{65001, 65000, 65004, 65005}),
+	aspathParam := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{65001, 65000, 65004, 65005}),
+		bgp.NewAsPathParam(1, []uint32{65001, 65000, 65004, 65005}),
 	}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
@@ -1046,7 +1046,7 @@ func TestMedEqConditionEvaluate(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001, 65002})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001, 65002})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	localPref := bgp.NewPathAttributeLocalPref(uint32(100))
@@ -1079,7 +1079,7 @@ func TestPolicyMatchAndAcceptMedEqCondition(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001, 65002})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001, 65002})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	localPref := bgp.NewPathAttributeLocalPref(uint32(100))
@@ -1119,7 +1119,7 @@ func TestPolicyMatchAndRejectMedEqCondition(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001, 65002})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001, 65002})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	localPref := bgp.NewPathAttributeLocalPref(uint32(100))
@@ -1160,9 +1160,9 @@ func TestOriginConditionEvaluate(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(uint8(oc.BGP_ORIGIN_ATTR_TYPE_IGP.ToInt()))
-	aspathParam := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{65001, 65000, 65004, 65005}),
-		bgp.NewAs4PathParam(1, []uint32{65001, 65000, 65004, 65005}),
+	aspathParam := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{65001, 65000, 65004, 65005}),
+		bgp.NewAsPathParam(1, []uint32{65001, 65000, 65004, 65005}),
 	}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
@@ -1229,7 +1229,7 @@ func TestPolicyMatchAndAcceptNextHop(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(0)
@@ -1261,7 +1261,7 @@ func TestPolicyMatchAndRejectNextHop(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(0)
@@ -1293,7 +1293,7 @@ func TestSetNextHop(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.2"), LocalAddress: netip.MustParseAddr("20.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.5"))
 	med := bgp.NewPathAttributeMultiExitDisc(0)
@@ -1375,9 +1375,9 @@ func TestAsPathLengthConditionWithOtherCondition(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{65001, 65000, 65004, 65004, 65005}),
-		bgp.NewAs4PathParam(1, []uint32{65001, 65000, 65004, 65005}),
+	aspathParam := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{65001, 65000, 65004, 65004, 65005}),
+		bgp.NewAsPathParam(1, []uint32{65001, 65000, 65004, 65005}),
 	}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
@@ -1421,14 +1421,14 @@ func TestAs4PathLengthConditionEvaluate(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{
+	aspathParam := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{
 			createAs4Value("65001.1"),
 			createAs4Value("65000.1"),
 			createAs4Value("65004.1"),
 			createAs4Value("65005.1"),
 		}),
-		bgp.NewAs4PathParam(1, []uint32{
+		bgp.NewAsPathParam(1, []uint32{
 			createAs4Value("65001.1"),
 			createAs4Value("65000.1"),
 			createAs4Value("65004.1"),
@@ -1488,15 +1488,15 @@ func TestAs4PathLengthConditionWithOtherCondition(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{
+	aspathParam := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{
 			createAs4Value("65001.1"),
 			createAs4Value("65000.1"),
 			createAs4Value("65004.1"),
 			createAs4Value("65004.1"),
 			createAs4Value("65005.1"),
 		}),
-		bgp.NewAs4PathParam(1, []uint32{
+		bgp.NewAsPathParam(1, []uint32{
 			createAs4Value("65001.1"),
 			createAs4Value("65000.1"),
 			createAs4Value("65004.1"),
@@ -1546,8 +1546,8 @@ func TestAsPathConditionEvaluate(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam1 := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{65001, 65000, 65010, 65004, 65005}),
+	aspathParam1 := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{65001, 65000, 65010, 65004, 65005}),
 	}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam1)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
@@ -1557,8 +1557,8 @@ func TestAsPathConditionEvaluate(t *testing.T) {
 	updateMsg1 := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
 	path1 := ProcessMessage(updateMsg1, peer, time.Now(), false)[0]
 
-	aspathParam2 := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{65010}),
+	aspathParam2 := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{65010}),
 	}
 	aspath2 := bgp.NewPathAttributeAsPath(aspathParam2)
 	pathAttributes = []bgp.PathAttributeInterface{origin, aspath2, nexthop, med}
@@ -1642,8 +1642,8 @@ func TestMultipleAsPathConditionEvaluate(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam1 := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{65001, 65000, 54000, 65004, 65005}),
+	aspathParam1 := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{65001, 65000, 54000, 65004, 65005}),
 	}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam1)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
@@ -1748,8 +1748,8 @@ func TestAsPathCondition(t *testing.T) {
 	}
 
 	makeTest := func(asPathAttrType uint8, ases []uint32, result bool) astest {
-		aspathParam := []bgp.AsPathParamInterface{
-			bgp.NewAs4PathParam(asPathAttrType, ases),
+		aspathParam := []*bgp.AsPathParam{
+			bgp.NewAsPathParam(asPathAttrType, ases),
 		}
 		pathAttributes := []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath(aspathParam)}
 		p := NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{}, false, pathAttributes, time.Time{}, false)
@@ -1827,9 +1827,9 @@ func TestAsPathConditionWithOtherCondition(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(1, []uint32{65001, 65000, 65004, 65005}),
-		bgp.NewAs4PathParam(2, []uint32{65001, 65000, 65004, 65004, 65005}),
+	aspathParam := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(1, []uint32{65001, 65000, 65004, 65005}),
+		bgp.NewAsPathParam(2, []uint32{65001, 65000, 65004, 65004, 65005}),
 	}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
@@ -1874,8 +1874,8 @@ func TestAs4PathConditionEvaluate(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam1 := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{
+	aspathParam1 := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{
 			createAs4Value("65001.1"),
 			createAs4Value("65000.1"),
 			createAs4Value("65010.1"),
@@ -1892,8 +1892,8 @@ func TestAs4PathConditionEvaluate(t *testing.T) {
 	updateMsg1 := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
 	path1 := ProcessMessage(updateMsg1, peer, time.Now(), false)[0]
 
-	aspathParam2 := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{
+	aspathParam2 := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{
 			createAs4Value("65010.1"),
 		}),
 	}
@@ -1990,8 +1990,8 @@ func TestMultipleAs4PathConditionEvaluate(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam1 := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{
+	aspathParam1 := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{
 			createAs4Value("65001.1"),
 			createAs4Value("65000.1"),
 			createAs4Value("54000.1"),
@@ -2113,14 +2113,14 @@ func TestAs4PathConditionWithOtherCondition(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(1, []uint32{
+	aspathParam := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(1, []uint32{
 			createAs4Value("65001.1"),
 			createAs4Value("65000.1"),
 			createAs4Value("65004.1"),
 			createAs4Value("65005.1"),
 		}),
-		bgp.NewAs4PathParam(2, []uint32{
+		bgp.NewAsPathParam(2, []uint32{
 			createAs4Value("65001.1"),
 			createAs4Value("65000.1"),
 			createAs4Value("65004.1"),
@@ -2172,8 +2172,8 @@ func TestAs4PathConditionEvaluateMixedWith2byteAS(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam1 := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{
+	aspathParam1 := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{
 			createAs4Value("65001.1"),
 			createAs4Value("65000.1"),
 			createAs4Value("54000.1"),
@@ -2272,9 +2272,9 @@ func TestCommunityConditionEvaluate(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam1 := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{65001, 65000, 65004, 65005}),
-		bgp.NewAs4PathParam(1, []uint32{65001, 65010, 65004, 65005}),
+	aspathParam1 := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{65001, 65000, 65004, 65005}),
+		bgp.NewAsPathParam(1, []uint32{65001, 65010, 65004, 65005}),
 	}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam1)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
@@ -2418,9 +2418,9 @@ func TestCommunityCountConditionEvaluate(t *testing.T) {
 	// common setup
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{65001, 65000, 65004, 65005}),
-		bgp.NewAs4PathParam(1, []uint32{65001, 65010, 65004, 65005}),
+	aspathParam := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{65001, 65000, 65004, 65005}),
+		bgp.NewAsPathParam(1, []uint32{65001, 65010, 65004, 65005}),
 	}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
@@ -2606,9 +2606,9 @@ func TestCommunityConditionEvaluateWithOtherCondition(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(1, []uint32{65001, 65000, 65004, 65005}),
-		bgp.NewAs4PathParam(2, []uint32{65001, 65000, 65004, 65004, 65005}),
+	aspathParam := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(1, []uint32{65001, 65000, 65004, 65005}),
+		bgp.NewAsPathParam(2, []uint32{65001, 65000, 65004, 65004, 65005}),
 	}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
@@ -2698,7 +2698,7 @@ func TestPolicyMatchAndAddCommunities(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(0)
@@ -2738,7 +2738,7 @@ func TestPolicyMatchAndReplaceCommunities(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(0)
@@ -2783,7 +2783,7 @@ func TestPolicyMatchAndRemoveCommunities(t *testing.T) {
 	community2 := "65000:200"
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(0)
@@ -2827,7 +2827,7 @@ func TestPolicyMatchAndRemoveCommunitiesRegexp(t *testing.T) {
 	community3 := "65100:100"
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(0)
@@ -2872,7 +2872,7 @@ func TestPolicyMatchAndRemoveCommunitiesRegexp2(t *testing.T) {
 	community3 := "45686:2"
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(0)
@@ -2916,7 +2916,7 @@ func TestPolicyMatchAndClearCommunities(t *testing.T) {
 	community2 := "65000:200"
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(0)
@@ -3332,9 +3332,9 @@ func TestExtCommunityConditionEvaluate(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam1 := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{65001, 65000, 65004, 65005}),
-		bgp.NewAs4PathParam(1, []uint32{65001, 65010, 65004, 65005}),
+	aspathParam1 := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{65001, 65000, 65004, 65005}),
+		bgp.NewAsPathParam(1, []uint32{65001, 65010, 65004, 65005}),
 	}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam1)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
@@ -3782,9 +3782,9 @@ func TestExtCommunityConditionEvaluateWithOtherCondition(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.2.1.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(1, []uint32{65001, 65000, 65004, 65005}),
-		bgp.NewAs4PathParam(2, []uint32{65001, 65000, 65004, 65004, 65005}),
+	aspathParam := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(1, []uint32{65001, 65000, 65004, 65005}),
+		bgp.NewAsPathParam(2, []uint32{65001, 65000, 65004, 65004, 65005}),
 	}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.2.1.1"))
@@ -3908,7 +3908,7 @@ func TestPolicyMatchAndReplaceMed(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(100)
@@ -3951,7 +3951,7 @@ func TestPolicyMatchAndAddingMed(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(100)
@@ -3994,7 +3994,7 @@ func TestPolicyMatchAndAddingMedOverFlow(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(1)
@@ -4039,7 +4039,7 @@ func TestPolicyMatchAndSubtractMed(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(100)
@@ -4084,7 +4084,7 @@ func TestPolicyMatchAndSubtractMedUnderFlow(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(100)
@@ -4129,7 +4129,7 @@ func TestPolicyMatchWhenPathHaveNotMed(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 
@@ -4171,7 +4171,7 @@ func TestPolicyAsPathPrepend(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001, 65000})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001, 65000})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(0)
@@ -4213,7 +4213,7 @@ func TestPolicyAsPathPrependLastAs(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65002, 65001, 65000})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65002, 65001, 65000})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(0)
@@ -4256,8 +4256,8 @@ func TestPolicyAs4PathPrepend(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{
+	aspathParam := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{
 			createAs4Value("65001.1"),
 			createAs4Value("65000.1"),
 		}),
@@ -4310,8 +4310,8 @@ func TestPolicyAs4PathPrependLastAs(t *testing.T) {
 	// create path
 	peer := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("10.0.0.1")}
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{
+	aspathParam := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{
 			createAs4Value("65002.1"),
 			createAs4Value("65001.1"),
 			createAs4Value("65000.1"),
@@ -4403,8 +4403,8 @@ func TestLocalPrefAction(t *testing.T) {
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.0.0.0/24"))
 
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{
+	aspathParam := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{
 			createAs4Value("65002.1"),
 			createAs4Value("65001.1"),
 			createAs4Value("65000.1"),
@@ -4433,8 +4433,8 @@ func TestOriginAction(t *testing.T) {
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.0.0.0/24"))
 
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{
+	aspathParam := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{
 			createAs4Value("65002.1"),
 			createAs4Value("65001.1"),
 			createAs4Value("65000.1"),
@@ -5106,7 +5106,7 @@ func TestMultipleStatementPolicy(t *testing.T) {
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.0/24"))
 
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	pattrs := []bgp.PathAttributeInterface{origin, aspath, nexthop}
@@ -5133,7 +5133,7 @@ func TestNewSingleAsPathMatch(t *testing.T) {
 }
 
 func TestSingleAsPathMatchIncludeSegments(t *testing.T) {
-	makePath := func(params ...bgp.AsPathParamInterface) *Path {
+	makePath := func(params ...*bgp.AsPathParam) *Path {
 		pattrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath(params)}
 		return NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{}, false, pattrs, time.Time{}, false)
 	}
@@ -5144,28 +5144,28 @@ func TestSingleAsPathMatchIncludeSegments(t *testing.T) {
 	}{
 		{
 			name:   "as-sequence",
-			path:   makePath(bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{64512, 65100, 64999})),
+			path:   makePath(bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{64512, 65100, 64999})),
 			result: true,
 		},
 		{
 			name: "as-set",
 			path: makePath(
-				bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{64512}),
-				bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SET, []uint32{65100, 64999})),
+				bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{64512}),
+				bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SET, []uint32{65100, 64999})),
 			result: true,
 		},
 		{
 			name: "as-confed-sequence",
 			path: makePath(
-				bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ, []uint32{65100}),
-				bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{64512})),
+				bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ, []uint32{65100}),
+				bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{64512})),
 			result: true,
 		},
 		{
 			name: "not-included",
 			path: makePath(
-				bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{64512}),
-				bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SET, []uint32{65101, 64999})),
+				bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{64512}),
+				bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SET, []uint32{65101, 64999})),
 			result: false,
 		},
 	}
@@ -5411,7 +5411,7 @@ func TestReplaceDefinedSetUpdatesPolicy(t *testing.T) {
 		nh, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr(addr))
 		attrs := []bgp.PathAttributeInterface{
 			bgp.NewPathAttributeOrigin(0),
-			bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{asn})}),
+			bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{asn})}),
 			nh,
 		}
 		attrs = append(attrs, extra...)

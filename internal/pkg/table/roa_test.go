@@ -37,7 +37,7 @@ func strToASParam(str string) *bgp.PathAttributeAsPath {
 		as = toList(str, " ")
 	}
 
-	return bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(atype, as)})
+	return bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(atype, as)})
 }
 
 func validateOne(rt *ROATable, cidr, aspathStr string) oc.RpkiValidationResultType {
@@ -202,9 +202,9 @@ func TestValidateASSetAfterSequence(t *testing.T) {
 	// appending an AS_SET to its AS_PATH.
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.0.0.0/24"))
 	for _, set := range [][]uint32{{65000}, {65002}} {
-		attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-			bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001}),
-			bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SET, set),
+		attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+			bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001}),
+			bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SET, set),
 		})}
 		path := NewPath(bgp.RF_IPv4_UC, &PeerInfo{LocalAS: 65500}, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
 

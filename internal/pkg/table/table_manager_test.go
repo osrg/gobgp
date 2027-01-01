@@ -2217,7 +2217,7 @@ func TestProcessBGPUpdate_multiple_nlri_ipv4_split(t *testing.T) {
 
 func TestProcessBGPUpdate_Timestamp(t *testing.T) {
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65000})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65000})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("192.168.50.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(0)
@@ -2269,7 +2269,7 @@ func TestProcessBGPUpdate_Timestamp(t *testing.T) {
 
 func update_fromR1() *bgp.BGPMessage {
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65000})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65000})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("192.168.50.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(0)
@@ -2288,7 +2288,7 @@ func update_fromR1() *bgp.BGPMessage {
 
 func update_fromR1_ipv6() *bgp.BGPMessage {
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65000})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65000})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 
 	mp_nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("2001:123:123:1::/64"))
@@ -2306,7 +2306,7 @@ func update_fromR1_ipv6() *bgp.BGPMessage {
 
 func update_fromR2() *bgp.BGPMessage {
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65100})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65100})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("192.168.100.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(100)
@@ -2339,14 +2339,14 @@ func update_fromR2_ipv6() *bgp.BGPMessage {
 }
 
 func createAsPathAttribute(ases []uint32) *bgp.PathAttributeAsPath {
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, ases)}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, ases)}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	return aspath
 }
 
 func update_fromR2viaR1() *bgp.BGPMessage {
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65000, 65100})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65000, 65100})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("192.168.50.1"))
 
@@ -2773,8 +2773,8 @@ func TestProcessMessageExternalPeerAttrsDiscarded(t *testing.T) {
 	clusterList, _ := bgp.NewPathAttributeClusterList([]netip.Addr{netip.MustParseAddr("192.0.2.3")})
 	msg := bgp.NewBGPUpdateMessage(nil, []bgp.PathAttributeInterface{
 		bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP),
-		bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-			bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001}),
+		bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+			bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001}),
 		}),
 		nexthop,
 		bgp.NewPathAttributeLocalPref(200),
@@ -2839,8 +2839,8 @@ func TestProcessMessageExternalPeerOriginValidationStateDiscarded(t *testing.T) 
 			received := bgp.NewPathAttributeExtendedCommunities(tc.exts)
 			msg := bgp.NewBGPUpdateMessage(nil, []bgp.PathAttributeInterface{
 				bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP),
-				bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-					bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001}),
+				bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+					bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001}),
 				}),
 				nexthop,
 				received,

@@ -578,7 +578,7 @@ func TestFSMHandlerEstablished_HoldtimeZero(t *testing.T) {
 
 func TestCheckOwnASLoop(t *testing.T) {
 	assert := assert.New(t)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65100})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65100})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 
 	// Test without confederation (existing tests)
@@ -595,7 +595,7 @@ func TestCheckOwnASLoopWithConfederation(t *testing.T) {
 	// AS_PATH: [65100, 65250]
 	// Local AS: 65100
 	// Confederation ID: 65250
-	aspathParam1 := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65100, 65250})}
+	aspathParam1 := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65100, 65250})}
 	aspath1 := bgp.NewPathAttributeAsPath(aspathParam1)
 
 	// Should detect loop when Confederation ID (65250) is in AS_PATH
@@ -618,7 +618,7 @@ func TestCheckOwnASLoopWithConfederation(t *testing.T) {
 	// AS_PATH: [65200, 65250]
 	// Local AS: 65100
 	// Confederation ID: 65250
-	aspathParam2 := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65200, 65250})}
+	aspathParam2 := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65200, 65250})}
 	aspath2 := bgp.NewPathAttributeAsPath(aspathParam2)
 
 	// Should detect loop when only Confederation ID is in AS_PATH (not ownAS)
@@ -633,7 +633,7 @@ func TestCheckOwnASLoopWithConfederation(t *testing.T) {
 	// AS_PATH: [65250, 65200, 65250]
 	// Local AS: 65100
 	// Confederation ID: 65250
-	aspathParam3 := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65250, 65200, 65250})}
+	aspathParam3 := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65250, 65200, 65250})}
 	aspath3 := bgp.NewPathAttributeAsPath(aspathParam3)
 
 	// Should detect loop (2 occurrences > limit 0)
@@ -652,7 +652,7 @@ func TestCheckOwnASLoopWithConfederation(t *testing.T) {
 	// AS_PATH: [65250]
 	// Local AS: 65250
 	// Confederation ID: 65250
-	aspathParam4 := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65250})}
+	aspathParam4 := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65250})}
 	aspath4 := bgp.NewPathAttributeAsPath(aspathParam4)
 
 	// Should count only once (not double count when confedID == ownAS)
@@ -663,7 +663,7 @@ func TestCheckOwnASLoopWithConfederation(t *testing.T) {
 	// AS_PATH: [65200, 65300]
 	// Local AS: 65100
 	// Confederation ID: 65250
-	aspathParam5 := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65200, 65300})}
+	aspathParam5 := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65200, 65300})}
 	aspath5 := bgp.NewPathAttributeAsPath(aspathParam5)
 
 	// Should not detect loop
@@ -1645,8 +1645,8 @@ func makePath(t testing.TB, prefix string, nexthop string, community uint32) *ta
 	}
 	attrs := []bgp.PathAttributeInterface{
 		bgp.NewPathAttributeOrigin(0),
-		bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-			bgp.NewAs4PathParam(2, []uint32{65001}),
+		bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+			bgp.NewAsPathParam(2, []uint32{65001}),
 		}),
 		nh,
 	}
@@ -1869,7 +1869,7 @@ func TestSendMessageloop_WithdrawsTooLongUpdate(t *testing.T) {
 			require.NoError(t, err)
 			attrs := []bgp.PathAttributeInterface{
 				bgp.NewPathAttributeOrigin(0),
-				bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}),
+				bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}),
 				bgp.NewPathAttributeCommunities(communities),
 			}
 			if tt.family == bgp.RF_IPv4_UC {
@@ -1939,7 +1939,7 @@ func TestSendMessageloop_TwoOctetAS(t *testing.T) {
 	require.NoError(t, err)
 	path := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, []bgp.PathAttributeInterface{
 		bgp.NewPathAttributeOrigin(0),
-		bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001, 400000})}),
+		bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001, 400000})}),
 		nh,
 		agg,
 	}, time.Now(), false)

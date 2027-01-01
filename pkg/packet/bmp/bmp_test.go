@@ -477,14 +477,14 @@ func Test_RouteMonitoringTwoByteASFlag(t *testing.T) {
 	nh, err := bgp.NewPathAttributeNextHop(netip.MustParseAddr("192.0.2.1"))
 	require.NoError(t, err)
 
-	asPath2 := bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001, 23456}),
+	asPath2 := bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+		bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001, 23456}),
 	})
-	asPath2As4 := bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001, 4200000001}),
+	asPath2As4 := bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+		bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001, 4200000001}),
 	})
-	asPath4 := bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{4200000001, 4200000002}),
+	asPath4 := bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+		bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{4200000001, 4200000002}),
 	})
 
 	t.Run("a-flag decodes 2-byte AS_PATH", func(t *testing.T) {
@@ -561,9 +561,7 @@ func Test_RouteMonitoringTwoByteASFlag(t *testing.T) {
 		gotUpdate := m.Body.(*BMPRouteMonitoring).BGPUpdate.Body.(*bgp.BGPUpdate)
 		gotAsPath := gotUpdate.PathAttributes[1].(*bgp.PathAttributeAsPath)
 		require.Len(t, gotAsPath.Value, 1)
-		param, ok := gotAsPath.Value[0].(*bgp.As4PathParam)
-		require.True(t, ok, "expected 4-byte As4PathParam, got %T", gotAsPath.Value[0])
-		assert.Equal(t, []uint32{4200000001, 4200000002}, param.AS)
+		assert.Equal(t, []uint32{4200000001, 4200000002}, gotAsPath.Value[0].AS)
 	})
 
 	t.Run("loc-rib ignores reserved A-flag bit and keeps 4-byte AS_PATH", func(t *testing.T) {
@@ -583,9 +581,7 @@ func Test_RouteMonitoringTwoByteASFlag(t *testing.T) {
 		gotUpdate := m.Body.(*BMPRouteMonitoring).BGPUpdate.Body.(*bgp.BGPUpdate)
 		gotAsPath := gotUpdate.PathAttributes[1].(*bgp.PathAttributeAsPath)
 		require.Len(t, gotAsPath.Value, 1)
-		param, ok := gotAsPath.Value[0].(*bgp.As4PathParam)
-		require.True(t, ok, "expected 4-byte As4PathParam, got %T", gotAsPath.Value[0])
-		assert.Equal(t, []uint32{4200000001, 4200000002}, param.AS)
+		assert.Equal(t, []uint32{4200000001, 4200000002}, gotAsPath.Value[0].AS)
 	})
 
 	t.Run("route mirroring ignores A-flag", func(t *testing.T) {
@@ -609,9 +605,7 @@ func Test_RouteMonitoringTwoByteASFlag(t *testing.T) {
 		gotUpdate := got.Value.Body.(*bgp.BGPUpdate)
 		gotAsPath := gotUpdate.PathAttributes[1].(*bgp.PathAttributeAsPath)
 		require.Len(t, gotAsPath.Value, 1)
-		param, ok := gotAsPath.Value[0].(*bgp.As4PathParam)
-		require.True(t, ok, "expected 4-byte As4PathParam, got %T", gotAsPath.Value[0])
-		assert.Equal(t, []uint32{4200000001, 4200000002}, param.AS)
+		assert.Equal(t, []uint32{4200000001, 4200000002}, gotAsPath.Value[0].AS)
 	})
 }
 
@@ -625,8 +619,8 @@ func TestParseDiscardedAttribute(t *testing.T) {
 	as4Path := []byte{0x02, 0x01, 0x00, 0x06, 0x1a, 0x80} // 400000
 	update := bgp.NewBGPUpdateMessage(nil, []bgp.PathAttributeInterface{
 		bgp.NewPathAttributeOrigin(0),
-		bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-			bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001}),
+		bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+			bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001}),
 		}),
 		nh,
 		bgp.NewPathAttributeUnknown(bgp.PathAttrFlags[bgp.BGP_ATTR_TYPE_AS4_PATH], bgp.BGP_ATTR_TYPE_AS4_PATH, as4Path),

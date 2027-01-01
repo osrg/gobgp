@@ -26,10 +26,10 @@ func makeIPv4Path(t *testing.T, prefix, nexthop, src string, srcAS uint32, remot
 
 	attrs := []bgp.PathAttributeInterface{
 		bgp.NewPathAttributeOrigin(0),
-		bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
+		bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
 			// 4 byte AS_PATH, so that a serialized UPDATE built from
 			// this path can be parsed back with the default options.
-			bgp.NewAs4PathParam(2, []uint32{srcAS}),
+			bgp.NewAsPathParam(2, []uint32{srcAS}),
 		}),
 		nh,
 	}
@@ -199,7 +199,7 @@ func TestBMPLocRIBRouteMonitoringDecodesWithTheAdvertisedCapability(t *testing.T
 	require.NoError(t, err)
 	attrs := []bgp.PathAttributeInterface{
 		bgp.NewPathAttributeOrigin(0),
-		bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65002})}),
+		bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65002})}),
 		nexthop,
 	}
 	p := table.NewPath(

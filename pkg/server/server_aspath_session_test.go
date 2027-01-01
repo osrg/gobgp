@@ -155,7 +155,7 @@ func TestASPathOptionsKeepEstablishedSession(t *testing.T) {
 				require.NoError(t, err)
 				results, err := s.AddPath(apiutil.AddPathRequest{Paths: []*apiutil.Path{{
 					Family: bgp.RF_IPv4_UC, Nlri: nlri,
-					Attrs: []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0), nh, bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, asns)})},
+					Attrs: []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0), nh, bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, asns)})},
 				}}})
 				require.NoError(t, err)
 				require.Len(t, results, 1)

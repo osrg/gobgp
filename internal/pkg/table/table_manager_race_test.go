@@ -93,8 +93,8 @@ func TestTableManager_UpdateRace(t *testing.T) {
 				attrs := []bgp.PathAttributeInterface{
 					bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP),
 					nexthop,
-					bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-						bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65000 + uint32(goroutineID)}),
+					bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+						bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65000 + uint32(goroutineID)}),
 					}),
 				}
 

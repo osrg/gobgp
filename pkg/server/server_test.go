@@ -1401,8 +1401,8 @@ func TestListPathEnableMultipath(t *testing.T) {
 		PeerASN: 65001,
 		Attrs: []bgp.PathAttributeInterface{
 			bgp.NewPathAttributeOrigin(0),
-			bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-				bgp.NewAs4PathParam(2, []uint32{65001}),
+			bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+				bgp.NewAsPathParam(2, []uint32{65001}),
 			}),
 			nh0,
 		},
@@ -1415,8 +1415,8 @@ func TestListPathEnableMultipath(t *testing.T) {
 		PeerASN: 65002,
 		Attrs: []bgp.PathAttributeInterface{
 			bgp.NewPathAttributeOrigin(0),
-			bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-				bgp.NewAs4PathParam(2, []uint32{65002}),
+			bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+				bgp.NewAsPathParam(2, []uint32{65002}),
 			}),
 			nh1,
 		},
@@ -1512,8 +1512,8 @@ func TestListPathEnableMultipath_DifferentLocalPref(t *testing.T) {
 		PeerASN: 65001,
 		Attrs: []bgp.PathAttributeInterface{
 			bgp.NewPathAttributeOrigin(0),
-			bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-				bgp.NewAs4PathParam(2, []uint32{65001}),
+			bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+				bgp.NewAsPathParam(2, []uint32{65001}),
 			}),
 			nh0,
 			bgp.NewPathAttributeLocalPref(200),
@@ -1527,8 +1527,8 @@ func TestListPathEnableMultipath_DifferentLocalPref(t *testing.T) {
 		PeerASN: 65002,
 		Attrs: []bgp.PathAttributeInterface{
 			bgp.NewPathAttributeOrigin(0),
-			bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-				bgp.NewAs4PathParam(2, []uint32{65002}),
+			bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+				bgp.NewAsPathParam(2, []uint32{65002}),
 			}),
 			nh1,
 			bgp.NewPathAttributeLocalPref(100),
@@ -1542,8 +1542,8 @@ func TestListPathEnableMultipath_DifferentLocalPref(t *testing.T) {
 		PeerASN: 65003,
 		Attrs: []bgp.PathAttributeInterface{
 			bgp.NewPathAttributeOrigin(0),
-			bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-				bgp.NewAs4PathParam(2, []uint32{65003}),
+			bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+				bgp.NewAsPathParam(2, []uint32{65003}),
 			}),
 			nh2,
 			bgp.NewPathAttributeLocalPref(100),
@@ -1896,8 +1896,8 @@ func TestFilterpathWitheBGP(t *testing.T) {
 	p2 := newPeerandInfo(t, as, p2As, "192.168.0.2", rib)
 
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.10.0/24"))
-	pa1 := []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{p1As})}), bgp.NewPathAttributeLocalPref(200)}
-	pa2 := []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{p2As})})}
+	pa1 := []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{p1As})}), bgp.NewPathAttributeLocalPref(200)}
+	pa2 := []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{p2As})})}
 
 	path1 := table.NewPath(bgp.RF_IPv4_UC, p1.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false, pa1, time.Now(), false)
 	path2 := table.NewPath(bgp.RF_IPv4_UC, p2.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false, pa2, time.Now(), false)
@@ -1955,7 +1955,7 @@ func TestFilterpathWitheBGPSameRouterID(t *testing.T) {
 	}
 
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.10.0/24"))
-	pa1 := []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{p1As})})}
+	pa1 := []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{p1As})})}
 	path1 := table.NewPath(bgp.RF_IPv4_UC, p1.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false, pa1, time.Now(), false)
 
 	new, _ := process(rib, []*table.Path{path1})
@@ -1984,8 +1984,8 @@ func TestFilterpathWithiBGP(t *testing.T) {
 	p2 := newPeerandInfo(t, as, as, "192.168.0.2", rib)
 
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.10.0/24"))
-	pa1 := []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{as})}), bgp.NewPathAttributeLocalPref(200)}
-	// pa2 := []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{as})})}
+	pa1 := []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{as})}), bgp.NewPathAttributeLocalPref(200)}
+	// pa2 := []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{as})})}
 
 	path1 := table.NewPath(bgp.RF_IPv4_UC, p1.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false, pa1, time.Now(), false)
 	// path2 := table.NewPath(bgp.RF_IPv4_UC, pi2, bgp.PathNLRI{NLRI: nlri}, false, pa2, time.Now(), false)
@@ -2031,7 +2031,7 @@ func TestFilterpathWithWellKnownCommunities(t *testing.T) {
 		nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.10.0/24"))
 		require.NoError(t, err)
 		attrs := []bgp.PathAttributeInterface{
-			bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{srcAs})}),
+			bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{srcAs})}),
 		}
 		if len(comms) > 0 {
 			attrs = append(attrs, bgp.NewPathAttributeCommunities(comms))
@@ -2212,7 +2212,7 @@ func TestFilterpathWithRejectPolicy(t *testing.T) {
 	srv := NewBgpServer()
 	for _, addCommunity := range []bool{false, true, false, true} {
 		nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.10.0/24"))
-		pa1 := []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{1})}), bgp.NewPathAttributeLocalPref(200)}
+		pa1 := []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{1})}), bgp.NewPathAttributeLocalPref(200)}
 		if addCommunity {
 			pa1 = append(pa1, bgp.NewPathAttributeCommunities([]uint32{100<<16 | 100}))
 		}
@@ -4094,8 +4094,8 @@ func TestSoftResetInReturningPathGetsNewLocalID(t *testing.T) {
 		require.NoError(t, err)
 		attrs := []bgp.PathAttributeInterface{
 			bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP),
-			bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-				bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{as}),
+			bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+				bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{as}),
 			}),
 			nexthop,
 		}
@@ -5809,8 +5809,8 @@ func TestRTCImplicitWithdrawForAcceptedPathWillWithdrawVPNPaths(t *testing.T) {
 
 	// pathRtc2 -- has AS_PATH length 1, rejected by import policy on s1.
 	// This implicitly withdraws pathRtc1 for the same (AS=1, RT=100:100) NLRI.
-	attrsRtc2 := append(attrsRtc1, bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{2}),
+	attrsRtc2 := append(attrsRtc1, bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+		bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{2}),
 	}))
 	pathRtc2, _ := apiutil.NewPath(bgp.RF_RTC_UC, bgp.NewRouteTargetMembershipNLRI(1, rt100), false, attrsRtc2, time.Now())
 	if _, err := s2.AddPath(apiutil.AddPathRequest{Paths: []*apiutil.Path{mustApi2apiutilPath(pathRtc2)}}); err != nil {
@@ -5888,8 +5888,8 @@ func TestRTCShouldNotAdvertiseVPNRouteWhenRTCIsNotPassImportPolicies(t *testing.
 	attrsRtc := []bgp.PathAttributeInterface{
 		bgp.NewPathAttributeOrigin(0),
 		panh2,
-		bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-			bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{2}),
+		bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+			bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{2}),
 		}),
 	}
 
@@ -5996,7 +5996,7 @@ func newPolicyTestPath(t *testing.T, source *table.PeerInfo) *table.Path {
 	return table.NewPath(bgp.RF_IPv4_UC, source, bgp.PathNLRI{NLRI: nlri}, false,
 		[]bgp.PathAttributeInterface{
 			bgp.NewPathAttributeOrigin(0), nh,
-			bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65100})}),
+			bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65100})}),
 		}, time.Now(), false)
 }
 
@@ -7503,7 +7503,7 @@ func TestFilterpathConfederationLocalPref(t *testing.T) {
 		require.NoError(t, err)
 		return table.NewPath(bgp.RF_IPv4_UC, source.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false, []bgp.PathAttributeInterface{
 			bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP),
-			bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{srcAs})}),
+			bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{srcAs})}),
 			bgp.NewPathAttributeLocalPref(lp),
 		}, time.Now(), false)
 	}
@@ -7570,7 +7570,7 @@ func TestFilterpathNonTransitiveExtCommunities(t *testing.T) {
 		require.NoError(t, err)
 		attrs := []bgp.PathAttributeInterface{
 			bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP),
-			bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{srcAs})}),
+			bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{srcAs})}),
 		}
 		if exts != nil {
 			attrs = append(attrs, bgp.NewPathAttributeExtendedCommunities(exts))

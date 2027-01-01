@@ -54,7 +54,7 @@ func asPathTestPath(t *testing.T, p *peer, prefix string, id uint32, asns ...uin
 	}
 	attrs := []bgp.PathAttributeInterface{
 		bgp.NewPathAttributeOrigin(0),
-		bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, asns)}),
+		bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, asns)}),
 	}
 	if family == bgp.RF_IPv4_UC {
 		nh, err := bgp.NewPathAttributeNextHop(nextHop)

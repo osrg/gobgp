@@ -734,7 +734,7 @@ func showRoute(dsts []*api.Destination, showAge, showBest, showLabel, showMUP, s
 	}
 }
 
-func checkOriginAsWasNotShown(p *api.Path, asPath []bgp.AsPathParamInterface, shownAs map[uint32]struct{}) bool {
+func checkOriginAsWasNotShown(p *api.Path, asPath []*bgp.AsPathParam, shownAs map[uint32]struct{}) bool {
 	// the path was generated in internal
 	if len(asPath) == 0 {
 		return false
@@ -750,7 +750,7 @@ func checkOriginAsWasNotShown(p *api.Path, asPath []bgp.AsPathParamInterface, sh
 }
 
 func showValidationInfo(p *api.Path, shownAs map[uint32]struct{}) error {
-	var asPath []bgp.AsPathParamInterface
+	var asPath []*bgp.AsPathParam
 	attrs, _ := apiutil.GetNativePathAttributes(p)
 	for _, attr := range attrs {
 		if attr.GetType() == bgp.BGP_ATTR_TYPE_AS_PATH {

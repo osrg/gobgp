@@ -78,7 +78,7 @@ func main() {
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.0.0.0/24"))
 	a1 := bgp.NewPathAttributeOrigin(0)
 	a2, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
-	a3 := bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAsPathParam(2, []uint16{6762, 39919, 65000, 35753, 65000})})
+	a3 := bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{6762, 39919, 65000, 35753, 65000})})
 	attrs := []bgp.PathAttributeInterface{a1, a2, a3}
 
 	_, err := s.AddPath(apiutil.AddPathRequest{Paths: []*apiutil.Path{{

@@ -841,7 +841,7 @@ func Test_TunnelEncapDecodesWholeValue(t *testing.T) {
 func Test_ASLen(t *testing.T) {
 	assert := assert.New(t)
 
-	as4path := As4PathParam{
+	as4path := AsPathParam{
 		Num: 2,
 		AS:  []uint32{65000, 65001},
 	}
@@ -7420,7 +7420,7 @@ func FuzzDecodeFromBytes(f *testing.F) {
 		(&PathAttributeLs{}).DecodeFromBytes(data)
 		(&PathAttribute{}).DecodeFromBytes(data)
 		(&PathAttributeOrigin{}).DecodeFromBytes(data)
-		(&As4PathParam{}).DecodeFromBytes(data)
+		(&AsPathParam{}).DecodeFromBytes(data)
 		(&PathAttributeAsPath{}).DecodeFromBytes(data)
 		(&PathAttributeNextHop{}).DecodeFromBytes(data)
 		(&PathAttributeMultiExitDisc{}).DecodeFromBytes(data)
@@ -8031,9 +8031,9 @@ func TestAsPathDecoding2Byte(t *testing.T) {
 // AS numbers.
 func TestAsPathTwoOctetAS(t *testing.T) {
 	twoOctet := &MarshallingOption{Use2ByteAS: true}
-	asPath := NewPathAttributeAsPath([]AsPathParamInterface{
-		NewAs4PathParam(BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001, 400000}),
-		NewAs4PathParam(BGP_ASPATH_ATTR_TYPE_SET, []uint32{100}),
+	asPath := NewPathAttributeAsPath([]*AsPathParam{
+		NewAsPathParam(BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001, 400000}),
+		NewAsPathParam(BGP_ASPATH_ATTR_TYPE_SET, []uint32{100}),
 	})
 
 	buf, err := asPath.Serialize(twoOctet)
@@ -9657,16 +9657,16 @@ func Test_LsAttributeUnreservedBandwidth(t *testing.T) {
 	assert.Empty(t, NewLsAttributeTLVs(&LsAttribute{}))
 }
 
-func as4Seq(as ...uint32) AsPathParamInterface {
-	return NewAs4PathParam(BGP_ASPATH_ATTR_TYPE_SEQ, as)
+func as4Seq(as ...uint32) *AsPathParam {
+	return NewAsPathParam(BGP_ASPATH_ATTR_TYPE_SEQ, as)
 }
 
-func as4Set(as ...uint32) AsPathParamInterface {
-	return NewAs4PathParam(BGP_ASPATH_ATTR_TYPE_SET, as)
+func as4Set(as ...uint32) *AsPathParam {
+	return NewAsPathParam(BGP_ASPATH_ATTR_TYPE_SET, as)
 }
 
-func as4Confed(as ...uint32) AsPathParamInterface {
-	return NewAs4PathParam(BGP_ASPATH_ATTR_TYPE_CONFED_SEQ, as)
+func as4Confed(as ...uint32) *AsPathParam {
+	return NewAsPathParam(BGP_ASPATH_ATTR_TYPE_CONFED_SEQ, as)
 }
 
 // as4Range returns n AS numbers that start at first.
@@ -9678,14 +9678,14 @@ func as4Range(first uint32, n int) []uint32 {
 	return as
 }
 
-func asPathWire(t *testing.T, params ...AsPathParamInterface) []byte {
+func asPathWire(t *testing.T, params ...*AsPathParam) []byte {
 	t.Helper()
 	buf, err := NewPathAttributeAsPath(params).Serialize(&MarshallingOption{Use2ByteAS: true})
 	require.NoError(t, err)
 	return buf
 }
 
-func as4PathWire(t *testing.T, params ...AsPathParamInterface) []byte {
+func as4PathWire(t *testing.T, params ...*AsPathParam) []byte {
 	t.Helper()
 	var value []byte
 	for _, param := range params {
@@ -9737,13 +9737,13 @@ func requireAttributeDiscard(t *testing.T, err error) {
 
 // An UPDATE from an OLD BGP speaker (RFC 6793 Section 4.2.3).
 func TestDecodeAs4Path(t *testing.T) {
-	params := func(p ...AsPathParamInterface) []AsPathParamInterface { return p }
+	params := func(p ...*AsPathParam) []*AsPathParam { return p }
 
 	tests := []struct {
 		name     string
-		asPath   []AsPathParamInterface
-		as4Path  []AsPathParamInterface // no AS4_PATH if nil
-		expected []AsPathParamInterface
+		asPath   []*AsPathParam
+		as4Path  []*AsPathParam // no AS4_PATH if nil
+		expected []*AsPathParam
 		discard  bool
 	}{
 		{
@@ -9814,7 +9814,7 @@ func TestDecodeAs4Path(t *testing.T) {
 		{
 			name:     "an empty AS4_PATH is discarded",
 			asPath:   params(as4Seq(65000, AS_TRANS)),
-			as4Path:  []AsPathParamInterface{},
+			as4Path:  []*AsPathParam{},
 			expected: params(as4Seq(65000, AS_TRANS)),
 			discard:  true,
 		},
@@ -10026,36 +10026,36 @@ func TestDecodeAs4PathKeepsZeroASInAsPath(t *testing.T) {
 func TestSerializeAs4(t *testing.T) {
 	tests := []struct {
 		name       string
-		asPath     []AsPathParamInterface
+		asPath     []*AsPathParam
 		aggregator uint32
 		expected   []byte // after the attributes of the message
 	}{
 		{
 			name:       "two-octet AS numbers only",
-			asPath:     []AsPathParamInterface{as4Seq(65000, 4000)},
+			asPath:     []*AsPathParam{as4Seq(65000, 4000)},
 			aggregator: 1000,
 		},
 		{
 			name:       "AS4_PATH",
-			asPath:     []AsPathParamInterface{as4Seq(65000, 400000)},
+			asPath:     []*AsPathParam{as4Seq(65000, 400000)},
 			aggregator: 1000,
 			expected:   []byte{0xc0, 0x11, 0x0a, 0x02, 0x02, 0x00, 0x00, 0xfd, 0xe8, 0x00, 0x06, 0x1a, 0x80},
 		},
 		{
 			name:       "AS4_AGGREGATOR",
-			asPath:     []AsPathParamInterface{as4Seq(65000)},
+			asPath:     []*AsPathParam{as4Seq(65000)},
 			aggregator: 400000,
 			expected:   []byte{0xc0, 0x12, 0x08, 0x00, 0x06, 0x1a, 0x80, 0x0a, 0x00, 0x00, 0x01},
 		},
 		{
 			name:       "a confederation segment is not in AS4_PATH",
-			asPath:     []AsPathParamInterface{as4Confed(65001), as4Seq(400000)},
+			asPath:     []*AsPathParam{as4Confed(65001), as4Seq(400000)},
 			aggregator: 1000,
 			expected:   []byte{0xc0, 0x11, 0x06, 0x02, 0x01, 0x00, 0x06, 0x1a, 0x80},
 		},
 		{
 			name:       "no empty AS4_PATH",
-			asPath:     []AsPathParamInterface{as4Confed(400000)},
+			asPath:     []*AsPathParam{as4Confed(400000)},
 			aggregator: 1000,
 		},
 	}

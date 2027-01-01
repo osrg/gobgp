@@ -2157,7 +2157,7 @@ func TestUnmarshalPrefixSID_SRv6L3Service(t *testing.T) {
 		require.NoError(t, err)
 		msg := bgp.NewBGPUpdateMessage(nil, []bgp.PathAttributeInterface{
 			bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP),
-			bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001})}),
+			bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001})}),
 			mp,
 			attr,
 		}, nil)

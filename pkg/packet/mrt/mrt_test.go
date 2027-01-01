@@ -162,10 +162,10 @@ func TestParseRibEntry_OversizedAttrLengthRejected(t *testing.T) {
 }
 
 func TestMrtRibEntry(t *testing.T) {
-	aspath1 := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{1000}),
-		bgp.NewAs4PathParam(1, []uint32{1001, 1002}),
-		bgp.NewAs4PathParam(2, []uint32{1003, 1004}),
+	aspath1 := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{1000}),
+		bgp.NewAsPathParam(1, []uint32{1001, 1002}),
+		bgp.NewAsPathParam(2, []uint32{1003, 1004}),
 	}
 	panh, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("129.1.1.2"))
 	p := []bgp.PathAttributeInterface{
@@ -191,10 +191,10 @@ func TestMrtRibEntry(t *testing.T) {
 }
 
 func TestMrtRibEntryWithAddPath(t *testing.T) {
-	aspath1 := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{1000}),
-		bgp.NewAs4PathParam(1, []uint32{1001, 1002}),
-		bgp.NewAs4PathParam(2, []uint32{1003, 1004}),
+	aspath1 := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{1000}),
+		bgp.NewAsPathParam(1, []uint32{1001, 1002}),
+		bgp.NewAsPathParam(2, []uint32{1003, 1004}),
 	}
 	panh, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("129.1.1.2"))
 	p := []bgp.PathAttributeInterface{
@@ -219,10 +219,10 @@ func TestMrtRibEntryWithAddPath(t *testing.T) {
 }
 
 func TestMrtRib(t *testing.T) {
-	aspath1 := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{1000}),
-		bgp.NewAs4PathParam(1, []uint32{1001, 1002}),
-		bgp.NewAs4PathParam(2, []uint32{1003, 1004}),
+	aspath1 := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{1000}),
+		bgp.NewAsPathParam(1, []uint32{1001, 1002}),
+		bgp.NewAsPathParam(2, []uint32{1003, 1004}),
 	}
 	panh, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("129.1.1.2"))
 	p := []bgp.PathAttributeInterface{
@@ -251,10 +251,10 @@ func TestMrtRib(t *testing.T) {
 }
 
 func TestMrtRibWithAddPath(t *testing.T) {
-	aspath1 := []bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(2, []uint32{1000}),
-		bgp.NewAs4PathParam(1, []uint32{1001, 1002}),
-		bgp.NewAs4PathParam(2, []uint32{1003, 1004}),
+	aspath1 := []*bgp.AsPathParam{
+		bgp.NewAsPathParam(2, []uint32{1000}),
+		bgp.NewAsPathParam(1, []uint32{1001, 1002}),
+		bgp.NewAsPathParam(2, []uint32{1003, 1004}),
 	}
 	panh, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("129.1.1.2"))
 	p := []bgp.PathAttributeInterface{
@@ -509,7 +509,7 @@ func TestMrtBgp4mpMessageASSize(t *testing.T) {
 	require.NoError(t, err)
 	msg := bgp.NewBGPUpdateMessage(nil, []bgp.PathAttributeInterface{
 		bgp.NewPathAttributeOrigin(0),
-		bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001, 65002, 65003})}),
+		bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001, 65002, 65003})}),
 		nh,
 		agg,
 	}, []bgp.PathNLRI{{NLRI: nlri}})

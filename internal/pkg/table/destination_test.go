@@ -59,7 +59,7 @@ func TestDestinationGetNlri(t *testing.T) {
 
 func TestCalculate2(t *testing.T) {
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(0)
@@ -113,7 +113,7 @@ func TestNeighAddrTieBreak(t *testing.T) {
 	peer0 := &PeerInfo{AS: 65001, LocalAS: 1, Address: netip.MustParseAddr("2.2.2.2"), ID: netip.MustParseAddr("2.2.2.2")}
 
 	p0 := func() *Path {
-		aspath := bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001})})
+		aspath := bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001})})
 		attrs := []bgp.PathAttributeInterface{aspath, bgp.NewPathAttributeMultiExitDisc(0)}
 		return NewPath(bgp.RF_IPv4_UC, peer0, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
 	}()
@@ -121,7 +121,7 @@ func TestNeighAddrTieBreak(t *testing.T) {
 	peer1 := &PeerInfo{AS: 65001, LocalAS: 1, Address: netip.MustParseAddr("3.3.3.3"), ID: netip.MustParseAddr("2.2.2.2")} // same ID as peer0, separate eBGP session
 
 	p1 := func() *Path {
-		aspath := bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001})})
+		aspath := bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001})})
 		attrs := []bgp.PathAttributeInterface{aspath, bgp.NewPathAttributeMultiExitDisc(0)}
 		return NewPath(bgp.RF_IPv4_UC, peer1, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
 	}()
@@ -135,13 +135,13 @@ func TestMedTieBreaker(t *testing.T) {
 	opts := oc.RouteSelectionOptionsConfig{}
 
 	p0 := func() *Path {
-		aspath := bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001, 65002}), bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65003, 65004})})
+		aspath := bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001, 65002}), bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65003, 65004})})
 		attrs := []bgp.PathAttributeInterface{aspath, bgp.NewPathAttributeMultiExitDisc(0)}
 		return NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
 	}()
 
 	p1 := func() *Path {
-		aspath := bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001, 65002}), bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65003, 65005})})
+		aspath := bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001, 65002}), bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65003, 65005})})
 		attrs := []bgp.PathAttributeInterface{aspath, bgp.NewPathAttributeMultiExitDisc(10)}
 		return NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
 	}()
@@ -157,7 +157,7 @@ func TestMedTieBreaker(t *testing.T) {
 	assert.Same(t, missing, compareByMED(p1, missing, opts))
 
 	p2 := func() *Path {
-		aspath := bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65003})})
+		aspath := bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65003})})
 		attrs := []bgp.PathAttributeInterface{aspath, bgp.NewPathAttributeMultiExitDisc(10)}
 		return NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
 	}()
@@ -166,13 +166,13 @@ func TestMedTieBreaker(t *testing.T) {
 	assert.Nil(t, compareByMED(p0, p2, opts))
 
 	p3 := func() *Path {
-		aspath := bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ, []uint32{65003, 65004}), bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001, 65003})})
+		aspath := bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ, []uint32{65003, 65004}), bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001, 65003})})
 		attrs := []bgp.PathAttributeInterface{aspath, bgp.NewPathAttributeMultiExitDisc(0)}
 		return NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
 	}()
 
 	p4 := func() *Path {
-		aspath := bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001, 65002}), bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ, []uint32{65005, 65006})})
+		aspath := bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001, 65002}), bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_CONFED_SEQ, []uint32{65005, 65006})})
 		attrs := []bgp.PathAttributeInterface{aspath, bgp.NewPathAttributeMultiExitDisc(10)}
 		return NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
 	}()
@@ -196,9 +196,9 @@ func TestMedTieBreaker(t *testing.T) {
 	// An empty sequence or a leading AS 0 leaves the neighboring AS unknown.
 	seq := p0.GetAsPath().Value[0]
 	for _, asns := range [][]uint32{nil, {0}} {
-		first := bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, asns)
+		first := bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, asns)
 		attrs := []bgp.PathAttributeInterface{
-			bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{first, seq}),
+			bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{first, seq}),
 			bgp.NewPathAttributeMultiExitDisc(0),
 		}
 		malformed := NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
@@ -208,31 +208,31 @@ func TestMedTieBreaker(t *testing.T) {
 
 	// A leading AS_SET is unordered. An iBGP aggregate compares with internal paths.
 	internal := &PeerInfo{AS: 65000, LocalAS: 65000, Address: netip.MustParseAddr("192.0.2.1")}
-	set := bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SET, []uint32{65001, 65002})
-	reversed := bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SET, []uint32{65002, 65001})
-	attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{set}), bgp.NewPathAttributeMultiExitDisc(0)}
+	set := bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SET, []uint32{65001, 65002})
+	reversed := bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SET, []uint32{65002, 65001})
+	attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{set}), bgp.NewPathAttributeMultiExitDisc(0)}
 	aggregate := NewPath(bgp.RF_IPv4_UC, internal, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
-	attrs = []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{reversed}), bgp.NewPathAttributeMultiExitDisc(10)}
+	attrs = []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{reversed}), bgp.NewPathAttributeMultiExitDisc(10)}
 	other := NewPath(bgp.RF_IPv4_UC, internal, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
 	assert.Same(t, aggregate, compareByMED(aggregate, other, opts))
 	assert.Same(t, aggregate, compareByMED(aggregate, p6, opts))
 	assert.Nil(t, compareByMED(aggregate, p1, opts))
 
 	// A sequence after a leading AS_SET does not make 65003 the neighboring AS.
-	attrs = []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{set, p2.GetAsPath().Value[0]}), bgp.NewPathAttributeMultiExitDisc(0)}
+	attrs = []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{set, p2.GetAsPath().Value[0]}), bgp.NewPathAttributeMultiExitDisc(0)}
 	setThenSeq := NewPath(bgp.RF_IPv4_UC, internal, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
 	assert.Same(t, setThenSeq, compareByMED(setThenSeq, p6, opts))
 	assert.Nil(t, compareByMED(setThenSeq, p2, opts))
 
 	// A later set does not override the leading sequence.
-	attrs = []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{seq, reversed}), bgp.NewPathAttributeMultiExitDisc(10)}
+	attrs = []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{seq, reversed}), bgp.NewPathAttributeMultiExitDisc(10)}
 	viaIBGP := NewPath(bgp.RF_IPv4_UC, internal, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
 	assert.Same(t, p0, compareByMED(p0, viaIBGP, opts))
 }
 
 func TestTimeTieBreaker(t *testing.T) {
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(0)
@@ -287,7 +287,7 @@ func DestCreatePath(peerD []*PeerInfo) []*Path {
 
 func updateMsgD1() *bgp.BGPMessage {
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65000})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65000})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("192.168.50.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(0)
@@ -305,7 +305,7 @@ func updateMsgD1() *bgp.BGPMessage {
 
 func updateMsgD2() *bgp.BGPMessage {
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65100})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65100})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("192.168.100.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(100)
@@ -324,7 +324,7 @@ func updateMsgD2() *bgp.BGPMessage {
 
 func updateMsgD3() *bgp.BGPMessage {
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65100})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65100})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("192.168.150.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(100)
@@ -345,7 +345,7 @@ func updateMsgD3() *bgp.BGPMessage {
 
 func TestMultipath(t *testing.T) {
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65000})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65000})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("192.168.150.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(100)
@@ -781,14 +781,14 @@ func TestCompareByLocalOrigin(t *testing.T) {
 func TestCompareByASPath_IgnoreLength(t *testing.T) {
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.0.0.0/24"))
 
-	aspath1 := bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001}),
+	aspath1 := bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+		bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001}),
 	})
 	attrs1 := []bgp.PathAttributeInterface{aspath1}
 	p1 := NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs1, time.Now(), false)
 
-	aspath2 := bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001, 65002}),
+	aspath2 := bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+		bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001, 65002}),
 	})
 	attrs2 := []bgp.PathAttributeInterface{aspath2}
 	p2 := NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs2, time.Now(), false)
@@ -805,14 +805,14 @@ func TestCompareByASPath_IgnoreLength(t *testing.T) {
 func TestCompareByMED_AlwaysCompare(t *testing.T) {
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.0.0.0/24"))
 
-	aspath1 := bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001}),
+	aspath1 := bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+		bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001}),
 	})
 	attrs1 := []bgp.PathAttributeInterface{aspath1, bgp.NewPathAttributeMultiExitDisc(50)}
 	p1 := NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs1, time.Now(), false)
 
-	aspath2 := bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-		bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65002}),
+	aspath2 := bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+		bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65002}),
 	})
 	attrs2 := []bgp.PathAttributeInterface{aspath2, bgp.NewPathAttributeMultiExitDisc(100)}
 	p2 := NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs2, time.Now(), false)
@@ -830,7 +830,7 @@ func BenchmarkMultiPath(b *testing.B) {
 
 	// Create a 4 path setup for the given NLRI
 	origin := bgp.NewPathAttributeOrigin(0)
-	aspathParam := []bgp.AsPathParamInterface{bgp.NewAs4PathParam(2, []uint32{65001})}
+	aspathParam := []*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}
 	aspath := bgp.NewPathAttributeAsPath(aspathParam)
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
 	med := bgp.NewPathAttributeMultiExitDisc(0)
@@ -1065,8 +1065,8 @@ func makeDeltaTestPath(t *testing.T, prefix, nexthop, src string, srcAS uint32, 
 	assert.NoError(t, err)
 	attrs := []bgp.PathAttributeInterface{
 		bgp.NewPathAttributeOrigin(0),
-		bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
-			bgp.NewAs4PathParam(2, []uint32{srcAS}),
+		bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{
+			bgp.NewAsPathParam(2, []uint32{srcAS}),
 		}),
 		nh,
 	}

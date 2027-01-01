@@ -827,7 +827,7 @@ func (lhs *singleAsPathMatch) String() string {
 
 // Match reports whether the AS path matches. aspath is the list from
 // GetAsSeqList and segments are the segments of the AS_PATH attribute.
-func (m *singleAsPathMatch) Match(aspath []uint32, segments []bgp.AsPathParamInterface) bool {
+func (m *singleAsPathMatch) Match(aspath []uint32, segments []*bgp.AsPathParam) bool {
 	if len(aspath) == 0 {
 		return false
 	}
@@ -2356,7 +2356,7 @@ func (c *AsPathCondition) Option() MatchOption {
 func (c *AsPathCondition) Evaluate(path *Path, _ *PolicyOptions) bool {
 	if len(c.set.singleList) > 0 {
 		aspath := path.GetAsSeqList()
-		var segments []bgp.AsPathParamInterface
+		var segments []*bgp.AsPathParam
 		if a := path.GetAsPath(); a != nil {
 			segments = a.Value
 		}
