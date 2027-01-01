@@ -92,7 +92,6 @@ If you want to remove routes with the address of the ipv6 from global rib:
 % gobgp global rib add -a vpnv4 10.0.0.0/24 label 10 rd 100.100:100
 % gobgp global rib add -a vpnv4 10.0.0.0/24 label 10 rd 10.10.10.10:100
 % gobgp global rib add -a vpnv4 10.0.0.0/24 label 10 rd 100:100 rt 100:200
-% gobgp global rib add -a opaque key hello value world
 ```
 
 #### - option
@@ -101,7 +100,7 @@ The following options can be specified in the global subcommand:
 
 | short  |long           | description                                | default |
 |--------|---------------|--------------------------------------------|---------|
-|a       |address-family |specify any one from among `ipv4`, `ipv6`, `vpnv4`, `vpnv6`, `ipv4-labeled`, `ipv6-labeled`, `evpn`, `encap`, `rtc`, `ipv4-flowspec`, `ipv6-flowspec`, `l2vpn-flowspec`, `ipv4-mup`, `ipv6-mup`,  `opaque` | `ipv4` |
+|a       |address-family |specify any one from among `ipv4`, `ipv6`, `vpnv4`, `vpnv6`, `ipv4-labeled`, `ipv6-labeled`, `evpn`, `encap`, `rtc`, `ipv4-flowspec`, `ipv6-flowspec`, `l2vpn-flowspec`, `ipv4-mup`, `ipv6-mup` | `ipv4` |
 |        |show-path-id    |on `gobgp global rib` show, print each path's `identifier` (received or injected) and `local_identifier` (assigned by GoBGP). Default table output is unchanged. A value of `0` is printed. | disabled |
 
 Also, refer to the following for the detail syntax of each address family.
@@ -148,7 +147,7 @@ The following options can be specified in the neighbor subcommand:
 
 | short  |long           | description                                | default |
 |--------|---------------|--------------------------------------------|---------|
-|a       |address-family |specify any one from among `ipv4`, `ipv6`, `vpnv4`, `vpnv6`, `ipv4-labeled`, `ipv6-labeld`, `evpn`, `encap`, `rtc`, `ipv4-flowspec`, `ipv6-flowspec`, `l2vpn-flowspec`, `ipv4-mup`, `ipv6-mup`, `opaque` | all the families except `rtc` |
+|a       |address-family |specify any one from among `ipv4`, `ipv6`, `vpnv4`, `vpnv6`, `ipv4-labeled`, `ipv6-labeld`, `evpn`, `encap`, `rtc`, `ipv4-flowspec`, `ipv6-flowspec`, `l2vpn-flowspec`, `ipv4-mup`, `ipv6-mup` | all the families except `rtc` |
 
 ### 2.3. Show Rib - local-rib/adj-rib-in/adj-rib-out -
 
@@ -179,7 +178,7 @@ The following options can be specified in the neighbor subcommand:
 
 | short  |long           | description                                | default |
 |--------|---------------|--------------------------------------------|---------|
-|a       |address-family |specify any one from among `ipv4`, `ipv6`, `vpnv4`, `vpnv6`, `ipv4-labeled`, `ipv6-labeld`, `evpn`, `encap`, `rtc`, `ipv4-flowspec`, `ipv6-flowspec`, `l2vpn-flowspec`, `ipv4-mup`, `ipv6-mup`,, `opaque` | `ipv4` |
+|a       |address-family |specify any one from among `ipv4`, `ipv6`, `vpnv4`, `vpnv6`, `ipv4-labeled`, `ipv6-labeld`, `evpn`, `encap`, `rtc`, `ipv4-flowspec`, `ipv6-flowspec`, `l2vpn-flowspec`, `ipv4-mup`, `ipv6-mup` | `ipv4` |
 
 ### 2.4. Operations for Policy  - add/del/show -
 

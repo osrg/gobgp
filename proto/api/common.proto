@@ -8,15 +8,18 @@ option go_package = "github.com/osrg/gobgp/v5/api;api";
 
 message Family {
   enum Afi {
+    reserved 16397;
+    reserved "AFI_OPAQUE";
     AFI_UNSPECIFIED = 0;
     AFI_IP = 1;
     AFI_IP6 = 2;
     AFI_L2VPN = 25;
     AFI_LS = 16388;
-    AFI_OPAQUE = 16397;
   }
 
   enum Safi {
+    reserved 241;
+    reserved "SAFI_KEY_VALUE";
     SAFI_UNSPECIFIED = 0;
     SAFI_UNICAST = 1;
     SAFI_MULTICAST = 2;
@@ -32,7 +35,6 @@ message Family {
     SAFI_ROUTE_TARGET_CONSTRAINTS = 132;
     SAFI_FLOW_SPEC_UNICAST = 133;
     SAFI_FLOW_SPEC_VPN = 134;
-    SAFI_KEY_VALUE = 241;
   }
 
   Afi afi = 1;

@@ -2404,19 +2404,6 @@ func Test_AddPath(t *testing.T) {
 		assert.NoError(err)
 		assert.Equal(m2.PathAttributes[0].(*PathAttributeMpReachNLRI).Value[0].ID, uint32(60))
 	}
-
-	opt = &MarshallingOption{AddPath: map[Family]BGPAddPathMode{RF_OPAQUE: BGP_ADD_PATH_BOTH}}
-	{
-		n1 := NewOpaqueNLRI([]byte("key"), []byte("value"))
-		mp, _ := NewPathAttributeMpReachNLRI(RF_OPAQUE, []PathNLRI{{NLRI: n1, ID: 70}})
-		m1 := NewBGPUpdateMessage([]PathNLRI{}, []PathAttributeInterface{mp}, []PathNLRI{})
-		bits, err := m1.Body.Serialize(opt)
-		assert.NoError(err)
-		m2 := BGPUpdate{}
-		err = m2.DecodeFromBytes(bits, opt)
-		assert.NoError(err)
-		assert.Equal(m2.PathAttributes[0].(*PathAttributeMpReachNLRI).Value[0].ID, uint32(70))
-	}
 }
 
 func Test_CompareFlowSpecNLRI(t *testing.T) {
@@ -2612,8 +2599,8 @@ func TestMpReachDecodeDoesNotMutateInputWhenDeletingSecondRD(t *testing.T) {
 
 func TestMpReachZeroNexthopFamilyValidation(t *testing.T) {
 	// A zero-length next hop is only valid for families that carry no next
-	// hop (FlowSpec, and gobgp's opaque family); it is malformed for any
-	// other family. See RFC 4760 section 3 and GH #3450.
+	// hop (FlowSpec); it is malformed for any other family. See RFC 4760
+	// section 3 and GH #3450.
 	// Build an otherwise well-formed MP_REACH_NLRI attribute with a
 	// zero-length next hop, so the only reason to reject it is the family
 	// check (without the fix the message decodes cleanly).
@@ -7339,7 +7326,6 @@ func FuzzDecodeFromBytes(f *testing.F) {
 		(&FlowSpecNLRI{rf: RF_FS_IPv4_VPN}).decodeFromBytes(data)
 		(&FlowSpecNLRI{rf: RF_FS_IPv6_VPN}).decodeFromBytes(data)
 		(&FlowSpecNLRI{rf: RF_FS_L2_VPN}).decodeFromBytes(data)
-		(&OpaqueNLRI{}).decodeFromBytes(data)
 		(&LsNLRI{}).DecodeFromBytes(data)
 		(&LsNodeNLRI{}).DecodeFromBytes(data)
 		(&LsLinkNLRI{}).DecodeFromBytes(data)

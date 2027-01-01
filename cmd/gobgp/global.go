@@ -3751,22 +3751,6 @@ func parsePath(rf bgp.Family, args []string) (*api.Path, error) {
 		nlri, extcomms, err = parseEvpnArgs(args)
 	case bgp.RF_FS_IPv4_UC, bgp.RF_FS_IPv4_VPN, bgp.RF_FS_IPv6_UC, bgp.RF_FS_IPv6_VPN, bgp.RF_FS_L2_VPN:
 		nlri, psid, extcomms, err = parseFlowSpecArgs(rf, args)
-	case bgp.RF_OPAQUE:
-		m, err := extractReserved(args, map[string]int{
-			"key":   paramSingle,
-			"value": paramSingle,
-		})
-		if err != nil {
-			return nil, err
-		}
-		if len(m["key"]) != 1 {
-			return nil, fmt.Errorf("opaque nlri key missing")
-		}
-		if len(m["value"]) > 0 {
-			nlri = bgp.NewOpaqueNLRI([]byte(m["key"][0]), []byte(m["value"][0]))
-		} else {
-			nlri = bgp.NewOpaqueNLRI([]byte(m["key"][0]), nil)
-		}
 	case bgp.RF_MUP_IPv4:
 		nlri, psid, extcomms, err = parseMUPArgs(args, bgp.AFI_IP, nexthop)
 	case bgp.RF_MUP_IPv6:
@@ -4016,12 +4000,6 @@ usage: %s rib %s { isd <ISD> | dsd <DSD> | t1st <T1ST> | t2st <T2ST> } -a mup-ip
     <DSD>  : <ip address> rd <rd> prefix <prefix> locator-node-length <locator-node-length> function-length <function-length> behavior <behavior> [rt <rt>...] [mup [direct|interwork] <global administrator>:<local administrator>]
     <T1ST> : <ip prefix> rd <rd> [rt <rt>...] teid <teid> qfi <qfi> endpoint <endpoint> [source <source>]
     <T2ST> : <endpoint address> rd <rd> [rt <rt>...] endpoint-address-length <endpoint-address-length> teid <teid> [mup [direct|interwork] <global administrator>:<local administrator>] [session-teid <teid> session-qfi <qfi>] [interwork-endpoint <addr>] [source-address <addr>]`,
-			err,
-			cmdstr,
-			modtype,
-		)
-		helpErrMap[bgp.RF_OPAQUE] = fmt.Errorf(`error: %s
-usage: %s rib %s key <KEY> [value <VALUE>]`,
 			err,
 			cmdstr,
 			modtype,

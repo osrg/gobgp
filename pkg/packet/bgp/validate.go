@@ -139,8 +139,8 @@ func ValidateAttribute(a PathAttributeInterface, rfs map[Family]BGPAddPathMode, 
 			return false, err
 		}
 		// The FlowSpec families carry no next hop (RFC 8955 4: the field
-		// MUST be ignored), and neither does the opaque family.
-		if p.SAFI != SAFI_FLOW_SPEC_UNICAST && p.SAFI != SAFI_FLOW_SPEC_VPN && p.SAFI != SAFI_KEY_VALUE &&
+		// MUST be ignored).
+		if p.SAFI != SAFI_FLOW_SPEC_UNICAST && p.SAFI != SAFI_FLOW_SPEC_VPN &&
 			!validNexthop(p.Nexthop, p.LinkLocalNexthop, loopbackNextHopAllowed) {
 			eMsg := "invalid nexthop address in MP_REACH_NLRI"
 			data, _ := a.Serialize()

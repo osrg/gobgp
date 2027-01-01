@@ -153,9 +153,6 @@
     [[neighbors.afi-safis]]
         [neighbors.afi-safis.config]
         afi-safi-name = "ipv6-mup"
-    [[neighbors.afi-safis]]
-        [neighbors.afi-safis.config]
-        afi-safi-name = "opaque"
     [neighbors.apply-policy.config]
         import-policy-list = ["policy1"]
         default-import-policy = "reject-route"

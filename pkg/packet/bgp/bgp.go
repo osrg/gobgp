@@ -121,11 +121,10 @@ func isAttributePresent(attr BGPAttrType, options []*MarshallingOption) bool {
 }
 
 const (
-	AFI_IP     = 1
-	AFI_IP6    = 2
-	AFI_L2VPN  = 25
-	AFI_LS     = 16388
-	AFI_OPAQUE = 16397
+	AFI_IP    = 1
+	AFI_IP6   = 2
+	AFI_L2VPN = 25
+	AFI_LS    = 16388
 )
 
 const (
@@ -143,7 +142,6 @@ const (
 	SAFI_ROUTE_TARGET_CONSTRAINTS = 132
 	SAFI_FLOW_SPEC_UNICAST        = 133
 	SAFI_FLOW_SPEC_VPN            = 134
-	SAFI_KEY_VALUE                = 241
 )
 
 const (
@@ -5017,62 +5015,6 @@ func NewFlowSpecVPN(family Family, rd RouteDistinguisherInterface, value []FlowS
 		rf:    family,
 		rd:    rd,
 	}, nil
-}
-
-type OpaqueNLRI struct {
-	Length uint16
-	Key    []byte
-	Value  []byte
-}
-
-func (n *OpaqueNLRI) decodeFromBytes(data []byte, options ...*MarshallingOption) error {
-	if len(data) < 2 {
-		return NewMessageError(BGP_ERROR_UPDATE_MESSAGE_ERROR, BGP_ERROR_SUB_MALFORMED_ATTRIBUTE_LIST, nil, "Not all OpaqueNLRI bytes available")
-	}
-	n.Length = binary.BigEndian.Uint16(data[:2])
-	if len(data) < 2+int(n.Length) {
-		return NewMessageError(BGP_ERROR_UPDATE_MESSAGE_ERROR, BGP_ERROR_SUB_MALFORMED_ATTRIBUTE_LIST, nil, "Not all OpaqueNLRI bytes available")
-	}
-	n.Key = data[2 : 2+int(n.Length)]
-	n.Value = data[2+int(n.Length):]
-	return nil
-}
-
-func (n *OpaqueNLRI) Serialize(options ...*MarshallingOption) ([]byte, error) {
-	keyLen := len(n.Key)
-	if keyLen > math.MaxUint16 {
-		return nil, errors.New("key length too big")
-	}
-	buf := make([]byte, 2, 2+keyLen+len(n.Value))
-	binary.BigEndian.PutUint16(buf[:2], uint16(keyLen))
-	buf = append(buf, n.Key...)
-	buf = append(buf, n.Value...)
-	return buf, nil
-}
-
-func (n *OpaqueNLRI) Len(options ...*MarshallingOption) int {
-	return 2 + len(n.Key) + len(n.Value)
-}
-
-func (n *OpaqueNLRI) String() string {
-	return string(n.Key)
-}
-
-func (n *OpaqueNLRI) MarshalJSON() ([]byte, error) {
-	return json.Marshal(struct {
-		Key   string `json:"key"`
-		Value string `json:"value"`
-	}{
-		Key:   string(n.Key),
-		Value: string(n.Value),
-	})
-}
-
-func NewOpaqueNLRI(key, value []byte) *OpaqueNLRI {
-	return &OpaqueNLRI{
-		Key:   key,
-		Value: value,
-	}
 }
 
 type LsNLRIType uint16
@@ -12243,7 +12185,6 @@ const (
 	RF_FS_IPv6_UC     Family = AFI_IP6<<16 | SAFI_FLOW_SPEC_UNICAST
 	RF_FS_IPv6_VPN    Family = AFI_IP6<<16 | SAFI_FLOW_SPEC_VPN
 	RF_FS_L2_VPN      Family = AFI_L2VPN<<16 | SAFI_FLOW_SPEC_VPN
-	RF_OPAQUE         Family = AFI_OPAQUE<<16 | SAFI_KEY_VALUE
 	RF_LS             Family = AFI_LS<<16 | SAFI_LS
 	RF_SR_POLICY_IPv4 Family = AFI_IP<<16 | SAFI_SRPOLICY
 	RF_SR_POLICY_IPv6 Family = AFI_IP6<<16 | SAFI_SRPOLICY
@@ -12272,7 +12213,6 @@ var AddressFamilyNameMap = map[Family]string{
 	RF_FS_IPv6_UC:     "ipv6-flowspec",
 	RF_FS_IPv6_VPN:    "l3vpn-ipv6-flowspec",
 	RF_FS_L2_VPN:      "l2vpn-flowspec",
-	RF_OPAQUE:         "opaque",
 	RF_LS:             "ls",
 	RF_SR_POLICY_IPv4: "ipv4-srpolicy",
 	RF_SR_POLICY_IPv6: "ipv6-srpolicy",
@@ -12301,7 +12241,6 @@ var AddressFamilyValueMap = map[string]Family{
 	AddressFamilyNameMap[RF_FS_IPv6_UC]:     RF_FS_IPv6_UC,
 	AddressFamilyNameMap[RF_FS_IPv6_VPN]:    RF_FS_IPv6_VPN,
 	AddressFamilyNameMap[RF_FS_L2_VPN]:      RF_FS_L2_VPN,
-	AddressFamilyNameMap[RF_OPAQUE]:         RF_OPAQUE,
 	AddressFamilyNameMap[RF_LS]:             RF_LS,
 	AddressFamilyNameMap[RF_SR_POLICY_IPv4]: RF_SR_POLICY_IPv4,
 	AddressFamilyNameMap[RF_SR_POLICY_IPv6]: RF_SR_POLICY_IPv6,
@@ -12404,13 +12343,6 @@ func NLRIFromSlice(family Family, buf []byte, options ...*MarshallingOption) (nl
 		return nlri, nil
 	case RF_FS_IPv4_UC, RF_FS_IPv6_UC, RF_FS_IPv4_VPN, RF_FS_IPv6_VPN, RF_FS_L2_VPN:
 		nlri := &FlowSpecNLRI{rf: family}
-		err := nlri.decodeFromBytes(buf, options...)
-		if err != nil {
-			return nil, err
-		}
-		return nlri, nil
-	case RF_OPAQUE:
-		nlri := &OpaqueNLRI{}
 		err := nlri.decodeFromBytes(buf, options...)
 		if err != nil {
 			return nil, err
@@ -13949,14 +13881,13 @@ func (p *PathAttributeMpReachNLRI) DecodeFromBytes(data []byte, options ...*Mars
 	switch nexthoplen {
 	case 0:
 		// A zero-length next hop is only valid for the families that do
-		// not carry a next hop: the FlowSpec families and the gobgp opaque
-		// key/value family. It is malformed for any other family (e.g.
-		// IPv4/IPv6 unicast). The AFI/SAFI is not decoded on the MRT-only
-		// next hop path, so that path is left unchanged.
+		// not carry a next hop: the FlowSpec families. It is malformed for
+		// any other family (e.g. IPv4/IPv6 unicast). The AFI/SAFI is not
+		// decoded on the MRT-only next hop path, so that path is left
+		// unchanged.
 		if !onlyNexthop &&
 			p.SAFI != SAFI_FLOW_SPEC_UNICAST &&
-			p.SAFI != SAFI_FLOW_SPEC_VPN &&
-			p.SAFI != SAFI_KEY_VALUE {
+			p.SAFI != SAFI_FLOW_SPEC_VPN {
 			return NewMessageError(eCode, eSubCode, eData, "mpreach nexthop length is zero for a family that requires a next hop")
 		}
 	case BGP_ATTR_NHLEN_IPV6_GLOBAL_AND_LL: // 16 bytes IPv6 Global + 16 bytes IPv6 Link Local
@@ -18554,10 +18485,6 @@ func (l *EVPNNLRI) Flat() map[string]string {
 }
 
 func (l *RouteTargetMembershipNLRI) Flat() map[string]string {
-	return map[string]string{}
-}
-
-func (l *OpaqueNLRI) Flat() map[string]string {
 	return map[string]string{}
 }
 

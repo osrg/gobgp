@@ -29,7 +29,6 @@ const (
 	Family_AFI_IP6         Family_Afi = 2
 	Family_AFI_L2VPN       Family_Afi = 25
 	Family_AFI_LS          Family_Afi = 16388
-	Family_AFI_OPAQUE      Family_Afi = 16397
 )
 
 // Enum value maps for Family_Afi.
@@ -40,7 +39,6 @@ var (
 		2:     "AFI_IP6",
 		25:    "AFI_L2VPN",
 		16388: "AFI_LS",
-		16397: "AFI_OPAQUE",
 	}
 	Family_Afi_value = map[string]int32{
 		"AFI_UNSPECIFIED": 0,
@@ -48,7 +46,6 @@ var (
 		"AFI_IP6":         2,
 		"AFI_L2VPN":       25,
 		"AFI_LS":          16388,
-		"AFI_OPAQUE":      16397,
 	}
 )
 
@@ -97,7 +94,6 @@ const (
 	Family_SAFI_ROUTE_TARGET_CONSTRAINTS Family_Safi = 132
 	Family_SAFI_FLOW_SPEC_UNICAST        Family_Safi = 133
 	Family_SAFI_FLOW_SPEC_VPN            Family_Safi = 134
-	Family_SAFI_KEY_VALUE                Family_Safi = 241
 )
 
 // Enum value maps for Family_Safi.
@@ -118,7 +114,6 @@ var (
 		132: "SAFI_ROUTE_TARGET_CONSTRAINTS",
 		133: "SAFI_FLOW_SPEC_UNICAST",
 		134: "SAFI_FLOW_SPEC_VPN",
-		241: "SAFI_KEY_VALUE",
 	}
 	Family_Safi_value = map[string]int32{
 		"SAFI_UNSPECIFIED":              0,
@@ -136,7 +131,6 @@ var (
 		"SAFI_ROUTE_TARGET_CONSTRAINTS": 132,
 		"SAFI_FLOW_SPEC_UNICAST":        133,
 		"SAFI_FLOW_SPEC_VPN":            134,
-		"SAFI_KEY_VALUE":                241,
 	}
 )
 
@@ -477,19 +471,18 @@ var File_api_common_proto protoreflect.FileDescriptor
 
 const file_api_common_proto_rawDesc = "" +
 	"\n" +
-	"\x10api/common.proto\x12\x03api\"\x95\x04\n" +
+	"\x10api/common.proto\x12\x03api\"\x9c\x04\n" +
 	"\x06Family\x12!\n" +
 	"\x03afi\x18\x01 \x01(\x0e2\x0f.api.Family.AfiR\x03afi\x12$\n" +
-	"\x04safi\x18\x02 \x01(\x0e2\x10.api.Family.SafiR\x04safi\"b\n" +
+	"\x04safi\x18\x02 \x01(\x0e2\x10.api.Family.SafiR\x04safi\"f\n" +
 	"\x03Afi\x12\x13\n" +
 	"\x0fAFI_UNSPECIFIED\x10\x00\x12\n" +
 	"\n" +
 	"\x06AFI_IP\x10\x01\x12\v\n" +
 	"\aAFI_IP6\x10\x02\x12\r\n" +
 	"\tAFI_L2VPN\x10\x19\x12\f\n" +
-	"\x06AFI_LS\x10\x84\x80\x01\x12\x10\n" +
-	"\n" +
-	"AFI_OPAQUE\x10\x8d\x80\x01\"\xdd\x02\n" +
+	"\x06AFI_LS\x10\x84\x80\x01\"\b\b\x8d\x80\x01\x10\x8d\x80\x01*\n" +
+	"AFI_OPAQUE\"\xe0\x02\n" +
 	"\x04Safi\x12\x14\n" +
 	"\x10SAFI_UNSPECIFIED\x10\x00\x12\x10\n" +
 	"\fSAFI_UNICAST\x10\x01\x12\x12\n" +
@@ -505,8 +498,7 @@ const file_api_common_proto_rawDesc = "" +
 	"\x17SAFI_MPLS_VPN_MULTICAST\x10\x81\x01\x12\"\n" +
 	"\x1dSAFI_ROUTE_TARGET_CONSTRAINTS\x10\x84\x01\x12\x1b\n" +
 	"\x16SAFI_FLOW_SPEC_UNICAST\x10\x85\x01\x12\x17\n" +
-	"\x12SAFI_FLOW_SPEC_VPN\x10\x86\x01\x12\x13\n" +
-	"\x0eSAFI_KEY_VALUE\x10\xf1\x01\"Q\n" +
+	"\x12SAFI_FLOW_SPEC_VPN\x10\x86\x01\"\x06\b\xf1\x01\x10\xf1\x01*\x0eSAFI_KEY_VALUE\"Q\n" +
 	"\x1dRouteDistinguisherTwoOctetASN\x12\x14\n" +
 	"\x05admin\x18\x01 \x01(\rR\x05admin\x12\x1a\n" +
 	"\bassigned\x18\x02 \x01(\rR\bassigned\"O\n" +

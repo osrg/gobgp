@@ -1216,31 +1216,6 @@ func Test_MpReachNLRIAttribute_FS_L2_VPN(t *testing.T) {
 	assert.True(proto.Equal(input, output))
 }
 
-func Test_MpReachNLRIAttribute_IPv4_Opaque(t *testing.T) {
-	assert := assert.New(t)
-
-	nlris := []*api.NLRI{{Nlri: &api.NLRI_Opaque{Opaque: &api.OpaqueNLRI{
-		Key:   []byte{0x48, 0x65, 0x6c, 0x6c, 0x6f}, // hello
-		Value: []byte{0x77, 0x6f, 0x72, 0x6c, 0x64}, // world
-	}}}}
-
-	input := &api.MpReachNLRIAttribute{
-		Family: &api.Family{
-			Afi:  api.Family_AFI_OPAQUE,
-			Safi: api.Family_SAFI_KEY_VALUE,
-		},
-		NextHops: []string{"192.168.1.1"},
-		Nlris:    nlris,
-	}
-
-	a := &api.Attribute{Attr: &api.Attribute_MpReach{MpReach: input}}
-	n, err := UnmarshalAttribute(a)
-	assert.NoError(err)
-
-	output, _ := NewMpReachNLRIAttributeFromNative(n.(*bgp.PathAttributeMpReachNLRI))
-	assert.True(proto.Equal(input, output))
-}
-
 func Test_MpReachNLRIAttribute_MUPInterworkSegmentDiscoveryRoute(t *testing.T) {
 	assert := assert.New(t)
 

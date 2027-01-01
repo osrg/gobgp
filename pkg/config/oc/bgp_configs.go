@@ -732,7 +732,6 @@ const (
 	AFI_SAFI_TYPE_L2VPN_FLOWSPEC        AfiSafiType = "l2vpn-flowspec"
 	AFI_SAFI_TYPE_IPV4_SRPOLICY         AfiSafiType = "ipv4-srpolicy"
 	AFI_SAFI_TYPE_IPV6_SRPOLICY         AfiSafiType = "ipv6-srpolicy"
-	AFI_SAFI_TYPE_OPAQUE                AfiSafiType = "opaque"
 	AFI_SAFI_TYPE_LS                    AfiSafiType = "ls"
 	AFI_SAFI_TYPE_IPV4_MUP              AfiSafiType = "ipv4-mup"
 	AFI_SAFI_TYPE_IPV6_MUP              AfiSafiType = "ipv6-mup"
@@ -761,10 +760,9 @@ var AfiSafiTypeToIntMap = map[AfiSafiType]int{
 	AFI_SAFI_TYPE_L2VPN_FLOWSPEC:        19,
 	AFI_SAFI_TYPE_IPV4_SRPOLICY:         20,
 	AFI_SAFI_TYPE_IPV6_SRPOLICY:         21,
-	AFI_SAFI_TYPE_OPAQUE:                22,
-	AFI_SAFI_TYPE_LS:                    23,
-	AFI_SAFI_TYPE_IPV4_MUP:              24,
-	AFI_SAFI_TYPE_IPV6_MUP:              25,
+	AFI_SAFI_TYPE_LS:                    22,
+	AFI_SAFI_TYPE_IPV4_MUP:              23,
+	AFI_SAFI_TYPE_IPV6_MUP:              24,
 }
 
 var IntToAfiSafiTypeMap = map[int]AfiSafiType{
@@ -790,10 +788,9 @@ var IntToAfiSafiTypeMap = map[int]AfiSafiType{
 	19: AFI_SAFI_TYPE_L2VPN_FLOWSPEC,
 	20: AFI_SAFI_TYPE_IPV4_SRPOLICY,
 	21: AFI_SAFI_TYPE_IPV6_SRPOLICY,
-	22: AFI_SAFI_TYPE_OPAQUE,
-	23: AFI_SAFI_TYPE_LS,
-	24: AFI_SAFI_TYPE_IPV4_MUP,
-	25: AFI_SAFI_TYPE_IPV6_MUP,
+	22: AFI_SAFI_TYPE_LS,
+	23: AFI_SAFI_TYPE_IPV4_MUP,
+	24: AFI_SAFI_TYPE_IPV6_MUP,
 }
 
 func (v AfiSafiType) Validate() error {

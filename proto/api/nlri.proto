@@ -10,8 +10,8 @@ option go_package = "github.com/osrg/gobgp/v5/api;api";
 // Main NLRI type
 
 message NLRI {
-  reserved 10;
-  reserved "evpn_i_pmsi";
+  reserved 10, 15;
+  reserved "evpn_i_pmsi", "opaque";
   oneof nlri {
     IPAddressPrefix prefix = 1;
     LabeledIPAddressPrefix labeled_prefix = 2;
@@ -26,7 +26,6 @@ message NLRI {
     RouteTargetMembershipNLRI route_target_membership = 12;
     FlowSpecNLRI flow_spec = 13;
     VPNFlowSpecNLRI vpn_flow_spec = 14;
-    OpaqueNLRI opaque = 15;
     LsAddrPrefix ls_addr_prefix = 16;
     SRPolicyNLRI sr_policy = 17;
     MUPInterworkSegmentDiscoveryRoute mup_interwork_segment_discovery = 18;
@@ -206,13 +205,6 @@ message FlowSpecNLRI {
 message VPNFlowSpecNLRI {
   RouteDistinguisher rd = 1;
   repeated FlowSpecRule rules = 2;
-}
-
-// OpaqueNLRI represents the NLRI for:
-// - AFI=16397, SAFI=241
-message OpaqueNLRI {
-  bytes key = 1;
-  bytes value = 2;
 }
 
 // Based om RFC 7752, Table 1.

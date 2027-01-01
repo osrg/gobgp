@@ -1873,11 +1873,6 @@ func MarshalNLRI(value bgp.NLRI) (*api.NLRI, error) {
 				Rules: rules,
 			}}
 		}
-	case *bgp.OpaqueNLRI:
-		nlri.Nlri = &api.NLRI_Opaque{Opaque: &api.OpaqueNLRI{
-			Key:   v.Key,
-			Value: v.Value,
-		}}
 	case *bgp.LsAddrPrefix:
 		switch n := v.NLRI.(type) {
 		case *bgp.LsNodeNLRI:
@@ -2262,9 +2257,6 @@ func UnmarshalNLRI(rf bgp.Family, an *api.NLRI) (bgp.NLRI, error) {
 			return nil, err
 		}
 		nlri = r
-	case *api.NLRI_Opaque:
-		v := n.Opaque
-		nlri = bgp.NewOpaqueNLRI(v.Key, v.Value)
 	case *api.NLRI_MupInterworkSegmentDiscovery:
 		v := n.MupInterworkSegmentDiscovery
 		rd, err := UnmarshalRD(v.Rd)

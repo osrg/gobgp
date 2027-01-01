@@ -393,10 +393,6 @@ var (
 		Afi:  api.Family_AFI_L2VPN,
 		Safi: api.Family_SAFI_FLOW_SPEC_VPN,
 	}
-	opaque = &api.Family{
-		Afi:  api.Family_AFI_OPAQUE,
-		Safi: api.Family_SAFI_KEY_VALUE,
-	}
 	ls = &api.Family{
 		Afi:  api.Family_AFI_LS,
 		Safi: api.Family_SAFI_LS,
@@ -447,8 +443,6 @@ func checkAddressFamily(def *api.Family) (*api.Family, error) {
 		f = ipv6VPNflowspec
 	case "l2vpn-flowspec":
 		f = l2VPNflowspec
-	case "opaque":
-		f = opaque
 	case "ls", "linkstate", "bgpls":
 		f = ls
 	case "ipv4-mup", "mup-ipv4", "mup4":
