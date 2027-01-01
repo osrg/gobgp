@@ -493,10 +493,6 @@ func (s *server) WatchEvent(r *api.WatchEventRequest, stream api.GoBgpService_Wa
 	return nil
 }
 
-func (s *server) ResetPeer(ctx context.Context, r *api.ResetPeerRequest) (*api.ResetPeerResponse, error) {
-	return &api.ResetPeerResponse{}, s.bgpServer.ResetPeer(ctx, r)
-}
-
 func (s *server) HardResetPeer(ctx context.Context, r *api.HardResetPeerRequest) (*api.HardResetPeerResponse, error) {
 	return &api.HardResetPeerResponse{}, s.bgpServer.HardResetPeer(ctx, r)
 }

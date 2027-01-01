@@ -505,7 +505,7 @@ func InitialConfig(ctx context.Context, bgpServer *server.BgpServer, newConfig *
 // Reload keeps the previous runtime behavior: config apply errors are logged,
 // but they do not abort the running daemon or reject the whole reload.
 // UpdateConfig does not re-evaluate the routes that were already received or
-// sent. Call ResetPeer with a soft reset to apply a policy change to them.
+// sent. Call SoftResetPeer to apply a policy change to them.
 func UpdateConfig(ctx context.Context, bgpServer *server.BgpServer, c, newConfig *oc.BgpConfigSet) (*oc.BgpConfigSet, error) {
 	addedPg, deletedPg, updatedPg := oc.UpdatePeerGroupConfig(bgpServer.Log(), c, newConfig)
 	added, deleted, updated := oc.UpdateNeighborConfig(bgpServer.Log(), c, newConfig)

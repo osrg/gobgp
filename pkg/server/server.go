@@ -5094,36 +5094,6 @@ func (s *BgpServer) sendNotification(op, addr string, subcode uint8, data []byte
 	return err
 }
 
-func (s *BgpServer) ResetPeer(ctx context.Context, r *api.ResetPeerRequest) error {
-	if r == nil {
-		return fmt.Errorf("nil request")
-	}
-	return s.mgmtOperation(func() error {
-		addr := r.Address
-		comm := r.Communication
-		if r.Soft {
-			var err error
-			if addr == "all" {
-				addr = ""
-			}
-			family := bgp.Family(0)
-			switch r.Direction {
-			case api.ResetPeerRequest_DIRECTION_IN:
-				err = s.sResetIn(addr, family)
-			case api.ResetPeerRequest_DIRECTION_OUT:
-				err = s.sResetOut(addr, family)
-			case api.ResetPeerRequest_DIRECTION_BOTH:
-				err = s.sReset(addr, family)
-			default:
-				err = status.Errorf(codes.InvalidArgument, "unknown direction")
-			}
-			return err
-		}
-
-		return s.resetPeer(addr, newAdministrativeCommunication(comm))
-	}, true)
-}
-
 // HardResetPeer closes the session with the peer, or with all the peers if the
 // address is empty. The reason selects the NOTIFICATION.
 func (s *BgpServer) HardResetPeer(ctx context.Context, r *api.HardResetPeerRequest) error {

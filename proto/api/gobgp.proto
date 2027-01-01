@@ -44,7 +44,6 @@ service GoBgpService {
   rpc DeletePeer(DeletePeerRequest) returns (DeletePeerResponse);
   rpc ListPeer(ListPeerRequest) returns (stream ListPeerResponse);
   rpc UpdatePeer(UpdatePeerRequest) returns (UpdatePeerResponse);
-  rpc ResetPeer(ResetPeerRequest) returns (ResetPeerResponse);
   // HardResetPeer closes the session with the peer. The peer connects again
   // after that.
   rpc HardResetPeer(HardResetPeerRequest) returns (HardResetPeerResponse);
@@ -211,8 +210,7 @@ message ListPeerResponse {
 
 message UpdatePeerRequest {
   Peer peer = 1;
-  // Field 2 was do_soft_reset_in. The server ignored it. Use ResetPeer with a
-  // soft reset.
+  // Field 2 was do_soft_reset_in. The server ignored it. Use SoftResetPeer.
   reserved 2;
   reserved "do_soft_reset_in";
 }
@@ -222,21 +220,6 @@ message UpdatePeerResponse {
   reserved 1;
   reserved "needs_soft_reset_in";
 }
-
-message ResetPeerRequest {
-  string address = 1;
-  string communication = 2;
-  bool soft = 3;
-  enum Direction {
-    DIRECTION_UNSPECIFIED = 0;
-    DIRECTION_IN = 1;
-    DIRECTION_OUT = 2;
-    DIRECTION_BOTH = 3;
-  }
-  Direction direction = 4;
-}
-
-message ResetPeerResponse {}
 
 message HardResetPeerRequest {
   // Sends Cease/Administrative Reset.
@@ -305,8 +288,7 @@ message DeletePeerGroupResponse {}
 
 message UpdatePeerGroupRequest {
   PeerGroup peer_group = 1;
-  // Field 2 was do_soft_reset_in. The server ignored it. Use ResetPeer with a
-  // soft reset.
+  // Field 2 was do_soft_reset_in. The server ignored it. Use SoftResetPeer.
   reserved 2;
   reserved "do_soft_reset_in";
 }
