@@ -60,7 +60,7 @@ func TestUpdatePeerGroupDynamicNeighborMD5Key(t *testing.T) {
 		}}
 	}
 	update := func(password string) error {
-		_, err := s.UpdatePeerGroup(ctx, &api.UpdatePeerGroupRequest{PeerGroup: group(password)})
+		err := s.UpdatePeerGroup(ctx, &api.UpdatePeerGroupRequest{PeerGroup: group(password)})
 		return err
 	}
 	addPrefix := func(prefix string) {

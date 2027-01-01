@@ -1482,8 +1482,7 @@ func modNeighbor(cmdType string, args []string) error {
 			return err
 		}
 		_, err = client.UpdatePeer(ctx, &api.UpdatePeerRequest{
-			Peer:          n,
-			DoSoftResetIn: true,
+			Peer: n,
 		})
 	}
 	return err

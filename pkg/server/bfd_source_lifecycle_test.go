@@ -152,7 +152,7 @@ func TestBFDExplicitSourceSurvivesEstablishment(t *testing.T) {
 		Transport: &api.Transport{PassiveMode: true, LocalAddress: "127.0.0.1"},
 		Bfd:       &api.BfdPeerConfig{Enabled: true, Port: 13785},
 	}
-	_, err := s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: config})
+	err := s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: config})
 	require.NoError(t, err)
 	waitPeerState(t, s, api.PeerState_SESSION_STATE_ACTIVE, 5*time.Second)
 	require.Eventually(t, func() bool { return bfdSourcePeer(s) != nil }, time.Second, time.Millisecond)
@@ -166,7 +166,7 @@ func TestBFDExplicitSourceSurvivesEstablishment(t *testing.T) {
 // (or recreate) the BFD session, exactly as before establishment.
 func TestBFDExplicitSourceSurvivesPeerDown(t *testing.T) {
 	s := newBFDSourceServer(t, false)
-	_, err := s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: &api.Peer{
+	err := s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: &api.Peer{
 		Conf:      &api.PeerConf{NeighborAddress: "127.0.0.1", PeerAsn: 65002},
 		Transport: &api.Transport{PassiveMode: true, LocalAddress: "127.0.0.1"},
 		Timers:    &api.Timers{Config: &api.TimersConfig{IdleHoldTimeAfterReset: 1}},
@@ -210,7 +210,7 @@ func TestBFDObsoleteFSMCannotDeleteReplacement(t *testing.T) {
 		Transport: &api.Transport{PassiveMode: true, LocalAddress: "127.0.0.1"},
 		Bfd:       &api.BfdPeerConfig{Enabled: true, Port: 13785},
 	}
-	_, err := s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: config})
+	err := s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: config})
 	require.NoError(t, err)
 	flushPeerUpdates := func() error {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -247,13 +247,13 @@ func TestBFDInferredSourceConfigUpdates(t *testing.T) {
 		Transport: &api.Transport{PassiveMode: true},
 		Bfd:       &api.BfdPeerConfig{Enabled: true, Port: 13785, DetectionMultiplier: 7},
 	}
-	_, err := s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: config})
+	err := s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: config})
 	require.NoError(t, err)
 	require.True(t, bfdSourcePeer(s) == nil, "BFD config update before establishment must still defer source selection")
 	_, source := establishBFDSourceTCP(t, s, false, "")
 	previous := bfdSourcePeer(s)
 	config.Bfd.DetectionMultiplier = 9
-	_, err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: config})
+	err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: config})
 	require.NoError(t, err)
 	// A timer change keeps the session, and with it the inferred source.
 	require.True(t, bfdSourcePeer(s) == previous)
@@ -262,11 +262,11 @@ func TestBFDInferredSourceConfigUpdates(t *testing.T) {
 	require.Equal(t, source, previous.localAddress.Unmap())
 	require.False(t, previous.stopped.Load())
 	config.Bfd.Enabled = false
-	_, err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: config})
+	err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: config})
 	require.NoError(t, err)
 	require.True(t, bfdSourcePeer(s) == nil)
 	config.Bfd.Enabled = true
-	_, err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: config})
+	err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: config})
 	require.NoError(t, err)
 	require.Eventually(t, func() bool {
 		p := bfdSourcePeer(s)
@@ -304,7 +304,7 @@ func TestBFDDynamicUpdateKeepsGlobalBindToDevice(t *testing.T) {
 	previous := bfdSourcePeer(s)
 	require.Equal(t, device, previous.bindInterface)
 
-	_, err := s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: &api.Peer{
+	err := s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: &api.Peer{
 		Conf:      &api.PeerConf{PeerAsn: 65002, PeerGroup: "dynamic"},
 		State:     &api.PeerState{NeighborAddress: address.String()},
 		Transport: &api.Transport{PassiveMode: true},

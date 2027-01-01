@@ -4806,18 +4806,18 @@ func (s *BgpServer) DeleteDynamicNeighbor(ctx context.Context, r *api.DeleteDyna
 	}, true)
 }
 
-func (s *BgpServer) updatePeerGroup(pg *oc.PeerGroup) (needsSoftResetIn bool, err error) {
+func (s *BgpServer) updatePeerGroup(pg *oc.PeerGroup) error {
 	name := pg.Config.PeerGroupName
 
 	group, ok := s.peerGroupMap[name]
 	if !ok {
-		return false, fmt.Errorf("peer-group %s doesn't exist", name)
+		return fmt.Errorf("peer-group %s doesn't exist", name)
 	}
 	if err := oc.ValidateAfiSafis(pg.AfiSafis); err != nil {
-		return false, fmt.Errorf("peer-group %s: %w", name, err)
+		return fmt.Errorf("peer-group %s: %w", name, err)
 	}
 	if pg.TcpAo.Config.Keychain != "" && len(group.dynamicNeighbors) != 0 {
-		return false, status.Error(codes.Unimplemented, "TCP-AO dynamic neighbors are not supported")
+		return status.Error(codes.Unimplemented, "TCP-AO dynamic neighbors are not supported")
 	}
 
 	members := s.peerGroupMembers(name)
@@ -4828,24 +4828,22 @@ func (s *BgpServer) updatePeerGroup(pg *oc.PeerGroup) (needsSoftResetIn bool, er
 	for i := range members {
 		c := cloneNeighborConfig(&members[i])
 		if err := oc.SetDefaultNeighborConfigValues(&c, pg, &s.bgpConfig.Global); err != nil {
-			return false, fmt.Errorf("peer-group %s: %w", name, err)
+			return fmt.Errorf("peer-group %s: %w", name, err)
 		}
 	}
 
 	if err := s.updateDynamicNeighborMD5Keys(group, peerGroupMD5Key(group.Conf), peerGroupMD5Key(pg)); err != nil {
-		return false, fmt.Errorf("peer-group %s: %w", name, err)
+		return fmt.Errorf("peer-group %s: %w", name, err)
 	}
 
 	group.Conf = pg
 
 	for i := range members {
-		u, err := s.updateNeighbor(&members[i])
-		if err != nil {
-			return needsSoftResetIn, err
+		if err := s.updateNeighbor(&members[i]); err != nil {
+			return err
 		}
-		needsSoftResetIn = needsSoftResetIn || u
 	}
-	return needsSoftResetIn, nil
+	return nil
 }
 
 // peerGroupMembers returns the configuration of every peer that belongs to the
@@ -4875,23 +4873,20 @@ func (s *BgpServer) peerGroupMembers(name string) []oc.Neighbor {
 	return members
 }
 
-func (s *BgpServer) UpdatePeerGroup(ctx context.Context, r *api.UpdatePeerGroupRequest) (rsp *api.UpdatePeerGroupResponse, err error) {
+func (s *BgpServer) UpdatePeerGroup(ctx context.Context, r *api.UpdatePeerGroupRequest) error {
 	if r == nil || r.PeerGroup == nil {
-		return nil, fmt.Errorf("nil request")
+		return fmt.Errorf("nil request")
 	}
-	doSoftreset := false
-	err = s.mgmtOperation(func() error {
+	return s.mgmtOperation(func() error {
 		pg, err := newPeerGroupFromAPIStruct(r.PeerGroup)
 		if err != nil {
 			return err
 		}
-		doSoftreset, err = s.updatePeerGroup(pg)
-		return err
+		return s.updatePeerGroup(pg)
 	}, true)
-	return &api.UpdatePeerGroupResponse{NeedsSoftResetIn: doSoftreset}, err
 }
 
-func (s *BgpServer) updateNeighbor(c *oc.Neighbor) (needsSoftResetIn bool, err error) {
+func (s *BgpServer) updateNeighbor(c *oc.Neighbor) error {
 	// UpdatePeer replaces the whole neighbor configuration, so this is the
 	// new record of what the operator asked for. See addNeighbor.
 	configuredConf := cloneNeighborConfig(c)
@@ -4901,21 +4896,21 @@ func (s *BgpServer) updateNeighbor(c *oc.Neighbor) (needsSoftResetIn bool, err e
 		if pg, ok := s.peerGroupMap[c.Config.PeerGroup]; ok {
 			pgConf = pg.Conf
 		} else {
-			return needsSoftResetIn, fmt.Errorf("no such peer-group: %s", c.Config.PeerGroup)
+			return fmt.Errorf("no such peer-group: %s", c.Config.PeerGroup)
 		}
 	}
 	if err := oc.SetDefaultNeighborConfigValues(c, pgConf, &s.bgpConfig.Global); err != nil {
-		return needsSoftResetIn, err
+		return err
 	}
 
 	addr, err := c.ExtractNeighborAddress()
 	if err != nil {
-		return needsSoftResetIn, err
+		return err
 	}
 
 	peer, ok := s.neighborMap[netip.MustParseAddr(addr)]
 	if !ok {
-		return needsSoftResetIn, fmt.Errorf("neighbor that has %v doesn't exist", addr)
+		return fmt.Errorf("neighbor that has %v doesn't exist", addr)
 	}
 
 	peer.fsm.lock.Lock()
@@ -4927,16 +4922,14 @@ func (s *BgpServer) updateNeighbor(c *oc.Neighbor) (needsSoftResetIn bool, err e
 		err := s.setPeerPolicy(peer, c.ApplyPolicy)
 		if err != nil {
 			peer.fsm.lock.Unlock()
-			return false, fmt.Errorf("failed to set peer policy: %w", err)
+			return fmt.Errorf("failed to set peer policy: %w", err)
 		}
 		conf.ApplyPolicy = c.ApplyPolicy
-		needsSoftResetIn = true
 	}
 
 	if !original.AsPathOptions.Config.Equal(&c.AsPathOptions.Config) {
 		peer.fsm.logger.Info("Update aspath options")
 
-		needsSoftResetIn = true
 		conf.AsPathOptions = c.AsPathOptions
 	}
 
@@ -4973,7 +4966,7 @@ func (s *BgpServer) updateNeighbor(c *oc.Neighbor) (needsSoftResetIn bool, err e
 			peer.fsm.pConf.Update(original)
 
 			peer.fsm.logger.Error("failed to delete neighbor", slog.String("Err", err.Error()))
-			return needsSoftResetIn, err
+			return err
 		}
 		err = s.addNeighbor(c)
 		if err != nil {
@@ -4981,14 +4974,14 @@ func (s *BgpServer) updateNeighbor(c *oc.Neighbor) (needsSoftResetIn bool, err e
 			peer.fsm.pConf.Update(original)
 
 			peer.fsm.logger.Error("failed to add neighbor", slog.String("Err", err.Error()))
-			return needsSoftResetIn, err
+			return err
 		}
 		// addNeighbor recorded c, which is already merged here. Put back what
 		// the caller passed.
 		if added, ok := s.neighborMap[netip.MustParseAddr(addr)]; ok {
 			added.configuredConf = configuredConf
 		}
-		return needsSoftResetIn, nil
+		return nil
 	}
 
 	if !original.Timers.Config.Equal(&c.Timers.Config) {
@@ -5000,7 +4993,7 @@ func (s *BgpServer) updateNeighbor(c *oc.Neighbor) (needsSoftResetIn bool, err e
 		keyBinding, err := s.getTcpAoKeyBinding(&c.TcpAo.Config)
 		if err != nil {
 			peer.fsm.lock.Unlock()
-			return needsSoftResetIn, err
+			return err
 		}
 		if peer.fsm.conn != nil && keyBinding != nil {
 			tcpAoKeys, err := keyBinding.socketKeys()
@@ -5012,7 +5005,7 @@ func (s *BgpServer) updateNeighbor(c *oc.Neighbor) (needsSoftResetIn bool, err e
 				debuglog.Log(peer.fsm.logger, "TCP-AO key update on a closed connection; new key will be used on reconnect")
 			} else if err != nil {
 				peer.fsm.lock.Unlock()
-				return needsSoftResetIn, fmt.Errorf("failed changing the TCP-AO key for peer %s: %w", addr, err)
+				return fmt.Errorf("failed changing the TCP-AO key for peer %s: %w", addr, err)
 			}
 		}
 		peer.fsm.tcpAoKeyBinding.Store(keyBinding)
@@ -5047,23 +5040,20 @@ func (s *BgpServer) updateNeighbor(c *oc.Neighbor) (needsSoftResetIn bool, err e
 		peer.fsm.logger.Error("failed to update prefixLimit", slog.String("Err", err.Error()))
 	}
 
-	return needsSoftResetIn, err
+	return err
 }
 
-func (s *BgpServer) UpdatePeer(ctx context.Context, r *api.UpdatePeerRequest) (rsp *api.UpdatePeerResponse, err error) {
+func (s *BgpServer) UpdatePeer(ctx context.Context, r *api.UpdatePeerRequest) error {
 	if r == nil || r.Peer == nil {
-		return nil, fmt.Errorf("nil request")
+		return fmt.Errorf("nil request")
 	}
-	doSoftReset := false
-	err = s.mgmtOperation(func() error {
+	return s.mgmtOperation(func() error {
 		c, err := newNeighborFromAPIStruct(r.Peer)
 		if err != nil {
 			return err
 		}
-		doSoftReset, err = s.updateNeighbor(c)
-		return err
+		return s.updateNeighbor(c)
 	}, true)
-	return &api.UpdatePeerResponse{NeedsSoftResetIn: doSoftReset}, err
 }
 
 func (s *BgpServer) addrToPeers(addr string) (l []*peer, err error) {

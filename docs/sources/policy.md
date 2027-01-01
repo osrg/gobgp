@@ -1007,8 +1007,8 @@ Static and dynamic members inherit the group's policy configuration. Fields
 explicitly configured on the neighbor override the corresponding group fields,
 using the existing peer-group inheritance rules. An established dynamic
 neighbor retains its configuration until it reconnects; static members follow
-`UpdatePeerGroup`. Updating import policy reports `NeedsSoftResetIn`; use a soft
-reset to reprocess existing routes, as with other policy changes.
+`UpdatePeerGroup`. After you update an import policy, use a soft reset to
+reprocess existing routes, as with other policy changes.
 
 In each direction, a non-empty policy list or an explicit default action selects
 the peer assignment. If a list is supplied without a default, the assignment's

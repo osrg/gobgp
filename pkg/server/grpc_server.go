@@ -1265,7 +1265,7 @@ func (s *server) DeletePeer(ctx context.Context, r *api.DeletePeerRequest) (*api
 }
 
 func (s *server) UpdatePeer(ctx context.Context, r *api.UpdatePeerRequest) (*api.UpdatePeerResponse, error) {
-	return s.bgpServer.UpdatePeer(ctx, r)
+	return &api.UpdatePeerResponse{}, s.bgpServer.UpdatePeer(ctx, r)
 }
 
 func (s *server) AddPeerGroup(ctx context.Context, r *api.AddPeerGroupRequest) (*api.AddPeerGroupResponse, error) {
@@ -1277,7 +1277,7 @@ func (s *server) DeletePeerGroup(ctx context.Context, r *api.DeletePeerGroupRequ
 }
 
 func (s *server) UpdatePeerGroup(ctx context.Context, r *api.UpdatePeerGroupRequest) (*api.UpdatePeerGroupResponse, error) {
-	return s.bgpServer.UpdatePeerGroup(ctx, r)
+	return &api.UpdatePeerGroupResponse{}, s.bgpServer.UpdatePeerGroup(ctx, r)
 }
 
 func (s *server) AddDynamicNeighbor(ctx context.Context, r *api.AddDynamicNeighborRequest) (*api.AddDynamicNeighborResponse, error) {

@@ -2233,10 +2233,8 @@ func (x *ListPeerResponse) GetPeer() *Peer {
 }
 
 type UpdatePeerRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Peer  *Peer                  `protobuf:"bytes,1,opt,name=peer,proto3" json:"peer,omitempty"`
-	// Calls SoftResetIn after updating the peer configuration if needed.
-	DoSoftResetIn bool `protobuf:"varint,2,opt,name=do_soft_reset_in,json=doSoftResetIn,proto3" json:"do_soft_reset_in,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Peer          *Peer                  `protobuf:"bytes,1,opt,name=peer,proto3" json:"peer,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2278,22 +2276,10 @@ func (x *UpdatePeerRequest) GetPeer() *Peer {
 	return nil
 }
 
-func (x *UpdatePeerRequest) GetDoSoftResetIn() bool {
-	if x != nil {
-		return x.DoSoftResetIn
-	}
-	return false
-}
-
 type UpdatePeerResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Indicates whether calling SoftResetIn is required due to this update. If
-	// "true" is set, the client should call SoftResetIn manually. If
-	// "do_soft_reset_in = true" is set in the request, always returned with
-	// "false".
-	NeedsSoftResetIn bool `protobuf:"varint,1,opt,name=needs_soft_reset_in,json=needsSoftResetIn,proto3" json:"needs_soft_reset_in,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdatePeerResponse) Reset() {
@@ -2324,13 +2310,6 @@ func (x *UpdatePeerResponse) ProtoReflect() protoreflect.Message {
 // Deprecated: Use UpdatePeerResponse.ProtoReflect.Descriptor instead.
 func (*UpdatePeerResponse) Descriptor() ([]byte, []int) {
 	return file_api_gobgp_proto_rawDescGZIP(), []int{15}
-}
-
-func (x *UpdatePeerResponse) GetNeedsSoftResetIn() bool {
-	if x != nil {
-		return x.NeedsSoftResetIn
-	}
-	return false
 }
 
 type ResetPeerRequest struct {
@@ -2856,7 +2835,6 @@ func (*DeletePeerGroupResponse) Descriptor() ([]byte, []int) {
 type UpdatePeerGroupRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	PeerGroup     *PeerGroup             `protobuf:"bytes,1,opt,name=peer_group,json=peerGroup,proto3" json:"peer_group,omitempty"`
-	DoSoftResetIn bool                   `protobuf:"varint,2,opt,name=do_soft_reset_in,json=doSoftResetIn,proto3" json:"do_soft_reset_in,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2898,18 +2876,10 @@ func (x *UpdatePeerGroupRequest) GetPeerGroup() *PeerGroup {
 	return nil
 }
 
-func (x *UpdatePeerGroupRequest) GetDoSoftResetIn() bool {
-	if x != nil {
-		return x.DoSoftResetIn
-	}
-	return false
-}
-
 type UpdatePeerGroupResponse struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	NeedsSoftResetIn bool                   `protobuf:"varint,1,opt,name=needs_soft_reset_in,json=needsSoftResetIn,proto3" json:"needs_soft_reset_in,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdatePeerGroupResponse) Reset() {
@@ -2940,13 +2910,6 @@ func (x *UpdatePeerGroupResponse) ProtoReflect() protoreflect.Message {
 // Deprecated: Use UpdatePeerGroupResponse.ProtoReflect.Descriptor instead.
 func (*UpdatePeerGroupResponse) Descriptor() ([]byte, []int) {
 	return file_api_gobgp_proto_rawDescGZIP(), []int{29}
-}
-
-func (x *UpdatePeerGroupResponse) GetNeedsSoftResetIn() bool {
-	if x != nil {
-		return x.NeedsSoftResetIn
-	}
-	return false
 }
 
 type ListPeerGroupRequest struct {
@@ -14010,12 +13973,10 @@ const file_api_gobgp_proto_rawDesc = "" +
 	"\aaddress\x18\x01 \x01(\tR\aaddress\x12+\n" +
 	"\x11enable_advertised\x18\x02 \x01(\bR\x10enableAdvertised\"1\n" +
 	"\x10ListPeerResponse\x12\x1d\n" +
-	"\x04peer\x18\x01 \x01(\v2\t.api.PeerR\x04peer\"[\n" +
+	"\x04peer\x18\x01 \x01(\v2\t.api.PeerR\x04peer\"J\n" +
 	"\x11UpdatePeerRequest\x12\x1d\n" +
-	"\x04peer\x18\x01 \x01(\v2\t.api.PeerR\x04peer\x12'\n" +
-	"\x10do_soft_reset_in\x18\x02 \x01(\bR\rdoSoftResetIn\"C\n" +
-	"\x12UpdatePeerResponse\x12-\n" +
-	"\x13needs_soft_reset_in\x18\x01 \x01(\bR\x10needsSoftResetIn\"\x86\x02\n" +
+	"\x04peer\x18\x01 \x01(\v2\t.api.PeerR\x04peerJ\x04\b\x02\x10\x03R\x10do_soft_reset_in\"/\n" +
+	"\x12UpdatePeerResponseJ\x04\b\x01\x10\x02R\x13needs_soft_reset_in\"\x86\x02\n" +
 	"\x10ResetPeerRequest\x12\x18\n" +
 	"\aaddress\x18\x01 \x01(\tR\aaddress\x12$\n" +
 	"\rcommunication\x18\x02 \x01(\tR\rcommunication\x12\x12\n" +
@@ -14044,13 +14005,11 @@ const file_api_gobgp_proto_rawDesc = "" +
 	"\x14AddPeerGroupResponse\",\n" +
 	"\x16DeletePeerGroupRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"\x19\n" +
-	"\x17DeletePeerGroupResponse\"p\n" +
+	"\x17DeletePeerGroupResponse\"_\n" +
 	"\x16UpdatePeerGroupRequest\x12-\n" +
 	"\n" +
-	"peer_group\x18\x01 \x01(\v2\x0e.api.PeerGroupR\tpeerGroup\x12'\n" +
-	"\x10do_soft_reset_in\x18\x02 \x01(\bR\rdoSoftResetIn\"H\n" +
-	"\x17UpdatePeerGroupResponse\x12-\n" +
-	"\x13needs_soft_reset_in\x18\x01 \x01(\bR\x10needsSoftResetIn\">\n" +
+	"peer_group\x18\x01 \x01(\v2\x0e.api.PeerGroupR\tpeerGroupJ\x04\b\x02\x10\x03R\x10do_soft_reset_in\"4\n" +
+	"\x17UpdatePeerGroupResponseJ\x04\b\x01\x10\x02R\x13needs_soft_reset_in\">\n" +
 	"\x14ListPeerGroupRequest\x12&\n" +
 	"\x0fpeer_group_name\x18\x01 \x01(\tR\rpeerGroupName\"F\n" +
 	"\x15ListPeerGroupResponse\x12-\n" +

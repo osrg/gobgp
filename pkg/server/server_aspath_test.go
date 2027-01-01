@@ -275,17 +275,11 @@ func TestUpdatePeerASPathOptions(t *testing.T) {
 		{},
 		{},
 	} {
-		previousOptions := oc.AsPathOptionsConfig{
-			AllowOwnAs:           uint8(p.Conf.AllowOwnAsn),
-			ReplacePeerAs:        p.Conf.ReplacePeerAsn,
-			AllowAsPathLoopLocal: p.Conf.AllowAspathLoopLocal,
-		}
 		p.Conf.AllowOwnAsn = uint32(options.AllowOwnAs)
 		p.Conf.ReplacePeerAsn = options.ReplacePeerAs
 		p.Conf.AllowAspathLoopLocal = options.AllowAsPathLoopLocal
-		rsp, err := s.UpdatePeer(ctx, &api.UpdatePeerRequest{Peer: p})
+		err := s.UpdatePeer(ctx, &api.UpdatePeerRequest{Peer: p})
 		require.NoError(t, err)
-		assert.Equal(t, previousOptions != options, rsp.NeedsSoftResetIn)
 		require.NoError(t, s.ListPeer(ctx, &api.ListPeerRequest{Address: p.Conf.NeighborAddress}, func(got *api.Peer) {
 			assert.Equal(t, p.Conf.AllowOwnAsn, got.Conf.AllowOwnAsn)
 			assert.Equal(t, p.Conf.ReplacePeerAsn, got.Conf.ReplacePeerAsn)
@@ -338,9 +332,8 @@ func TestUpdatePeerGroupASPathOptions(t *testing.T) {
 		}
 		group.Conf.ReplacePeerAsn = enabled
 		group.Conf.AllowAspathLoopLocal = enabled
-		rsp, err := s.UpdatePeerGroup(ctx, &api.UpdatePeerGroupRequest{PeerGroup: group})
+		err := s.UpdatePeerGroup(ctx, &api.UpdatePeerGroupRequest{PeerGroup: group})
 		require.NoError(t, err)
-		assert.True(t, rsp.NeedsSoftResetIn)
 		require.NoError(t, s.ListPeer(ctx, &api.ListPeerRequest{Address: addr}, func(got *api.Peer) {
 			assert.Equal(t, group.Conf.AllowOwnAsn, got.Conf.AllowOwnAsn)
 			assert.Equal(t, enabled, got.Conf.ReplacePeerAsn)
@@ -412,9 +405,8 @@ func TestSoftResetInAfterRepeatedASLoopUpdate(t *testing.T) {
 			}
 			require.Len(t, globalIDs(), 1+len(want))
 			input.Conf.AllowOwnAsn = 0
-			response, err := s.UpdatePeer(ctx, &api.UpdatePeerRequest{Peer: input})
+			err := s.UpdatePeer(ctx, &api.UpdatePeerRequest{Peer: input})
 			require.NoError(t, err)
-			require.True(t, response.NeedsSoftResetIn)
 			// A repeated UPDATE can mark the cache rejected before the caller resets IN.
 			deliver(loop)
 			for range 2 {
@@ -449,14 +441,12 @@ func TestUpdatePeerGroupPreservesCurrentASPathOverride(t *testing.T) {
 	input := &api.Peer{Conf: &api.PeerConf{NeighborAddress: addr, PeerGroup: group.Conf.PeerGroupName, AllowOwnAsn: 1, AdminDown: true}}
 	require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: input}))
 	input.Conf.AllowOwnAsn = 2
-	response, err := s.UpdatePeer(ctx, &api.UpdatePeerRequest{Peer: input})
+	err := s.UpdatePeer(ctx, &api.UpdatePeerRequest{Peer: input})
 	require.NoError(t, err)
-	require.True(t, response.NeedsSoftResetIn)
 	for _, replace := range []bool{true, false} {
 		group.Conf.ReplacePeerAsn = replace
-		response, err := s.UpdatePeerGroup(ctx, &api.UpdatePeerGroupRequest{PeerGroup: group})
+		err := s.UpdatePeerGroup(ctx, &api.UpdatePeerGroupRequest{PeerGroup: group})
 		require.NoError(t, err)
-		assert.True(t, response.NeedsSoftResetIn)
 		require.NoError(t, s.ListPeer(ctx, &api.ListPeerRequest{Address: addr}, func(got *api.Peer) {
 			assert.Equal(t, uint32(2), got.Conf.AllowOwnAsn)
 			assert.Equal(t, replace, got.Conf.ReplacePeerAsn)

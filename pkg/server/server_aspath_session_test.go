@@ -116,31 +116,24 @@ func TestASPathOptionsKeepEstablishedSession(t *testing.T) {
 			update := func(allow uint32, replace, loopLocal bool) {
 				t.Helper()
 				oldOptions := getPeer(receiver).Conf
-				var needsIn bool
 				if groupUpdate {
 					group.Conf.AllowOwnAsn, group.Conf.ReplacePeerAsn, group.Conf.AllowAspathLoopLocal = allow, replace, loopLocal
-					rsp, err := receiver.UpdatePeerGroup(ctx, &api.UpdatePeerGroupRequest{PeerGroup: group})
-					require.NoError(t, err)
-					needsIn = rsp.NeedsSoftResetIn
+					require.NoError(t, receiver.UpdatePeerGroup(ctx, &api.UpdatePeerGroupRequest{PeerGroup: group}))
 				} else {
 					neighbor.Conf.AllowOwnAsn, neighbor.Conf.ReplacePeerAsn, neighbor.Conf.AllowAspathLoopLocal = allow, replace, loopLocal
-					rsp, err := receiver.UpdatePeer(ctx, &api.UpdatePeerRequest{Peer: neighbor})
-					require.NoError(t, err)
-					needsIn = rsp.NeedsSoftResetIn
+					require.NoError(t, receiver.UpdatePeer(ctx, &api.UpdatePeerRequest{Peer: neighbor}))
 				}
-				optionsChanged := oldOptions.AllowOwnAsn != allow || oldOptions.ReplacePeerAsn != replace || oldOptions.AllowAspathLoopLocal != loopLocal
-				assert.Equal(t, optionsChanged, needsIn)
 				got := getPeer(receiver)
 				assert.Equal(t, allow, got.Conf.AllowOwnAsn)
 				assert.Equal(t, replace, got.Conf.ReplacePeerAsn)
 				assert.Equal(t, loopLocal, got.Conf.AllowAspathLoopLocal)
 				checkSession()
-				if needsIn && oldOptions.AllowOwnAsn != allow {
+				if oldOptions.AllowOwnAsn != allow {
 					require.NoError(t, receiver.ResetPeer(ctx, &api.ResetPeerRequest{
 						Address: "127.0.0.1", Soft: true, Direction: api.ResetPeerRequest_DIRECTION_IN,
 					}))
 				}
-				if needsIn && (oldOptions.ReplacePeerAsn != replace || oldOptions.AllowAspathLoopLocal != loopLocal) {
+				if oldOptions.ReplacePeerAsn != replace || oldOptions.AllowAspathLoopLocal != loopLocal {
 					require.NoError(t, receiver.ResetPeer(ctx, &api.ResetPeerRequest{
 						Address: "127.0.0.1", Soft: true, Direction: api.ResetPeerRequest_DIRECTION_OUT,
 					}))

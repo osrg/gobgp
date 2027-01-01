@@ -161,7 +161,7 @@ func updatePeerGroups(ctx context.Context, bgpServer *server.BgpServer, updatedP
 			slog.String("Topic", "config"),
 			slog.String("Key", pg.Config.PeerGroupName),
 		)
-		if _, err := bgpServer.UpdatePeerGroup(ctx, &api.UpdatePeerGroupRequest{
+		if err := bgpServer.UpdatePeerGroup(ctx, &api.UpdatePeerGroupRequest{
 			PeerGroup: oc.NewPeerGroupFromConfigStruct(&pg),
 		}); err != nil {
 			bgpServer.Log().Error("failed to update peer group",
@@ -290,7 +290,7 @@ func updateNeighbors(ctx context.Context, bgpServer *server.BgpServer, updated [
 	for _, p := range updated {
 		bgpServer.Log().Info("update peer",
 			slog.String("Topic", "config"), slog.String("Key", p.State.NeighborAddress.String()))
-		if _, err := bgpServer.UpdatePeer(ctx, &api.UpdatePeerRequest{
+		if err := bgpServer.UpdatePeer(ctx, &api.UpdatePeerRequest{
 			Peer: oc.NewPeerFromConfigStruct(&p),
 		}); err != nil {
 			bgpServer.Log().Error("failed to update peer",

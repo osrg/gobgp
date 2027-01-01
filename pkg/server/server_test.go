@@ -4973,9 +4973,8 @@ func TestUpdatePeer(t *testing.T) {
 
 	// update timer config
 	p.Timers.Config.HoldTime = 33
-	resp, err := s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: p})
+	err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: p})
 	assert.NoError(t, err)
-	assert.False(t, resp.NeedsSoftResetIn)
 
 	assert.EventuallyWithT(t, func(collect *assert.CollectT) {
 		_ = s.ListPeer(context.Background(), &api.ListPeerRequest{}, func(peer *api.Peer) {
@@ -4985,9 +4984,8 @@ func TestUpdatePeer(t *testing.T) {
 
 	// update AS_PATH option
 	p.Conf.ReplacePeerAsn = true
-	resp, err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: p})
+	err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: p})
 	assert.NoError(t, err)
-	assert.True(t, resp.NeedsSoftResetIn)
 
 	assert.EventuallyWithT(t, func(collect *assert.CollectT) {
 		_ = s.ListPeer(context.Background(), &api.ListPeerRequest{}, func(peer *api.Peer) {
@@ -4997,9 +4995,8 @@ func TestUpdatePeer(t *testing.T) {
 
 	// set admin down
 	p.Conf.AdminDown = true
-	resp, err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: p})
+	err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: p})
 	assert.NoError(t, err)
-	assert.False(t, resp.NeedsSoftResetIn)
 
 	assert.EventuallyWithT(t, func(collect *assert.CollectT) {
 		_ = s.ListPeer(context.Background(), &api.ListPeerRequest{}, func(peer *api.Peer) {
@@ -6197,16 +6194,15 @@ func TestRegularPeerGroupPolicyInheritanceAndReload(t *testing.T) {
 	require.Equal(t, api.RouteAction_ROUTE_ACTION_UNSPECIFIED, assignment(inherits, api.PolicyDirection_POLICY_DIRECTION_EXPORT).DefaultAction)
 	group.ApplyPolicy.ImportPolicy.DefaultAction = api.RouteAction_ROUTE_ACTION_ACCEPT
 	group.ApplyPolicy.ImportPolicy.Policies = nil
-	rsp, err := s.UpdatePeerGroup(ctx, &api.UpdatePeerGroupRequest{PeerGroup: group})
+	err := s.UpdatePeerGroup(ctx, &api.UpdatePeerGroupRequest{PeerGroup: group})
 	require.NoError(t, err)
-	require.True(t, rsp.NeedsSoftResetIn)
 	require.Empty(t, assignment(inherits, api.PolicyDirection_POLICY_DIRECTION_IMPORT).Policies)
 	require.Equal(t, api.RouteAction_ROUTE_ACTION_ACCEPT, assignment(inherits, api.PolicyDirection_POLICY_DIRECTION_IMPORT).DefaultAction)
 	require.Equal(t, policy.Name, assignment(overrides, api.PolicyDirection_POLICY_DIRECTION_IMPORT).Policies[0].Name)
 	require.Equal(t, api.RouteAction_ROUTE_ACTION_REJECT, assignment(overrides, api.PolicyDirection_POLICY_DIRECTION_IMPORT).DefaultAction)
 	// Removing the group assignment restores inheritance from global.
 	group.ApplyPolicy = nil
-	_, err = s.UpdatePeerGroup(ctx, &api.UpdatePeerGroupRequest{PeerGroup: group})
+	err = s.UpdatePeerGroup(ctx, &api.UpdatePeerGroupRequest{PeerGroup: group})
 	require.NoError(t, err)
 	require.Equal(t, api.RouteAction_ROUTE_ACTION_UNSPECIFIED, assignment(inherits, api.PolicyDirection_POLICY_DIRECTION_IMPORT).DefaultAction)
 	// List all assignments also includes ordinary peers.
@@ -6275,7 +6271,7 @@ func TestRegularPeerPolicyReloadMissingPolicy(t *testing.T) {
 			require.NoError(t, s.SetPolicies(ctx, definitions))
 			check(true, "")
 			failed.Policies = []*api.Policy{{Name: renamed.Name}}
-			_, err := s.UpdatePeer(ctx, &api.UpdatePeerRequest{Peer: p})
+			err := s.UpdatePeer(ctx, &api.UpdatePeerRequest{Peer: p})
 			require.NoError(t, err)
 			check(false, renamed.Name)
 		})
@@ -7037,7 +7033,7 @@ func TestUpdatePeerGroupAppliesToMembers(t *testing.T) {
 
 	assert.Equal(map[string]uint64{inherits: 90, pins: 180}, holdTimes("after add"))
 
-	_, err = s.UpdatePeerGroup(context.Background(), &api.UpdatePeerGroupRequest{
+	err = s.UpdatePeerGroup(context.Background(), &api.UpdatePeerGroupRequest{
 		PeerGroup: &api.PeerGroup{
 			Conf: &api.PeerGroupConf{PeerGroupName: "g", PeerAsn: 2},
 			Timers: &api.Timers{
@@ -7104,11 +7100,11 @@ func TestUpdatePeerGroupKeepsPeerUpdates(t *testing.T) {
 
 	assert.Equal(uint64(90), holdTime("after add"))
 
-	_, err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: peer(45)})
+	err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: peer(45)})
 	assert.NoError(err)
 	assert.Equal(uint64(45), holdTime("after peer update"))
 
-	_, err = s.UpdatePeerGroup(context.Background(), &api.UpdatePeerGroupRequest{
+	err = s.UpdatePeerGroup(context.Background(), &api.UpdatePeerGroupRequest{
 		PeerGroup: &api.PeerGroup{
 			Conf:   &api.PeerGroupConf{PeerGroupName: "g", PeerAsn: 2},
 			Timers: &api.Timers{Config: &api.TimersConfig{HoldTime: 60}},
@@ -7158,7 +7154,7 @@ func TestUpdatePeerGroupRejectedLeavesMembersAlone(t *testing.T) {
 
 	// ebgp-multihop and ttl-security are mutually exclusive, so the merge
 	// fails for the member.
-	_, err = s.UpdatePeerGroup(context.Background(), &api.UpdatePeerGroupRequest{
+	err = s.UpdatePeerGroup(context.Background(), &api.UpdatePeerGroupRequest{
 		PeerGroup: &api.PeerGroup{
 			Conf:         &api.PeerGroupConf{PeerGroupName: "g", PeerAsn: 2},
 			Timers:       &api.Timers{Config: &api.TimersConfig{HoldTime: 30}},
@@ -7809,11 +7805,11 @@ func TestLongLivedStaleTimeRange(t *testing.T) {
 
 	require.ErrorContains(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: peer(maxLLST + 1)}), outOfRange)
 	require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: peer(maxLLST)}))
-	_, err := s.UpdatePeer(ctx, &api.UpdatePeerRequest{Peer: peer(maxLLST + 1)})
+	err := s.UpdatePeer(ctx, &api.UpdatePeerRequest{Peer: peer(maxLLST + 1)})
 	require.ErrorContains(t, err, outOfRange)
 
 	require.ErrorContains(t, s.AddPeerGroup(ctx, &api.AddPeerGroupRequest{PeerGroup: group(maxLLST + 1)}), outOfRange)
 	require.NoError(t, s.AddPeerGroup(ctx, &api.AddPeerGroupRequest{PeerGroup: group(maxLLST)}))
-	_, err = s.UpdatePeerGroup(ctx, &api.UpdatePeerGroupRequest{PeerGroup: group(maxLLST + 1)})
+	err = s.UpdatePeerGroup(ctx, &api.UpdatePeerGroupRequest{PeerGroup: group(maxLLST + 1)})
 	require.ErrorContains(t, err, outOfRange)
 }

@@ -276,7 +276,7 @@ func Test_BgpUpdatePeerLocalAddress(t *testing.T) {
 
 	// Transport changes recreate the neighbor, including its BFD session.
 	p.Transport.LocalAddress = "127.0.0.3"
-	_, err := s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: p})
+	err := s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: p})
 	require.NoError(t, err)
 	oldPeer = checkPeer(oldPeer)
 	require.NoError(t, s.mgmtOperation(func() error {
@@ -288,7 +288,7 @@ func Test_BgpUpdatePeerLocalAddress(t *testing.T) {
 	// BFD-only changes retain the neighbor and its BFD session, which keeps the
 	// source address.
 	p.Bfd.DetectionMultiplier = 7
-	_, err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: p})
+	err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: p})
 	require.NoError(t, err)
 	s.bfdServer.peersMutex.RLock()
 	unchangedPeer := s.bfdServer.peers[peerAddress]
@@ -302,7 +302,7 @@ func Test_BgpUpdatePeerLocalAddress(t *testing.T) {
 		return nil
 	}, true))
 
-	_, err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: p})
+	err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: p})
 	require.NoError(t, err)
 	s.bfdServer.peersMutex.RLock()
 	assert.Same(t, unchangedPeer, s.bfdServer.peers[peerAddress])
@@ -1448,7 +1448,7 @@ func Test_BgpUpdatePeerBfdConfig(t *testing.T) {
 		RequiredMinimumReceive:   1000000,
 		DesiredMinimumTxInterval: 1000000,
 	}
-	_, err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: peer})
+	err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: peer})
 	assert.NoError(err)
 
 	err = eventually(time.Second, func() error {
@@ -1460,7 +1460,7 @@ func Test_BgpUpdatePeerBfdConfig(t *testing.T) {
 	assert.NoError(err)
 
 	peer.Bfd.Enabled = false
-	_, err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: peer})
+	err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: peer})
 	assert.NoError(err)
 
 	err = eventually(time.Second, func() error {
