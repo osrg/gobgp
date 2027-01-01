@@ -1124,13 +1124,22 @@ func resetNeighbor(cmd string, remoteIP string, args []string) error {
 	if reasonLen := len(neighborsOpts.Reason); reasonLen > bgp.BGP_ERROR_ADMINISTRATIVE_COMMUNICATION_MAX {
 		return fmt.Errorf("too long reason for shutdown communication (max %d bytes)", bgp.BGP_ERROR_ADMINISTRATIVE_COMMUNICATION_MAX)
 	}
-	var comm string
-	soft := true
+	if cmd == cmdReset {
+		if subOpts.AddressFamily != "" {
+			return fmt.Errorf("reset closes the session and does not take an address family")
+		}
+		_, err := client.HardResetPeer(ctx, &api.HardResetPeerRequest{
+			Address: remoteIP,
+			Reason: &api.HardResetPeerRequest_AdministrativeReset_{
+				AdministrativeReset: &api.HardResetPeerRequest_AdministrativeReset{
+					Communication: neighborsOpts.Reason,
+				},
+			},
+		})
+		return err
+	}
 	dir := api.ResetPeerRequest_DIRECTION_BOTH
 	switch cmd {
-	case cmdReset:
-		soft = false
-		comm = neighborsOpts.Reason
 	case cmdSoftReset:
 	case cmdSoftResetIn:
 		dir = api.ResetPeerRequest_DIRECTION_IN
@@ -1138,10 +1147,9 @@ func resetNeighbor(cmd string, remoteIP string, args []string) error {
 		dir = api.ResetPeerRequest_DIRECTION_OUT
 	}
 	_, err := client.ResetPeer(ctx, &api.ResetPeerRequest{
-		Address:       remoteIP,
-		Communication: comm,
-		Soft:          soft,
-		Direction:     dir,
+		Address:   remoteIP,
+		Soft:      true,
+		Direction: dir,
 	})
 	return err
 }

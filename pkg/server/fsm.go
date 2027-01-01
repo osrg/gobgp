@@ -92,7 +92,7 @@ const (
 	fsmHardReset
 	fsmDeConfigured
 	fsmBadPeerAS
-	// ResetPeer. BGPNotification is the NOTIFICATION sent to the peer, or
+	// HardResetPeer. BGPNotification is the NOTIFICATION sent to the peer, or
 	// nil if the session had no connection to send it on.
 	fsmAdminReset
 )
@@ -447,7 +447,7 @@ func (ocm *outgoingConnManager) run(ch chan<- outgoingConn, delay time.Duration)
 	}
 }
 
-// adminResetNotification returns the NOTIFICATION that ResetPeer sends.
+// adminResetNotification returns the NOTIFICATION that HardResetPeer sends.
 func adminResetNotification(communication []byte) *bgp.BGPMessage {
 	return bgp.NewBGPNotificationMessage(bgp.BGP_ERROR_CEASE, bgp.BGP_ERROR_SUB_ADMINISTRATIVE_RESET, communication)
 }
@@ -575,7 +575,7 @@ type fsm struct {
 	outgoingCh               *channels.InfiniteChannel
 	notification             chan *bgp.BGPMessage
 	deconfiguredNotification chan *bgp.BGPMessage
-	resetCh                  chan []byte // ResetPeer, with the communication
+	resetCh                  chan []byte // HardResetPeer, with the communication
 	connCh                   chan net.Conn
 	adminState               adminStateRaw
 	adminStateCh             chan adminStateOperation
@@ -1012,7 +1012,7 @@ func (fsm *fsm) sendNotification(conn net.Conn, msg *bgp.BGPMessage) error {
 // data portion."
 //
 // For Administrative Reset, RFC 8538 Section 5.1 leaves the choice to the
-// user ("Provide user control"). It is sent as a Hard Reset: ResetPeer
+// user ("Provide user control"). It is sent as a Hard Reset: HardResetPeer
 // ends the session on purpose, and the routes are not kept.
 //
 // The State, not the Config, is checked because RFC 8538 Section 4 says
@@ -1134,7 +1134,7 @@ func (h *fsmHandler) idle(ctx context.Context) (bgp.FSMState, *fsmStateReason) {
 			}
 
 		case <-fsm.resetCh:
-			// ResetPeer. Like FRR, ignore it while the peer is
+			// HardResetPeer. Like FRR, ignore it while the peer is
 			// administratively down.
 			if fsm.adminState.Load() == adminStateUp {
 				conf := fsm.pConf.ReadOnly()
@@ -1328,7 +1328,7 @@ func (h *fsmHandler) active(ctx context.Context) (bgp.FSMState, *fsmStateReason)
 				return bgp.BGP_FSM_OPENCONFIRM, newfsmStateReason(fsmOpenMsgReceived, nil, nil)
 			}
 		case communication := <-fsm.resetCh:
-			// ResetPeer. There is no connection to send the
+			// HardResetPeer. There is no connection to send the
 			// NOTIFICATION on, except the one of the manager.
 			fsm.stopOutgoingConnMgr(adminResetNotification(communication))
 			return bgp.BGP_FSM_IDLE, newfsmStateReason(fsmAdminReset, nil, nil)

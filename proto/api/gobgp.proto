@@ -45,6 +45,9 @@ service GoBgpService {
   rpc ListPeer(ListPeerRequest) returns (stream ListPeerResponse);
   rpc UpdatePeer(UpdatePeerRequest) returns (UpdatePeerResponse);
   rpc ResetPeer(ResetPeerRequest) returns (ResetPeerResponse);
+  // HardResetPeer closes the session with the peer. The peer connects again
+  // after that.
+  rpc HardResetPeer(HardResetPeerRequest) returns (HardResetPeerResponse);
   rpc EnablePeer(EnablePeerRequest) returns (EnablePeerResponse);
   rpc DisablePeer(DisablePeerRequest) returns (DisablePeerResponse);
 
@@ -231,6 +234,27 @@ message ResetPeerRequest {
 }
 
 message ResetPeerResponse {}
+
+message HardResetPeerRequest {
+  // Sends Cease/Administrative Reset.
+  message AdministrativeReset {
+    string communication = 1;
+  }
+  // Sends Cease/BFD Down, like the native BFD when its session goes down. It
+  // is for an application that runs its own BFD. It does nothing unless the
+  // session is established.
+  message BfdDown {}
+
+  // All the peers if empty.
+  string address = 1;
+  // Required.
+  oneof reason {
+    AdministrativeReset administrative_reset = 2;
+    BfdDown bfd_down = 3;
+  }
+}
+
+message HardResetPeerResponse {}
 
 message EnablePeerRequest {
   string address = 1;

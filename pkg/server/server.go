@@ -5124,7 +5124,25 @@ func (s *BgpServer) ResetPeer(ctx context.Context, r *api.ResetPeerRequest) erro
 	}, true)
 }
 
-// resetPeer passes ResetPeer to the FSM of each peer. Unlike a NOTIFICATION
+// HardResetPeer closes the session with the peer, or with all the peers if the
+// address is empty. The reason selects the NOTIFICATION.
+func (s *BgpServer) HardResetPeer(ctx context.Context, r *api.HardResetPeerRequest) error {
+	if r == nil {
+		return status.Error(codes.InvalidArgument, "nil request")
+	}
+	return s.mgmtOperation(func() error {
+		switch r.Reason.(type) {
+		case *api.HardResetPeerRequest_AdministrativeReset_:
+			return s.resetPeer(r.Address, newAdministrativeCommunication(r.GetAdministrativeReset().GetCommunication()))
+		case *api.HardResetPeerRequest_BfdDown_:
+			return s.sendNotification("BFD down", r.Address, bgp.BGP_ERROR_SUB_BFD_DOWN, nil)
+		default:
+			return status.Error(codes.InvalidArgument, "unspecified reset reason")
+		}
+	}, true)
+}
+
+// resetPeer passes an administrative reset to the FSM of each peer. Unlike a NOTIFICATION
 // on fsm.notification, the FSM handles it in every state, like FRR
 // peer_clear(): it sends Cease/Administrative Reset if the session has a
 // connection, and the peer waits idle-hold-time-after-reset in Idle before

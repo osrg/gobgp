@@ -16,6 +16,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"log/slog"
@@ -34,6 +35,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/goleak"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/osrg/gobgp/v5/api"
 	"github.com/osrg/gobgp/v5/internal/pkg/table"
@@ -6685,7 +6688,7 @@ func sentNotification(m *MockConnection) *bgp.BGPNotification {
 	return nil
 }
 
-// A hard ResetPeer against a peer whose session is down must not affect the
+// HardResetPeer against a peer whose session is down must not affect the
 // session the peer establishes later. Before the fix, the queued NOTIFICATION
 // survived in fsm.notification until the next session reached ESTABLISHED and
 // tore it down moments later, which looped forever against peers that destroy
@@ -6696,7 +6699,7 @@ func sentNotification(m *MockConnection) *bgp.BGPNotification {
 // idle-hold-time-after-reset, and nothing of the reset is left for the next
 // session.
 // https://github.com/osrg/gobgp/issues/3740
-func TestResetPeerWhileDownDoesNotResetNextSession(t *testing.T) {
+func TestHardResetPeerWhileDownDoesNotResetNextSession(t *testing.T) {
 	const (
 		asn      = 65001
 		peerAddr = "10.0.0.1"
@@ -6716,9 +6719,9 @@ func TestResetPeerWhileDownDoesNotResetNextSession(t *testing.T) {
 	// Reset the peer while it is down. It goes to Idle and back to Active
 	// after idle-hold-time-after-reset.
 	idle := newPeerStateWaiter(s, api.PeerState_SESSION_STATE_IDLE)
-	err := s.ResetPeer(context.Background(), &api.ResetPeerRequest{
+	err := s.HardResetPeer(context.Background(), &api.HardResetPeerRequest{
 		Address: peerAddr,
-		Soft:    false,
+		Reason:  &api.HardResetPeerRequest_AdministrativeReset_{},
 	})
 	require.NoError(t, err)
 	idle.Wait(t, 10*time.Second)
@@ -6735,10 +6738,10 @@ func TestResetPeerWhileDownDoesNotResetNextSession(t *testing.T) {
 	require.Empty(t, peer.fsm.notification)
 }
 
-// A hard ResetPeer against an established peer must still tear the session
+// HardResetPeer against an established peer must still tear the session
 // down promptly. The drain that fixes the stale-notification bug must not
 // suppress it.
-func TestResetPeerEstablishedSendsNotification(t *testing.T) {
+func TestHardResetPeerEstablishedSendsNotification(t *testing.T) {
 	const (
 		asn      = 65001
 		peerAddr = "10.0.0.1"
@@ -6748,9 +6751,11 @@ func TestResetPeerEstablishedSendsNotification(t *testing.T) {
 	m1 := establishSession(t, s, peer, asn, peerAddr)
 
 	w := newPeerStateWaiter(s, api.PeerState_SESSION_STATE_IDLE)
-	err := s.ResetPeer(context.Background(), &api.ResetPeerRequest{
+	err := s.HardResetPeer(context.Background(), &api.HardResetPeerRequest{
 		Address: peerAddr,
-		Soft:    false,
+		Reason: &api.HardResetPeerRequest_AdministrativeReset_{
+			AdministrativeReset: &api.HardResetPeerRequest_AdministrativeReset{Communication: "maintenance"},
+		},
 	})
 	require.NoError(t, err)
 	w.Wait(t, 10*time.Second)
@@ -6759,8 +6764,51 @@ func TestResetPeerEstablishedSendsNotification(t *testing.T) {
 		n := sentNotification(m1)
 		return n != nil &&
 			n.ErrorCode == bgp.BGP_ERROR_CEASE &&
-			n.ErrorSubcode == bgp.BGP_ERROR_SUB_ADMINISTRATIVE_RESET
+			n.ErrorSubcode == bgp.BGP_ERROR_SUB_ADMINISTRATIVE_RESET &&
+			bytes.Equal(n.Data, newAdministrativeCommunication("maintenance"))
 	}, 10*time.Second, 10*time.Millisecond)
+}
+
+// HardResetPeer with the BFD Down reason sends Cease/BFD Down, like the native
+// BFD.
+func TestHardResetPeerBfdDownSendsNotification(t *testing.T) {
+	const (
+		asn      = 65001
+		peerAddr = "10.0.0.1"
+	)
+
+	s, peer := startServerWithPassivePeer(t, asn, peerAddr)
+	m1 := establishSession(t, s, peer, asn, peerAddr)
+
+	w := newPeerStateWaiter(s, api.PeerState_SESSION_STATE_IDLE)
+	err := s.HardResetPeer(context.Background(), &api.HardResetPeerRequest{
+		Address: peerAddr,
+		Reason:  &api.HardResetPeerRequest_BfdDown_{},
+	})
+	require.NoError(t, err)
+	w.Wait(t, 10*time.Second)
+
+	require.Eventually(t, func() bool {
+		n := sentNotification(m1)
+		return n != nil &&
+			n.ErrorCode == bgp.BGP_ERROR_CEASE &&
+			n.ErrorSubcode == bgp.BGP_ERROR_SUB_BFD_DOWN &&
+			len(n.Data) == 0
+	}, 10*time.Second, 10*time.Millisecond)
+}
+
+// HardResetPeer without a reason is an error and does not reset the peer.
+func TestHardResetPeerWithoutReason(t *testing.T) {
+	const (
+		asn      = 65001
+		peerAddr = "10.0.0.1"
+	)
+
+	s, peer := startServerWithPassivePeer(t, asn, peerAddr)
+	err := s.HardResetPeer(context.Background(), &api.HardResetPeerRequest{Address: peerAddr})
+	require.Equal(t, codes.InvalidArgument, status.Code(err))
+	require.Empty(t, peer.fsm.resetCh)
+	require.Empty(t, peer.fsm.notification)
 }
 
 // When BFD goes down on a live session, the server sends Cease/BFD Down

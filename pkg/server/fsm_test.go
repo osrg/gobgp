@@ -2707,7 +2707,7 @@ func requireAdminResetCease(t *testing.T, msg *bgp.BGPMessage) {
 	require.Equal(t, uint8(bgp.BGP_ERROR_SUB_ADMINISTRATIVE_RESET), n.ErrorSubcode)
 }
 
-// ResetPeer in Idle restarts the idle hold timer with
+// HardResetPeer in Idle restarts the idle hold timer with
 // idle-hold-time-after-reset and resets the backoff.
 // https://github.com/osrg/gobgp/issues/3740
 func TestFSMHandlerIdle_Reset(t *testing.T) {
@@ -2731,7 +2731,7 @@ func TestFSMHandlerIdle_Reset(t *testing.T) {
 	require.Equal(t, float64(idleHoldTimeInitial), p.fsm.idleHoldBackoff)
 }
 
-// ResetPeer in Idle is ignored while the peer is administratively down.
+// HardResetPeer in Idle is ignored while the peer is administratively down.
 func TestFSMHandlerIdle_ResetWhileAdminDown(t *testing.T) {
 	m := NewMockConnection()
 	p, h := makePeerAndHandler(m)
@@ -2792,7 +2792,7 @@ func TestFSMHandlerIdle_AdminStateUpWhileUp(t *testing.T) {
 	require.Less(t, time.Since(start), 1400*time.Millisecond)
 }
 
-// ResetPeer in Active goes to Idle. The connection of the manager, on which
+// HardResetPeer in Active goes to Idle. The connection of the manager, on which
 // the OPEN was sent, is closed with Cease/Administrative Reset.
 func TestFSMHandlerActive_Reset(t *testing.T) {
 	ocm, l := startManagerToListener(t, 0)
@@ -2815,7 +2815,7 @@ func TestFSMHandlerActive_Reset(t *testing.T) {
 	requireAdminResetCease(t, readMessage(t, conn))
 }
 
-// ResetPeer in OpenSent and OpenConfirm sends Cease/Administrative Reset
+// HardResetPeer in OpenSent and OpenConfirm sends Cease/Administrative Reset
 // and goes to Idle.
 func TestFSMHandler_ResetBeforeEstablished(t *testing.T) {
 	tests := []struct {

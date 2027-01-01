@@ -166,3 +166,37 @@ func Test_disableNeighborSendsReason(t *testing.T) {
 	assert.Equal(t, "192.0.2.1", fake.request.Address)
 	assert.Equal(t, "maintenance", fake.request.Communication)
 }
+
+type testHardResetPeerClient struct {
+	api.GoBgpServiceClient
+	request *api.HardResetPeerRequest
+}
+
+func (c *testHardResetPeerClient) HardResetPeer(_ context.Context, request *api.HardResetPeerRequest, _ ...grpc.CallOption) (*api.HardResetPeerResponse, error) {
+	c.request = request
+	return &api.HardResetPeerResponse{}, nil
+}
+
+func Test_resetNeighborHard(t *testing.T) {
+	previousClient, previousReason, previousFamily := client, neighborsOpts.Reason, subOpts.AddressFamily
+	t.Cleanup(func() {
+		client = previousClient
+		neighborsOpts.Reason = previousReason
+		subOpts.AddressFamily = previousFamily
+	})
+	fake := &testHardResetPeerClient{}
+	client = fake
+	neighborsOpts.Reason = "maintenance"
+
+	// A hard reset closes the session, so it cannot be limited to a family.
+	subOpts.AddressFamily = "ipv6"
+	require.Error(t, resetNeighbor(cmdReset, "192.0.2.1", nil))
+	require.Nil(t, fake.request)
+
+	subOpts.AddressFamily = ""
+	require.NoError(t, resetNeighbor(cmdReset, "192.0.2.1", nil))
+	require.NotNil(t, fake.request)
+	assert.Equal(t, "192.0.2.1", fake.request.Address)
+	require.NotNil(t, fake.request.GetAdministrativeReset())
+	assert.Equal(t, "maintenance", fake.request.GetAdministrativeReset().Communication)
+}
