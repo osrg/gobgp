@@ -592,14 +592,13 @@ type fsm struct {
 	tcpAoKeyBinding atomic.Pointer[tcpAoKeyBinding]
 
 	// only loop goroutine accesses; no lock required
-	outgoingConnMgr   *outgoingConnManager
-	idleHoldTime      float64 // for the current or next Idle state
-	idleHoldBackoff   float64
-	opensentHoldTime  float64 // imutable
-	twoByteAsTrans    bool
-	isEBGP            bool
-	isConfed          bool
-	isTreatAsWithdraw bool
+	outgoingConnMgr  *outgoingConnManager
+	idleHoldTime     float64 // for the current or next Idle state
+	idleHoldBackoff  float64
+	opensentHoldTime float64 // imutable
+	twoByteAsTrans   bool
+	isEBGP           bool
+	isConfed         bool
 
 	// multiple fsm goroutines access. no lock required due to how they are used.
 	conn net.Conn
@@ -932,7 +931,6 @@ func (fsm *fsm) stateChange(nextState bgp.FSMState, reason *fsmStateReason) {
 
 		fsm.isEBGP = conf.IsEBGPPeer(fsm.gConf)
 		fsm.isConfed = fsm.gConf.IsConfederationMember(conf.State.PeerAs)
-		fsm.isTreatAsWithdraw = conf.ErrorHandling.Config.TreatAsWithdraw
 		// reset the state set by the previous session
 		fsm.twoByteAsTrans = false
 		if _, y := fsm.capMap[bgp.BGP_CAP_FOUR_OCTET_AS_NUMBER]; !y {
@@ -1579,10 +1577,10 @@ func hasOwnASLoop(ownAS uint32, limit int, asPath *bgp.PathAttributeAsPath, conf
 	return false
 }
 
-func (h *fsmHandler) handlingError(m *bgp.BGPMessage, e error, useRevisedError bool) bgp.ErrorHandling {
+func (h *fsmHandler) handlingError(m *bgp.BGPMessage, e error) bgp.ErrorHandling {
 	// ineffectual assignment to handling (ineffassign)
 	var handling bgp.ErrorHandling
-	if m.Header.Type == bgp.BGP_MSG_UPDATE && useRevisedError {
+	if m.Header.Type == bgp.BGP_MSG_UPDATE {
 		factor := e.(*bgp.MessageError)
 		handling = factor.ErrorHandling
 		switch handling {
@@ -1661,8 +1659,6 @@ func (h *fsmHandler) recvMessageWithError(conn net.Conn, stateReasonCh chan<- fs
 	now := time.Now()
 	handling := bgp.ERROR_HANDLING_NONE
 
-	useRevisedError := h.fsm.isTreatAsWithdraw
-
 	m, err := bgp.ParseBGPBody(hd, bodyBuf, &bgp.MarshallingOption{
 		AddPath:         h.fsm.familyMap.Load().(map[bgp.Family]bgp.BGPAddPathMode),
 		Use2ByteAS:      h.fsm.twoByteAsTrans, // true if peer does NOT support 4-byte AS
@@ -1672,7 +1668,7 @@ func (h *fsmHandler) recvMessageWithError(conn net.Conn, stateReasonCh chan<- fs
 		if m == nil {
 			handling = bgp.ERROR_HANDLING_SESSION_RESET
 		} else {
-			handling = h.handlingError(m, err, useRevisedError)
+			handling = h.handlingError(m, err)
 		}
 		h.fsm.bgpMessageStateUpdate(0, true)
 	} else {
@@ -2279,7 +2275,6 @@ func (h *fsmHandler) recvMessageloop(ctx context.Context, conn net.Conn, holdtim
 
 					rfMap := h.fsm.familyMap.Load().(map[bgp.Family]bgp.BGPAddPathMode)
 					handling := fmsg.handling
-					useRevisedError := h.fsm.isTreatAsWithdraw
 
 					var validationErr error
 					// A discarded attribute leaves the rest of the message in
@@ -2294,7 +2289,7 @@ func (h *fsmHandler) recvMessageloop(ctx context.Context, conn net.Conn, holdtim
 						ok, ve := bgp.ValidateUpdateMsg(body, rfMap, h.fsm.isEBGP, h.fsm.isConfed, h.allowLoopback)
 						if !ok {
 							validationErr = ve
-							handling = h.handlingError(m, ve, useRevisedError)
+							handling = h.handlingError(m, ve)
 							fmsg.handling = handling
 						}
 					}

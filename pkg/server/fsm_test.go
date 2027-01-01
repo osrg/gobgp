@@ -1474,57 +1474,24 @@ func TestRecvMessageWithError_MalformedNextHop(t *testing.T) {
 		0x01, 0x18, 0xc0, 0xa8, 0x01, // NLRI: 192.168.1.0/24 (truncated but enough to trigger the bug)
 	}
 
-	t.Run("TreatAsWithdraw", func(t *testing.T) {
-		assert := assert.New(t)
+	assert := assert.New(t)
 
-		m := NewMockConnection()
-		_, h := makePeerAndHandler(m)
-		t.Cleanup(func() {
-			h.outgoing.Close()
-			h.fsm.outgoingCh.Close()
-			h.fsm.conn.Close()
-		})
-
-		// Enable RFC 7606 revised error handling (treat-as-withdraw).
-		// Without this, malformed attributes cause SESSION_RESET which is
-		// handled inside recvMessageWithError. The panic only occurs when
-		// treat-as-withdraw is enabled and the malformed attribute survives
-		// into ValidateUpdateMsg.
-		h.fsm.isTreatAsWithdraw = true
-
-		go m.remote.Write(raw)
-
-		stateReasonCh := make(chan fsmStateReason, 2)
-		fmsg, err := h.recvMessageWithError(m.Conn, stateReasonCh)
-
-		assert.NoError(err)
-		assert.NotNil(fmsg)
-		assert.Equal(bgp.ERROR_HANDLING_TREAT_AS_WITHDRAW, fmsg.handling)
+	m := NewMockConnection()
+	_, h := makePeerAndHandler(m)
+	t.Cleanup(func() {
+		h.outgoing.Close()
+		h.fsm.outgoingCh.Close()
+		h.fsm.conn.Close()
 	})
 
-	t.Run("SessionReset", func(t *testing.T) {
-		assert := assert.New(t)
+	go m.remote.Write(raw)
 
-		m := NewMockConnection()
-		_, h := makePeerAndHandler(m)
-		t.Cleanup(func() {
-			h.outgoing.Close()
-			h.fsm.outgoingCh.Close()
-			h.fsm.conn.Close()
-		})
+	stateReasonCh := make(chan fsmStateReason, 2)
+	fmsg, err := h.recvMessageWithError(m.Conn, stateReasonCh)
 
-		// Without RFC 7606, the error should cause a session reset.
-		h.fsm.isTreatAsWithdraw = false
-
-		go m.remote.Write(raw)
-
-		stateReasonCh := make(chan fsmStateReason, 2)
-		fmsg, err := h.recvMessageWithError(m.Conn, stateReasonCh)
-
-		assert.Error(err)
-		assert.NotNil(fmsg)
-		assert.Equal(bgp.ERROR_HANDLING_SESSION_RESET, fmsg.handling)
-	})
+	assert.NoError(err)
+	assert.NotNil(fmsg)
+	assert.Equal(bgp.ERROR_HANDLING_TREAT_AS_WITHDRAW, fmsg.handling)
 }
 
 // TestRecvMessageWithError_UnknownMessageType verifies that recvMessageWithError
@@ -2124,16 +2091,15 @@ func buildUpdate(attrs, nlri []byte) []byte {
 	return append(msg, body...)
 }
 
-// recvUpdate feeds raw to recvMessageloop on a treat-as-withdraw IPv4 unicast
-// session and returns either the message passed to the callback or the
-// NOTIFICATION that was sent.
+// recvUpdate feeds raw to recvMessageloop on an IPv4 unicast session and
+// returns either the message passed to the callback or the NOTIFICATION that
+// was sent.
 func recvUpdate(t *testing.T, raw []byte) (*fsmMsg, *bgp.BGPMessage) {
 	t.Helper()
 	m := NewMockConnection()
 	p, h := makePeerAndHandler(m)
 	t.Cleanup(func() { cleanPeerAndHandler(p, h) })
 
-	h.fsm.isTreatAsWithdraw = true
 	h.fsm.familyMap.Store(map[bgp.Family]bgp.BGPAddPathMode{bgp.RF_IPv4_UC: bgp.BGP_ADD_PATH_NONE})
 
 	received := make(chan *fsmMsg, 1)
