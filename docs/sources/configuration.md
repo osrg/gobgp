@@ -71,6 +71,10 @@
     [neighbors.as-path-options.config]
         allow-own-as = 1
         replace-peer-as = true
+    # The revised error handling of RFC 7606 is always used. This option is
+    # always true. false is ignored.
+    #[neighbors.error-handling.config]
+    #    treat-as-withdraw = true
     [neighbors.timers.config]
         connect-retry = 5 #unit of measurement is seconds
         hold-time = 9 #unit of measurement is seconds
