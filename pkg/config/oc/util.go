@@ -384,12 +384,11 @@ func newLongLivedGracefulRestartFromConfigStruct(c *LongLivedGracefulRestart) *a
 			LongLivedStaleTime: c.Config.LongLivedStaleTime,
 		},
 		State: &api.LongLivedGracefulRestartState{
-			Enabled:                 c.State.Enabled,
-			Received:                c.State.Received,
-			Advertised:              c.State.Advertised,
-			PeerLongLivedStaleTime:  c.State.PeerLongLivedStaleTime,
-			PeerRestartTimerExpired: c.State.PeerRestartTimerExpired,
-			Running:                 c.State.Running,
+			Enabled:                c.State.Enabled,
+			Received:               c.State.Received,
+			Advertised:             c.State.Advertised,
+			PeerLongLivedStaleTime: c.State.PeerLongLivedStaleTime,
+			Running:                c.State.Running,
 		},
 	}
 }

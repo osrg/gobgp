@@ -760,9 +760,6 @@ module gobgp {
         leaf running {
           type boolean;
         }
-	      leaf peer-restart-timer-expired {
-		      type boolean;
-	      }
 	  }
       }
   }

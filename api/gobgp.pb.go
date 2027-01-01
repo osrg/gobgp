@@ -10158,15 +10158,14 @@ func (x *LongLivedGracefulRestartConfig) GetLongLivedStaleTime() uint32 {
 }
 
 type LongLivedGracefulRestartState struct {
-	state                   protoimpl.MessageState `protogen:"open.v1"`
-	Enabled                 bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	Received                bool                   `protobuf:"varint,2,opt,name=received,proto3" json:"received,omitempty"`
-	Advertised              bool                   `protobuf:"varint,3,opt,name=advertised,proto3" json:"advertised,omitempty"`
-	PeerLongLivedStaleTime  uint32                 `protobuf:"varint,4,opt,name=peer_long_lived_stale_time,json=peerLongLivedStaleTime,proto3" json:"peer_long_lived_stale_time,omitempty"`
-	PeerRestartTimerExpired bool                   `protobuf:"varint,5,opt,name=peer_restart_timer_expired,json=peerRestartTimerExpired,proto3" json:"peer_restart_timer_expired,omitempty"`
-	Running                 bool                   `protobuf:"varint,6,opt,name=running,proto3" json:"running,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	state                  protoimpl.MessageState `protogen:"open.v1"`
+	Enabled                bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	Received               bool                   `protobuf:"varint,2,opt,name=received,proto3" json:"received,omitempty"`
+	Advertised             bool                   `protobuf:"varint,3,opt,name=advertised,proto3" json:"advertised,omitempty"`
+	PeerLongLivedStaleTime uint32                 `protobuf:"varint,4,opt,name=peer_long_lived_stale_time,json=peerLongLivedStaleTime,proto3" json:"peer_long_lived_stale_time,omitempty"`
+	Running                bool                   `protobuf:"varint,6,opt,name=running,proto3" json:"running,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *LongLivedGracefulRestartState) Reset() {
@@ -10225,13 +10224,6 @@ func (x *LongLivedGracefulRestartState) GetPeerLongLivedStaleTime() uint32 {
 		return x.PeerLongLivedStaleTime
 	}
 	return 0
-}
-
-func (x *LongLivedGracefulRestartState) GetPeerRestartTimerExpired() bool {
-	if x != nil {
-		return x.PeerRestartTimerExpired
-	}
-	return false
 }
 
 func (x *LongLivedGracefulRestartState) GetRunning() bool {
@@ -14648,16 +14640,15 @@ const file_api_gobgp_proto_rawDesc = "" +
 	"\x05state\x18\x02 \x01(\v2\x1f.api.RouteTargetMembershipStateR\x05state\"m\n" +
 	"\x1eLongLivedGracefulRestartConfig\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x121\n" +
-	"\x15long_lived_stale_time\x18\x02 \x01(\rR\x12longLivedStaleTime\"\x88\x02\n" +
+	"\x15long_lived_stale_time\x18\x02 \x01(\rR\x12longLivedStaleTime\"\xed\x01\n" +
 	"\x1dLongLivedGracefulRestartState\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x1a\n" +
 	"\breceived\x18\x02 \x01(\bR\breceived\x12\x1e\n" +
 	"\n" +
 	"advertised\x18\x03 \x01(\bR\n" +
 	"advertised\x12:\n" +
-	"\x1apeer_long_lived_stale_time\x18\x04 \x01(\rR\x16peerLongLivedStaleTime\x12;\n" +
-	"\x1apeer_restart_timer_expired\x18\x05 \x01(\bR\x17peerRestartTimerExpired\x12\x18\n" +
-	"\arunning\x18\x06 \x01(\bR\arunning\"\x91\x01\n" +
+	"\x1apeer_long_lived_stale_time\x18\x04 \x01(\rR\x16peerLongLivedStaleTime\x12\x18\n" +
+	"\arunning\x18\x06 \x01(\bR\arunningJ\x04\b\x05\x10\x06R\x1apeer_restart_timer_expired\"\x91\x01\n" +
 	"\x18LongLivedGracefulRestart\x12;\n" +
 	"\x06config\x18\x01 \x01(\v2#.api.LongLivedGracefulRestartConfigR\x06config\x128\n" +
 	"\x05state\x18\x02 \x01(\v2\".api.LongLivedGracefulRestartStateR\x05state\"\x89\x05\n" +

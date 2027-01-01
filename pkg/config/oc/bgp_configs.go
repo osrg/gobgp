@@ -3822,9 +3822,6 @@ type LongLivedGracefulRestartState struct {
 	// original -> gobgp:running
 	// gobgp:running's original type is boolean.
 	Running bool `mapstructure:"running" json:"running,omitempty"`
-	// original -> gobgp:peer-restart-timer-expired
-	// gobgp:peer-restart-timer-expired's original type is boolean.
-	PeerRestartTimerExpired bool `mapstructure:"peer-restart-timer-expired" json:"peer-restart-timer-expired,omitempty"`
 }
 
 // struct for container gobgp:config.

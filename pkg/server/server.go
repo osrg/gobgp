@@ -1154,7 +1154,6 @@ func (s *BgpServer) toConfig(peer *peer, getAdvertised bool) *oc.Neighbor {
 		phase := peer.grHelper.Phase(af.State.Family)
 		confAfiSafis[i].MpGracefulRestart.State.Running = phase == gr.Stale
 		confAfiSafis[i].LongLivedGracefulRestart.State.Running = phase == gr.LLGRStale
-		confAfiSafis[i].LongLivedGracefulRestart.State.PeerRestartTimerExpired = false
 	}
 	peer.grMu.Unlock()
 	conf.AfiSafis = confAfiSafis
