@@ -232,7 +232,6 @@ var zapi4SafiMap = map[Safi]Safi{
 }
 
 var safiFamilyIPv4Map = map[Safi]bgp.Family{
-	safiUnspec:         bgp.RF_OPAQUE,
 	SafiUnicast:        bgp.RF_IPv4_UC,
 	safiMulticast:      bgp.RF_IPv4_MC,
 	safiMplsVpn:        bgp.RF_IPv4_VPN,
@@ -242,7 +241,6 @@ var safiFamilyIPv4Map = map[Safi]bgp.Family{
 }
 
 var safiFamilyIPv6Map = map[Safi]bgp.Family{
-	safiUnspec:         bgp.RF_OPAQUE,
 	SafiUnicast:        bgp.RF_IPv6_UC,
 	safiMulticast:      bgp.RF_IPv6_MC,
 	safiMplsVpn:        bgp.RF_IPv6_VPN,
@@ -2898,10 +2896,11 @@ func (b *IPRouteBody) safi(logger *slog.Logger, version uint8, software Software
 	return safi // success to convert
 }
 
-// Family is referred in zclient
+// Family is referred in zclient. It returns 0 if the route has no matching
+// address family.
 func (b *IPRouteBody) Family(logger *slog.Logger, version uint8, software Software) bgp.Family {
 	if b == nil {
-		return bgp.RF_OPAQUE // fail
+		return bgp.Family(0) // fail
 	}
 	safi := b.safi(logger, version, software)
 	if safi == safiEvpn {
@@ -2912,7 +2911,7 @@ func (b *IPRouteBody) Family(logger *slog.Logger, version uint8, software Softwa
 		family = familyFromPrefix(b.Prefix.Prefix)
 	}
 	if family == syscall.AF_UNSPEC { // familyFromPrefix returs AF_UNSPEC
-		return bgp.RF_OPAQUE // fail
+		return bgp.Family(0) // fail
 	}
 	safiFamilyMap := safiFamilyIPv4Map // syscall.AF_INET
 	if family == syscall.AF_INET6 {
@@ -2920,7 +2919,7 @@ func (b *IPRouteBody) Family(logger *slog.Logger, version uint8, software Softwa
 	}
 	rf, ok := safiFamilyMap[safi]
 	if !ok {
-		return bgp.RF_OPAQUE // fail
+		return bgp.Family(0) // fail
 	}
 	debuglog.Log(logger, "zebra converts safi",
 		slog.String("Topic", "Zebra"),
