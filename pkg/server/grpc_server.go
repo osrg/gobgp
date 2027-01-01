@@ -497,10 +497,6 @@ func (s *server) ResetPeer(ctx context.Context, r *api.ResetPeerRequest) (*api.R
 	return &api.ResetPeerResponse{}, s.bgpServer.ResetPeer(ctx, r)
 }
 
-func (s *server) ShutdownPeer(ctx context.Context, r *api.ShutdownPeerRequest) (*api.ShutdownPeerResponse, error) {
-	return &api.ShutdownPeerResponse{}, s.bgpServer.ShutdownPeer(ctx, r)
-}
-
 func (s *server) EnablePeer(ctx context.Context, r *api.EnablePeerRequest) (*api.EnablePeerResponse, error) {
 	return &api.EnablePeerResponse{}, s.bgpServer.EnablePeer(ctx, r)
 }

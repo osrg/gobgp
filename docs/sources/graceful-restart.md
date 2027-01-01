@@ -221,7 +221,7 @@ put in the data of the Hard Reset, as RFC 8538 Section 3.1 says.
 | Cease subcode | Sent when |
 |---|---|
 | Maximum Number of Prefixes Reached | the number of received prefixes goes over the limit |
-| Administrative Shutdown | `gobgp neighbor <address> shutdown` or `disable` |
+| Administrative Shutdown | `gobgp neighbor <address> disable` |
 | Peer De-configured | the neighbor is deleted |
 | Administrative Reset | `gobgp neighbor <address> reset` |
 | BFD Down | BFD detects that the path to the peer is down |

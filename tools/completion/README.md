@@ -179,7 +179,6 @@ In order to customize the bash completion, please follow steps below:
         commands+=("softreset")
         commands+=("softresetin")
         commands+=("softresetout")
-        commands+=("shutdown")
         commands+=("enable")
         commands+=("disable")
         commands+=("policy")

@@ -49,7 +49,6 @@ const (
 	GoBgpService_ListPeer_FullMethodName               = "/api.GoBgpService/ListPeer"
 	GoBgpService_UpdatePeer_FullMethodName             = "/api.GoBgpService/UpdatePeer"
 	GoBgpService_ResetPeer_FullMethodName              = "/api.GoBgpService/ResetPeer"
-	GoBgpService_ShutdownPeer_FullMethodName           = "/api.GoBgpService/ShutdownPeer"
 	GoBgpService_EnablePeer_FullMethodName             = "/api.GoBgpService/EnablePeer"
 	GoBgpService_DisablePeer_FullMethodName            = "/api.GoBgpService/DisablePeer"
 	GoBgpService_AddPeerGroup_FullMethodName           = "/api.GoBgpService/AddPeerGroup"
@@ -116,7 +115,6 @@ type GoBgpServiceClient interface {
 	ListPeer(ctx context.Context, in *ListPeerRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[ListPeerResponse], error)
 	UpdatePeer(ctx context.Context, in *UpdatePeerRequest, opts ...grpc.CallOption) (*UpdatePeerResponse, error)
 	ResetPeer(ctx context.Context, in *ResetPeerRequest, opts ...grpc.CallOption) (*ResetPeerResponse, error)
-	ShutdownPeer(ctx context.Context, in *ShutdownPeerRequest, opts ...grpc.CallOption) (*ShutdownPeerResponse, error)
 	EnablePeer(ctx context.Context, in *EnablePeerRequest, opts ...grpc.CallOption) (*EnablePeerResponse, error)
 	DisablePeer(ctx context.Context, in *DisablePeerRequest, opts ...grpc.CallOption) (*DisablePeerResponse, error)
 	AddPeerGroup(ctx context.Context, in *AddPeerGroupRequest, opts ...grpc.CallOption) (*AddPeerGroupResponse, error)
@@ -278,16 +276,6 @@ func (c *goBgpServiceClient) ResetPeer(ctx context.Context, in *ResetPeerRequest
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ResetPeerResponse)
 	err := c.cc.Invoke(ctx, GoBgpService_ResetPeer_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *goBgpServiceClient) ShutdownPeer(ctx context.Context, in *ShutdownPeerRequest, opts ...grpc.CallOption) (*ShutdownPeerResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ShutdownPeerResponse)
-	err := c.cc.Invoke(ctx, GoBgpService_ShutdownPeer_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -910,7 +898,6 @@ type GoBgpServiceServer interface {
 	ListPeer(*ListPeerRequest, grpc.ServerStreamingServer[ListPeerResponse]) error
 	UpdatePeer(context.Context, *UpdatePeerRequest) (*UpdatePeerResponse, error)
 	ResetPeer(context.Context, *ResetPeerRequest) (*ResetPeerResponse, error)
-	ShutdownPeer(context.Context, *ShutdownPeerRequest) (*ShutdownPeerResponse, error)
 	EnablePeer(context.Context, *EnablePeerRequest) (*EnablePeerResponse, error)
 	DisablePeer(context.Context, *DisablePeerRequest) (*DisablePeerResponse, error)
 	AddPeerGroup(context.Context, *AddPeerGroupRequest) (*AddPeerGroupResponse, error)
@@ -996,9 +983,6 @@ func (UnimplementedGoBgpServiceServer) UpdatePeer(context.Context, *UpdatePeerRe
 }
 func (UnimplementedGoBgpServiceServer) ResetPeer(context.Context, *ResetPeerRequest) (*ResetPeerResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ResetPeer not implemented")
-}
-func (UnimplementedGoBgpServiceServer) ShutdownPeer(context.Context, *ShutdownPeerRequest) (*ShutdownPeerResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method ShutdownPeer not implemented")
 }
 func (UnimplementedGoBgpServiceServer) EnablePeer(context.Context, *EnablePeerRequest) (*EnablePeerResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method EnablePeer not implemented")
@@ -1312,24 +1296,6 @@ func _GoBgpService_ResetPeer_Handler(srv interface{}, ctx context.Context, dec f
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(GoBgpServiceServer).ResetPeer(ctx, req.(*ResetPeerRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _GoBgpService_ShutdownPeer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ShutdownPeerRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(GoBgpServiceServer).ShutdownPeer(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: GoBgpService_ShutdownPeer_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(GoBgpServiceServer).ShutdownPeer(ctx, req.(*ShutdownPeerRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -2155,10 +2121,6 @@ var GoBgpService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ResetPeer",
 			Handler:    _GoBgpService_ResetPeer_Handler,
-		},
-		{
-			MethodName: "ShutdownPeer",
-			Handler:    _GoBgpService_ShutdownPeer_Handler,
 		},
 		{
 			MethodName: "EnablePeer",

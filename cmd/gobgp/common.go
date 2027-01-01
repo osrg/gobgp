@@ -54,7 +54,6 @@ const (
 	cmdSoftReset      = "softreset"
 	cmdSoftResetIn    = "softresetin"
 	cmdSoftResetOut   = "softresetout"
-	cmdShutdown       = "shutdown"
 	cmdEnable         = "enable"
 	cmdDisable        = "disable"
 	cmdPrefix         = "prefix"

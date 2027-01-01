@@ -355,34 +355,6 @@ _gobgp_neighbor_addr_softresetout()
     must_have_one_noun=()
 }
 
-_gobgp_neighbor_addr_shutdown()
-{
-    last_command="gobgp_neighbor_addr_shutdown"
-    commands=()
-
-    flags=()
-    two_word_flags=()
-    flags_with_completion=()
-    flags_completion=()
-
-    flags+=("--bash-cmpl-file=")
-    flags+=("--debug")
-    flags+=("-d")
-    flags+=("--gen-cmpl")
-    flags+=("-c")
-    flags+=("--host=")
-    two_word_flags+=("-u")
-    flags+=("--json")
-    flags+=("-j")
-    flags+=("--port=")
-    two_word_flags+=("-p")
-    flags+=("--quiet")
-    flags+=("-q")
-
-    must_have_one_flag=()
-    must_have_one_noun=()
-}
-
 _gobgp_neighbor_addr_enable()
 {
     last_command="gobgp_neighbor_addr_enable"
@@ -826,7 +798,6 @@ _gobgp_neighbor_addr()
     commands+=("softreset")
     commands+=("softresetin")
     commands+=("softresetout")
-    commands+=("shutdown")
     commands+=("enable")
     commands+=("disable")
     commands+=("policy")

@@ -45,7 +45,6 @@ service GoBgpService {
   rpc ListPeer(ListPeerRequest) returns (stream ListPeerResponse);
   rpc UpdatePeer(UpdatePeerRequest) returns (UpdatePeerResponse);
   rpc ResetPeer(ResetPeerRequest) returns (ResetPeerResponse);
-  rpc ShutdownPeer(ShutdownPeerRequest) returns (ShutdownPeerResponse);
   rpc EnablePeer(EnablePeerRequest) returns (EnablePeerResponse);
   rpc DisablePeer(DisablePeerRequest) returns (DisablePeerResponse);
 
@@ -232,13 +231,6 @@ message ResetPeerRequest {
 }
 
 message ResetPeerResponse {}
-
-message ShutdownPeerRequest {
-  string address = 1;
-  string communication = 2;
-}
-
-message ShutdownPeerResponse {}
 
 message EnablePeerRequest {
   string address = 1;

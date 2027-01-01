@@ -1151,13 +1151,6 @@ func stateChangeNeighbor(cmd string, remoteIP string, args []string) error {
 		return fmt.Errorf("too long reason for shutdown communication (max %d bytes)", bgp.BGP_ERROR_ADMINISTRATIVE_COMMUNICATION_MAX)
 	}
 	switch cmd {
-	case cmdShutdown:
-		fmt.Printf("WARNING: command `%s` is deprecated. use `%s` instead\n", cmdShutdown, cmdDisable)
-		_, err := client.ShutdownPeer(ctx, &api.ShutdownPeerRequest{
-			Address:       remoteIP,
-			Communication: neighborsOpts.Reason,
-		})
-		return err
 	case cmdEnable:
 		_, err := client.EnablePeer(ctx, &api.EnablePeerRequest{
 			Address: remoteIP,
@@ -1500,7 +1493,7 @@ func newNeighborCmd() *cobra.Command {
 	c := make([]cmds, 0, 3)
 	c = append(c, cmds{[]string{cmdLocal, cmdAdjIn, cmdAdjOut, cmdAccepted, cmdRejected}, showNeighborRib})
 	c = append(c, cmds{[]string{cmdReset, cmdSoftReset, cmdSoftResetIn, cmdSoftResetOut}, resetNeighbor})
-	c = append(c, cmds{[]string{cmdShutdown, cmdEnable, cmdDisable}, stateChangeNeighbor})
+	c = append(c, cmds{[]string{cmdEnable, cmdDisable}, stateChangeNeighbor})
 
 	for _, v := range c {
 		f := v.f
@@ -1510,7 +1503,7 @@ func newNeighborCmd() *cobra.Command {
 				Run: func(cmd *cobra.Command, args []string) {
 					addr := ""
 					switch name {
-					case cmdSoftReset, cmdSoftResetIn, cmdSoftResetOut, cmdShutdown:
+					case cmdSoftReset, cmdSoftResetIn, cmdSoftResetOut:
 						if args[len(args)-1] == "all" {
 							addr = "all"
 						}

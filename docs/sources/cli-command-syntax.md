@@ -123,7 +123,7 @@ Also, refer to the following for the detail syntax of each address family.
 % gobgp neighbor <neighbor address>
 ```
 
-### 2.2. Operations for neighbor - shutdown/reset/softreset/enable/disable -
+### 2.2. Operations for neighbor - reset/softreset/enable/disable -
 
 #### - syntax
 

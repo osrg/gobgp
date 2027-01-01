@@ -5090,15 +5090,6 @@ func (s *BgpServer) sendNotification(op, addr string, subcode uint8, data []byte
 	return err
 }
 
-func (s *BgpServer) ShutdownPeer(ctx context.Context, r *api.ShutdownPeerRequest) error {
-	if r == nil {
-		return fmt.Errorf("nil request")
-	}
-	return s.mgmtOperation(func() error {
-		return s.sendNotification("Neighbor shutdown", r.Address, bgp.BGP_ERROR_SUB_ADMINISTRATIVE_SHUTDOWN, newAdministrativeCommunication(r.Communication))
-	}, true)
-}
-
 func (s *BgpServer) ResetPeer(ctx context.Context, r *api.ResetPeerRequest) error {
 	if r == nil {
 		return fmt.Errorf("nil request")
