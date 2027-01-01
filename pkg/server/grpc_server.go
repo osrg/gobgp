@@ -2120,23 +2120,6 @@ func (s *server) GetBgp(ctx context.Context, r *api.GetBgpRequest) (*api.GetBgpR
 }
 
 func newGlobalFromAPIStruct(a *api.Global) *oc.Global {
-	families := make([]oc.AfiSafi, 0, len(a.Families))
-	for _, f := range a.Families {
-		name := oc.IntToAfiSafiTypeMap[int(f)]
-		rf, _ := bgp.GetFamily(string(name))
-		families = append(families, oc.AfiSafi{
-			Config: oc.AfiSafiConfig{
-				AfiSafiName: name,
-				Enabled:     true,
-			},
-			State: oc.AfiSafiState{
-				AfiSafiName: name,
-				Enabled:     true,
-				Family:      rf,
-			},
-		})
-	}
-
 	l := make([]netip.Addr, 0, len(a.ListenAddresses))
 	for _, addr := range a.ListenAddresses {
 		l = append(l, netip.MustParseAddr(addr))
@@ -2150,7 +2133,6 @@ func newGlobalFromAPIStruct(a *api.Global) *oc.Global {
 			LocalAddressList: l,
 			BindToDevice:     a.BindToDevice,
 		},
-		AfiSafis: families,
 		UseMultiplePaths: oc.UseMultiplePaths{
 			Config: oc.UseMultiplePathsConfig{
 				Enabled: a.UseMultiplePaths,

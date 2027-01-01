@@ -6967,10 +6967,9 @@ func TestListPolicyOriginCondition(t *testing.T) {
 	}
 }
 
-// global.afi-safis no longer selects the Loc-RIB tables. A family left out of
-// it used to have no table, and TableManager.Update drops a path whose family
-// has no table, so the route went nowhere without an error.
-func TestGlobalAfiSafisDoesNotRestrictLocRib(t *testing.T) {
+// The Loc-RIB has a table for every family. TableManager.Update drops a path
+// whose family has no table, so the route would go nowhere without an error.
+func TestLocRibHasAllFamilies(t *testing.T) {
 	assert := assert.New(t)
 	s := NewBgpServer()
 	go s.Serve()
@@ -6979,8 +6978,6 @@ func TestGlobalAfiSafisDoesNotRestrictLocRib(t *testing.T) {
 			Asn:        1,
 			RouterId:   "1.1.1.1",
 			ListenPort: -1,
-			// IPv4 unicast only.
-			Families: []uint32{uint32(oc.AfiSafiTypeToIntMap[oc.AFI_SAFI_TYPE_IPV4_UNICAST])},
 		},
 	})
 	assert.NoError(err)
@@ -6993,7 +6990,7 @@ func TestGlobalAfiSafisDoesNotRestrictLocRib(t *testing.T) {
 		assert.True(ok, "no route server Loc-RIB table for %s", family)
 	}
 
-	// A path of a family outside global.afi-safis reaches the Loc-RIB.
+	// An IPv6 path reaches the Loc-RIB.
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("2001:db8::/64"))
 	nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("2001:db8::1"))
 	attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0), nexthop}
@@ -7011,8 +7008,7 @@ func TestGlobalAfiSafisDoesNotRestrictLocRib(t *testing.T) {
 	assert.NoError(err)
 	assert.Equal(1, count)
 
-	// DeleteVrf walks the RTC table unconditionally. It used to be nil when
-	// rtc was left out of global.afi-safis.
+	// DeleteVrf walks the RTC table without a nil check.
 	addVrf(t, s, "vrf1", "111:111", []string{"111:111"}, []string{"111:111"}, 1)
 	assert.NoError(s.DeleteVrf(context.Background(), &api.DeleteVrfRequest{Name: "vrf1"}))
 }

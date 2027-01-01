@@ -834,11 +834,6 @@ func NewPeerGroupFromConfigStruct(pconf *PeerGroup) *api.PeerGroup {
 }
 
 func NewGlobalFromConfigStruct(c *Global) *api.Global {
-	families := make([]uint32, 0, len(c.AfiSafis))
-	for _, f := range c.AfiSafis {
-		families = append(families, uint32(AfiSafiTypeToIntMap[f.Config.AfiSafiName]))
-	}
-
 	l := make([]string, 0, len(c.Config.LocalAddressList))
 	for _, addr := range c.Config.LocalAddressList {
 		l = append(l, apiutil.AddrOrEmpty(addr))
@@ -849,7 +844,6 @@ func NewGlobalFromConfigStruct(c *Global) *api.Global {
 		RouterId:         apiutil.AddrOrEmpty(c.Config.RouterId),
 		ListenPort:       c.Config.Port,
 		ListenAddresses:  l,
-		Families:         families,
 		UseMultiplePaths: c.UseMultiplePaths.Config.Enabled,
 		BindToDevice:     c.Config.BindToDevice,
 		RouteSelectionOptions: &api.RouteSelectionOptionsConfig{

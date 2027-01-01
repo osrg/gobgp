@@ -1306,11 +1306,12 @@ message DefaultRouteDistance {
 }
 
 message Global {
+  reserved 5;
+  reserved "families";
   uint32 asn = 1;
   string router_id = 2;
   int32 listen_port = 3;
   repeated string listen_addresses = 4;
-  repeated uint32 families = 5;
   bool use_multiple_paths = 6;
   RouteSelectionOptionsConfig route_selection_options = 7;
   DefaultRouteDistance default_route_distance = 8;
