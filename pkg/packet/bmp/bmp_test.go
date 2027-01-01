@@ -614,3 +614,52 @@ func Test_RouteMonitoringTwoByteASFlag(t *testing.T) {
 		assert.Equal(t, []uint32{4200000001, 4200000002}, param.AS)
 	})
 }
+
+// A message is still parsed if only a path attribute is discarded. Here it is
+// AS4_PATH in a message with four-octet AS numbers.
+func TestParseDiscardedAttribute(t *testing.T) {
+	nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix("198.51.100.0/24"))
+	require.NoError(t, err)
+	nh, err := bgp.NewPathAttributeNextHop(netip.MustParseAddr("192.0.2.1"))
+	require.NoError(t, err)
+	as4Path := []byte{0x02, 0x01, 0x00, 0x06, 0x1a, 0x80} // 400000
+	update := bgp.NewBGPUpdateMessage(nil, []bgp.PathAttributeInterface{
+		bgp.NewPathAttributeOrigin(0),
+		bgp.NewPathAttributeAsPath([]bgp.AsPathParamInterface{
+			bgp.NewAs4PathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001}),
+		}),
+		nh,
+		bgp.NewPathAttributeUnknown(bgp.PathAttrFlags[bgp.BGP_ATTR_TYPE_AS4_PATH], bgp.BGP_ATTR_TYPE_AS4_PATH, as4Path),
+	}, []bgp.PathNLRI{{NLRI: nlri}})
+	wire, err := update.Serialize()
+	require.NoError(t, err)
+	ph := NewBMPPeerHeader(BMP_PEER_TYPE_GLOBAL, 0, 0,
+		netip.MustParseAddr("192.0.2.1"), 65001,
+		netip.MustParseAddr("192.0.2.1"), 100)
+
+	check := func(t *testing.T, msg *bgp.BGPMessage) {
+		t.Helper()
+		got := msg.Body.(*bgp.BGPUpdate)
+		require.Len(t, got.NLRI, 1)
+		require.Len(t, got.PathAttributes, 3)
+		assert.Equal(t, []uint32{65001}, got.PathAttributes[1].(*bgp.PathAttributeAsPath).Value[0].GetAS())
+	}
+
+	t.Run("route monitoring", func(t *testing.T) {
+		buf, err := NewBMPRouteMonitoring(*ph, update).Serialize()
+		require.NoError(t, err)
+		m, err := ParseBMPMessage(buf)
+		require.NoError(t, err)
+		check(t, m.Body.(*BMPRouteMonitoring).BGPUpdate)
+	})
+
+	t.Run("route mirroring", func(t *testing.T) {
+		tlv := NewBMPRouteMirrTLVBGPMsg(BMP_ROUTE_MIRRORING_TLV_TYPE_BGP_MSG, nil)
+		tlv.Payload = wire
+		buf, err := NewBMPRouteMirroring(*ph, []BMPRouteMirrTLVInterface{tlv}).Serialize()
+		require.NoError(t, err)
+		m, err := ParseBMPMessage(buf)
+		require.NoError(t, err)
+		check(t, m.Body.(*BMPRouteMirroring).Info[0].(*BMPRouteMirrTLVBGPMsg).Value)
+	})
+}

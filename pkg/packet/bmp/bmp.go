@@ -198,6 +198,17 @@ func NewBMPRouteMonitoring(p BMPPeerHeader, update *bgp.BGPMessage) *BMPMessage 
 	}
 }
 
+// parseBGPMessage is bgp.ParseBGPMessage, but it is not an error if only a
+// path attribute was discarded. The rest of the message can be used.
+func parseBGPMessage(data []byte, options ...*bgp.MarshallingOption) (*bgp.BGPMessage, error) {
+	msg, err := bgp.ParseBGPMessage(data, options...)
+	var e *bgp.MessageError
+	if msg != nil && errors.As(err, &e) && e.ErrorHandling == bgp.ERROR_HANDLING_ATTRIBUTE_DISCARD {
+		return msg, nil
+	}
+	return msg, err
+}
+
 func (body *BMPRouteMonitoring) ParseBody(msg *BMPMessage, data []byte, options ...*bgp.MarshallingOption) error {
 	var err error
 
@@ -210,7 +221,7 @@ func (body *BMPRouteMonitoring) ParseBody(msg *BMPMessage, data []byte, options 
 	if msg != nil && msg.PeerHeader.hasAFlag() {
 		options = append(slices.Clone(options), &bgp.MarshallingOption{Use2ByteAS: true})
 	}
-	body.BGPUpdate, err = bgp.ParseBGPMessage(data, options...)
+	body.BGPUpdate, err = parseBGPMessage(data, options...)
 
 	return err
 }
@@ -1034,7 +1045,7 @@ func (s *BMPRouteMirrTLVBGPMsg) parseValue(data []byte, options ...*bgp.Marshall
 	if len(data) < int(s.Length) {
 		return fmt.Errorf("value length is not enough: %d bytes (%d bytes expected)", len(data), s.Length)
 	}
-	v, err := bgp.ParseBGPMessage(data[:s.Length], options...)
+	v, err := parseBGPMessage(data[:s.Length], options...)
 	if err != nil {
 		return err
 	}
