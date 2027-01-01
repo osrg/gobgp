@@ -200,3 +200,53 @@ func Test_resetNeighborHard(t *testing.T) {
 	require.NotNil(t, fake.request.GetAdministrativeReset())
 	assert.Equal(t, "maintenance", fake.request.GetAdministrativeReset().Communication)
 }
+
+type testSoftResetPeerClient struct {
+	api.GoBgpServiceClient
+	request *api.SoftResetPeerRequest
+}
+
+func (c *testSoftResetPeerClient) SoftResetPeer(_ context.Context, request *api.SoftResetPeerRequest, _ ...grpc.CallOption) (*api.SoftResetPeerResponse, error) {
+	c.request = request
+	return &api.SoftResetPeerResponse{}, nil
+}
+
+func Test_resetNeighborSoft(t *testing.T) {
+	previousClient, previousReason, previousFamily := client, neighborsOpts.Reason, subOpts.AddressFamily
+	t.Cleanup(func() {
+		client = previousClient
+		neighborsOpts.Reason = previousReason
+		subOpts.AddressFamily = previousFamily
+	})
+	neighborsOpts.Reason = ""
+
+	for _, tt := range []struct {
+		cmd       string
+		family    string
+		direction api.SoftResetPeerRequest_Direction
+		want      *api.Family
+	}{
+		{cmdSoftReset, "", api.SoftResetPeerRequest_DIRECTION_BOTH, nil},
+		{cmdSoftResetIn, "ipv6", api.SoftResetPeerRequest_DIRECTION_IN, ipv6UC},
+		{cmdSoftResetOut, "evpn", api.SoftResetPeerRequest_DIRECTION_OUT, evpn},
+	} {
+		t.Run(tt.cmd, func(t *testing.T) {
+			fake := &testSoftResetPeerClient{}
+			client = fake
+			subOpts.AddressFamily = tt.family
+			require.NoError(t, resetNeighbor(tt.cmd, "192.0.2.1", nil))
+			require.NotNil(t, fake.request)
+			assert.Equal(t, "192.0.2.1", fake.request.Address)
+			assert.Equal(t, tt.direction, fake.request.Direction)
+			assert.Equal(t, tt.want, fake.request.Family)
+		})
+	}
+
+	// A soft reset sends no NOTIFICATION, so it has no reason.
+	fake := &testSoftResetPeerClient{}
+	client = fake
+	subOpts.AddressFamily = ""
+	neighborsOpts.Reason = "maintenance"
+	require.Error(t, resetNeighbor(cmdSoftReset, "192.0.2.1", nil))
+	require.Nil(t, fake.request)
+}

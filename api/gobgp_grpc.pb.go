@@ -50,6 +50,7 @@ const (
 	GoBgpService_UpdatePeer_FullMethodName             = "/api.GoBgpService/UpdatePeer"
 	GoBgpService_ResetPeer_FullMethodName              = "/api.GoBgpService/ResetPeer"
 	GoBgpService_HardResetPeer_FullMethodName          = "/api.GoBgpService/HardResetPeer"
+	GoBgpService_SoftResetPeer_FullMethodName          = "/api.GoBgpService/SoftResetPeer"
 	GoBgpService_EnablePeer_FullMethodName             = "/api.GoBgpService/EnablePeer"
 	GoBgpService_DisablePeer_FullMethodName            = "/api.GoBgpService/DisablePeer"
 	GoBgpService_AddPeerGroup_FullMethodName           = "/api.GoBgpService/AddPeerGroup"
@@ -119,6 +120,9 @@ type GoBgpServiceClient interface {
 	// HardResetPeer closes the session with the peer. The peer connects again
 	// after that.
 	HardResetPeer(ctx context.Context, in *HardResetPeerRequest, opts ...grpc.CallOption) (*HardResetPeerResponse, error)
+	// SoftResetPeer applies the current policy to the routes of the peer again.
+	// The session is not closed.
+	SoftResetPeer(ctx context.Context, in *SoftResetPeerRequest, opts ...grpc.CallOption) (*SoftResetPeerResponse, error)
 	EnablePeer(ctx context.Context, in *EnablePeerRequest, opts ...grpc.CallOption) (*EnablePeerResponse, error)
 	DisablePeer(ctx context.Context, in *DisablePeerRequest, opts ...grpc.CallOption) (*DisablePeerResponse, error)
 	AddPeerGroup(ctx context.Context, in *AddPeerGroupRequest, opts ...grpc.CallOption) (*AddPeerGroupResponse, error)
@@ -290,6 +294,16 @@ func (c *goBgpServiceClient) HardResetPeer(ctx context.Context, in *HardResetPee
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(HardResetPeerResponse)
 	err := c.cc.Invoke(ctx, GoBgpService_HardResetPeer_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *goBgpServiceClient) SoftResetPeer(ctx context.Context, in *SoftResetPeerRequest, opts ...grpc.CallOption) (*SoftResetPeerResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SoftResetPeerResponse)
+	err := c.cc.Invoke(ctx, GoBgpService_SoftResetPeer_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -915,6 +929,9 @@ type GoBgpServiceServer interface {
 	// HardResetPeer closes the session with the peer. The peer connects again
 	// after that.
 	HardResetPeer(context.Context, *HardResetPeerRequest) (*HardResetPeerResponse, error)
+	// SoftResetPeer applies the current policy to the routes of the peer again.
+	// The session is not closed.
+	SoftResetPeer(context.Context, *SoftResetPeerRequest) (*SoftResetPeerResponse, error)
 	EnablePeer(context.Context, *EnablePeerRequest) (*EnablePeerResponse, error)
 	DisablePeer(context.Context, *DisablePeerRequest) (*DisablePeerResponse, error)
 	AddPeerGroup(context.Context, *AddPeerGroupRequest) (*AddPeerGroupResponse, error)
@@ -1003,6 +1020,9 @@ func (UnimplementedGoBgpServiceServer) ResetPeer(context.Context, *ResetPeerRequ
 }
 func (UnimplementedGoBgpServiceServer) HardResetPeer(context.Context, *HardResetPeerRequest) (*HardResetPeerResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method HardResetPeer not implemented")
+}
+func (UnimplementedGoBgpServiceServer) SoftResetPeer(context.Context, *SoftResetPeerRequest) (*SoftResetPeerResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SoftResetPeer not implemented")
 }
 func (UnimplementedGoBgpServiceServer) EnablePeer(context.Context, *EnablePeerRequest) (*EnablePeerResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method EnablePeer not implemented")
@@ -1334,6 +1354,24 @@ func _GoBgpService_HardResetPeer_Handler(srv interface{}, ctx context.Context, d
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(GoBgpServiceServer).HardResetPeer(ctx, req.(*HardResetPeerRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _GoBgpService_SoftResetPeer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SoftResetPeerRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(GoBgpServiceServer).SoftResetPeer(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: GoBgpService_SoftResetPeer_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(GoBgpServiceServer).SoftResetPeer(ctx, req.(*SoftResetPeerRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -2163,6 +2201,10 @@ var GoBgpService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "HardResetPeer",
 			Handler:    _GoBgpService_HardResetPeer_Handler,
+		},
+		{
+			MethodName: "SoftResetPeer",
+			Handler:    _GoBgpService_SoftResetPeer_Handler,
 		},
 		{
 			MethodName: "EnablePeer",

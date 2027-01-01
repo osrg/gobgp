@@ -48,6 +48,9 @@ service GoBgpService {
   // HardResetPeer closes the session with the peer. The peer connects again
   // after that.
   rpc HardResetPeer(HardResetPeerRequest) returns (HardResetPeerResponse);
+  // SoftResetPeer applies the current policy to the routes of the peer again.
+  // The session is not closed.
+  rpc SoftResetPeer(SoftResetPeerRequest) returns (SoftResetPeerResponse);
   rpc EnablePeer(EnablePeerRequest) returns (EnablePeerResponse);
   rpc DisablePeer(DisablePeerRequest) returns (DisablePeerResponse);
 
@@ -255,6 +258,25 @@ message HardResetPeerRequest {
 }
 
 message HardResetPeerResponse {}
+
+message SoftResetPeerRequest {
+  enum Direction {
+    DIRECTION_UNSPECIFIED = 0;
+    DIRECTION_IN = 1;
+    DIRECTION_OUT = 2;
+    DIRECTION_BOTH = 3;
+  }
+  // All the peers if empty or "all".
+  string address = 1;
+  // Required.
+  Direction direction = 2;
+  // All the families except RTC if not set. If the family is not configured
+  // on the peer, it is an error. When all the peers are reset, such a peer is
+  // skipped.
+  Family family = 3;
+}
+
+message SoftResetPeerResponse {}
 
 message EnablePeerRequest {
   string address = 1;

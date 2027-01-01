@@ -1138,18 +1138,25 @@ func resetNeighbor(cmd string, remoteIP string, args []string) error {
 		})
 		return err
 	}
-	dir := api.ResetPeerRequest_DIRECTION_BOTH
+	if neighborsOpts.Reason != "" {
+		return fmt.Errorf("%s does not close the session and does not take a reason", cmd)
+	}
+	family, err := checkAddressFamily(nil)
+	if err != nil {
+		return err
+	}
+	dir := api.SoftResetPeerRequest_DIRECTION_BOTH
 	switch cmd {
 	case cmdSoftReset:
 	case cmdSoftResetIn:
-		dir = api.ResetPeerRequest_DIRECTION_IN
+		dir = api.SoftResetPeerRequest_DIRECTION_IN
 	case cmdSoftResetOut:
-		dir = api.ResetPeerRequest_DIRECTION_OUT
+		dir = api.SoftResetPeerRequest_DIRECTION_OUT
 	}
-	_, err := client.ResetPeer(ctx, &api.ResetPeerRequest{
+	_, err = client.SoftResetPeer(ctx, &api.SoftResetPeerRequest{
 		Address:   remoteIP,
-		Soft:      true,
 		Direction: dir,
+		Family:    family,
 	})
 	return err
 }

@@ -114,4 +114,12 @@ $ gobgp neighbor 10.0.255.1 softresetin
 $ gobgp neighbor 10.0.255.1 softresetout
 ```
 
+`reset` closes the session. The `softreset` commands do not close it. They
+work on all the address families of the neighbor except `rtc`. Use `-a` to
+select one address family:
+
+```bash
+$ gobgp neighbor 10.0.255.1 softresetin -a ipv6
+```
+
 You can know more about [CLI command syntax](cli-command-syntax.md).

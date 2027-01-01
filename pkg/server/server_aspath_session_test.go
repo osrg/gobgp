@@ -129,13 +129,13 @@ func TestASPathOptionsKeepEstablishedSession(t *testing.T) {
 				assert.Equal(t, loopLocal, got.Conf.AllowAspathLoopLocal)
 				checkSession()
 				if oldOptions.AllowOwnAsn != allow {
-					require.NoError(t, receiver.ResetPeer(ctx, &api.ResetPeerRequest{
-						Address: "127.0.0.1", Soft: true, Direction: api.ResetPeerRequest_DIRECTION_IN,
+					require.NoError(t, receiver.SoftResetPeer(ctx, &api.SoftResetPeerRequest{
+						Address: "127.0.0.1", Direction: api.SoftResetPeerRequest_DIRECTION_IN,
 					}))
 				}
 				if oldOptions.ReplacePeerAsn != replace || oldOptions.AllowAspathLoopLocal != loopLocal {
-					require.NoError(t, receiver.ResetPeer(ctx, &api.ResetPeerRequest{
-						Address: "127.0.0.1", Soft: true, Direction: api.ResetPeerRequest_DIRECTION_OUT,
+					require.NoError(t, receiver.SoftResetPeer(ctx, &api.SoftResetPeerRequest{
+						Address: "127.0.0.1", Direction: api.SoftResetPeerRequest_DIRECTION_OUT,
 					}))
 				}
 				checkSession()

@@ -5142,6 +5142,45 @@ func (s *BgpServer) HardResetPeer(ctx context.Context, r *api.HardResetPeerReque
 	}, true)
 }
 
+// SoftResetPeer applies the current policy to the routes of the peer again, or
+// of all the peers if the address is empty or "all". The session is not closed.
+func (s *BgpServer) SoftResetPeer(ctx context.Context, r *api.SoftResetPeerRequest) error {
+	if r == nil {
+		return status.Error(codes.InvalidArgument, "nil request")
+	}
+	return s.mgmtOperation(func() error {
+		addr := r.Address
+		if addr == "all" {
+			addr = ""
+		}
+		family := bgp.Family(0)
+		if r.Family != nil {
+			family = apiutil.ToFamily(r.Family)
+		}
+		if addr != "" && family != bgp.Family(0) {
+			peers, err := s.addrToPeers(addr)
+			if err != nil {
+				return err
+			}
+			for _, peer := range peers {
+				if !slices.Contains(peer.configuredRFlist(), family) {
+					return status.Errorf(codes.InvalidArgument, "%s is not configured on neighbor %s", family, addr)
+				}
+			}
+		}
+		switch r.Direction {
+		case api.SoftResetPeerRequest_DIRECTION_IN:
+			return s.sResetIn(addr, family)
+		case api.SoftResetPeerRequest_DIRECTION_OUT:
+			return s.sResetOut(addr, family)
+		case api.SoftResetPeerRequest_DIRECTION_BOTH:
+			return s.sReset(addr, family)
+		default:
+			return status.Errorf(codes.InvalidArgument, "unknown direction %d", r.Direction)
+		}
+	}, true)
+}
+
 // resetPeer passes an administrative reset to the FSM of each peer. Unlike a NOTIFICATION
 // on fsm.notification, the FSM handles it in every state, like FRR
 // peer_clear(): it sends Cease/Administrative Reset if the session has a

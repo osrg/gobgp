@@ -25,6 +25,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/osrg/gobgp/v5/api"
 	"github.com/osrg/gobgp/v5/internal/pkg/gr"
@@ -376,6 +378,100 @@ func TestSoftResetOutSkipsFamilyNotNegotiated(t *testing.T) {
 		require.Equal(t, bgp.RF_IPv4_UC, msg.Paths[0].GetFamily())
 	case <-time.After(time.Second):
 		t.Fatal("timed out waiting for the End-of-RIB marker")
+	}
+}
+
+// SoftResetPeer resets only the given family. The End-of-RIB markers show which
+// families a soft reset out covers.
+func TestSoftResetPeerFamily(t *testing.T) {
+	ctx := context.Background()
+	s := NewBgpServer()
+	go s.Serve()
+	require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{
+		Global: &api.Global{Asn: 65001, RouterId: "1.1.1.1", ListenPort: -1},
+	}))
+
+	addPeer := func(address string, families ...bgp.Family) *peer {
+		p := newPeerandInfo(t, 65001, 65002, address, s.globalRib)
+		p.policy = s.policy
+		p.fsm.lock.Lock()
+		conf := p.fsm.pConf.ReadCopy()
+		conf.GracefulRestart.State.Enabled = true
+		conf.AfiSafis = nil
+		negotiated := map[bgp.Family]bgp.BGPAddPathMode{}
+		for _, f := range families {
+			conf.AfiSafis = append(conf.AfiSafis, oc.AfiSafi{
+				Config: oc.AfiSafiConfig{AfiSafiName: oc.AfiSafiType(f.String()), Enabled: true},
+				State:  oc.AfiSafiState{AfiSafiName: oc.AfiSafiType(f.String()), Enabled: true, Family: f},
+			})
+			negotiated[f] = bgp.BGP_ADD_PATH_NONE
+		}
+		p.fsm.pConf.Update(&conf)
+		p.fsm.lock.Unlock()
+		p.fsm.familyMap.Store(negotiated)
+		p.fsm.state.Store(bgp.BGP_FSM_ESTABLISHED)
+		addr := netip.MustParseAddr(address)
+		require.NoError(t, s.mgmtOperation(func() error {
+			s.neighborMap[addr] = p
+			return nil
+		}, true))
+		t.Cleanup(func() {
+			require.NoError(t, s.mgmtOperation(func() error {
+				delete(s.neighborMap, addr)
+				return nil
+			}, false))
+			cleanInfiniteChannel(p.fsm.outgoingCh)
+		})
+		return p
+	}
+	t.Cleanup(func() {
+		require.NoError(t, s.StopBgp(ctx, &api.StopBgpRequest{}))
+	})
+	dual := addPeer("10.0.0.1", bgp.RF_IPv4_UC, bgp.RF_IPv6_UC)
+	v4 := addPeer("10.0.0.2", bgp.RF_IPv4_UC)
+
+	requireEOR := func(p *peer, families ...bgp.Family) {
+		t.Helper()
+		select {
+		case o := <-p.fsm.outgoingCh.Out():
+			var got []bgp.Family
+			for _, path := range o.(*fsmOutgoingMsg).Paths {
+				require.True(t, path.IsEOR())
+				got = append(got, path.GetFamily())
+			}
+			require.ElementsMatch(t, families, got)
+		case <-time.After(time.Second):
+			t.Fatal("timed out waiting for the End-of-RIB marker")
+		}
+	}
+	reset := func(address string, direction api.SoftResetPeerRequest_Direction, family *api.Family) error {
+		return s.SoftResetPeer(ctx, &api.SoftResetPeerRequest{Address: address, Direction: direction, Family: family})
+	}
+	out := api.SoftResetPeerRequest_DIRECTION_OUT
+	ipv4 := apiutil.ToApiFamily(bgp.AFI_IP, bgp.SAFI_UNICAST)
+	ipv6 := apiutil.ToApiFamily(bgp.AFI_IP6, bgp.SAFI_UNICAST)
+
+	require.NoError(t, reset("10.0.0.1", out, nil))
+	requireEOR(dual, bgp.RF_IPv4_UC, bgp.RF_IPv6_UC)
+	require.NoError(t, reset("10.0.0.1", out, ipv6))
+	requireEOR(dual, bgp.RF_IPv6_UC)
+
+	// The family is not configured on the peer.
+	for _, direction := range []api.SoftResetPeerRequest_Direction{
+		api.SoftResetPeerRequest_DIRECTION_IN, out, api.SoftResetPeerRequest_DIRECTION_BOTH,
+	} {
+		require.Equal(t, codes.InvalidArgument, status.Code(reset("10.0.0.2", direction, ipv6)))
+	}
+	require.Equal(t, codes.InvalidArgument, status.Code(reset("10.0.0.2", api.SoftResetPeerRequest_DIRECTION_UNSPECIFIED, nil)))
+
+	// With all the peers, a peer without the family is skipped. The next
+	// message of v4 is the one of the IPv4 reset.
+	for _, address := range []string{"", "all"} {
+		require.NoError(t, reset(address, out, ipv6))
+		requireEOR(dual, bgp.RF_IPv6_UC)
+		require.NoError(t, reset(address, out, ipv4))
+		requireEOR(dual, bgp.RF_IPv4_UC)
+		requireEOR(v4, bgp.RF_IPv4_UC)
 	}
 }
 

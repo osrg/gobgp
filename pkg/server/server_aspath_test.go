@@ -122,8 +122,8 @@ func TestSoftResetInReevaluatesASPathOptions(t *testing.T) {
 				conf.AsPathOptions.Config.AllowOwnAs = allow
 				p.fsm.pConf.Update(&conf)
 				p.fsm.lock.Unlock()
-				require.NoError(t, s.ResetPeer(context.Background(), &api.ResetPeerRequest{
-					Address: p.ID(), Soft: true, Direction: api.ResetPeerRequest_DIRECTION_IN,
+				require.NoError(t, s.SoftResetPeer(context.Background(), &api.SoftResetPeerRequest{
+					Address: p.ID(), Direction: api.SoftResetPeerRequest_DIRECTION_IN,
 				}))
 				want := 1
 				if allow > 0 {
@@ -188,7 +188,7 @@ func TestSoftResetInPreservesLoopChecksAndImportPolicy(t *testing.T) {
 	p.fsm.lock.Unlock()
 	reset := func() {
 		t.Helper()
-		require.NoError(t, s.ResetPeer(context.Background(), &api.ResetPeerRequest{Address: p.ID(), Soft: true, Direction: api.ResetPeerRequest_DIRECTION_IN}))
+		require.NoError(t, s.SoftResetPeer(context.Background(), &api.SoftResetPeerRequest{Address: p.ID(), Direction: api.SoftResetPeerRequest_DIRECTION_IN}))
 	}
 	reset()
 	require.NoError(t, s.mgmtOperation(func() error {
@@ -240,8 +240,8 @@ func TestSoftResetInWithdrawsASLoopFromDownstream(t *testing.T) {
 		conf.AsPathOptions.Config.AllowOwnAs = allow
 		p.fsm.pConf.Update(&conf)
 		p.fsm.lock.Unlock()
-		require.NoError(t, s.ResetPeer(context.Background(), &api.ResetPeerRequest{
-			Address: p.ID(), Soft: true, Direction: api.ResetPeerRequest_DIRECTION_IN,
+		require.NoError(t, s.SoftResetPeer(context.Background(), &api.SoftResetPeerRequest{
+			Address: p.ID(), Direction: api.SoftResetPeerRequest_DIRECTION_IN,
 		}))
 		select {
 		case outgoing := <-downstream.fsm.outgoingCh.Out():
@@ -410,7 +410,7 @@ func TestSoftResetInAfterRepeatedASLoopUpdate(t *testing.T) {
 			// A repeated UPDATE can mark the cache rejected before the caller resets IN.
 			deliver(loop)
 			for range 2 {
-				require.NoError(t, s.ResetPeer(ctx, &api.ResetPeerRequest{Address: input.Conf.NeighborAddress, Soft: true, Direction: api.ResetPeerRequest_DIRECTION_IN}))
+				require.NoError(t, s.SoftResetPeer(ctx, &api.SoftResetPeerRequest{Address: input.Conf.NeighborAddress, Direction: api.SoftResetPeerRequest_DIRECTION_IN}))
 				assert.ElementsMatch(t, want, globalIDs())
 				require.NoError(t, s.mgmtOperation(func() error {
 					assert.Same(t, p, s.neighborMap[netip.MustParseAddr(input.Conf.NeighborAddress)])
@@ -470,7 +470,7 @@ func TestSoftResetInASPathCacheHistoryIsBounded(t *testing.T) {
 		conf.AsPathOptions.Config.AllowOwnAs = allow
 		p.fsm.pConf.Update(&conf)
 		p.fsm.lock.Unlock()
-		require.NoError(t, s.ResetPeer(context.Background(), &api.ResetPeerRequest{Address: p.ID(), Soft: true, Direction: api.ResetPeerRequest_DIRECTION_IN}))
+		require.NoError(t, s.SoftResetPeer(context.Background(), &api.SoftResetPeerRequest{Address: p.ID(), Direction: api.SoftResetPeerRequest_DIRECTION_IN}))
 		require.NoError(t, s.mgmtOperation(func() error {
 			cached := p.adjRibIn.PathList([]bgp.Family{bgp.RF_IPv4_UC}, false)
 			if !assert.Len(t, cached, 1) {

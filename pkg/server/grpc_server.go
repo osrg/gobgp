@@ -501,6 +501,10 @@ func (s *server) HardResetPeer(ctx context.Context, r *api.HardResetPeerRequest)
 	return &api.HardResetPeerResponse{}, s.bgpServer.HardResetPeer(ctx, r)
 }
 
+func (s *server) SoftResetPeer(ctx context.Context, r *api.SoftResetPeerRequest) (*api.SoftResetPeerResponse, error) {
+	return &api.SoftResetPeerResponse{}, s.bgpServer.SoftResetPeer(ctx, r)
+}
+
 func (s *server) EnablePeer(ctx context.Context, r *api.EnablePeerRequest) (*api.EnablePeerResponse, error) {
 	return &api.EnablePeerResponse{}, s.bgpServer.EnablePeer(ctx, r)
 }

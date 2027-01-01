@@ -4121,8 +4121,8 @@ func TestSoftResetInReturningPathGetsNewLocalID(t *testing.T) {
 		return ids
 	}
 	softResetIn := func() {
-		require.NoError(t, s.ResetPeer(ctx, &api.ResetPeerRequest{
-			Soft: true, Direction: api.ResetPeerRequest_DIRECTION_IN,
+		require.NoError(t, s.SoftResetPeer(ctx, &api.SoftResetPeerRequest{
+			Direction: api.SoftResetPeerRequest_DIRECTION_IN,
 		}))
 	}
 
