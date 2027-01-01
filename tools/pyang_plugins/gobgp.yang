@@ -60,15 +60,15 @@ module gobgp {
   }
 
   identity eq {
-      base ptypes:attribute-comparison;
+    base ptypes:attribute-comparison;
   }
 
   identity ge {
-      base ptypes:attribute-comparison;
+    base ptypes:attribute-comparison;
   }
 
   identity le {
-      base ptypes:attribute-comparison;
+    base ptypes:attribute-comparison;
   }
 
   identity IPV4-MULTICAST {
@@ -320,30 +320,30 @@ module gobgp {
   }
 
   grouping gobgp-route-server-config-set {
-     description
-        "set of configurations for route server client.";
+    description
+      "set of configurations for route server client.";
 
     container route-server {
-       description
-         "Configure the local router as a route server";
+      description
+        "Configure the local router as a route server";
 
       container config {
-      description
-        "Configuration parameters relating to route server
-        client(s) used for the BGP neighbor";
-      uses gobgp-route-server-config;
+        description
+          "Configuration parameters relating to route server
+          client(s) used for the BGP neighbor";
+        uses gobgp-route-server-config;
       }
       container state {
-      config false;
-      description
-        "State information relating to route server
-        client(s) used for the BGP neighbor";
-      uses gobgp-route-server-config;
+        config false;
+        description
+          "State information relating to route server
+          client(s) used for the BGP neighbor";
+        uses gobgp-route-server-config;
       }
     }
   }
 
-   typedef rpki-validation-result-type {
+  typedef rpki-validation-result-type {
     type enumeration {
       enum NONE {
         description "RPKI disabled";
@@ -735,33 +735,33 @@ module gobgp {
   }
 
   grouping long-lived-graceful-restart {
-      container long-lived-graceful-restart {
-	  container config {
-	      leaf enabled {
-		  type boolean;
-	      }
-	      leaf long-lived-stale-time {
-		  type uint32;
-	      }
-	  }
-	  container state {
-	      leaf enabled {
-		  type boolean;
-	      }
-	      leaf received {
-		  type boolean;
-	      }
-	      leaf advertised {
-		  type boolean;
-	      }
-	      leaf peer-long-lived-stale-time {
-		  type uint32;
-	      }
+    container long-lived-graceful-restart {
+      container config {
+        leaf enabled {
+          type boolean;
+        }
+        leaf long-lived-stale-time {
+          type uint32;
+        }
+      }
+      container state {
+        leaf enabled {
+          type boolean;
+        }
+        leaf received {
+          type boolean;
+        }
+        leaf advertised {
+          type boolean;
+        }
+        leaf peer-long-lived-stale-time {
+          type uint32;
+        }
         leaf running {
           type boolean;
         }
-	  }
       }
+    }
   }
 
   grouping gobgp-ttl-security-config {
@@ -826,15 +826,15 @@ module gobgp {
   // typedef itself through _typedef_exclude. They exist so that pyang can
   // resolve the references below.
   typedef bgp-capability {
-      type uint8;
+    type uint8;
   }
 
   typedef bgp-open-message {
-      type uint8;
+    type uint8;
   }
 
   typedef route-family {
-      type uint32;
+    type uint32;
   }
 
   augment "/bgp:bgp/bgp:neighbors/bgp:neighbor/bgp:state" {
@@ -889,7 +889,7 @@ module gobgp {
         "The number of how many the peer became established state";
     }
 
-     leaf flops {
+    leaf flops {
       type uint32;
       description
         "The number of flip-flops";
@@ -918,7 +918,7 @@ module gobgp {
 
   augment "/bgp:bgp/bgp:neighbors/bgp:neighbor/bgp:state" {
     leaf remote-router-id {
-        type inet:ipv4-address;
+      type inet:ipv4-address;
     }
   }
 
@@ -946,13 +946,13 @@ module gobgp {
   augment "/bgp:bgp/bgp:neighbors/bgp:neighbor/bgp:timers/bgp:config" {
     description "additional timer";
     uses gobgp-timer;
-   }
+  }
 
   augment "/bgp:bgp/bgp:neighbors/bgp:neighbor/bgp:timers/bgp:state" {
     description "additional timers";
     uses gobgp-timer;
     uses gobgp-neighbor-timer;
-   }
+  }
 
   augment "/bgp:bgp/bgp:neighbors/bgp:neighbor/bgp:afi-safis/bgp:afi-safi/bgp:graceful-restart/bgp:state" {
     description "additional graceful-restart status";
@@ -1023,24 +1023,24 @@ module gobgp {
   augment "/bgp:bgp/bgp:neighbors/bgp:neighbor" {
     description "TTL Security configuration for neighbor";
     uses gobgp-ttl-security-config-set;
-   }
+  }
 
   augment "/rpol:routing-policy/rpol:policy-definitions/" +
     "rpol:policy-definition/rpol:statements/rpol:statement/" +
     "rpol:actions/bgp-pol:bgp-actions/bgp-pol:set-as-path-prepend" {
     description "as number used for aspath prepend";
 
-       leaf as {
-         type union {
-           type inet:as-number;
-           type string {
-             pattern "last-as";
-           }
-         }
-         description
-           "autonomous system number or 'last-as' which means
-           the leftmost as number in the AS-path to be prepended";
-       }
+    leaf as {
+      type union {
+        type inet:as-number;
+        type string {
+          pattern "last-as";
+        }
+      }
+      description
+        "autonomous system number or 'last-as' which means
+        the leftmost as number in the AS-path to be prepended";
+    }
   }
 
   augment "/rpol:routing-policy/rpol:defined-sets/rpol:neighbor-sets/rpol:neighbor-set" {
@@ -1048,7 +1048,7 @@ module gobgp {
 
     leaf-list neighbor-info {
       description
-            "neighbor ip address or prefix";
+        "neighbor ip address or prefix";
       type string;
     }
   }
@@ -1135,20 +1135,20 @@ module gobgp {
     "rpol:conditions/bgp-pol:bgp-conditions/bgp-pol:route-type" {
     description "alternative route-type condition";
     deviate replace {
-        type enumeration {
-          enum NONE {
-            description "route type is none";
-          }
-          enum INTERNAL {
-            description "route type is internal";
-          }
-          enum EXTERNAL {
-            description "route type is external";
-          }
-          enum LOCAL {
-            description "route type is local";
-          }
+      type enumeration {
+        enum NONE {
+          description "route type is none";
         }
+        enum INTERNAL {
+          description "route type is internal";
+        }
+        enum EXTERNAL {
+          description "route type is external";
+        }
+        enum LOCAL {
+          description "route type is local";
+        }
+      }
 
     }
   }
@@ -1307,23 +1307,23 @@ module gobgp {
 
   grouping listen-config {
     leaf port {
-        type int32;
+      type int32;
     }
     leaf-list local-address {
-        type inet:ip-address;
+      type inet:ip-address;
     }
     leaf bind-to-device {
-        description "Device name for binding the BGP listener socket.";
-        type string;
+      description "Device name for binding the BGP listener socket.";
+      type string;
     }
   }
 
   augment "/bgp:bgp/bgp:global/bgp:config" {
-      uses listen-config;
+    uses listen-config;
   }
 
   augment "/bgp:bgp/bgp:global/bgp:state" {
-      uses listen-config;
+    uses listen-config;
   }
 
   grouping dynamic-neighbors {
@@ -1382,13 +1382,13 @@ module gobgp {
   }
 
   augment "/bgp:bgp/bgp:global/bgp:afi-safis/bgp:afi-safi" {
-      uses bgp-mp:all-afi-safi-common;
+    uses bgp-mp:all-afi-safi-common;
   }
 
   grouping route-target-membership-config {
-      leaf deferral-time {
-        type uint16;
-      }
+    leaf deferral-time {
+      type uint16;
+    }
   }
 
   grouping afi-safi-state {
@@ -1400,16 +1400,16 @@ module gobgp {
   }
 
   augment "/bgp:bgp/bgp:global/bgp:afi-safis/bgp:afi-safi/bgp:state" {
-      uses afi-safi-state;
+    uses afi-safi-state;
   }
 
   augment "/bgp:bgp/bgp:global/bgp:afi-safis/bgp:afi-safi" {
     container route-target-membership {
       container config {
-          uses route-target-membership-config;
+        uses route-target-membership-config;
       }
       container state {
-          uses route-target-membership-config;
+        uses route-target-membership-config;
       }
     }
 
@@ -1421,10 +1421,10 @@ module gobgp {
       description
         "add-paths configuration options related to a particular AFI-SAFI.";
       container config {
-          uses bgp:bgp-neighbor-add-paths_config;
+        uses bgp:bgp-neighbor-add-paths_config;
       }
       container state {
-          uses bgp:bgp-neighbor-add-paths_config;
+        uses bgp:bgp-neighbor-add-paths_config;
       }
     }
   }
