@@ -1510,7 +1510,7 @@ func newNeighborCmd() *cobra.Command {
 				Run: func(cmd *cobra.Command, args []string) {
 					addr := ""
 					switch name {
-					case cmdReset, cmdSoftReset, cmdSoftResetIn, cmdSoftResetOut, cmdShutdown:
+					case cmdSoftReset, cmdSoftResetIn, cmdSoftResetOut, cmdShutdown:
 						if args[len(args)-1] == "all" {
 							addr = "all"
 						}
