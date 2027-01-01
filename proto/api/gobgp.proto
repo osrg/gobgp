@@ -1025,64 +1025,6 @@ message RouteSelectionOptionsConfig {
   bool disable_best_path_selection = 7;
 }
 
-message RouteSelectionOptionsState {
-  bool always_compare_med = 1;
-  bool ignore_as_path_length = 2;
-  bool external_compare_router_id = 3;
-  bool advertise_inactive_routes = 4;
-  bool enable_aigp = 5;
-  bool ignore_next_hop_igp_metric = 6;
-  bool disable_best_path_selection = 7;
-}
-
-message RouteSelectionOptions {
-  RouteSelectionOptionsConfig config = 1;
-  RouteSelectionOptionsState state = 2;
-}
-
-message UseMultiplePathsConfig {
-  bool enabled = 1;
-}
-
-message UseMultiplePathsState {
-  bool enabled = 1;
-}
-
-message EbgpConfig {
-  bool allow_multiple_asn = 1;
-  uint32 maximum_paths = 2;
-}
-
-message EbgpState {
-  bool allow_multiple_asn = 1;
-  uint32 maximum_paths = 2;
-}
-
-message Ebgp {
-  EbgpConfig config = 1;
-  EbgpState state = 2;
-}
-
-message IbgpConfig {
-  uint32 maximum_paths = 1;
-}
-
-message IbgpState {
-  uint32 maximum_paths = 1;
-}
-
-message Ibgp {
-  IbgpConfig config = 1;
-  IbgpState state = 2;
-}
-
-message UseMultiplePaths {
-  UseMultiplePathsConfig config = 1;
-  UseMultiplePathsState state = 2;
-  Ebgp ebgp = 3;
-  Ibgp ibgp = 4;
-}
-
 message RouteTargetMembershipConfig {
   uint32 deferral_time = 1;
 }
@@ -1134,8 +1076,11 @@ message AfiSafi {
   // - L3vpnIpv6Multicast
   // - L2vpnVpls
   // - L2vpnEvpn
-  RouteSelectionOptions route_selection_options = 5;
-  UseMultiplePaths use_multiple_paths = 6;
+
+  // Fields 5 and 6 were route_selection_options and use_multiple_paths.
+  // Nothing used them. Use the fields of Global.
+  reserved 5, 6;
+  reserved "route_selection_options", "use_multiple_paths";
   PrefixLimit prefix_limits = 7;
   RouteTargetMembership route_target_membership = 8;
   LongLivedGracefulRestart long_lived_graceful_restart = 9;

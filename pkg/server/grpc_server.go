@@ -844,44 +844,6 @@ func readApplyPolicyFromAPIStruct(c *oc.ApplyPolicy, a *api.ApplyPolicy) {
 	}
 }
 
-func readRouteSelectionOptionsFromAPIStruct(c *oc.RouteSelectionOptions, a *api.RouteSelectionOptions) {
-	if c == nil || a == nil {
-		return
-	}
-	if a.Config != nil {
-		c.Config.AlwaysCompareMed = a.Config.AlwaysCompareMed
-		c.Config.IgnoreAsPathLength = a.Config.IgnoreAsPathLength
-		c.Config.ExternalCompareRouterId = a.Config.ExternalCompareRouterId
-		c.Config.AdvertiseInactiveRoutes = a.Config.AdvertiseInactiveRoutes
-		c.Config.EnableAigp = a.Config.EnableAigp
-		c.Config.IgnoreNextHopIgpMetric = a.Config.IgnoreNextHopIgpMetric
-	}
-}
-
-func readUseMultiplePathsFromAPIStruct(c *oc.UseMultiplePaths, a *api.UseMultiplePaths) {
-	if c == nil || a == nil {
-		return
-	}
-	if a.Config != nil {
-		c.Config.Enabled = a.Config.Enabled
-	}
-	if a.Ebgp != nil && a.Ebgp.Config != nil {
-		c.Ebgp = oc.Ebgp{
-			Config: oc.EbgpConfig{
-				AllowMultipleAs: a.Ebgp.Config.AllowMultipleAsn,
-				MaximumPaths:    a.Ebgp.Config.MaximumPaths,
-			},
-		}
-	}
-	if a.Ibgp != nil && a.Ibgp.Config != nil {
-		c.Ibgp = oc.Ibgp{
-			Config: oc.IbgpConfig{
-				MaximumPaths: a.Ibgp.Config.MaximumPaths,
-			},
-		}
-	}
-}
-
 func readRouteTargetMembershipFromAPIStruct(c *oc.RouteTargetMembership, a *api.RouteTargetMembership) {
 	if c == nil || a == nil {
 		return
@@ -1003,8 +965,6 @@ func newNeighborFromAPIStruct(a *api.Peer) (*oc.Neighbor, error) {
 			readAfiSafiConfigFromAPIStruct(&afiSafi.Config, af.Config)
 			readAfiSafiStateFromAPIStruct(&afiSafi.State, af.Config)
 			readApplyPolicyFromAPIStruct(&afiSafi.ApplyPolicy, af.ApplyPolicy)
-			readRouteSelectionOptionsFromAPIStruct(&afiSafi.RouteSelectionOptions, af.RouteSelectionOptions)
-			readUseMultiplePathsFromAPIStruct(&afiSafi.UseMultiplePaths, af.UseMultiplePaths)
 			readPrefixLimitFromAPIStruct(&afiSafi.PrefixLimit, af.PrefixLimits)
 			readRouteTargetMembershipFromAPIStruct(&afiSafi.RouteTargetMembership, af.RouteTargetMembership)
 			readLongLivedGracefulRestartFromAPIStruct(&afiSafi.LongLivedGracefulRestart, af.LongLivedGracefulRestart)
@@ -1166,8 +1126,6 @@ func newPeerGroupFromAPIStruct(a *api.PeerGroup) (*oc.PeerGroup, error) {
 			readAfiSafiConfigFromAPIStruct(&afiSafi.Config, af.Config)
 			readAfiSafiStateFromAPIStruct(&afiSafi.State, af.Config)
 			readApplyPolicyFromAPIStruct(&afiSafi.ApplyPolicy, af.ApplyPolicy)
-			readRouteSelectionOptionsFromAPIStruct(&afiSafi.RouteSelectionOptions, af.RouteSelectionOptions)
-			readUseMultiplePathsFromAPIStruct(&afiSafi.UseMultiplePaths, af.UseMultiplePaths)
 			readPrefixLimitFromAPIStruct(&afiSafi.PrefixLimit, af.PrefixLimits)
 			readRouteTargetMembershipFromAPIStruct(&afiSafi.RouteTargetMembership, af.RouteTargetMembership)
 			readLongLivedGracefulRestartFromAPIStruct(&afiSafi.LongLivedGracefulRestart, af.LongLivedGracefulRestart)
