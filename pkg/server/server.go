@@ -4195,6 +4195,9 @@ func (s *BgpServer) addPeerGroup(c *oc.PeerGroup) error {
 	if _, y := s.peerGroupMap[name]; y {
 		return fmt.Errorf("can't overwrite the existing peer-group: %s", name)
 	}
+	if err := oc.ValidateAfiSafis(c.AfiSafis); err != nil {
+		return fmt.Errorf("peer-group %s: %w", name, err)
+	}
 
 	s.logger.Info("Add a peer group configuration",
 		slog.String("Topic", "Peer"),
@@ -4810,6 +4813,9 @@ func (s *BgpServer) updatePeerGroup(pg *oc.PeerGroup) (needsSoftResetIn bool, er
 	group, ok := s.peerGroupMap[name]
 	if !ok {
 		return false, fmt.Errorf("peer-group %s doesn't exist", name)
+	}
+	if err := oc.ValidateAfiSafis(pg.AfiSafis); err != nil {
+		return false, fmt.Errorf("peer-group %s: %w", name, err)
 	}
 	if pg.TcpAo.Config.Keychain != "" && len(group.dynamicNeighbors) != 0 {
 		return false, status.Error(codes.Unimplemented, "TCP-AO dynamic neighbors are not supported")

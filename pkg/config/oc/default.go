@@ -21,6 +21,11 @@ const (
 	DEFAULT_CONNECT_RETRY             = 120
 )
 
+// maxLongLivedStaleTime is the largest Long-Lived Stale Time that fits in the
+// Long-Lived Graceful Restart Capability. RFC 9494 Section 3.1 defines the
+// field as "Long-Lived Stale Time (24 bits)".
+const maxLongLivedStaleTime = 1<<24 - 1
+
 var configuredFields map[string]any
 
 func RegisterConfiguredFields(addr string, n any) {
@@ -62,6 +67,18 @@ func defaultAfiSafi(typ AfiSafiType, enable bool) AfiSafi {
 	}
 }
 
+// ValidateAfiSafis returns an error if the configuration of an address family
+// has a value that cannot be sent to the peer.
+func ValidateAfiSafis(afiSafis []AfiSafi) error {
+	for i := range afiSafis {
+		a := &afiSafis[i]
+		if t := a.LongLivedGracefulRestart.Config.LongLivedStaleTime; t > maxLongLivedStaleTime {
+			return fmt.Errorf("long-lived-stale-time of %s is out of range (0-%d): %d", a.Config.AfiSafiName, maxLongLivedStaleTime, t)
+		}
+	}
+	return nil
+}
+
 func SetDefaultNeighborConfigValues(n *Neighbor, pg *PeerGroup, g *Global) error {
 	// Determines this function is called against the same Neighbor struct,
 	// and if already called, returns immediately.
@@ -88,6 +105,10 @@ func setDefaultNeighborConfigValuesWithViper(v *viper.Viper, n *Neighbor, g *Glo
 		if err := OverwriteNeighborConfigWithPeerGroup(n, pg); err != nil {
 			return err
 		}
+	}
+
+	if err := ValidateAfiSafis(n.AfiSafis); err != nil {
+		return err
 	}
 
 	if n.Config.LocalAs == 0 {
@@ -490,6 +511,13 @@ func setDefaultConfigValuesWithViper(v *viper.Viper, b *BgpConfigSet) error {
 	}
 	if b.Zebra.Config.NexthopTriggerDelay == 0 {
 		b.Zebra.Config.NexthopTriggerDelay = 5
+	}
+
+	for i := range b.PeerGroups {
+		pg := &b.PeerGroups[i]
+		if err := ValidateAfiSafis(pg.AfiSafis); err != nil {
+			return fmt.Errorf("peer-group %s: %w", pg.Config.PeerGroupName, err)
+		}
 	}
 
 	list, err := extractArray(v.Get("neighbors"))

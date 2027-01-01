@@ -15,7 +15,9 @@
 package oc
 
 import (
+	"fmt"
 	"net/netip"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -536,4 +538,49 @@ func TestSetDefaultNeighborConfigValuesIPv4MappedAddress(t *testing.T) {
 	assert.Equal(t, netip.MustParseAddr("0.0.0.0"), n.Transport.Config.LocalAddress)
 	require.Len(t, n.AfiSafis, 1)
 	assert.Equal(t, AFI_SAFI_TYPE_IPV4_UNICAST, n.AfiSafis[0].Config.AfiSafiName)
+}
+
+// The Long-Lived Stale Time has 24 bits in the capability, but the
+// configuration holds it in a uint32.
+func TestReadConfigLongLivedStaleTimeRange(t *testing.T) {
+	const global = `
+[global.config]
+  as = 65000
+  router-id = "192.0.2.254"
+`
+	const neighbor = `
+[[neighbors]]
+  [neighbors.config]
+    neighbor-address = "192.0.2.1"
+    peer-as = 65001
+  [[neighbors.afi-safis]]
+    [neighbors.afi-safis.config]
+      afi-safi-name = "ipv4-unicast"
+    [neighbors.afi-safis.long-lived-graceful-restart.config]
+      enabled = true
+      long-lived-stale-time = %d
+`
+	// No neighbor uses this peer group, as for dynamic neighbors.
+	const peerGroup = `
+[[peer-groups]]
+  [peer-groups.config]
+    peer-group-name = "g"
+    peer-as = 65001
+  [[peer-groups.afi-safis]]
+    [peer-groups.afi-safis.config]
+      afi-safi-name = "ipv4-unicast"
+    [peer-groups.afi-safis.long-lived-graceful-restart.config]
+      enabled = true
+      long-lived-stale-time = %d
+`
+	for name, config := range map[string]string{"neighbor": neighbor, "peer_group": peerGroup} {
+		t.Run(name, func(t *testing.T) {
+			for _, v := range []uint32{0, 1<<24 - 1} {
+				_, err := ReadConfig(strings.NewReader(global+fmt.Sprintf(config, v)), "toml")
+				require.NoError(t, err, v)
+			}
+			_, err := ReadConfig(strings.NewReader(global+fmt.Sprintf(config, 1<<24)), "toml")
+			require.ErrorContains(t, err, "long-lived-stale-time of ipv4-unicast is out of range (0-16777215): 16777216")
+		})
+	}
 }

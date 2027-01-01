@@ -7735,3 +7735,52 @@ func TestDeletePeerByInterface(t *testing.T) {
 	require.NoError(t, s.DeletePeer(ctx, &api.DeletePeerRequest{Interface: intf}))
 	require.Equal(t, 0, countPeers())
 }
+
+// The gRPC API rejects a Long-Lived Stale Time that does not fit in the 24
+// bits of the capability, for peers and for peer groups.
+func TestLongLivedStaleTimeRange(t *testing.T) {
+	ctx := context.Background()
+	s := NewBgpServer()
+	go s.Serve()
+	require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{
+		Global: &api.Global{Asn: 1, RouterId: "1.1.1.1", ListenPort: -1},
+	}))
+	defer s.StopBgp(ctx, &api.StopBgpRequest{})
+
+	const maxLLST = 1<<24 - 1
+	const outOfRange = "long-lived-stale-time of ipv4-unicast is out of range"
+	afiSafis := func(llst uint32) []*api.AfiSafi {
+		return []*api.AfiSafi{{
+			Config: &api.AfiSafiConfig{
+				Family:  &api.Family{Afi: api.Family_AFI_IP, Safi: api.Family_SAFI_UNICAST},
+				Enabled: true,
+			},
+			LongLivedGracefulRestart: &api.LongLivedGracefulRestart{
+				Config: &api.LongLivedGracefulRestartConfig{Enabled: true, LongLivedStaleTime: llst},
+			},
+		}}
+	}
+	peer := func(llst uint32) *api.Peer {
+		return &api.Peer{
+			Conf:      &api.PeerConf{NeighborAddress: "127.0.0.2", PeerAsn: 2},
+			Transport: &api.Transport{PassiveMode: true},
+			AfiSafis:  afiSafis(llst),
+		}
+	}
+	group := func(llst uint32) *api.PeerGroup {
+		return &api.PeerGroup{
+			Conf:     &api.PeerGroupConf{PeerGroupName: "g", PeerAsn: 2},
+			AfiSafis: afiSafis(llst),
+		}
+	}
+
+	require.ErrorContains(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: peer(maxLLST + 1)}), outOfRange)
+	require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: peer(maxLLST)}))
+	_, err := s.UpdatePeer(ctx, &api.UpdatePeerRequest{Peer: peer(maxLLST + 1)})
+	require.ErrorContains(t, err, outOfRange)
+
+	require.ErrorContains(t, s.AddPeerGroup(ctx, &api.AddPeerGroupRequest{PeerGroup: group(maxLLST + 1)}), outOfRange)
+	require.NoError(t, s.AddPeerGroup(ctx, &api.AddPeerGroupRequest{PeerGroup: group(maxLLST)}))
+	_, err = s.UpdatePeerGroup(ctx, &api.UpdatePeerGroupRequest{PeerGroup: group(maxLLST + 1)})
+	require.ErrorContains(t, err, outOfRange)
+}
