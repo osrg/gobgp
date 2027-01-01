@@ -18,6 +18,7 @@ package oc
 import (
 	"encoding/base64"
 	"fmt"
+	"math"
 	"net"
 	"net/netip"
 	"path/filepath"
@@ -32,6 +33,16 @@ import (
 	"github.com/osrg/gobgp/v5/pkg/apiutil"
 	"github.com/osrg/gobgp/v5/pkg/packet/bgp"
 )
+
+func staleRoutesTimeToUint32(s float64) uint32 {
+	if s <= 0 || math.IsNaN(s) {
+		return 0
+	}
+	if s > float64(math.MaxUint32) {
+		return math.MaxUint32
+	}
+	return uint32(s)
+}
 
 // Returns config file type by retrieving extension from the given path.
 // If no corresponding type found, returns the given def as the default value.
@@ -664,6 +675,7 @@ func NewPeerFromConfigStruct(pconf *Neighbor) *api.Peer {
 		GracefulRestart: &api.GracefulRestart{
 			Enabled:             pconf.GracefulRestart.Config.Enabled,
 			RestartTime:         uint32(pconf.GracefulRestart.Config.RestartTime),
+			StaleRoutesTime:     staleRoutesTimeToUint32(pconf.GracefulRestart.Config.StaleRoutesTime),
 			HelperOnly:          pconf.GracefulRestart.Config.HelperOnly,
 			DeferralTime:        uint32(pconf.GracefulRestart.Config.DeferralTime),
 			NotificationEnabled: pconf.GracefulRestart.Config.NotificationEnabled,
@@ -840,6 +852,7 @@ func NewPeerGroupFromConfigStruct(pconf *PeerGroup) *api.PeerGroup {
 		GracefulRestart: &api.GracefulRestart{
 			Enabled:             pconf.GracefulRestart.Config.Enabled,
 			RestartTime:         uint32(pconf.GracefulRestart.Config.RestartTime),
+			StaleRoutesTime:     staleRoutesTimeToUint32(pconf.GracefulRestart.Config.StaleRoutesTime),
 			HelperOnly:          pconf.GracefulRestart.Config.HelperOnly,
 			DeferralTime:        uint32(pconf.GracefulRestart.Config.DeferralTime),
 			NotificationEnabled: pconf.GracefulRestart.Config.NotificationEnabled,
@@ -907,7 +920,7 @@ func NewGlobalFromConfigStruct(c *Global) *api.Global {
 		GracefulRestart: &api.GracefulRestart{
 			Enabled:             c.GracefulRestart.Config.Enabled,
 			RestartTime:         uint32(c.GracefulRestart.Config.RestartTime),
-			StaleRoutesTime:     uint32(c.GracefulRestart.Config.StaleRoutesTime),
+			StaleRoutesTime:     staleRoutesTimeToUint32(c.GracefulRestart.Config.StaleRoutesTime),
 			HelperOnly:          c.GracefulRestart.Config.HelperOnly,
 			DeferralTime:        uint32(c.GracefulRestart.Config.DeferralTime),
 			NotificationEnabled: c.GracefulRestart.Config.NotificationEnabled,

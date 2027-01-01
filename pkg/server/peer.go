@@ -19,6 +19,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"math"
 	"math/bits"
 	"net"
 	"net/netip"
@@ -211,6 +212,7 @@ type peer struct {
 	grMu           sync.Mutex
 	grHelper       gr.Helper
 	grRestartTimer *time.Timer
+	grStaleTimer   *time.Timer
 	grLLGRTimers   map[bgp.Family]*time.Timer
 	// Route Target Membership handler after import policy (for constrained VPN distribution).
 	rtmHandler *table.RouteTargetMembershipHandler
@@ -596,6 +598,19 @@ func (peer *peer) grRestarting() bool {
 	return peer.grHelper.Restarting()
 }
 
+// grStaleDuration returns the stale timer duration of the peer (RFC 8538
+// Section 4.1), falling back to oc.DEFAULT_STALE_ROUTES_TIME when unset.
+func (peer *peer) grStaleDuration() time.Duration {
+	s := peer.fsm.pConf.ReadOnly().GracefulRestart.Config.StaleRoutesTime
+	if s <= 0 || math.IsNaN(s) {
+		return time.Duration(oc.DEFAULT_STALE_ROUTES_TIME) * time.Second
+	}
+	if s > float64(math.MaxUint32) {
+		return time.Duration(math.MaxUint32) * time.Second
+	}
+	return time.Duration(s * float64(time.Second))
+}
+
 // stopGRTimers stops all the graceful restart timers of the peer. It is
 // called when the peer is deleted.
 func (peer *peer) stopGRTimers() {
@@ -604,6 +619,10 @@ func (peer *peer) stopGRTimers() {
 	if peer.grRestartTimer != nil {
 		peer.grRestartTimer.Stop()
 		peer.grRestartTimer = nil
+	}
+	if peer.grStaleTimer != nil {
+		peer.grStaleTimer.Stop()
+		peer.grStaleTimer = nil
 	}
 	for f, t := range peer.grLLGRTimers {
 		t.Stop()

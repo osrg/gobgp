@@ -17,6 +17,7 @@ package server
 
 import (
 	"context"
+	"math"
 	"net/netip"
 	"slices"
 	"sync"
@@ -3125,6 +3126,327 @@ func TestHandleFSMMessage_DynamicNeighborAfterRestart(t *testing.T) {
 			}, 5*time.Second, 10*time.Millisecond)
 			assert.False(t, p.grRestarting())
 			assert.Equal(t, 0, grCount(s, p, bgp.RF_IPv4_UC))
+		})
+	}
+}
+
+func setStaleRoutesTime(p *peer, seconds float64) {
+	p.fsm.lock.Lock()
+	conf := p.fsm.pConf.ReadCopy()
+	conf.GracefulRestart.Config.StaleRoutesTime = seconds
+	p.fsm.pConf.Update(&conf)
+	p.fsm.lock.Unlock()
+}
+
+func grSendIPv4Update(t *testing.T, s *BgpServer, p *peer, prefix string) {
+	t.Helper()
+	nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix(prefix))
+	require.NoError(t, err)
+	info := p.peerInfo.Load()
+	nh, err := bgp.NewPathAttributeNextHop(info.Address)
+	require.NoError(t, err)
+	update := bgp.NewBGPUpdateMessage(nil, []bgp.PathAttributeInterface{
+		bgp.NewPathAttributeOrigin(0),
+		bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{info.AS})}),
+		nh,
+	}, []bgp.PathNLRI{{NLRI: nlri}})
+	s.handleFSMMessage(p, &fsmMsg{MsgType: fsmMsgBGPMessage, MsgData: update, timestamp: time.Now()})
+}
+
+// When a restarting peer re-establishes with F=1, re-announces only a subset of
+// its routes, and never sends End-of-RIB, stale-routes-time bounds how long the
+// un-refreshed stale routes stay in Adj-RIB-In and the global RIB.
+func TestHandleFSMMessage_StaleRoutesTimeExpiry(t *testing.T) {
+	s, p := grTestPeer(t, grOpen(t, grBoth(120)))
+	setStaleRoutesTime(p, 0.1)
+
+	// Announce two IPv4 prefixes through handleUpdate so both live in
+	// Adj-RIB-In and the global RIB.
+	grSendIPv4Update(t, s, p, "10.1.0.0/24")
+	grSendIPv4Update(t, s, p, "10.2.0.0/24")
+	require.Equal(t, 3, grCount(s, p, bgp.RF_IPv4_UC))
+
+	grDown(t, s, p)
+	require.True(t, p.grRestarting())
+	require.Equal(t, 3, grStale(s, p, bgp.RF_IPv4_UC))
+
+	grEstablish(t, s, p, grOpen(t, grBoth(120)))
+	p.grMu.Lock()
+	hasStaleTimer := p.grStaleTimer != nil
+	p.grMu.Unlock()
+	require.True(t, hasStaleTimer)
+
+	// Re-announce only 10.1.0.0/24 and send no End-of-RIB.
+	grSendIPv4Update(t, s, p, "10.1.0.0/24")
+
+	require.Eventually(t, func() bool {
+		return !p.grRestarting()
+	}, 5*time.Second, 10*time.Millisecond)
+
+	assert.Equal(t, 0, grStale(s, p, bgp.RF_IPv4_UC))
+	assert.Equal(t, 1, grCount(s, p, bgp.RF_IPv4_UC))
+	assert.Equal(t, 0, grCount(s, p, bgp.RF_IPv6_UC))
+
+	var globalV4 []string
+	require.NoError(t, s.mgmtOperation(func() error {
+		for _, path := range s.globalRib.GetPathList(table.GLOBAL_RIB_NAME, 0, []bgp.Family{bgp.RF_IPv4_UC}) {
+			globalV4 = append(globalV4, path.GetNlri().String())
+		}
+		return nil
+	}, false))
+	assert.Equal(t, []string{"10.1.0.0/24"}, globalV4)
+}
+
+// End-of-RIB for all Stale families cancels the stale timer so it does not fire
+// later.
+func TestHandleFSMMessage_StaleRoutesTimeStoppedByEOR(t *testing.T) {
+	s, p := grTestPeer(t, grOpen(t, grBoth(120)))
+	setStaleRoutesTime(p, 60)
+
+	grDown(t, s, p)
+	grEstablish(t, s, p, grOpen(t, grBoth(120)))
+
+	grEOR(s, p, bgp.RF_IPv4_UC)
+	p.grMu.Lock()
+	timerAfterV4 := p.grStaleTimer != nil
+	p.grMu.Unlock()
+	assert.True(t, timerAfterV4)
+
+	grEOR(s, p, bgp.RF_IPv6_UC)
+	assert.False(t, p.grRestarting())
+	p.grMu.Lock()
+	timerAfterV6 := p.grStaleTimer != nil
+	p.grMu.Unlock()
+	assert.False(t, timerAfterV6)
+
+	grSendIPv4Update(t, s, p, "10.9.0.0/24")
+	assert.Equal(t, 1, grCount(s, p, bgp.RF_IPv4_UC))
+}
+
+// When ipv4 receives End-of-RIB and ipv6 does not, only ipv6 is purged when
+// stale-routes-time expires.
+func TestHandleFSMMessage_StaleRoutesTimePartialEOR(t *testing.T) {
+	s, p := grTestPeer(t, grOpen(t, grBoth(120)))
+	setStaleRoutesTime(p, 0.1)
+
+	grDown(t, s, p)
+	grEstablish(t, s, p, grOpen(t, grBoth(120)))
+	grAddRoute(t, s, p, "10.10.20.0/24")
+	grEOR(s, p, bgp.RF_IPv4_UC)
+
+	require.Equal(t, 1, grCount(s, p, bgp.RF_IPv4_UC))
+	require.Equal(t, 1, grStale(s, p, bgp.RF_IPv6_UC))
+	require.True(t, p.grRestarting())
+
+	require.Eventually(t, func() bool {
+		return !p.grRestarting()
+	}, 5*time.Second, 10*time.Millisecond)
+	assert.Equal(t, 1, grCount(s, p, bgp.RF_IPv4_UC))
+	assert.Equal(t, 0, grCount(s, p, bgp.RF_IPv6_UC))
+}
+
+// When the peer clears F=0 on reconnect, stale routes are flushed immediately
+// and no stale timer is started.
+func TestHandleFSMMessage_StaleRoutesTimeFBitClearNoTimer(t *testing.T) {
+	s, p := grTestPeer(t, grOpen(t, grBoth(120)))
+	setStaleRoutesTime(p, 0.1)
+
+	grDown(t, s, p)
+	grEstablish(t, s, p, grOpen(t, bgp.NewCapGracefulRestart(true, false, 120, []*bgp.CapGracefulRestartTuple{
+		bgp.NewCapGracefulRestartTuple(bgp.RF_IPv4_UC, false),
+		bgp.NewCapGracefulRestartTuple(bgp.RF_IPv6_UC, false),
+	})))
+
+	assert.False(t, p.grRestarting())
+	assert.Equal(t, 0, grCount(s, p, bgp.RF_IPv4_UC))
+	assert.Equal(t, 0, grCount(s, p, bgp.RF_IPv6_UC))
+	p.grMu.Lock()
+	assert.Nil(t, p.grStaleTimer)
+	p.grMu.Unlock()
+}
+
+// Dropping the session non-gracefully while the stale timer runs stops the
+// timer cleanly.
+func TestHandleFSMMessage_StaleRoutesTimeStoppedOnSessionDrop(t *testing.T) {
+	s, p := grTestPeer(t, grOpen(t, grBoth(120)))
+	setStaleRoutesTime(p, 60)
+
+	grDown(t, s, p)
+	grEstablish(t, s, p, grOpen(t, grBoth(120)))
+	p.grMu.Lock()
+	require.NotNil(t, p.grStaleTimer)
+	p.grMu.Unlock()
+
+	grStateChange(t, s, p, bgp.BGP_FSM_IDLE, newfsmStateReason(fsmAdminDown, nil, nil))
+	assert.False(t, p.grRestarting())
+	p.grMu.Lock()
+	assert.Nil(t, p.grStaleTimer)
+	p.grMu.Unlock()
+}
+
+// Reconnecting again before an earlier stale timer fires replaces it; an
+// obsolete timer generation callback cannot drop stale routes of the new
+// session, whereas the current generation does.
+func TestHandleFSMMessage_StaleRoutesTimeFlapGeneration(t *testing.T) {
+	s, p := grTestPeer(t, grOpen(t, grBoth(120)))
+	setStaleRoutesTime(p, 60)
+
+	// Session 1 down (RestartTimer ID=1), re-established (StaleTimer ID=2).
+	grDown(t, s, p)
+	grEstablish(t, s, p, grOpen(t, grBoth(120)))
+	p.grMu.Lock()
+	timer1 := p.grStaleTimer
+	p.grMu.Unlock()
+	require.NotNil(t, timer1)
+
+	// Flap into a second graceful restart before timer1 fires:
+	// Session 2 down (stops timer1, RestartTimer ID=3), re-established (StaleTimer ID=4).
+	grAddRoute(t, s, p, "10.10.30.0/24")
+	grDown(t, s, p)
+	grEstablish(t, s, p, grOpen(t, grBoth(120)))
+	p.grMu.Lock()
+	timer2 := p.grStaleTimer
+	p.grMu.Unlock()
+	require.NotNil(t, timer2)
+	require.NotSame(t, timer1, timer2)
+
+	// A late callback carrying session 1's stale timer ID (2) is ignored.
+	s.grTimerExpired(p, "graceful restart stale timer expired", nil, func(h *gr.Helper) gr.Actions {
+		return h.StaleTimerExpired(2)
+	})
+	assert.True(t, p.grRestarting())
+	assert.Equal(t, 1, grStale(s, p, bgp.RF_IPv4_UC))
+	p.grMu.Lock()
+	assert.Same(t, timer2, p.grStaleTimer)
+	p.grMu.Unlock()
+
+	// The current generation ID (4) expires session 2's stale routes.
+	s.grTimerExpired(p, "graceful restart stale timer expired", nil, func(h *gr.Helper) gr.Actions {
+		return h.StaleTimerExpired(4)
+	})
+	assert.False(t, p.grRestarting())
+	assert.Equal(t, 0, grStale(s, p, bgp.RF_IPv4_UC))
+}
+
+// Expiring the GR stale timer removes only Stale families and leaves LLGRStale
+// families intact under their own LLST timers.
+func TestHandleFSMMessage_StaleRoutesTimePreservesLLGR(t *testing.T) {
+	open := grOpen(t,
+		bgp.NewCapGracefulRestart(false, false, 120, []*bgp.CapGracefulRestartTuple{
+			bgp.NewCapGracefulRestartTuple(bgp.RF_IPv6_UC, true),
+		}),
+		grLLGRv4(3600))
+	s, p := grTestPeer(t, open)
+	setStaleRoutesTime(p, 0.1)
+
+	grDown(t, s, p)
+	grEstablish(t, s, p, open)
+
+	require.Eventually(t, func() bool {
+		return grCount(s, p, bgp.RF_IPv6_UC) == 0
+	}, 5*time.Second, 10*time.Millisecond)
+
+	assert.Equal(t, 1, grStale(s, p, bgp.RF_IPv4_UC))
+	assert.True(t, p.grRestarting())
+	p.grMu.Lock()
+	phaseV4 := p.grHelper.Phase(bgp.RF_IPv4_UC)
+	phaseV6 := p.grHelper.Phase(bgp.RF_IPv6_UC)
+	p.grMu.Unlock()
+	assert.Equal(t, gr.LLGRStale, phaseV4)
+	assert.Equal(t, gr.None, phaseV6)
+}
+
+// StaleRoutesTime survives the gRPC API conversion for peers and peer groups,
+// inherits from a peer group, and defaults to 180 seconds when omitted.
+func TestAddPeerAndPeerGroup_StaleRoutesTime(t *testing.T) {
+	ctx := context.Background()
+	s := NewBgpServer()
+	go s.Serve()
+	require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{
+		Global: &api.Global{Asn: 65000, RouterId: "1.1.1.1", ListenPort: -1},
+	}))
+	t.Cleanup(func() {
+		require.NoError(t, s.StopBgp(ctx, &api.StopBgpRequest{}))
+	})
+
+	require.NoError(t, s.AddPeerGroup(ctx, &api.AddPeerGroupRequest{
+		PeerGroup: &api.PeerGroup{
+			Conf: &api.PeerGroupConf{PeerGroupName: "gr-group", PeerAsn: 65001},
+			GracefulRestart: &api.GracefulRestart{
+				Enabled:         true,
+				RestartTime:     120,
+				StaleRoutesTime: 45,
+			},
+		},
+	}))
+
+	var pg *api.PeerGroup
+	require.NoError(t, s.ListPeerGroup(ctx, &api.ListPeerGroupRequest{PeerGroupName: "gr-group"}, func(g *api.PeerGroup) {
+		pg = g
+	}))
+	require.NotNil(t, pg)
+	assert.Equal(t, uint32(45), pg.GetGracefulRestart().GetStaleRoutesTime())
+
+	addPeer := func(addr, group string, gr *api.GracefulRestart) {
+		t.Helper()
+		require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{
+			Peer: &api.Peer{
+				Conf:            &api.PeerConf{NeighborAddress: addr, PeerAsn: 65001, PeerGroup: group, AdminDown: true},
+				GracefulRestart: gr,
+			},
+		}))
+	}
+
+	addPeer("10.0.0.1", "", &api.GracefulRestart{Enabled: true, RestartTime: 120, StaleRoutesTime: 60})
+	addPeer("10.0.0.2", "", &api.GracefulRestart{Enabled: true, RestartTime: 120})
+	addPeer("10.0.0.3", "gr-group", nil)
+	addPeer("10.0.0.4", "gr-group", &api.GracefulRestart{Enabled: true, RestartTime: 120, StaleRoutesTime: 90})
+
+	listStale := func() map[string]uint32 {
+		t.Helper()
+		got := make(map[string]uint32)
+		require.NoError(t, s.ListPeer(ctx, &api.ListPeerRequest{}, func(p *api.Peer) {
+			got[p.GetConf().GetNeighborAddress()] = p.GetGracefulRestart().GetStaleRoutesTime()
+		}))
+		return got
+	}
+
+	got := listStale()
+	assert.Equal(t, uint32(60), got["10.0.0.1"])
+	assert.Equal(t, uint32(oc.DEFAULT_STALE_ROUTES_TIME), got["10.0.0.2"])
+	assert.Equal(t, uint32(45), got["10.0.0.3"])
+	assert.Equal(t, uint32(90), got["10.0.0.4"])
+
+	err := s.UpdatePeer(ctx, &api.UpdatePeerRequest{
+		Peer: &api.Peer{
+			Conf:            &api.PeerConf{NeighborAddress: "10.0.0.1", PeerAsn: 65001, AdminDown: true},
+			GracefulRestart: &api.GracefulRestart{Enabled: true, RestartTime: 120, StaleRoutesTime: 120},
+		},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, uint32(120), listStale()["10.0.0.1"])
+}
+
+func TestPeerGrStaleDuration(t *testing.T) {
+	s, p := grTestPeer(t, grOpen(t, grBoth(120)))
+	_ = s
+	for _, tc := range []struct {
+		name string
+		in   float64
+		want time.Duration
+	}{
+		{"zero defaults to 180s", 0, time.Duration(oc.DEFAULT_STALE_ROUTES_TIME) * time.Second},
+		{"negative defaults to 180s", -10, time.Duration(oc.DEFAULT_STALE_ROUTES_TIME) * time.Second},
+		{"NaN defaults to 180s", math.NaN(), time.Duration(oc.DEFAULT_STALE_ROUTES_TIME) * time.Second},
+		{"negative Inf defaults to 180s", math.Inf(-1), time.Duration(oc.DEFAULT_STALE_ROUTES_TIME) * time.Second},
+		{"positive Inf clamps to MaxUint32", math.Inf(1), time.Duration(math.MaxUint32) * time.Second},
+		{"exceeds MaxUint32 clamps", float64(math.MaxUint32) + 1000, time.Duration(math.MaxUint32) * time.Second},
+		{"positive integer seconds", 60, 60 * time.Second},
+		{"fractional seconds", 0.5, 500 * time.Millisecond},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			setStaleRoutesTime(p, tc.in)
+			assert.Equal(t, tc.want, p.grStaleDuration())
 		})
 	}
 }

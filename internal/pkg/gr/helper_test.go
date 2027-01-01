@@ -121,6 +121,11 @@ func TestHelper_MisusePanics(t *testing.T) {
 			h, _ := restarted(t)
 			return func() { h.TimerExpired(0) }
 		}},
+		{"StaleTimerExpired with ID 0", func(t *testing.T) func() {
+			h, _ := restarted(t)
+			h.SessionEstablished(grNegotiated())
+			return func() { h.StaleTimerExpired(0) }
+		}},
 		{"LLGRTimerExpired with ID 0", func(t *testing.T) func() {
 			h, _ := llgrStarted(t)
 			return func() { h.LLGRTimerExpired(v4, 0) }
@@ -229,6 +234,7 @@ func TestHelper_SessionEstablished(t *testing.T) {
 			assert.True(t, a.StopRestartTimer)
 			assert.ElementsMatch(t, tt.wantDrop, a.DropStale)
 			assert.Empty(t, a.StopLLGRTimers)
+			assert.Equal(t, len(tt.wantDrop) < 2, a.StartStaleTimer != 0)
 			for _, f := range []bgp.Family{v4, v6} {
 				want := Stale
 				for _, d := range tt.wantDrop {
@@ -286,9 +292,11 @@ func TestHelper_SessionEstablishedLLGR(t *testing.T) {
 
 func TestHelper_EORReceived(t *testing.T) {
 	h, _ := restarted(t)
-	h.SessionEstablished(grNegotiated())
+	a := h.SessionEstablished(grNegotiated())
+	staleID := a.StartStaleTimer
+	require.NotZero(t, staleID)
 
-	a := h.EORReceived(v4)
+	a = h.EORReceived(v4)
 	assert.Equal(t, Actions{DropStale: []bgp.Family{v4}}, a)
 	requirePhase(t, h, v4, None)
 	assert.True(t, h.Restarting())
@@ -296,8 +304,12 @@ func TestHelper_EORReceived(t *testing.T) {
 	// A second marker does nothing.
 	assert.Equal(t, Actions{}, h.EORReceived(v4))
 
-	h.EORReceived(v6)
+	a = h.EORReceived(v6)
+	assert.Equal(t, Actions{DropStale: []bgp.Family{v6}, StopStaleTimer: true}, a)
 	assert.False(t, h.Restarting())
+
+	// The stale timer was stopped too late.
+	assert.Equal(t, Actions{}, h.StaleTimerExpired(staleID))
 }
 
 // The End-of-RIB marker of a family in the long-lived stale period ends its
@@ -319,13 +331,16 @@ func TestHelper_EORReceivedLLGR(t *testing.T) {
 // (RFC 4724 Section 4.2). The Restart Time timer starts again.
 func TestHelper_ConsecutiveRestart(t *testing.T) {
 	h, _ := restarted(t)
-	h.SessionEstablished(grNegotiated())
+	est := h.SessionEstablished(grNegotiated())
+	staleID := est.StartStaleTimer
+	require.NotZero(t, staleID)
 
 	a := h.SessionDown(Negotiated{
 		Families: both,
 		GR:       grCap(90, grTuple(v4, true), grTuple(v6, true)),
 		LLGR:     llgrCap(llgrTuple(v4, true, 30)),
 	})
+	assert.True(t, a.StopStaleTimer)
 	assert.ElementsMatch(t, []bgp.Family{v4, v6}, a.DropStale)
 	assert.ElementsMatch(t, []bgp.Family{v4, v6}, a.MarkStale)
 	assert.Empty(t, a.MarkLLGRStale)
@@ -333,6 +348,8 @@ func TestHelper_ConsecutiveRestart(t *testing.T) {
 	assert.Equal(t, 90*time.Second, a.StartRestartTimer.Duration)
 	requirePhase(t, h, v4, Stale)
 	requirePhase(t, h, v6, Stale)
+	// The stale timer of the previous session was stopped too late.
+	assert.Equal(t, Actions{}, h.StaleTimerExpired(staleID))
 
 	// The LLST of the session that ended is used.
 	a = h.TimerExpired(a.StartRestartTimer.ID)
@@ -493,4 +510,152 @@ func TestHelper_SessionDownLLGROnlyConsecutive(t *testing.T) {
 		MarkLLGRStale: []bgp.Family{v4},
 	}, a)
 	requirePhase(t, h, v4, LLGRStale)
+}
+
+// When the stale timer expires before End-of-RIB is received, all families
+// remaining in Stale are finished and their stale routes are dropped, even if
+// the peer had negotiated LLGR (LLGR applies only on Restart Time expiry, not
+// stale timer expiry).
+func TestHelper_StaleTimerExpired(t *testing.T) {
+	h, _ := restarted(t)
+	a := h.SessionEstablished(grNegotiated())
+	staleID := a.StartStaleTimer
+	require.NotZero(t, staleID)
+
+	// A timer with another ID is ignored.
+	assert.Equal(t, Actions{}, h.StaleTimerExpired(staleID+1))
+	requirePhase(t, h, v4, Stale)
+	requirePhase(t, h, v6, Stale)
+
+	a = h.StaleTimerExpired(staleID)
+	assert.ElementsMatch(t, []bgp.Family{v4, v6}, a.DropStale)
+	assert.Empty(t, a.MarkLLGRStale)
+	assert.Empty(t, a.StartLLGRTimers)
+	assert.False(t, a.StopStaleTimer)
+	requirePhase(t, h, v4, None)
+	requirePhase(t, h, v6, None)
+	assert.False(t, h.Restarting())
+
+	// The same timer again does nothing.
+	assert.Equal(t, Actions{}, h.StaleTimerExpired(staleID))
+}
+
+// When one family receives End-of-RIB and another does not, the stale timer
+// stays active for the remaining Stale family and drops only it on expiry.
+func TestHelper_StaleTimerExpiredPartialEOR(t *testing.T) {
+	h, _ := restarted(t)
+	a := h.SessionEstablished(grNegotiated())
+	staleID := a.StartStaleTimer
+	require.NotZero(t, staleID)
+
+	a = h.EORReceived(v4)
+	assert.Equal(t, Actions{DropStale: []bgp.Family{v4}}, a)
+	requirePhase(t, h, v4, None)
+	requirePhase(t, h, v6, Stale)
+
+	a = h.StaleTimerExpired(staleID)
+	assert.Equal(t, Actions{DropStale: []bgp.Family{v6}}, a)
+	requirePhase(t, h, v6, None)
+	assert.False(t, h.Restarting())
+}
+
+// When one family is in Stale and another is in LLGRStale, the stale timer
+// governs only the Stale family.
+func TestHelper_StaleTimerWithLLGR(t *testing.T) {
+	setup := func(t *testing.T) (*Helper, uint64, uint64) {
+		t.Helper()
+		n := Negotiated{
+			Families: both,
+			GR:       grCap(120, grTuple(v4, true)),
+			LLGR:     llgrCap(llgrTuple(v6, true, 60)),
+		}
+		h := established(n)
+		down := h.SessionDown(n)
+		require.Len(t, down.StartLLGRTimers, 1)
+		llgrID := down.StartLLGRTimers[0].ID
+		est := h.SessionEstablished(n)
+		require.NotZero(t, est.StartStaleTimer)
+		requirePhase(t, h, v4, Stale)
+		requirePhase(t, h, v6, LLGRStale)
+		return h, est.StartStaleTimer, llgrID
+	}
+
+	t.Run("stale timer leaves LLGRStale untouched", func(t *testing.T) {
+		h, staleID, llgrID := setup(t)
+		a := h.StaleTimerExpired(staleID)
+		assert.Equal(t, Actions{DropStale: []bgp.Family{v4}}, a)
+		requirePhase(t, h, v4, None)
+		requirePhase(t, h, v6, LLGRStale)
+		assert.True(t, h.Restarting())
+
+		a = h.LLGRTimerExpired(v6, llgrID)
+		assert.Equal(t, Actions{DropStale: []bgp.Family{v6}}, a)
+		assert.False(t, h.Restarting())
+	})
+
+	t.Run("EOR of last Stale family stops stale timer", func(t *testing.T) {
+		h, staleID, _ := setup(t)
+		a := h.EORReceived(v4)
+		assert.Equal(t, Actions{DropStale: []bgp.Family{v4}, StopStaleTimer: true}, a)
+		requirePhase(t, h, v4, None)
+		requirePhase(t, h, v6, LLGRStale)
+		assert.Equal(t, Actions{}, h.StaleTimerExpired(staleID))
+	})
+
+	t.Run("EOR of LLGRStale family keeps stale timer running", func(t *testing.T) {
+		h, staleID, _ := setup(t)
+		a := h.EORReceived(v6)
+		assert.Equal(t, Actions{DropStale: []bgp.Family{v6}, StopLLGRTimers: []bgp.Family{v6}}, a)
+		requirePhase(t, h, v4, Stale)
+		requirePhase(t, h, v6, None)
+
+		a = h.StaleTimerExpired(staleID)
+		assert.Equal(t, Actions{DropStale: []bgp.Family{v4}}, a)
+		assert.False(t, h.Restarting())
+	})
+}
+
+// A non-graceful SessionDown or a second restart stops the stale timer, and a
+// stale timer ID from an earlier session cannot expire a later session.
+func TestHelper_StaleTimerFlapAndAbort(t *testing.T) {
+	t.Run("non-graceful down stops stale timer", func(t *testing.T) {
+		h, _ := restarted(t)
+		staleID := h.SessionEstablished(grNegotiated()).StartStaleTimer
+		require.NotZero(t, staleID)
+
+		a := h.SessionDown(Negotiated{Families: both})
+		assert.Equal(t, Actions{StopStaleTimer: true}, a)
+		assert.False(t, h.Restarting())
+		assert.Equal(t, Actions{}, h.StaleTimerExpired(staleID))
+	})
+
+	t.Run("stale ID from prior session ignored after reconnect", func(t *testing.T) {
+		h, _ := restarted(t)
+		staleID1 := h.SessionEstablished(grNegotiated()).StartStaleTimer
+		require.NotZero(t, staleID1)
+
+		down := h.SessionDown(grNegotiated())
+		assert.True(t, down.StopStaleTimer)
+		staleID2 := h.SessionEstablished(grNegotiated()).StartStaleTimer
+		require.NotZero(t, staleID2)
+		require.NotEqual(t, staleID1, staleID2)
+
+		assert.Equal(t, Actions{}, h.StaleTimerExpired(staleID1))
+		requirePhase(t, h, v4, Stale)
+		requirePhase(t, h, v6, Stale)
+
+		a := h.StaleTimerExpired(staleID2)
+		assert.ElementsMatch(t, []bgp.Family{v4, v6}, a.DropStale)
+		assert.False(t, h.Restarting())
+	})
+
+	t.Run("Abort stops stale timer", func(t *testing.T) {
+		h, _ := restarted(t)
+		staleID := h.SessionEstablished(grNegotiated()).StartStaleTimer
+		require.NotZero(t, staleID)
+
+		assert.Equal(t, Actions{StopStaleTimer: true}, h.Abort())
+		assert.False(t, h.Restarting())
+		assert.Equal(t, Actions{}, h.StaleTimerExpired(staleID))
+	})
 }

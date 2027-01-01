@@ -16,6 +16,7 @@
 package oc
 
 import (
+	"math"
 	"net/netip"
 	"testing"
 
@@ -552,4 +553,51 @@ func TestNewPeerGroupFromConfigStruct_AddPaths(t *testing.T) {
 	assert.Equal(t, uint32(8), pg.AfiSafis[0].AddPaths.Config.SendMax)
 	assert.False(t, pg.AfiSafis[1].AddPaths.Config.Receive)
 	assert.Zero(t, pg.AfiSafis[1].AddPaths.Config.SendMax)
+}
+
+func TestGracefulRestartStaleRoutesTimeFromConfigStruct(t *testing.T) {
+	n := &Neighbor{
+		Config: NeighborConfig{NeighborAddress: netip.MustParseAddr("10.0.0.1"), PeerAs: 65001},
+		GracefulRestart: GracefulRestart{
+			Config: GracefulRestartConfig{Enabled: true, RestartTime: 120, StaleRoutesTime: 60},
+		},
+	}
+	p := NewPeerFromConfigStruct(n)
+	require.NotNil(t, p.GetGracefulRestart())
+	assert.Equal(t, uint32(60), p.GetGracefulRestart().GetStaleRoutesTime())
+
+	pg := &PeerGroup{
+		Config: PeerGroupConfig{PeerGroupName: "g", PeerAs: 65001},
+		GracefulRestart: GracefulRestart{
+			Config: GracefulRestartConfig{Enabled: true, RestartTime: 120, StaleRoutesTime: 45},
+		},
+	}
+	apiPG := NewPeerGroupFromConfigStruct(pg)
+	require.NotNil(t, apiPG.GetGracefulRestart())
+	assert.Equal(t, uint32(45), apiPG.GetGracefulRestart().GetStaleRoutesTime())
+
+	for _, tc := range []struct {
+		name string
+		in   float64
+		want uint32
+	}{
+		{"negative", -5, 0},
+		{"NaN", math.NaN(), 0},
+		{"negative Inf", math.Inf(-1), 0},
+		{"positive Inf", math.Inf(1), math.MaxUint32},
+		{"exceeds MaxUint32", float64(math.MaxUint32) + 1000, math.MaxUint32},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			n := &Neighbor{
+				Config:          NeighborConfig{NeighborAddress: netip.MustParseAddr("10.0.0.1"), PeerAs: 65001},
+				GracefulRestart: GracefulRestart{Config: GracefulRestartConfig{StaleRoutesTime: tc.in}},
+			}
+			assert.Equal(t, tc.want, NewPeerFromConfigStruct(n).GetGracefulRestart().GetStaleRoutesTime())
+			pg := &PeerGroup{
+				Config:          PeerGroupConfig{PeerGroupName: "g", PeerAs: 65001},
+				GracefulRestart: GracefulRestart{Config: GracefulRestartConfig{StaleRoutesTime: tc.in}},
+			}
+			assert.Equal(t, tc.want, NewPeerGroupFromConfigStruct(pg).GetGracefulRestart().GetStaleRoutesTime())
+		})
+	}
 }
