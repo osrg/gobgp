@@ -9364,6 +9364,48 @@ func TestParseBodyRouteRefreshLengthError(t *testing.T) {
 	require.Equal(t, uint8(BGP_ERROR_SUB_INVALID_MESSAGE_LENGTH), me.SubTypeCode)
 }
 
+// TestSerializeLengthFollowsTheBody pins RFC 4271 Section 4.1: the Length field
+// counts the octets of the message that carries it. A decoded message keeps the
+// length it arrived with in Header.Len, which is not the length of the body that
+// Serialize builds from it whenever the decoder left part of the message out.
+// RFC 7606 Section 5.4 makes it do so for an EVPN NLRI of an unrecognized route
+// type.
+func TestSerializeLengthFollowsTheBody(t *testing.T) {
+	// MP_REACH_NLRI for l2vpn-evpn with an IPv4 next hop and one NLRI of
+	// route type 6, Selective Multicast Ethernet Tag (RFC 9572), which
+	// gobgp does not implement.
+	value := []byte{
+		0x00, 0x19, // AFI l2vpn
+		0x46,                   // SAFI evpn
+		0x04,                   // next hop length
+		0x0a, 0x00, 0x00, 0x01, // next hop 10.0.0.1
+		0x00,                   // reserved
+		0x06, 0x02, 0x00, 0x00, // route type 6, length 2
+	}
+	attr := append([]byte{byte(BGP_ATTR_FLAG_OPTIONAL), byte(BGP_ATTR_TYPE_MP_REACH_NLRI), byte(len(value))}, value...)
+	body := append([]byte{0x00, 0x00, 0x00, byte(len(attr))}, attr...)
+	declaredLen := uint16(BGP_HEADER_LENGTH + len(body))
+	buf := append(bgpMessageHeader(BGP_MSG_UPDATE, declaredLen), body...)
+
+	m, err := ParseBGPMessage(buf)
+	require.NoError(t, err)
+	require.Equal(t, declaredLen, m.Header.Len)
+	update, ok := m.Body.(*BGPUpdate)
+	require.True(t, ok)
+	require.Len(t, update.PathAttributes, 1)
+	mp, ok := update.PathAttributes[0].(*PathAttributeMpReachNLRI)
+	require.True(t, ok)
+	require.Empty(t, mp.Value)
+
+	out, err := m.Serialize()
+	require.NoError(t, err)
+	require.Less(t, len(out), int(declaredLen))
+	require.Len(t, out, int(binary.BigEndian.Uint16(out[16:18])))
+
+	_, err = ParseBGPMessage(out)
+	require.NoError(t, err)
+}
+
 type layoutTestCommunity struct {
 	ExtendedCommunityInterface
 	value []byte
