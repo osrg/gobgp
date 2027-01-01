@@ -80,6 +80,8 @@ func Test_ParseFlowSpecPath(t *testing.T) {
 		{"FlowSpec Redirect NG: Missing 'color' of SR Policy", bgp.RF_FS_IPv6_UC, "match destination 2001:db8::/64 then redirect fd00:1::1:0 prefix 2001:db8:2:2::/64 locator-node-length 24 function-length 16 behavior END_DT6", true},
 		{"FlowSpec Redirect NG: Missing 'behavior' of SR Policy", bgp.RF_FS_IPv6_UC, "match destination 2001:db8::/64 then redirect fd00:1::1:0 color 100 prefix 2001:db8:2:2::/64 locator-node-length 24 function-length 16", true},
 		{"FlowSpec Redirect NG: Wrong action", bgp.RF_FS_IPv6_UC, "match destination 2001:db8::/64 then accept color 100 prefix 2001:db8:2:2::/64 locator-node-length 24 function-length 16 behavior END_DT6", true},
+		{"FlowSpec Mark OK: Largest DSCP value", bgp.RF_FS_IPv4_UC, "match destination 10.0.0.0/24 then mark 63", false},
+		{"FlowSpec Mark NG: DSCP value over 6 bits", bgp.RF_FS_IPv4_UC, "match destination 10.0.0.0/24 then mark 64", true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
