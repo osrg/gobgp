@@ -3188,18 +3188,16 @@ func (*MUPTLV_SourceAddress) isMUPTLV_Tlv() {}
 func (*MUPTLV_Unknown) isMUPTLV_Tlv() {}
 
 type MUPType1SessionTransformedRoute struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Rd    *RouteDistinguisher    `protobuf:"bytes,1,opt,name=rd,proto3" json:"rd,omitempty"`
-	// Deprecated: Marked as deprecated in api/nlri.proto.
-	PrefixLength          uint32    `protobuf:"varint,2,opt,name=prefix_length,json=prefixLength,proto3" json:"prefix_length,omitempty"`
-	Prefix                string    `protobuf:"bytes,3,opt,name=prefix,proto3" json:"prefix,omitempty"`
-	Teid                  uint32    `protobuf:"varint,4,opt,name=teid,proto3" json:"teid,omitempty"`
-	Qfi                   uint32    `protobuf:"varint,5,opt,name=qfi,proto3" json:"qfi,omitempty"`
-	EndpointAddressLength uint32    `protobuf:"varint,6,opt,name=endpoint_address_length,json=endpointAddressLength,proto3" json:"endpoint_address_length,omitempty"`
-	EndpointAddress       string    `protobuf:"bytes,7,opt,name=endpoint_address,json=endpointAddress,proto3" json:"endpoint_address,omitempty"`
-	SourceAddressLength   uint32    `protobuf:"varint,8,opt,name=source_address_length,json=sourceAddressLength,proto3" json:"source_address_length,omitempty"`
-	SourceAddress         string    `protobuf:"bytes,9,opt,name=source_address,json=sourceAddress,proto3" json:"source_address,omitempty"`
-	Tlvs                  []*MUPTLV `protobuf:"bytes,10,rep,name=tlvs,proto3" json:"tlvs,omitempty"`
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	Rd                    *RouteDistinguisher    `protobuf:"bytes,1,opt,name=rd,proto3" json:"rd,omitempty"`
+	Prefix                string                 `protobuf:"bytes,3,opt,name=prefix,proto3" json:"prefix,omitempty"`
+	Teid                  uint32                 `protobuf:"varint,4,opt,name=teid,proto3" json:"teid,omitempty"`
+	Qfi                   uint32                 `protobuf:"varint,5,opt,name=qfi,proto3" json:"qfi,omitempty"`
+	EndpointAddressLength uint32                 `protobuf:"varint,6,opt,name=endpoint_address_length,json=endpointAddressLength,proto3" json:"endpoint_address_length,omitempty"`
+	EndpointAddress       string                 `protobuf:"bytes,7,opt,name=endpoint_address,json=endpointAddress,proto3" json:"endpoint_address,omitempty"`
+	SourceAddressLength   uint32                 `protobuf:"varint,8,opt,name=source_address_length,json=sourceAddressLength,proto3" json:"source_address_length,omitempty"`
+	SourceAddress         string                 `protobuf:"bytes,9,opt,name=source_address,json=sourceAddress,proto3" json:"source_address,omitempty"`
+	Tlvs                  []*MUPTLV              `protobuf:"bytes,10,rep,name=tlvs,proto3" json:"tlvs,omitempty"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -3239,14 +3237,6 @@ func (x *MUPType1SessionTransformedRoute) GetRd() *RouteDistinguisher {
 		return x.Rd
 	}
 	return nil
-}
-
-// Deprecated: Marked as deprecated in api/nlri.proto.
-func (x *MUPType1SessionTransformedRoute) GetPrefixLength() uint32 {
-	if x != nil {
-		return x.PrefixLength
-	}
-	return 0
 }
 
 func (x *MUPType1SessionTransformedRoute) GetPrefix() string {
@@ -3755,10 +3745,9 @@ const file_api_nlri_proto_rawDesc = "" +
 	"\x12interwork_endpoint\x18\x02 \x01(\v2\x1c.api.MUPInterworkEndpointTLVH\x00R\x11interworkEndpoint\x12A\n" +
 	"\x0esource_address\x18\x03 \x01(\v2\x18.api.MUPSourceAddressTLVH\x00R\rsourceAddress\x12.\n" +
 	"\aunknown\x18\x04 \x01(\v2\x12.api.MUPUnknownTLVH\x00R\aunknownB\x05\n" +
-	"\x03tlv\"\x90\x03\n" +
+	"\x03tlv\"\xfc\x02\n" +
 	"\x1fMUPType1SessionTransformedRoute\x12'\n" +
-	"\x02rd\x18\x01 \x01(\v2\x17.api.RouteDistinguisherR\x02rd\x12'\n" +
-	"\rprefix_length\x18\x02 \x01(\rB\x02\x18\x01R\fprefixLength\x12\x16\n" +
+	"\x02rd\x18\x01 \x01(\v2\x17.api.RouteDistinguisherR\x02rd\x12\x16\n" +
 	"\x06prefix\x18\x03 \x01(\tR\x06prefix\x12\x12\n" +
 	"\x04teid\x18\x04 \x01(\rR\x04teid\x12\x10\n" +
 	"\x03qfi\x18\x05 \x01(\rR\x03qfi\x126\n" +
@@ -3767,7 +3756,7 @@ const file_api_nlri_proto_rawDesc = "" +
 	"\x15source_address_length\x18\b \x01(\rR\x13sourceAddressLength\x12%\n" +
 	"\x0esource_address\x18\t \x01(\tR\rsourceAddress\x12\x1f\n" +
 	"\x04tlvs\x18\n" +
-	" \x03(\v2\v.api.MUPTLVR\x04tlvs\"\xe2\x01\n" +
+	" \x03(\v2\v.api.MUPTLVR\x04tlvsJ\x04\b\x02\x10\x03R\rprefix_length\"\xe2\x01\n" +
 	"\x1fMUPType2SessionTransformedRoute\x12'\n" +
 	"\x02rd\x18\x01 \x01(\v2\x17.api.RouteDistinguisherR\x02rd\x126\n" +
 	"\x17endpoint_address_length\x18\x02 \x01(\rR\x15endpointAddressLength\x12)\n" +

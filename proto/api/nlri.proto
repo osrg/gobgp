@@ -400,8 +400,9 @@ message MUPTLV {
 }
 
 message MUPType1SessionTransformedRoute {
+  reserved 2;
+  reserved "prefix_length";
   RouteDistinguisher rd = 1;
-  uint32 prefix_length = 2 [deprecated = true];
   string prefix = 3;
   uint32 teid = 4;
   uint32 qfi = 5;
