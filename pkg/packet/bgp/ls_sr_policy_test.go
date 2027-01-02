@@ -204,7 +204,8 @@ func Test_LsSrPolicyCandidatePathNLRI(t *testing.T) {
 func Test_LsSrPolicyCandidatePathNLRIConstructAndJSON(t *testing.T) {
 	assert := assert.New(t)
 
-	nd := &LsNodeDescriptor{Asn: 65001, BGPRouterID: netip.MustParseAddr("1.1.1.1"), LocalRouterID: netip.MustParseAddr("10.0.0.1")}
+	bgpLsID := uint32(0)
+	nd := &LsNodeDescriptor{Asn: 65001, BGPLsID: &bgpLsID, BGPRouterID: netip.MustParseAddr("1.1.1.1"), LocalRouterID: netip.MustParseAddr("10.0.0.1")}
 	ndTLV := NewLsTLVNodeDescriptor(nd, LS_TLV_LOCAL_NODE_DESC)
 	desc := &LsSrPolicyCandidatePathDescriptor{
 		ProtocolOrigin:    20,
@@ -245,7 +246,7 @@ func Test_LsSrPolicyCandidatePathNLRIConstructAndJSON(t *testing.T) {
 	assert.NoError(err)
 	assert.JSONEq(`{
 		"type": 5,
-		"local_node_desc": {"asn":65001,"bgp_ls_id":0,"ospf_area_id":0,"pseudo_node":false,"igp_router_id":"","bgp_router_id":"1.1.1.1","bgp_confederation_member":0,"local_router_id_ipv4":"10.0.0.1"},
+		"local_node_desc": {"asn":65001,"bgp_ls_id":0,"pseudo_node":false,"igp_router_id":"","bgp_router_id":"1.1.1.1","bgp_confederation_member":0,"local_router_id_ipv4":"10.0.0.1"},
 		"candidate_path_desc": {"protocol_origin":20,"endpoint":"2001:db8::2","color":100,"originator_asn":65001,"originator_address":"1.1.1.1","discriminator":1}
 	}`, string(j))
 

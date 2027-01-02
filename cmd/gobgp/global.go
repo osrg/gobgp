@@ -1634,12 +1634,9 @@ func parseLsNodeNLRIType(args []string) (bgp.NLRI, *bgp.PathAttributeLs, error) 
 			return nil, nil, err
 		}
 	}
-	var localBgpLsId uint64
-	if bgpLsId, ok := m["local-bgp-ls-id"]; ok && len(bgpLsId) > 0 {
-		localBgpLsId, err = strconv.ParseUint(bgpLsId[0], 10, 64)
-		if err != nil {
-			return nil, nil, err
-		}
+	localBgpLsId, err := lsParseBgpLsIDArg(m, "local-bgp-ls-id")
+	if err != nil {
+		return nil, nil, err
 	}
 	var localBgpRouterId netip.Addr
 	if bgpRouterId, ok := m["local-bgp-router-id"]; ok && len(bgpRouterId) > 0 {
@@ -1664,8 +1661,7 @@ func parseLsNodeNLRIType(args []string) (bgp.NLRI, *bgp.PathAttributeLs, error) 
 	}
 	lnd := &bgp.LsNodeDescriptor{
 		Asn:                    uint32(localAsn),
-		BGPLsID:                uint32(localBgpLsId),
-		OspfAreaID:             0,
+		BGPLsID:                localBgpLsId,
 		PseudoNode:             false,
 		IGPRouterID:            localIgpRouterId,
 		BGPRouterID:            localBgpRouterId,
@@ -1794,12 +1790,9 @@ func parseLsPrefixV6NLRIType(args []string) (bgp.NLRI, *bgp.PathAttributeLs, err
 			return nil, nil, err
 		}
 	}
-	var localBgpLsId uint64
-	if bgpLsId, ok := m["local-bgp-ls-id"]; ok && len(bgpLsId) > 0 {
-		localBgpLsId, err = strconv.ParseUint(bgpLsId[0], 10, 64)
-		if err != nil {
-			return nil, nil, err
-		}
+	localBgpLsId, err := lsParseBgpLsIDArg(m, "local-bgp-ls-id")
+	if err != nil {
+		return nil, nil, err
 	}
 	var localBgpRouterId netip.Addr
 	if bgpRouterId, ok := m["local-bgp-router-id"]; ok && len(bgpRouterId) > 0 {
@@ -1825,8 +1818,7 @@ func parseLsPrefixV6NLRIType(args []string) (bgp.NLRI, *bgp.PathAttributeLs, err
 	// Create Local Node Descriptor TLV
 	lnd := &bgp.LsNodeDescriptor{
 		Asn:                    uint32(localAsn),
-		BGPLsID:                uint32(localBgpLsId),
-		OspfAreaID:             0,
+		BGPLsID:                localBgpLsId,
 		PseudoNode:             false,
 		IGPRouterID:            localIgpRouterId,
 		BGPRouterID:            localBgpRouterId,
@@ -1963,12 +1955,9 @@ func parseLsLinkNLRIType(args []string) (bgp.NLRI, *bgp.PathAttributeLs, error) 
 			return nil, nil, err
 		}
 	}
-	var localBgpLsId uint64
-	if bgpLsId, ok := m["local-bgp-ls-id"]; ok && len(bgpLsId) > 0 {
-		localBgpLsId, err = strconv.ParseUint(bgpLsId[0], 10, 64)
-		if err != nil {
-			return nil, nil, err
-		}
+	localBgpLsId, err := lsParseBgpLsIDArg(m, "local-bgp-ls-id")
+	if err != nil {
+		return nil, nil, err
 	}
 	var localBgpRouterId netip.Addr
 	if bgpRouterId, ok := m["local-bgp-router-id"]; ok && len(bgpRouterId) > 0 {
@@ -1993,8 +1982,7 @@ func parseLsLinkNLRIType(args []string) (bgp.NLRI, *bgp.PathAttributeLs, error) 
 	}
 	lnd := &bgp.LsNodeDescriptor{
 		Asn:                    uint32(localAsn),
-		BGPLsID:                uint32(localBgpLsId),
-		OspfAreaID:             0,
+		BGPLsID:                localBgpLsId,
 		PseudoNode:             false,
 		IGPRouterID:            localIgpRouterId,
 		BGPRouterID:            localBgpRouterId,
@@ -2008,12 +1996,9 @@ func parseLsLinkNLRIType(args []string) (bgp.NLRI, *bgp.PathAttributeLs, error) 
 			return nil, nil, err
 		}
 	}
-	var remoteBgpLsId uint64
-	if bgpLsId, ok := m["remote-bgp-ls-id"]; ok && len(bgpLsId) > 0 {
-		remoteBgpLsId, err = strconv.ParseUint(bgpLsId[0], 10, 64)
-		if err != nil {
-			return nil, nil, err
-		}
+	remoteBgpLsId, err := lsParseBgpLsIDArg(m, "remote-bgp-ls-id")
+	if err != nil {
+		return nil, nil, err
 	}
 	var remoteBgpRouterId netip.Addr
 	if bgpRouterId, ok := m["remote-bgp-router-id"]; ok && len(bgpRouterId) > 0 {
@@ -2038,8 +2023,7 @@ func parseLsLinkNLRIType(args []string) (bgp.NLRI, *bgp.PathAttributeLs, error) 
 	}
 	rnd := &bgp.LsNodeDescriptor{
 		Asn:                    uint32(remoteAsn),
-		BGPLsID:                uint32(remoteBgpLsId),
-		OspfAreaID:             0,
+		BGPLsID:                remoteBgpLsId,
 		PseudoNode:             false,
 		IGPRouterID:            remoteIgpRouterId,
 		BGPRouterID:            remoteBgpRouterId,
@@ -2526,12 +2510,9 @@ func parseLsSRv6SIDNLRIType(args []string) (bgp.NLRI, *bgp.PathAttributeLs, erro
 			return nil, nil, err
 		}
 	}
-	var localBgpLsId uint64
-	if bgpLsId, ok := m["local-bgp-ls-id"]; ok && len(bgpLsId) > 0 {
-		localBgpLsId, err = strconv.ParseUint(bgpLsId[0], 10, 64)
-		if err != nil {
-			return nil, nil, err
-		}
+	localBgpLsId, err := lsParseBgpLsIDArg(m, "local-bgp-ls-id")
+	if err != nil {
+		return nil, nil, err
 	}
 	var localBgpRouterId netip.Addr
 	if bgpRouterId, ok := m["local-bgp-router-id"]; ok && len(bgpRouterId) > 0 {
@@ -2556,8 +2537,7 @@ func parseLsSRv6SIDNLRIType(args []string) (bgp.NLRI, *bgp.PathAttributeLs, erro
 	}
 	lnd := &bgp.LsNodeDescriptor{
 		Asn:                    uint32(localAsn),
-		BGPLsID:                uint32(localBgpLsId),
-		OspfAreaID:             0,
+		BGPLsID:                localBgpLsId,
 		PseudoNode:             false,
 		IGPRouterID:            localIgpRouterId,
 		BGPRouterID:            localBgpRouterId,
@@ -2777,6 +2757,17 @@ func lsParseUintArg(m map[string][]string, key string, bits int) (uint64, bool, 
 		return 0, false, fmt.Errorf("invalid %s: %v", key, err)
 	}
 	return n, true, nil
+}
+
+// lsParseBgpLsIDArg returns nil when key is not given, so that the BGP-LS
+// Identifier TLV is not sent.
+func lsParseBgpLsIDArg(m map[string][]string, key string) (*uint32, error) {
+	v, ok, err := lsParseUintArg(m, key, 32)
+	if err != nil || !ok {
+		return nil, err
+	}
+	id := uint32(v)
+	return &id, nil
 }
 
 // lsParseSegmentListArg parses one "<weight>:<sid>[,<sid>...]" token. All
@@ -3109,7 +3100,7 @@ func parseLsSrPolicyCandidatePathNLRIType(args []string) (bgp.NLRI, *bgp.PathAtt
 	if err != nil {
 		return nil, nil, err
 	}
-	localBgpLsID, _, err := lsParseUintArg(m, "local-bgp-ls-id", 32)
+	localBgpLsID, err := lsParseBgpLsIDArg(m, "local-bgp-ls-id")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -3133,7 +3124,7 @@ func parseLsSrPolicyCandidatePathNLRIType(args []string) (bgp.NLRI, *bgp.PathAtt
 	}
 	lnd := &bgp.LsNodeDescriptor{
 		Asn:                    uint32(localAsn),
-		BGPLsID:                uint32(localBgpLsID),
+		BGPLsID:                localBgpLsID,
 		IGPRouterID:            localIgpRouterID,
 		BGPRouterID:            localBgpRouterID,
 		BGPConfederationMember: uint32(localConfMember),

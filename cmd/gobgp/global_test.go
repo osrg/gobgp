@@ -197,6 +197,35 @@ func Test_ParseLsLinkPathDelayMetricTLVs(t *testing.T) {
 	}
 }
 
+func Test_ParseLsNodeBgpLsID(t *testing.T) {
+	base := "node protocol 2 identifier 1 local-asn 65001 local-igp-router-id 0000.0000.0001"
+	zero, max := uint32(0), uint32(4294967295)
+	tests := []struct {
+		name string
+		args string
+		want *uint32
+	}{
+		{"not given", "", nil},
+		{"zero", " local-bgp-ls-id 0", &zero},
+		{"max", " local-bgp-ls-id 4294967295", &max},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path, err := parsePath(bgp.RF_LS, strings.Split(base+tt.args, " "))
+			require.NoError(t, err)
+			nlri, err := apiutil.GetNativeNlri(path)
+			require.NoError(t, err)
+			node := nlri.(*bgp.LsAddrPrefix).NLRI.(*bgp.LsNodeNLRI)
+			desc := node.LocalNodeDesc.(*bgp.LsTLVNodeDescriptor).Extract()
+			assert.Equal(t, tt.want, desc.BGPLsID)
+			assert.Nil(t, desc.OspfAreaID)
+		})
+	}
+
+	_, err := parsePath(bgp.RF_LS, strings.Split(base+" local-bgp-ls-id 4294967296", " "))
+	assert.ErrorContains(t, err, "invalid local-bgp-ls-id")
+}
+
 func Test_ParseLsLinkPathZeroMetric(t *testing.T) {
 	args := "link protocol 2 identifier 0 local-asn 65000 local-igp-router-id 0000.0000.0001 remote-asn 65000 remote-igp-router-id 0000.0000.0002 metric 0 te-default-metric 0"
 	path, err := parsePath(bgp.RF_LS, strings.Split(args, " "))
@@ -501,7 +530,7 @@ func Test_ParseLsSrPolicyCandidatePath(t *testing.T) {
 
 	nlri, err := apiutil.GetNativeNlri(path)
 	assert.NoError(err)
-	assert.Equal("NLRI { SRPOLICY_CP { LOCAL_NODE: {ASN: 65001, BGP LS ID: 0, BGP ROUTER ID: 1.1.1.1, IPv4 ROUTER ID: 10.0.0.1} ENDPOINT: 10.0.0.2 COLOR: 100 ORIGIN: 3 ORIGINATOR: 65001/1.1.1.1 DISCRIMINATOR: 1 SR:1 } }", nlri.String())
+	assert.Equal("NLRI { SRPOLICY_CP { LOCAL_NODE: {ASN: 65001, BGP ROUTER ID: 1.1.1.1, IPv4 ROUTER ID: 10.0.0.1} ENDPOINT: 10.0.0.2 COLOR: 100 ORIGIN: 3 ORIGINATOR: 65001/1.1.1.1 DISCRIMINATOR: 1 SR:1 } }", nlri.String())
 
 	attrs, err := apiutil.GetNativePathAttributes(path)
 	assert.NoError(err)

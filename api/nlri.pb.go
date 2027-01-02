@@ -1871,14 +1871,20 @@ func (x *VPNFlowSpecNLRI) GetRules() []*FlowSpecRule {
 }
 
 type LsNodeDescriptor struct {
-	state                  protoimpl.MessageState `protogen:"open.v1"`
-	Asn                    uint32                 `protobuf:"varint,1,opt,name=asn,proto3" json:"asn,omitempty"`
-	BgpLsId                uint32                 `protobuf:"varint,2,opt,name=bgp_ls_id,json=bgpLsId,proto3" json:"bgp_ls_id,omitempty"`
-	OspfAreaId             uint32                 `protobuf:"varint,3,opt,name=ospf_area_id,json=ospfAreaId,proto3" json:"ospf_area_id,omitempty"`
-	Pseudonode             bool                   `protobuf:"varint,4,opt,name=pseudonode,proto3" json:"pseudonode,omitempty"`
-	IgpRouterId            string                 `protobuf:"bytes,5,opt,name=igp_router_id,json=igpRouterId,proto3" json:"igp_router_id,omitempty"`
-	BgpRouterId            string                 `protobuf:"bytes,6,opt,name=bgp_router_id,json=bgpRouterId,proto3" json:"bgp_router_id,omitempty"`
-	BgpConfederationMember uint32                 `protobuf:"varint,7,opt,name=bgp_confederation_member,json=bgpConfederationMember,proto3" json:"bgp_confederation_member,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Asn   uint32                 `protobuf:"varint,1,opt,name=asn,proto3" json:"asn,omitempty"`
+	// bgp_ls_id and ospf_area_id are set only when the sub-TLV is present. The
+	// descriptor is part of the NLRI, so an absent sub-TLV and one with the
+	// value 0 make different NLRIs.
+	BgpLsId *uint32 `protobuf:"varint,2,opt,name=bgp_ls_id,json=bgpLsId,proto3,oneof" json:"bgp_ls_id,omitempty"`
+	// RFC 9552 Section 5.2.1.4: "This is a mandatory TLV when originating
+	// information from OSPF that is derived from area-scope LSAs." Set it to 0
+	// for area 0.
+	OspfAreaId             *uint32 `protobuf:"varint,3,opt,name=ospf_area_id,json=ospfAreaId,proto3,oneof" json:"ospf_area_id,omitempty"`
+	Pseudonode             bool    `protobuf:"varint,4,opt,name=pseudonode,proto3" json:"pseudonode,omitempty"`
+	IgpRouterId            string  `protobuf:"bytes,5,opt,name=igp_router_id,json=igpRouterId,proto3" json:"igp_router_id,omitempty"`
+	BgpRouterId            string  `protobuf:"bytes,6,opt,name=bgp_router_id,json=bgpRouterId,proto3" json:"bgp_router_id,omitempty"`
+	BgpConfederationMember uint32  `protobuf:"varint,7,opt,name=bgp_confederation_member,json=bgpConfederationMember,proto3" json:"bgp_confederation_member,omitempty"`
 	// RFC 9857 requires at least one of these in the headend descriptors.
 	LocalRouterIdIpv4 string `protobuf:"bytes,8,opt,name=local_router_id_ipv4,json=localRouterIdIpv4,proto3" json:"local_router_id_ipv4,omitempty"`
 	LocalRouterIdIpv6 string `protobuf:"bytes,9,opt,name=local_router_id_ipv6,json=localRouterIdIpv6,proto3" json:"local_router_id_ipv6,omitempty"`
@@ -1924,15 +1930,15 @@ func (x *LsNodeDescriptor) GetAsn() uint32 {
 }
 
 func (x *LsNodeDescriptor) GetBgpLsId() uint32 {
-	if x != nil {
-		return x.BgpLsId
+	if x != nil && x.BgpLsId != nil {
+		return *x.BgpLsId
 	}
 	return 0
 }
 
 func (x *LsNodeDescriptor) GetOspfAreaId() uint32 {
-	if x != nil {
-		return x.OspfAreaId
+	if x != nil && x.OspfAreaId != nil {
+		return *x.OspfAreaId
 	}
 	return 0
 }
@@ -3566,12 +3572,12 @@ const file_api_nlri_proto_rawDesc = "" +
 	"\x05rules\x18\x01 \x03(\v2\x11.api.FlowSpecRuleR\x05rules\"c\n" +
 	"\x0fVPNFlowSpecNLRI\x12'\n" +
 	"\x02rd\x18\x01 \x01(\v2\x17.api.RouteDistinguisherR\x02rd\x12'\n" +
-	"\x05rules\x18\x02 \x03(\v2\x11.api.FlowSpecRuleR\x05rules\"\xe6\x02\n" +
+	"\x05rules\x18\x02 \x03(\v2\x11.api.FlowSpecRuleR\x05rules\"\x8f\x03\n" +
 	"\x10LsNodeDescriptor\x12\x10\n" +
-	"\x03asn\x18\x01 \x01(\rR\x03asn\x12\x1a\n" +
-	"\tbgp_ls_id\x18\x02 \x01(\rR\abgpLsId\x12 \n" +
-	"\fospf_area_id\x18\x03 \x01(\rR\n" +
-	"ospfAreaId\x12\x1e\n" +
+	"\x03asn\x18\x01 \x01(\rR\x03asn\x12\x1f\n" +
+	"\tbgp_ls_id\x18\x02 \x01(\rH\x00R\abgpLsId\x88\x01\x01\x12%\n" +
+	"\fospf_area_id\x18\x03 \x01(\rH\x01R\n" +
+	"ospfAreaId\x88\x01\x01\x12\x1e\n" +
 	"\n" +
 	"pseudonode\x18\x04 \x01(\bR\n" +
 	"pseudonode\x12\"\n" +
@@ -3579,7 +3585,10 @@ const file_api_nlri_proto_rawDesc = "" +
 	"\rbgp_router_id\x18\x06 \x01(\tR\vbgpRouterId\x128\n" +
 	"\x18bgp_confederation_member\x18\a \x01(\rR\x16bgpConfederationMember\x12/\n" +
 	"\x14local_router_id_ipv4\x18\b \x01(\tR\x11localRouterIdIpv4\x12/\n" +
-	"\x14local_router_id_ipv6\x18\t \x01(\tR\x11localRouterIdIpv6\"\xed\x02\n" +
+	"\x14local_router_id_ipv6\x18\t \x01(\tR\x11localRouterIdIpv6B\f\n" +
+	"\n" +
+	"_bgp_ls_idB\x0f\n" +
+	"\r_ospf_area_id\"\xed\x02\n" +
 	"\x10LsLinkDescriptor\x12'\n" +
 	"\rlink_local_id\x18\x01 \x01(\rH\x00R\vlinkLocalId\x88\x01\x01\x12)\n" +
 	"\x0elink_remote_id\x18\x02 \x01(\rH\x01R\flinkRemoteId\x88\x01\x01\x12.\n" +
@@ -3894,6 +3903,7 @@ func file_api_nlri_proto_init() {
 		(*FlowSpecRule_Mac)(nil),
 		(*FlowSpecRule_Component)(nil),
 	}
+	file_api_nlri_proto_msgTypes[21].OneofWrappers = []any{}
 	file_api_nlri_proto_msgTypes[22].OneofWrappers = []any{}
 	file_api_nlri_proto_msgTypes[40].OneofWrappers = []any{
 		(*MUPTLV_SessionParameters)(nil),

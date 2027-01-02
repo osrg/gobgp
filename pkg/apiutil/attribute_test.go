@@ -2867,6 +2867,45 @@ func Test_ExtendedCommunitiesAttribute_MUPInvalidSubType(t *testing.T) {
 	}
 }
 
+// A received NLRI that is read with the API and added again must stay the same
+// NLRI, whether or not it has the optional node descriptor sub-TLVs.
+func Test_LsNodeNLRIPresenceRoundTrip(t *testing.T) {
+	asn := []byte{0x02, 0x00, 0x00, 0x04, 0x00, 0x00, 0xfd, 0xe9}
+	bgpLsID := []byte{0x02, 0x01, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00}
+	area := []byte{0x02, 0x02, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00}
+	ospfID := []byte{0x02, 0x03, 0x00, 0x04, 0x0a, 0x00, 0x00, 0x01}
+	isisID := []byte{0x02, 0x03, 0x00, 0x06, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01}
+
+	tests := []struct {
+		name    string
+		subTLVs [][]byte
+	}{
+		{"OSPF without both", [][]byte{asn, ospfID}},
+		{"OSPF with zero BGP-LS ID", [][]byte{asn, bgpLsID, ospfID}},
+		{"OSPF with zero area", [][]byte{asn, area, ospfID}},
+		{"OSPF with both zero", [][]byte{asn, bgpLsID, area, ospfID}},
+		{"IS-IS with zero area", [][]byte{asn, area, isisID}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			desc := bytes.Join(tt.subTLVs, nil)
+			// Protocol-ID OSPFv2 and Identifier 0, then the Local Node Descriptors.
+			body := append([]byte{3, 0, 0, 0, 0, 0, 0, 0, 0, 0x01, 0x00, 0x00, byte(len(desc))}, desc...)
+			wire := append([]byte{0x00, 0x01, 0x00, byte(len(body))}, body...)
+
+			received, err := bgp.NLRIFromSlice(bgp.RF_LS, wire)
+			require.NoError(t, err)
+			nlri, err := MarshalNLRI(received)
+			require.NoError(t, err)
+			added, err := UnmarshalNLRI(bgp.RF_LS, nlri)
+			require.NoError(t, err)
+			got, err := added.Serialize()
+			require.NoError(t, err)
+			assert.Equal(t, wire, got)
+		})
+	}
+}
+
 func Test_LsNodeDescriptorLocalRouterIDRoundTrip(t *testing.T) {
 	in := &api.LsNodeDescriptor{Asn: 65001, BgpRouterId: "1.1.1.1", LocalRouterIdIpv4: "10.0.0.1", LocalRouterIdIpv6: "2001:db8::1"}
 

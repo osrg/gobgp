@@ -6130,7 +6130,7 @@ func Test_LsNodeDescriptor(t *testing.T) {
 		{[]byte{
 			0x01, 0x00, 0x00, 0x0a, // Missing optional TLVs
 			0x02, 0x03, 0x00, 0x06, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, // TLV IGP Router ID: 0102.0304.0506
-		}, "{ASN: 0, BGP LS ID: 0, OSPF AREA: 0, IGP ROUTER ID: 0102.0304.0506}", false, true},
+		}, "{ASN: 0, IGP ROUTER ID: 0102.0304.0506}", false, true},
 		{
 			[]byte{
 				0x01, 0x01, 0x00, 0x20, // Remote Node Desc

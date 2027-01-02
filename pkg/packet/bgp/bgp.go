@@ -5179,7 +5179,11 @@ func (l *LsNodeNLRI) String() string {
 	}
 
 	local := l.LocalNodeDesc.(*LsTLVNodeDescriptor).Extract()
-	return fmt.Sprintf("NODE { AS:%v BGP-LS ID:%v %v %v:%v }", local.Asn, local.BGPLsID, local.IGPRouterID, l.ProtocolID.String(), l.Identifier)
+	bgpLsID := ""
+	if local.BGPLsID != nil {
+		bgpLsID = fmt.Sprintf("BGP-LS ID:%d ", *local.BGPLsID)
+	}
+	return fmt.Sprintf("NODE { AS:%v %s%v %v:%v }", local.Asn, bgpLsID, local.IGPRouterID, l.ProtocolID.String(), l.Identifier)
 }
 
 func (l *LsNodeNLRI) Serialize() ([]byte, error) {
@@ -11162,9 +11166,9 @@ func (l *LsTLVNodeDescriptor) Extract() *LsNodeDescriptor {
 		case *LsTLVAutonomousSystem:
 			nd.Asn = v.ASN
 		case *LsTLVBgpLsID:
-			nd.BGPLsID = v.BGPLsID
+			nd.BGPLsID = &v.BGPLsID
 		case *LsTLVOspfAreaID:
-			nd.OspfAreaID = v.AreaID
+			nd.OspfAreaID = &v.AreaID
 		case *LsTLVIgpRouterID:
 			nd.IGPRouterID, nd.PseudoNode = parseIGPRouterID(v.RouterID)
 		case *LsTLVBgpRouterID:
@@ -11213,8 +11217,8 @@ func (l *LsTLVNodeDescriptor) String() string {
 
 type LsNodeDescriptor struct {
 	Asn                    uint32     `json:"asn"`
-	BGPLsID                uint32     `json:"bgp_ls_id"`
-	OspfAreaID             uint32     `json:"ospf_area_id"`
+	BGPLsID                *uint32    `json:"bgp_ls_id,omitempty"`
+	OspfAreaID             *uint32    `json:"ospf_area_id,omitempty"`
 	PseudoNode             bool       `json:"pseudo_node"`
 	IGPRouterID            string     `json:"igp_router_id"`
 	BGPRouterID            netip.Addr `json:"bgp_router_id"`
@@ -11230,11 +11234,19 @@ func (l *LsTLVNodeDescriptor) GetLsTLV() LsTLV {
 }
 
 func (l *LsNodeDescriptor) String() string {
-	if !l.BGPRouterID.IsValid() || !l.BGPRouterID.Is4() {
-		return fmt.Sprintf("{ASN: %v, BGP LS ID: %v, OSPF AREA: %v, IGP ROUTER ID: %v}", l.Asn, l.BGPLsID, l.OspfAreaID, l.IGPRouterID)
+	fields := []string{fmt.Sprintf("ASN: %d", l.Asn)}
+	if l.BGPLsID != nil {
+		fields = append(fields, fmt.Sprintf("BGP LS ID: %d", *l.BGPLsID))
 	}
-
-	return fmt.Sprintf("{ASN: %v, BGP LS ID: %v, BGP ROUTER ID: %v}", l.Asn, l.BGPLsID, l.BGPRouterID)
+	if l.BGPRouterID.Is4() {
+		fields = append(fields, fmt.Sprintf("BGP ROUTER ID: %s", l.BGPRouterID))
+	} else {
+		if l.OspfAreaID != nil {
+			fields = append(fields, fmt.Sprintf("OSPF AREA: %d", *l.OspfAreaID))
+		}
+		fields = append(fields, fmt.Sprintf("IGP ROUTER ID: %s", l.IGPRouterID))
+	}
+	return "{" + strings.Join(fields, ", ") + "}"
 }
 
 func igpRouterIDStringToBytes(routerID string) []byte {
@@ -11348,22 +11360,6 @@ func NewLsTLVNodeDescriptor(nd *LsNodeDescriptor, tlvType LsTLVType) LsTLVNodeDe
 	if nd.IGPRouterID != "" {
 		routerIdBytes := igpRouterIDStringToBytes(nd.IGPRouterID)
 		routerIdLength := len(routerIdBytes)
-		isOspf := false
-		// OSPF/OSPFv3 non-pseudonode or pseudonode
-		if routerIdLength == 4 || routerIdLength == 8 {
-			isOspf = true
-		}
-		if isOspf {
-			// TLV Code Point 514 OSPF Area-ID
-			subTLVs = append(subTLVs,
-				&LsTLVOspfAreaID{
-					LsTLV: LsTLV{
-						Type:   LS_TLV_OSPF_AREA,
-						Length: 4, // 4 is the only valid value.
-					},
-					AreaID: nd.OspfAreaID,
-				})
-		}
 		// TLV Code Point 515 IGP Router-ID
 		subTLVs = append(subTLVs,
 			&LsTLVIgpRouterID{
@@ -11398,14 +11394,29 @@ func NewLsTLVNodeDescriptor(nd *LsNodeDescriptor, tlvType LsTLVType) LsTLVNodeDe
 		}
 	}
 
-	subTLVs = append(subTLVs,
-		&LsTLVBgpLsID{
-			LsTLV: LsTLV{
-				Type:   LS_TLV_BGP_LS_ID,
-				Length: 4, // 4 is the only valid value.
-			},
-			BGPLsID: nd.BGPLsID,
-		})
+	// TLV Code Point 513 BGP-LS Identifier
+	if nd.BGPLsID != nil {
+		subTLVs = append(subTLVs,
+			&LsTLVBgpLsID{
+				LsTLV: LsTLV{
+					Type:   LS_TLV_BGP_LS_ID,
+					Length: 4, // 4 is the only valid value.
+				},
+				BGPLsID: *nd.BGPLsID,
+			})
+	}
+
+	// TLV Code Point 514 OSPF Area-ID
+	if nd.OspfAreaID != nil {
+		subTLVs = append(subTLVs,
+			&LsTLVOspfAreaID{
+				LsTLV: LsTLV{
+					Type:   LS_TLV_OSPF_AREA,
+					Length: 4, // 4 is the only valid value.
+				},
+				AreaID: *nd.OspfAreaID,
+			})
+	}
 
 	if nd.LocalRouterID.IsValid() {
 		subTLVs = append(subTLVs, NewLsTLVLocalIPv4RouterID(&nd.LocalRouterID))

@@ -233,8 +233,14 @@ enum LsProtocolID {
 
 message LsNodeDescriptor {
   uint32 asn = 1;
-  uint32 bgp_ls_id = 2;
-  uint32 ospf_area_id = 3;
+  // bgp_ls_id and ospf_area_id are set only when the sub-TLV is present. The
+  // descriptor is part of the NLRI, so an absent sub-TLV and one with the
+  // value 0 make different NLRIs.
+  optional uint32 bgp_ls_id = 2;
+  // RFC 9552 Section 5.2.1.4: "This is a mandatory TLV when originating
+  // information from OSPF that is derived from area-scope LSAs." Set it to 0
+  // for area 0.
+  optional uint32 ospf_area_id = 3;
   bool pseudonode = 4;
   string igp_router_id = 5;
   string bgp_router_id = 6;
