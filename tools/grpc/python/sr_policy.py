@@ -121,7 +121,6 @@ def go_bgp_subnet(color, endpoint_device, target_device, sid_list, bsid_value, n
 
     stub.AddPath(
         gobgp_pb2.AddPathRequest(
-            table_type=gobgp_pb2.TABLE_TYPE_GLOBAL,
             path=gobgp_pb2.Path(
                 nlri=nlri,
                 pattrs=attributes,

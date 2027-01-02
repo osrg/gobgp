@@ -622,8 +622,7 @@ func TestGRPCAddPathUpdatesUUIDMap(t *testing.T) {
 	}
 
 	resp, err := client.AddPath(context.Background(), &api.AddPathRequest{
-		TableType: api.TableType_TABLE_TYPE_GLOBAL,
-		Path:      path,
+		Path: path,
 	})
 	assert.NoError(err)
 	if err != nil {
@@ -634,6 +633,62 @@ func TestGRPCAddPathUpdatesUUIDMap(t *testing.T) {
 	assert.NoError(err)
 	assert.Len(s.uuidMap.paths, 1)
 	assert.Contains(s.uuidMap.paths, id)
+}
+
+// AddPathStream selects the table with vrf_id. An empty vrf_id means the
+// global table.
+func TestAddPathStreamVrfID(t *testing.T) {
+	socketDir, err := os.MkdirTemp("", "gobgp-grpc-test-*")
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_ = os.RemoveAll(socketDir)
+	})
+	socketAddr := "unix://" + socketDir + "/gobgp.sock"
+
+	s := NewBgpServer(GrpcListenAddress(socketAddr))
+	go s.Serve()
+	defer s.Stop()
+	require.NoError(t, s.StartBgp(context.Background(), &api.StartBgpRequest{
+		Global: &api.Global{Asn: 65000, RouterId: "1.1.1.1", ListenPort: -1},
+	}))
+	addVrf(t, s, "vrf1", "65000:100", []string{"65000:200"}, []string{"65000:200"}, 1)
+	waitGRPCSocket(t, socketAddr)
+
+	conn, err := grpc.NewClient(socketAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_ = conn.Close()
+	})
+	client := api.NewGoBgpServiceClient(conn)
+
+	add := func(vrfID, prefix string) error {
+		stream, err := client.AddPathStream(context.Background())
+		require.NoError(t, err)
+		require.NoError(t, stream.Send(&api.AddPathStreamRequest{
+			VrfId: vrfID,
+			Paths: []*api.Path{contextTestPath(t, prefix)},
+		}))
+		_, err = stream.CloseAndRecv()
+		return err
+	}
+	list := func(family bgp.Family) []string {
+		var prefixes []string
+		require.NoError(t, s.ListPath(apiutil.ListPathRequest{
+			TableType: api.TableType_TABLE_TYPE_GLOBAL,
+			Family:    family,
+		}, func(prefix bgp.NLRI, _ []*apiutil.Path) {
+			prefixes = append(prefixes, prefix.String())
+		}))
+		return prefixes
+	}
+
+	require.NoError(t, add("", "10.10.0.0/24"))
+	require.NoError(t, add("vrf1", "10.20.0.0/24"))
+	require.ErrorContains(t, add("unknown", "10.30.0.0/24"), "vrf unknown not found")
+
+	// A path of a VRF is a VPN path in the global table.
+	require.Equal(t, []string{"10.10.0.0/24"}, list(bgp.RF_IPv4_UC))
+	require.Equal(t, []string{"65000:100:10.20.0.0/24"}, list(bgp.RF_IPv4_VPN))
 }
 
 // A FlowSpec route has no next hop. AddPath (apiutil2Path) and AddPathStream
@@ -672,7 +727,7 @@ func TestApi2PathFlowSpecWithoutNexthop(t *testing.T) {
 				Pattrs: attrs([]bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0), mpreach}),
 			}
 
-			p, err := api2Path(api.TableType_TABLE_TYPE_GLOBAL, path)
+			p, err := api2Path(path, false)
 			require.NoError(t, err, "api2Path")
 			assert.Equal(t, tt.family, p.GetFamily())
 			assert.False(t, p.GetNexthop().IsValid())
@@ -706,7 +761,7 @@ func TestApi2PathSourceAndAge(t *testing.T) {
 		fn   func(*api.Path) (*table.Path, error)
 	}{
 		{"apiutil2Path", func(p *api.Path) (*table.Path, error) { return apiutil2Path(mustApi2apiutilPath(p), false) }},
-		{"api2Path", func(p *api.Path) (*table.Path, error) { return api2Path(api.TableType_TABLE_TYPE_GLOBAL, p) }},
+		{"api2Path", func(p *api.Path) (*table.Path, error) { return api2Path(p, false) }},
 	} {
 		t.Run(conv.name, func(t *testing.T) {
 			age := time.Unix(1700000000, 0)
@@ -1420,7 +1475,7 @@ func TestAddPathMasksLabeledPrefix(t *testing.T) {
 			p, err := apiutil.NewPath(tc.family, tc.nlri, false, attrs, time.Now())
 			require.NoError(t, err)
 			tc.setPrefix(p.Nlri, addr)
-			_, err = g.AddPath(ctx, &api.AddPathRequest{TableType: api.TableType_TABLE_TYPE_GLOBAL, Path: p})
+			_, err = g.AddPath(ctx, &api.AddPathRequest{Path: p})
 			require.NoError(t, err)
 		}
 

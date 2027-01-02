@@ -535,12 +535,12 @@ func newRoutingPolicyFromApiStruct(arg *api.SetPoliciesRequest) (*oc.RoutingPoli
 
 // api2Path converts a path that AddPathStream receives. It uses the same
 // conversion as AddPath.
-func api2Path(resource api.TableType, path *api.Path) (*table.Path, error) {
+func api2Path(path *api.Path, isVRFTable bool) (*table.Path, error) {
 	p, err := api2apiutilPath(path)
 	if err != nil {
 		return nil, err
 	}
-	return apiutil2Path(p, resource == api.TableType_TABLE_TYPE_VRF)
+	return apiutil2Path(p, isVRFTable)
 }
 
 func api2apiutilPath(path *api.Path) (*apiutil.Path, error) {
@@ -653,12 +653,9 @@ func (s *server) AddPathStream(stream api.GoBgpService_AddPathStreamServer) erro
 			return err
 		}
 
-		if arg.TableType != api.TableType_TABLE_TYPE_GLOBAL && arg.TableType != api.TableType_TABLE_TYPE_VRF {
-			return fmt.Errorf("unsupported resource: %s", arg.TableType)
-		}
 		pathList := make([]*table.Path, 0, len(arg.Paths))
 		for _, apiPath := range arg.Paths {
-			if path, err := api2Path(arg.TableType, apiPath); err != nil {
+			if path, err := api2Path(apiPath, arg.VrfId != ""); err != nil {
 				return err
 			} else {
 				pathList = append(pathList, path)

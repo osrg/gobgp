@@ -44,7 +44,6 @@ def run():
 
     stub.AddPath(
         gobgp_pb2.AddPathRequest(
-            table_type=gobgp_pb2.TABLE_TYPE_GLOBAL,
             path=gobgp_pb2.Path(
                 nlri=nlri,
                 pattrs=attributes,

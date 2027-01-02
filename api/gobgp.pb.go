@@ -3296,7 +3296,6 @@ func (x *ListDynamicNeighborResponse) GetDynamicNeighbor() *DynamicNeighbor {
 
 type AddPathRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	TableType     TableType              `protobuf:"varint,1,opt,name=table_type,json=tableType,proto3,enum=api.TableType" json:"table_type,omitempty"`
 	VrfId         string                 `protobuf:"bytes,2,opt,name=vrf_id,json=vrfId,proto3" json:"vrf_id,omitempty"`
 	Path          *Path                  `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -3331,13 +3330,6 @@ func (x *AddPathRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use AddPathRequest.ProtoReflect.Descriptor instead.
 func (*AddPathRequest) Descriptor() ([]byte, []int) {
 	return file_api_gobgp_proto_rawDescGZIP(), []int{38}
-}
-
-func (x *AddPathRequest) GetTableType() TableType {
-	if x != nil {
-		return x.TableType
-	}
-	return TableType_TABLE_TYPE_UNSPECIFIED
 }
 
 func (x *AddPathRequest) GetVrfId() string {
@@ -3400,7 +3392,6 @@ func (x *AddPathResponse) GetUuid() []byte {
 
 type DeletePathRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	TableType     TableType              `protobuf:"varint,1,opt,name=table_type,json=tableType,proto3,enum=api.TableType" json:"table_type,omitempty"`
 	VrfId         string                 `protobuf:"bytes,2,opt,name=vrf_id,json=vrfId,proto3" json:"vrf_id,omitempty"`
 	Family        *Family                `protobuf:"bytes,3,opt,name=family,proto3" json:"family,omitempty"`
 	Path          *Path                  `protobuf:"bytes,4,opt,name=path,proto3" json:"path,omitempty"`
@@ -3437,13 +3428,6 @@ func (x *DeletePathRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use DeletePathRequest.ProtoReflect.Descriptor instead.
 func (*DeletePathRequest) Descriptor() ([]byte, []int) {
 	return file_api_gobgp_proto_rawDescGZIP(), []int{40}
-}
-
-func (x *DeletePathRequest) GetTableType() TableType {
-	if x != nil {
-		return x.TableType
-	}
-	return TableType_TABLE_TYPE_UNSPECIFIED
 }
 
 func (x *DeletePathRequest) GetVrfId() string {
@@ -3736,7 +3720,6 @@ func (x *ListPathResponse) GetDestination() *Destination {
 
 type AddPathStreamRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	TableType     TableType              `protobuf:"varint,1,opt,name=table_type,json=tableType,proto3,enum=api.TableType" json:"table_type,omitempty"`
 	VrfId         string                 `protobuf:"bytes,2,opt,name=vrf_id,json=vrfId,proto3" json:"vrf_id,omitempty"`
 	Paths         []*Path                `protobuf:"bytes,3,rep,name=paths,proto3" json:"paths,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -3771,13 +3754,6 @@ func (x *AddPathStreamRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use AddPathStreamRequest.ProtoReflect.Descriptor instead.
 func (*AddPathStreamRequest) Descriptor() ([]byte, []int) {
 	return file_api_gobgp_proto_rawDescGZIP(), []int{45}
-}
-
-func (x *AddPathStreamRequest) GetTableType() TableType {
-	if x != nil {
-		return x.TableType
-	}
-	return TableType_TABLE_TYPE_UNSPECIFIED
 }
 
 func (x *AddPathStreamRequest) GetVrfId() string {
@@ -13513,21 +13489,19 @@ const file_api_gobgp_proto_rawDesc = "" +
 	"\n" +
 	"peer_group\x18\x01 \x01(\tR\tpeerGroup\"^\n" +
 	"\x1bListDynamicNeighborResponse\x12?\n" +
-	"\x10dynamic_neighbor\x18\x01 \x01(\v2\x14.api.DynamicNeighborR\x0fdynamicNeighbor\"u\n" +
-	"\x0eAddPathRequest\x12-\n" +
-	"\n" +
-	"table_type\x18\x01 \x01(\x0e2\x0e.api.TableTypeR\ttableType\x12\x15\n" +
+	"\x10dynamic_neighbor\x18\x01 \x01(\v2\x14.api.DynamicNeighborR\x0fdynamicNeighbor\"X\n" +
+	"\x0eAddPathRequest\x12\x15\n" +
 	"\x06vrf_id\x18\x02 \x01(\tR\x05vrfId\x12\x1d\n" +
-	"\x04path\x18\x03 \x01(\v2\t.api.PathR\x04path\"%\n" +
+	"\x04path\x18\x03 \x01(\v2\t.api.PathR\x04pathJ\x04\b\x01\x10\x02R\n" +
+	"table_type\"%\n" +
 	"\x0fAddPathResponse\x12\x12\n" +
-	"\x04uuid\x18\x01 \x01(\fR\x04uuid\"\xb1\x01\n" +
-	"\x11DeletePathRequest\x12-\n" +
-	"\n" +
-	"table_type\x18\x01 \x01(\x0e2\x0e.api.TableTypeR\ttableType\x12\x15\n" +
+	"\x04uuid\x18\x01 \x01(\fR\x04uuid\"\x94\x01\n" +
+	"\x11DeletePathRequest\x12\x15\n" +
 	"\x06vrf_id\x18\x02 \x01(\tR\x05vrfId\x12#\n" +
 	"\x06family\x18\x03 \x01(\v2\v.api.FamilyR\x06family\x12\x1d\n" +
 	"\x04path\x18\x04 \x01(\v2\t.api.PathR\x04path\x12\x12\n" +
-	"\x04uuid\x18\x05 \x01(\fR\x04uuid\"\x14\n" +
+	"\x04uuid\x18\x05 \x01(\fR\x04uuidJ\x04\b\x01\x10\x02R\n" +
+	"table_type\"\x14\n" +
 	"\x12DeletePathResponse\"\xbd\x01\n" +
 	"\x11TableLookupPrefix\x12\x16\n" +
 	"\x06prefix\x18\x01 \x01(\tR\x06prefix\x12/\n" +
@@ -13557,12 +13531,11 @@ const file_api_gobgp_proto_rawDesc = "" +
 	"\x15SORT_TYPE_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10SORT_TYPE_PREFIX\x10\x01\"F\n" +
 	"\x10ListPathResponse\x122\n" +
-	"\vdestination\x18\x01 \x01(\v2\x10.api.DestinationR\vdestination\"}\n" +
-	"\x14AddPathStreamRequest\x12-\n" +
-	"\n" +
-	"table_type\x18\x01 \x01(\x0e2\x0e.api.TableTypeR\ttableType\x12\x15\n" +
+	"\vdestination\x18\x01 \x01(\v2\x10.api.DestinationR\vdestination\"`\n" +
+	"\x14AddPathStreamRequest\x12\x15\n" +
 	"\x06vrf_id\x18\x02 \x01(\tR\x05vrfId\x12\x1f\n" +
-	"\x05paths\x18\x03 \x03(\v2\t.api.PathR\x05paths\"\x17\n" +
+	"\x05paths\x18\x03 \x03(\v2\t.api.PathR\x05pathsJ\x04\b\x01\x10\x02R\n" +
+	"table_type\"\x17\n" +
 	"\x15AddPathStreamResponse\"y\n" +
 	"\x0fGetTableRequest\x12-\n" +
 	"\n" +
@@ -14765,327 +14738,324 @@ var file_api_gobgp_proto_depIdxs = []int32{
 	141, // 15: api.ListPeerGroupResponse.peer_group:type_name -> api.PeerGroup
 	142, // 16: api.AddDynamicNeighborRequest.dynamic_neighbor:type_name -> api.DynamicNeighbor
 	142, // 17: api.ListDynamicNeighborResponse.dynamic_neighbor:type_name -> api.DynamicNeighbor
-	0,   // 18: api.AddPathRequest.table_type:type_name -> api.TableType
-	138, // 19: api.AddPathRequest.path:type_name -> api.Path
-	0,   // 20: api.DeletePathRequest.table_type:type_name -> api.TableType
-	233, // 21: api.DeletePathRequest.family:type_name -> api.Family
-	138, // 22: api.DeletePathRequest.path:type_name -> api.Path
-	15,  // 23: api.TableLookupPrefix.type:type_name -> api.TableLookupPrefix.Type
-	0,   // 24: api.ListPathRequest.table_type:type_name -> api.TableType
-	233, // 25: api.ListPathRequest.family:type_name -> api.Family
-	70,  // 26: api.ListPathRequest.prefixes:type_name -> api.TableLookupPrefix
-	16,  // 27: api.ListPathRequest.sort_type:type_name -> api.ListPathRequest.SortType
-	139, // 28: api.ListPathResponse.destination:type_name -> api.Destination
-	0,   // 29: api.AddPathStreamRequest.table_type:type_name -> api.TableType
-	138, // 30: api.AddPathStreamRequest.paths:type_name -> api.Path
-	0,   // 31: api.GetTableRequest.table_type:type_name -> api.TableType
-	233, // 32: api.GetTableRequest.family:type_name -> api.Family
-	197, // 33: api.AddVrfRequest.vrf:type_name -> api.Vrf
-	197, // 34: api.ListVrfResponse.vrf:type_name -> api.Vrf
-	193, // 35: api.AddPolicyRequest.policy:type_name -> api.Policy
-	193, // 36: api.DeletePolicyRequest.policy:type_name -> api.Policy
-	193, // 37: api.ListPolicyResponse.policy:type_name -> api.Policy
-	178, // 38: api.SetPoliciesRequest.defined_sets:type_name -> api.DefinedSet
-	193, // 39: api.SetPoliciesRequest.policies:type_name -> api.Policy
-	194, // 40: api.SetPoliciesRequest.assignments:type_name -> api.PolicyAssignment
-	178, // 41: api.AddDefinedSetRequest.defined_set:type_name -> api.DefinedSet
-	178, // 42: api.DeleteDefinedSetRequest.defined_set:type_name -> api.DefinedSet
-	4,   // 43: api.ListDefinedSetRequest.defined_type:type_name -> api.DefinedType
-	178, // 44: api.ListDefinedSetResponse.defined_set:type_name -> api.DefinedSet
-	192, // 45: api.AddStatementRequest.statement:type_name -> api.Statement
-	192, // 46: api.DeleteStatementRequest.statement:type_name -> api.Statement
-	192, // 47: api.ListStatementResponse.statement:type_name -> api.Statement
-	194, // 48: api.AddPolicyAssignmentRequest.assignment:type_name -> api.PolicyAssignment
-	194, // 49: api.DeletePolicyAssignmentRequest.assignment:type_name -> api.PolicyAssignment
-	8,   // 50: api.ListPolicyAssignmentRequest.direction:type_name -> api.PolicyDirection
-	194, // 51: api.ListPolicyAssignmentResponse.assignment:type_name -> api.PolicyAssignment
-	194, // 52: api.SetPolicyAssignmentRequest.assignment:type_name -> api.PolicyAssignment
-	233, // 53: api.ListRpkiRequest.family:type_name -> api.Family
-	203, // 54: api.ListRpkiResponse.server:type_name -> api.Rpki
-	233, // 55: api.ListRpkiTableRequest.family:type_name -> api.Family
-	196, // 56: api.ListRpkiTableResponse.roa:type_name -> api.Roa
-	17,  // 57: api.EnableMrtRequest.dump_type:type_name -> api.EnableMrtRequest.DumpType
-	18,  // 58: api.AddBmpRequest.policy:type_name -> api.AddBmpRequest.MonitoringPolicy
-	230, // 59: api.ListBmpResponse.station:type_name -> api.ListBmpResponse.BmpStation
-	1,   // 60: api.Validation.state:type_name -> api.ValidationState
-	19,  // 61: api.Validation.reason:type_name -> api.Validation.Reason
-	196, // 62: api.Validation.matched:type_name -> api.Roa
-	196, // 63: api.Validation.unmatched_asn:type_name -> api.Roa
-	196, // 64: api.Validation.unmatched_length:type_name -> api.Roa
-	234, // 65: api.Path.nlri:type_name -> api.NLRI
-	235, // 66: api.Path.pattrs:type_name -> api.Attribute
-	236, // 67: api.Path.age:type_name -> google.protobuf.Timestamp
-	137, // 68: api.Path.validation:type_name -> api.Validation
-	233, // 69: api.Path.family:type_name -> api.Family
-	138, // 70: api.Destination.paths:type_name -> api.Path
-	143, // 71: api.Peer.apply_policy:type_name -> api.ApplyPolicy
-	145, // 72: api.Peer.conf:type_name -> api.PeerConf
-	149, // 73: api.Peer.ebgp_multihop:type_name -> api.EbgpMultihop
-	150, // 74: api.Peer.route_reflector:type_name -> api.RouteReflector
-	151, // 75: api.Peer.state:type_name -> api.PeerState
-	155, // 76: api.Peer.timers:type_name -> api.Timers
-	158, // 77: api.Peer.transport:type_name -> api.Transport
-	159, // 78: api.Peer.route_server:type_name -> api.RouteServer
-	160, // 79: api.Peer.graceful_restart:type_name -> api.GracefulRestart
-	173, // 80: api.Peer.afi_safis:type_name -> api.AfiSafi
-	148, // 81: api.Peer.ttl_security:type_name -> api.TtlSecurity
-	208, // 82: api.Peer.bfd:type_name -> api.BfdPeerConfig
-	220, // 83: api.Peer.tcp_ao:type_name -> api.TcpAoPeerConfig
-	143, // 84: api.PeerGroup.apply_policy:type_name -> api.ApplyPolicy
-	146, // 85: api.PeerGroup.conf:type_name -> api.PeerGroupConf
-	149, // 86: api.PeerGroup.ebgp_multihop:type_name -> api.EbgpMultihop
-	150, // 87: api.PeerGroup.route_reflector:type_name -> api.RouteReflector
-	147, // 88: api.PeerGroup.info:type_name -> api.PeerGroupState
-	155, // 89: api.PeerGroup.timers:type_name -> api.Timers
-	158, // 90: api.PeerGroup.transport:type_name -> api.Transport
-	159, // 91: api.PeerGroup.route_server:type_name -> api.RouteServer
-	160, // 92: api.PeerGroup.graceful_restart:type_name -> api.GracefulRestart
-	173, // 93: api.PeerGroup.afi_safis:type_name -> api.AfiSafi
-	148, // 94: api.PeerGroup.ttl_security:type_name -> api.TtlSecurity
-	208, // 95: api.PeerGroup.bfd:type_name -> api.BfdPeerConfig
-	220, // 96: api.PeerGroup.tcp_ao:type_name -> api.TcpAoPeerConfig
-	194, // 97: api.ApplyPolicy.export_policy:type_name -> api.PolicyAssignment
-	194, // 98: api.ApplyPolicy.import_policy:type_name -> api.PolicyAssignment
-	233, // 99: api.PrefixLimit.family:type_name -> api.Family
-	2,   // 100: api.PeerConf.type:type_name -> api.PeerType
-	3,   // 101: api.PeerConf.remove_private:type_name -> api.RemovePrivate
-	2,   // 102: api.PeerGroupConf.type:type_name -> api.PeerType
-	3,   // 103: api.PeerGroupConf.remove_private:type_name -> api.RemovePrivate
-	2,   // 104: api.PeerGroupState.type:type_name -> api.PeerType
-	3,   // 105: api.PeerGroupState.remove_private:type_name -> api.RemovePrivate
-	152, // 106: api.PeerState.messages:type_name -> api.Messages
-	2,   // 107: api.PeerState.type:type_name -> api.PeerType
-	154, // 108: api.PeerState.queues:type_name -> api.Queues
-	3,   // 109: api.PeerState.remove_private:type_name -> api.RemovePrivate
-	20,  // 110: api.PeerState.session_state:type_name -> api.PeerState.SessionState
-	21,  // 111: api.PeerState.admin_state:type_name -> api.PeerState.AdminState
-	237, // 112: api.PeerState.remote_cap:type_name -> api.Capability
-	237, // 113: api.PeerState.local_cap:type_name -> api.Capability
-	22,  // 114: api.PeerState.disconnect_reason:type_name -> api.PeerState.DisconnectReason
-	207, // 115: api.PeerState.bfd_state:type_name -> api.BfdPeerState
-	221, // 116: api.PeerState.tcp_ao_state:type_name -> api.TcpAoPeerState
-	153, // 117: api.Messages.received:type_name -> api.Message
-	153, // 118: api.Messages.sent:type_name -> api.Message
-	156, // 119: api.Timers.config:type_name -> api.TimersConfig
-	157, // 120: api.Timers.state:type_name -> api.TimersState
-	236, // 121: api.TimersState.uptime:type_name -> google.protobuf.Timestamp
-	236, // 122: api.TimersState.downtime:type_name -> google.protobuf.Timestamp
-	161, // 123: api.MpGracefulRestart.config:type_name -> api.MpGracefulRestartConfig
-	162, // 124: api.MpGracefulRestart.state:type_name -> api.MpGracefulRestartState
-	233, // 125: api.AfiSafiConfig.family:type_name -> api.Family
-	233, // 126: api.AfiSafiState.family:type_name -> api.Family
-	167, // 127: api.RouteTargetMembership.config:type_name -> api.RouteTargetMembershipConfig
-	168, // 128: api.RouteTargetMembership.state:type_name -> api.RouteTargetMembershipState
-	170, // 129: api.LongLivedGracefulRestart.config:type_name -> api.LongLivedGracefulRestartConfig
-	171, // 130: api.LongLivedGracefulRestart.state:type_name -> api.LongLivedGracefulRestartState
-	163, // 131: api.AfiSafi.mp_graceful_restart:type_name -> api.MpGracefulRestart
-	164, // 132: api.AfiSafi.config:type_name -> api.AfiSafiConfig
-	165, // 133: api.AfiSafi.state:type_name -> api.AfiSafiState
-	143, // 134: api.AfiSafi.apply_policy:type_name -> api.ApplyPolicy
-	144, // 135: api.AfiSafi.prefix_limits:type_name -> api.PrefixLimit
-	169, // 136: api.AfiSafi.route_target_membership:type_name -> api.RouteTargetMembership
-	172, // 137: api.AfiSafi.long_lived_graceful_restart:type_name -> api.LongLivedGracefulRestart
-	176, // 138: api.AfiSafi.add_paths:type_name -> api.AddPaths
-	174, // 139: api.AddPaths.config:type_name -> api.AddPathsConfig
-	175, // 140: api.AddPaths.state:type_name -> api.AddPathsState
-	4,   // 141: api.DefinedSet.defined_type:type_name -> api.DefinedType
-	177, // 142: api.DefinedSet.prefixes:type_name -> api.Prefix
-	23,  // 143: api.MatchSet.type:type_name -> api.MatchSet.Type
-	5,   // 144: api.AsPathLength.type:type_name -> api.Comparison
-	5,   // 145: api.CommunityCount.type:type_name -> api.Comparison
-	179, // 146: api.Conditions.prefix_set:type_name -> api.MatchSet
-	179, // 147: api.Conditions.neighbor_set:type_name -> api.MatchSet
-	180, // 148: api.Conditions.as_path_length:type_name -> api.AsPathLength
-	179, // 149: api.Conditions.as_path_set:type_name -> api.MatchSet
-	179, // 150: api.Conditions.community_set:type_name -> api.MatchSet
-	179, // 151: api.Conditions.ext_community_set:type_name -> api.MatchSet
-	1,   // 152: api.Conditions.rpki_result:type_name -> api.ValidationState
-	24,  // 153: api.Conditions.route_type:type_name -> api.Conditions.RouteType
-	179, // 154: api.Conditions.large_community_set:type_name -> api.MatchSet
-	233, // 155: api.Conditions.afi_safi_in:type_name -> api.Family
-	181, // 156: api.Conditions.community_count:type_name -> api.CommunityCount
-	6,   // 157: api.Conditions.origin:type_name -> api.OriginType
-	182, // 158: api.Conditions.local_pref_eq:type_name -> api.LocalPrefEq
-	183, // 159: api.Conditions.med_eq:type_name -> api.MedEq
-	25,  // 160: api.CommunityAction.type:type_name -> api.CommunityAction.Type
-	26,  // 161: api.MedAction.type:type_name -> api.MedAction.Type
-	6,   // 162: api.OriginAction.origin:type_name -> api.OriginType
-	7,   // 163: api.Actions.route_action:type_name -> api.RouteAction
-	185, // 164: api.Actions.community:type_name -> api.CommunityAction
-	186, // 165: api.Actions.med:type_name -> api.MedAction
-	187, // 166: api.Actions.as_prepend:type_name -> api.AsPrependAction
-	185, // 167: api.Actions.ext_community:type_name -> api.CommunityAction
-	188, // 168: api.Actions.nexthop:type_name -> api.NexthopAction
-	189, // 169: api.Actions.local_pref:type_name -> api.LocalPrefAction
-	185, // 170: api.Actions.large_community:type_name -> api.CommunityAction
-	190, // 171: api.Actions.origin_action:type_name -> api.OriginAction
-	184, // 172: api.Statement.conditions:type_name -> api.Conditions
-	191, // 173: api.Statement.actions:type_name -> api.Actions
-	192, // 174: api.Policy.statements:type_name -> api.Statement
-	8,   // 175: api.PolicyAssignment.direction:type_name -> api.PolicyDirection
-	193, // 176: api.PolicyAssignment.policies:type_name -> api.Policy
-	7,   // 177: api.PolicyAssignment.default_action:type_name -> api.RouteAction
-	178, // 178: api.RoutingPolicy.defined_sets:type_name -> api.DefinedSet
-	193, // 179: api.RoutingPolicy.policies:type_name -> api.Policy
-	201, // 180: api.Roa.conf:type_name -> api.RPKIConf
-	238, // 181: api.Vrf.rd:type_name -> api.RouteDistinguisher
-	239, // 182: api.Vrf.import_rt:type_name -> api.RouteTarget
-	239, // 183: api.Vrf.export_rt:type_name -> api.RouteTarget
-	166, // 184: api.Global.route_selection_options:type_name -> api.RouteSelectionOptionsConfig
-	198, // 185: api.Global.default_route_distance:type_name -> api.DefaultRouteDistance
-	200, // 186: api.Global.confederation:type_name -> api.Confederation
-	160, // 187: api.Global.graceful_restart:type_name -> api.GracefulRestart
-	236, // 188: api.RPKIState.uptime:type_name -> google.protobuf.Timestamp
-	236, // 189: api.RPKIState.downtime:type_name -> google.protobuf.Timestamp
-	201, // 190: api.Rpki.conf:type_name -> api.RPKIConf
-	202, // 191: api.Rpki.state:type_name -> api.RPKIState
-	27,  // 192: api.SetLogLevelRequest.level:type_name -> api.SetLogLevelRequest.Level
-	9,   // 193: api.BfdPeerState.session_state:type_name -> api.BfdSessionState
-	9,   // 194: api.BfdPeerState.remote_session_state:type_name -> api.BfdSessionState
-	10,  // 195: api.BfdPeerState.local_diagnostic_code:type_name -> api.BfdDiagnosticCode
-	10,  // 196: api.BfdPeerState.remote_diagnostic_code:type_name -> api.BfdDiagnosticCode
-	206, // 197: api.BfdPeerState.bfd_async:type_name -> api.BfdAsyncCounters
-	11,  // 198: api.TcpAoKey.algorithm:type_name -> api.TcpAoAlgorithm
-	210, // 199: api.TcpAoKeychain.keys:type_name -> api.TcpAoKey
-	211, // 200: api.AddTcpAoKeychainRequest.keychain:type_name -> api.TcpAoKeychain
-	210, // 201: api.UpdateTcpAoKeychainRequest.add_keys:type_name -> api.TcpAoKey
-	210, // 202: api.UpdateTcpAoKeychainRequest.delete_keys:type_name -> api.TcpAoKey
-	211, // 203: api.UpdateTcpAoKeychainResponse.keychain:type_name -> api.TcpAoKeychain
-	211, // 204: api.ListTcpAoKeychainResponse.keychain:type_name -> api.TcpAoKeychain
-	222, // 205: api.TcpAoPeerState.keys:type_name -> api.TcpAoKeyState
-	225, // 206: api.WatchEventRequest.Table.filters:type_name -> api.WatchEventRequest.Table.Filter
-	12,  // 207: api.WatchEventRequest.Table.Filter.type:type_name -> api.WatchEventRequest.Table.Filter.Type
-	13,  // 208: api.WatchEventResponse.PeerEvent.type:type_name -> api.WatchEventResponse.PeerEvent.Type
-	140, // 209: api.WatchEventResponse.PeerEvent.peer:type_name -> api.Peer
-	138, // 210: api.WatchEventResponse.TableEvent.paths:type_name -> api.Path
-	236, // 211: api.WatchEventResponse.TableEvent.timestamp:type_name -> google.protobuf.Timestamp
-	231, // 212: api.ListBmpResponse.BmpStation.conf:type_name -> api.ListBmpResponse.BmpStation.Conf
-	232, // 213: api.ListBmpResponse.BmpStation.state:type_name -> api.ListBmpResponse.BmpStation.State
-	236, // 214: api.ListBmpResponse.BmpStation.State.uptime:type_name -> google.protobuf.Timestamp
-	236, // 215: api.ListBmpResponse.BmpStation.State.downtime:type_name -> google.protobuf.Timestamp
-	28,  // 216: api.GoBgpService.StartBgp:input_type -> api.StartBgpRequest
-	30,  // 217: api.GoBgpService.StopBgp:input_type -> api.StopBgpRequest
-	32,  // 218: api.GoBgpService.GetBgp:input_type -> api.GetBgpRequest
-	34,  // 219: api.GoBgpService.WatchEvent:input_type -> api.WatchEventRequest
-	36,  // 220: api.GoBgpService.AddPeer:input_type -> api.AddPeerRequest
-	38,  // 221: api.GoBgpService.DeletePeer:input_type -> api.DeletePeerRequest
-	40,  // 222: api.GoBgpService.ListPeer:input_type -> api.ListPeerRequest
-	42,  // 223: api.GoBgpService.UpdatePeer:input_type -> api.UpdatePeerRequest
-	44,  // 224: api.GoBgpService.HardResetPeer:input_type -> api.HardResetPeerRequest
-	46,  // 225: api.GoBgpService.SoftResetPeer:input_type -> api.SoftResetPeerRequest
-	48,  // 226: api.GoBgpService.EnablePeer:input_type -> api.EnablePeerRequest
-	50,  // 227: api.GoBgpService.DisablePeer:input_type -> api.DisablePeerRequest
-	52,  // 228: api.GoBgpService.AddPeerGroup:input_type -> api.AddPeerGroupRequest
-	54,  // 229: api.GoBgpService.DeletePeerGroup:input_type -> api.DeletePeerGroupRequest
-	58,  // 230: api.GoBgpService.ListPeerGroup:input_type -> api.ListPeerGroupRequest
-	56,  // 231: api.GoBgpService.UpdatePeerGroup:input_type -> api.UpdatePeerGroupRequest
-	60,  // 232: api.GoBgpService.AddDynamicNeighbor:input_type -> api.AddDynamicNeighborRequest
-	64,  // 233: api.GoBgpService.ListDynamicNeighbor:input_type -> api.ListDynamicNeighborRequest
-	62,  // 234: api.GoBgpService.DeleteDynamicNeighbor:input_type -> api.DeleteDynamicNeighborRequest
-	66,  // 235: api.GoBgpService.AddPath:input_type -> api.AddPathRequest
-	68,  // 236: api.GoBgpService.DeletePath:input_type -> api.DeletePathRequest
-	71,  // 237: api.GoBgpService.ListPath:input_type -> api.ListPathRequest
-	73,  // 238: api.GoBgpService.AddPathStream:input_type -> api.AddPathStreamRequest
-	75,  // 239: api.GoBgpService.GetTable:input_type -> api.GetTableRequest
-	77,  // 240: api.GoBgpService.AddVrf:input_type -> api.AddVrfRequest
-	79,  // 241: api.GoBgpService.DeleteVrf:input_type -> api.DeleteVrfRequest
-	81,  // 242: api.GoBgpService.ListVrf:input_type -> api.ListVrfRequest
-	83,  // 243: api.GoBgpService.AddPolicy:input_type -> api.AddPolicyRequest
-	85,  // 244: api.GoBgpService.DeletePolicy:input_type -> api.DeletePolicyRequest
-	87,  // 245: api.GoBgpService.ListPolicy:input_type -> api.ListPolicyRequest
-	89,  // 246: api.GoBgpService.SetPolicies:input_type -> api.SetPoliciesRequest
-	91,  // 247: api.GoBgpService.AddDefinedSet:input_type -> api.AddDefinedSetRequest
-	93,  // 248: api.GoBgpService.DeleteDefinedSet:input_type -> api.DeleteDefinedSetRequest
-	95,  // 249: api.GoBgpService.ListDefinedSet:input_type -> api.ListDefinedSetRequest
-	97,  // 250: api.GoBgpService.AddStatement:input_type -> api.AddStatementRequest
-	99,  // 251: api.GoBgpService.DeleteStatement:input_type -> api.DeleteStatementRequest
-	101, // 252: api.GoBgpService.ListStatement:input_type -> api.ListStatementRequest
-	103, // 253: api.GoBgpService.AddPolicyAssignment:input_type -> api.AddPolicyAssignmentRequest
-	105, // 254: api.GoBgpService.DeletePolicyAssignment:input_type -> api.DeletePolicyAssignmentRequest
-	107, // 255: api.GoBgpService.ListPolicyAssignment:input_type -> api.ListPolicyAssignmentRequest
-	109, // 256: api.GoBgpService.SetPolicyAssignment:input_type -> api.SetPolicyAssignmentRequest
-	111, // 257: api.GoBgpService.AddRpki:input_type -> api.AddRpkiRequest
-	113, // 258: api.GoBgpService.DeleteRpki:input_type -> api.DeleteRpkiRequest
-	115, // 259: api.GoBgpService.ListRpki:input_type -> api.ListRpkiRequest
-	117, // 260: api.GoBgpService.EnableRpki:input_type -> api.EnableRpkiRequest
-	119, // 261: api.GoBgpService.DisableRpki:input_type -> api.DisableRpkiRequest
-	121, // 262: api.GoBgpService.ResetRpki:input_type -> api.ResetRpkiRequest
-	123, // 263: api.GoBgpService.ListRpkiTable:input_type -> api.ListRpkiTableRequest
-	125, // 264: api.GoBgpService.EnableZebra:input_type -> api.EnableZebraRequest
-	127, // 265: api.GoBgpService.EnableMrt:input_type -> api.EnableMrtRequest
-	129, // 266: api.GoBgpService.DisableMrt:input_type -> api.DisableMrtRequest
-	131, // 267: api.GoBgpService.AddBmp:input_type -> api.AddBmpRequest
-	133, // 268: api.GoBgpService.DeleteBmp:input_type -> api.DeleteBmpRequest
-	135, // 269: api.GoBgpService.ListBmp:input_type -> api.ListBmpRequest
-	204, // 270: api.GoBgpService.SetLogLevel:input_type -> api.SetLogLevelRequest
-	212, // 271: api.GoBgpService.AddTcpAoKeychain:input_type -> api.AddTcpAoKeychainRequest
-	214, // 272: api.GoBgpService.UpdateTcpAoKeychain:input_type -> api.UpdateTcpAoKeychainRequest
-	216, // 273: api.GoBgpService.DeleteTcpAoKeychain:input_type -> api.DeleteTcpAoKeychainRequest
-	218, // 274: api.GoBgpService.ListTcpAoKeychain:input_type -> api.ListTcpAoKeychainRequest
-	29,  // 275: api.GoBgpService.StartBgp:output_type -> api.StartBgpResponse
-	31,  // 276: api.GoBgpService.StopBgp:output_type -> api.StopBgpResponse
-	33,  // 277: api.GoBgpService.GetBgp:output_type -> api.GetBgpResponse
-	35,  // 278: api.GoBgpService.WatchEvent:output_type -> api.WatchEventResponse
-	37,  // 279: api.GoBgpService.AddPeer:output_type -> api.AddPeerResponse
-	39,  // 280: api.GoBgpService.DeletePeer:output_type -> api.DeletePeerResponse
-	41,  // 281: api.GoBgpService.ListPeer:output_type -> api.ListPeerResponse
-	43,  // 282: api.GoBgpService.UpdatePeer:output_type -> api.UpdatePeerResponse
-	45,  // 283: api.GoBgpService.HardResetPeer:output_type -> api.HardResetPeerResponse
-	47,  // 284: api.GoBgpService.SoftResetPeer:output_type -> api.SoftResetPeerResponse
-	49,  // 285: api.GoBgpService.EnablePeer:output_type -> api.EnablePeerResponse
-	51,  // 286: api.GoBgpService.DisablePeer:output_type -> api.DisablePeerResponse
-	53,  // 287: api.GoBgpService.AddPeerGroup:output_type -> api.AddPeerGroupResponse
-	55,  // 288: api.GoBgpService.DeletePeerGroup:output_type -> api.DeletePeerGroupResponse
-	59,  // 289: api.GoBgpService.ListPeerGroup:output_type -> api.ListPeerGroupResponse
-	57,  // 290: api.GoBgpService.UpdatePeerGroup:output_type -> api.UpdatePeerGroupResponse
-	61,  // 291: api.GoBgpService.AddDynamicNeighbor:output_type -> api.AddDynamicNeighborResponse
-	65,  // 292: api.GoBgpService.ListDynamicNeighbor:output_type -> api.ListDynamicNeighborResponse
-	63,  // 293: api.GoBgpService.DeleteDynamicNeighbor:output_type -> api.DeleteDynamicNeighborResponse
-	67,  // 294: api.GoBgpService.AddPath:output_type -> api.AddPathResponse
-	69,  // 295: api.GoBgpService.DeletePath:output_type -> api.DeletePathResponse
-	72,  // 296: api.GoBgpService.ListPath:output_type -> api.ListPathResponse
-	74,  // 297: api.GoBgpService.AddPathStream:output_type -> api.AddPathStreamResponse
-	76,  // 298: api.GoBgpService.GetTable:output_type -> api.GetTableResponse
-	78,  // 299: api.GoBgpService.AddVrf:output_type -> api.AddVrfResponse
-	80,  // 300: api.GoBgpService.DeleteVrf:output_type -> api.DeleteVrfResponse
-	82,  // 301: api.GoBgpService.ListVrf:output_type -> api.ListVrfResponse
-	84,  // 302: api.GoBgpService.AddPolicy:output_type -> api.AddPolicyResponse
-	86,  // 303: api.GoBgpService.DeletePolicy:output_type -> api.DeletePolicyResponse
-	88,  // 304: api.GoBgpService.ListPolicy:output_type -> api.ListPolicyResponse
-	90,  // 305: api.GoBgpService.SetPolicies:output_type -> api.SetPoliciesResponse
-	92,  // 306: api.GoBgpService.AddDefinedSet:output_type -> api.AddDefinedSetResponse
-	94,  // 307: api.GoBgpService.DeleteDefinedSet:output_type -> api.DeleteDefinedSetResponse
-	96,  // 308: api.GoBgpService.ListDefinedSet:output_type -> api.ListDefinedSetResponse
-	98,  // 309: api.GoBgpService.AddStatement:output_type -> api.AddStatementResponse
-	100, // 310: api.GoBgpService.DeleteStatement:output_type -> api.DeleteStatementResponse
-	102, // 311: api.GoBgpService.ListStatement:output_type -> api.ListStatementResponse
-	104, // 312: api.GoBgpService.AddPolicyAssignment:output_type -> api.AddPolicyAssignmentResponse
-	106, // 313: api.GoBgpService.DeletePolicyAssignment:output_type -> api.DeletePolicyAssignmentResponse
-	108, // 314: api.GoBgpService.ListPolicyAssignment:output_type -> api.ListPolicyAssignmentResponse
-	110, // 315: api.GoBgpService.SetPolicyAssignment:output_type -> api.SetPolicyAssignmentResponse
-	112, // 316: api.GoBgpService.AddRpki:output_type -> api.AddRpkiResponse
-	114, // 317: api.GoBgpService.DeleteRpki:output_type -> api.DeleteRpkiResponse
-	116, // 318: api.GoBgpService.ListRpki:output_type -> api.ListRpkiResponse
-	118, // 319: api.GoBgpService.EnableRpki:output_type -> api.EnableRpkiResponse
-	120, // 320: api.GoBgpService.DisableRpki:output_type -> api.DisableRpkiResponse
-	122, // 321: api.GoBgpService.ResetRpki:output_type -> api.ResetRpkiResponse
-	124, // 322: api.GoBgpService.ListRpkiTable:output_type -> api.ListRpkiTableResponse
-	126, // 323: api.GoBgpService.EnableZebra:output_type -> api.EnableZebraResponse
-	128, // 324: api.GoBgpService.EnableMrt:output_type -> api.EnableMrtResponse
-	130, // 325: api.GoBgpService.DisableMrt:output_type -> api.DisableMrtResponse
-	132, // 326: api.GoBgpService.AddBmp:output_type -> api.AddBmpResponse
-	134, // 327: api.GoBgpService.DeleteBmp:output_type -> api.DeleteBmpResponse
-	136, // 328: api.GoBgpService.ListBmp:output_type -> api.ListBmpResponse
-	205, // 329: api.GoBgpService.SetLogLevel:output_type -> api.SetLogLevelResponse
-	213, // 330: api.GoBgpService.AddTcpAoKeychain:output_type -> api.AddTcpAoKeychainResponse
-	215, // 331: api.GoBgpService.UpdateTcpAoKeychain:output_type -> api.UpdateTcpAoKeychainResponse
-	217, // 332: api.GoBgpService.DeleteTcpAoKeychain:output_type -> api.DeleteTcpAoKeychainResponse
-	219, // 333: api.GoBgpService.ListTcpAoKeychain:output_type -> api.ListTcpAoKeychainResponse
-	275, // [275:334] is the sub-list for method output_type
-	216, // [216:275] is the sub-list for method input_type
-	216, // [216:216] is the sub-list for extension type_name
-	216, // [216:216] is the sub-list for extension extendee
-	0,   // [0:216] is the sub-list for field type_name
+	138, // 18: api.AddPathRequest.path:type_name -> api.Path
+	233, // 19: api.DeletePathRequest.family:type_name -> api.Family
+	138, // 20: api.DeletePathRequest.path:type_name -> api.Path
+	15,  // 21: api.TableLookupPrefix.type:type_name -> api.TableLookupPrefix.Type
+	0,   // 22: api.ListPathRequest.table_type:type_name -> api.TableType
+	233, // 23: api.ListPathRequest.family:type_name -> api.Family
+	70,  // 24: api.ListPathRequest.prefixes:type_name -> api.TableLookupPrefix
+	16,  // 25: api.ListPathRequest.sort_type:type_name -> api.ListPathRequest.SortType
+	139, // 26: api.ListPathResponse.destination:type_name -> api.Destination
+	138, // 27: api.AddPathStreamRequest.paths:type_name -> api.Path
+	0,   // 28: api.GetTableRequest.table_type:type_name -> api.TableType
+	233, // 29: api.GetTableRequest.family:type_name -> api.Family
+	197, // 30: api.AddVrfRequest.vrf:type_name -> api.Vrf
+	197, // 31: api.ListVrfResponse.vrf:type_name -> api.Vrf
+	193, // 32: api.AddPolicyRequest.policy:type_name -> api.Policy
+	193, // 33: api.DeletePolicyRequest.policy:type_name -> api.Policy
+	193, // 34: api.ListPolicyResponse.policy:type_name -> api.Policy
+	178, // 35: api.SetPoliciesRequest.defined_sets:type_name -> api.DefinedSet
+	193, // 36: api.SetPoliciesRequest.policies:type_name -> api.Policy
+	194, // 37: api.SetPoliciesRequest.assignments:type_name -> api.PolicyAssignment
+	178, // 38: api.AddDefinedSetRequest.defined_set:type_name -> api.DefinedSet
+	178, // 39: api.DeleteDefinedSetRequest.defined_set:type_name -> api.DefinedSet
+	4,   // 40: api.ListDefinedSetRequest.defined_type:type_name -> api.DefinedType
+	178, // 41: api.ListDefinedSetResponse.defined_set:type_name -> api.DefinedSet
+	192, // 42: api.AddStatementRequest.statement:type_name -> api.Statement
+	192, // 43: api.DeleteStatementRequest.statement:type_name -> api.Statement
+	192, // 44: api.ListStatementResponse.statement:type_name -> api.Statement
+	194, // 45: api.AddPolicyAssignmentRequest.assignment:type_name -> api.PolicyAssignment
+	194, // 46: api.DeletePolicyAssignmentRequest.assignment:type_name -> api.PolicyAssignment
+	8,   // 47: api.ListPolicyAssignmentRequest.direction:type_name -> api.PolicyDirection
+	194, // 48: api.ListPolicyAssignmentResponse.assignment:type_name -> api.PolicyAssignment
+	194, // 49: api.SetPolicyAssignmentRequest.assignment:type_name -> api.PolicyAssignment
+	233, // 50: api.ListRpkiRequest.family:type_name -> api.Family
+	203, // 51: api.ListRpkiResponse.server:type_name -> api.Rpki
+	233, // 52: api.ListRpkiTableRequest.family:type_name -> api.Family
+	196, // 53: api.ListRpkiTableResponse.roa:type_name -> api.Roa
+	17,  // 54: api.EnableMrtRequest.dump_type:type_name -> api.EnableMrtRequest.DumpType
+	18,  // 55: api.AddBmpRequest.policy:type_name -> api.AddBmpRequest.MonitoringPolicy
+	230, // 56: api.ListBmpResponse.station:type_name -> api.ListBmpResponse.BmpStation
+	1,   // 57: api.Validation.state:type_name -> api.ValidationState
+	19,  // 58: api.Validation.reason:type_name -> api.Validation.Reason
+	196, // 59: api.Validation.matched:type_name -> api.Roa
+	196, // 60: api.Validation.unmatched_asn:type_name -> api.Roa
+	196, // 61: api.Validation.unmatched_length:type_name -> api.Roa
+	234, // 62: api.Path.nlri:type_name -> api.NLRI
+	235, // 63: api.Path.pattrs:type_name -> api.Attribute
+	236, // 64: api.Path.age:type_name -> google.protobuf.Timestamp
+	137, // 65: api.Path.validation:type_name -> api.Validation
+	233, // 66: api.Path.family:type_name -> api.Family
+	138, // 67: api.Destination.paths:type_name -> api.Path
+	143, // 68: api.Peer.apply_policy:type_name -> api.ApplyPolicy
+	145, // 69: api.Peer.conf:type_name -> api.PeerConf
+	149, // 70: api.Peer.ebgp_multihop:type_name -> api.EbgpMultihop
+	150, // 71: api.Peer.route_reflector:type_name -> api.RouteReflector
+	151, // 72: api.Peer.state:type_name -> api.PeerState
+	155, // 73: api.Peer.timers:type_name -> api.Timers
+	158, // 74: api.Peer.transport:type_name -> api.Transport
+	159, // 75: api.Peer.route_server:type_name -> api.RouteServer
+	160, // 76: api.Peer.graceful_restart:type_name -> api.GracefulRestart
+	173, // 77: api.Peer.afi_safis:type_name -> api.AfiSafi
+	148, // 78: api.Peer.ttl_security:type_name -> api.TtlSecurity
+	208, // 79: api.Peer.bfd:type_name -> api.BfdPeerConfig
+	220, // 80: api.Peer.tcp_ao:type_name -> api.TcpAoPeerConfig
+	143, // 81: api.PeerGroup.apply_policy:type_name -> api.ApplyPolicy
+	146, // 82: api.PeerGroup.conf:type_name -> api.PeerGroupConf
+	149, // 83: api.PeerGroup.ebgp_multihop:type_name -> api.EbgpMultihop
+	150, // 84: api.PeerGroup.route_reflector:type_name -> api.RouteReflector
+	147, // 85: api.PeerGroup.info:type_name -> api.PeerGroupState
+	155, // 86: api.PeerGroup.timers:type_name -> api.Timers
+	158, // 87: api.PeerGroup.transport:type_name -> api.Transport
+	159, // 88: api.PeerGroup.route_server:type_name -> api.RouteServer
+	160, // 89: api.PeerGroup.graceful_restart:type_name -> api.GracefulRestart
+	173, // 90: api.PeerGroup.afi_safis:type_name -> api.AfiSafi
+	148, // 91: api.PeerGroup.ttl_security:type_name -> api.TtlSecurity
+	208, // 92: api.PeerGroup.bfd:type_name -> api.BfdPeerConfig
+	220, // 93: api.PeerGroup.tcp_ao:type_name -> api.TcpAoPeerConfig
+	194, // 94: api.ApplyPolicy.export_policy:type_name -> api.PolicyAssignment
+	194, // 95: api.ApplyPolicy.import_policy:type_name -> api.PolicyAssignment
+	233, // 96: api.PrefixLimit.family:type_name -> api.Family
+	2,   // 97: api.PeerConf.type:type_name -> api.PeerType
+	3,   // 98: api.PeerConf.remove_private:type_name -> api.RemovePrivate
+	2,   // 99: api.PeerGroupConf.type:type_name -> api.PeerType
+	3,   // 100: api.PeerGroupConf.remove_private:type_name -> api.RemovePrivate
+	2,   // 101: api.PeerGroupState.type:type_name -> api.PeerType
+	3,   // 102: api.PeerGroupState.remove_private:type_name -> api.RemovePrivate
+	152, // 103: api.PeerState.messages:type_name -> api.Messages
+	2,   // 104: api.PeerState.type:type_name -> api.PeerType
+	154, // 105: api.PeerState.queues:type_name -> api.Queues
+	3,   // 106: api.PeerState.remove_private:type_name -> api.RemovePrivate
+	20,  // 107: api.PeerState.session_state:type_name -> api.PeerState.SessionState
+	21,  // 108: api.PeerState.admin_state:type_name -> api.PeerState.AdminState
+	237, // 109: api.PeerState.remote_cap:type_name -> api.Capability
+	237, // 110: api.PeerState.local_cap:type_name -> api.Capability
+	22,  // 111: api.PeerState.disconnect_reason:type_name -> api.PeerState.DisconnectReason
+	207, // 112: api.PeerState.bfd_state:type_name -> api.BfdPeerState
+	221, // 113: api.PeerState.tcp_ao_state:type_name -> api.TcpAoPeerState
+	153, // 114: api.Messages.received:type_name -> api.Message
+	153, // 115: api.Messages.sent:type_name -> api.Message
+	156, // 116: api.Timers.config:type_name -> api.TimersConfig
+	157, // 117: api.Timers.state:type_name -> api.TimersState
+	236, // 118: api.TimersState.uptime:type_name -> google.protobuf.Timestamp
+	236, // 119: api.TimersState.downtime:type_name -> google.protobuf.Timestamp
+	161, // 120: api.MpGracefulRestart.config:type_name -> api.MpGracefulRestartConfig
+	162, // 121: api.MpGracefulRestart.state:type_name -> api.MpGracefulRestartState
+	233, // 122: api.AfiSafiConfig.family:type_name -> api.Family
+	233, // 123: api.AfiSafiState.family:type_name -> api.Family
+	167, // 124: api.RouteTargetMembership.config:type_name -> api.RouteTargetMembershipConfig
+	168, // 125: api.RouteTargetMembership.state:type_name -> api.RouteTargetMembershipState
+	170, // 126: api.LongLivedGracefulRestart.config:type_name -> api.LongLivedGracefulRestartConfig
+	171, // 127: api.LongLivedGracefulRestart.state:type_name -> api.LongLivedGracefulRestartState
+	163, // 128: api.AfiSafi.mp_graceful_restart:type_name -> api.MpGracefulRestart
+	164, // 129: api.AfiSafi.config:type_name -> api.AfiSafiConfig
+	165, // 130: api.AfiSafi.state:type_name -> api.AfiSafiState
+	143, // 131: api.AfiSafi.apply_policy:type_name -> api.ApplyPolicy
+	144, // 132: api.AfiSafi.prefix_limits:type_name -> api.PrefixLimit
+	169, // 133: api.AfiSafi.route_target_membership:type_name -> api.RouteTargetMembership
+	172, // 134: api.AfiSafi.long_lived_graceful_restart:type_name -> api.LongLivedGracefulRestart
+	176, // 135: api.AfiSafi.add_paths:type_name -> api.AddPaths
+	174, // 136: api.AddPaths.config:type_name -> api.AddPathsConfig
+	175, // 137: api.AddPaths.state:type_name -> api.AddPathsState
+	4,   // 138: api.DefinedSet.defined_type:type_name -> api.DefinedType
+	177, // 139: api.DefinedSet.prefixes:type_name -> api.Prefix
+	23,  // 140: api.MatchSet.type:type_name -> api.MatchSet.Type
+	5,   // 141: api.AsPathLength.type:type_name -> api.Comparison
+	5,   // 142: api.CommunityCount.type:type_name -> api.Comparison
+	179, // 143: api.Conditions.prefix_set:type_name -> api.MatchSet
+	179, // 144: api.Conditions.neighbor_set:type_name -> api.MatchSet
+	180, // 145: api.Conditions.as_path_length:type_name -> api.AsPathLength
+	179, // 146: api.Conditions.as_path_set:type_name -> api.MatchSet
+	179, // 147: api.Conditions.community_set:type_name -> api.MatchSet
+	179, // 148: api.Conditions.ext_community_set:type_name -> api.MatchSet
+	1,   // 149: api.Conditions.rpki_result:type_name -> api.ValidationState
+	24,  // 150: api.Conditions.route_type:type_name -> api.Conditions.RouteType
+	179, // 151: api.Conditions.large_community_set:type_name -> api.MatchSet
+	233, // 152: api.Conditions.afi_safi_in:type_name -> api.Family
+	181, // 153: api.Conditions.community_count:type_name -> api.CommunityCount
+	6,   // 154: api.Conditions.origin:type_name -> api.OriginType
+	182, // 155: api.Conditions.local_pref_eq:type_name -> api.LocalPrefEq
+	183, // 156: api.Conditions.med_eq:type_name -> api.MedEq
+	25,  // 157: api.CommunityAction.type:type_name -> api.CommunityAction.Type
+	26,  // 158: api.MedAction.type:type_name -> api.MedAction.Type
+	6,   // 159: api.OriginAction.origin:type_name -> api.OriginType
+	7,   // 160: api.Actions.route_action:type_name -> api.RouteAction
+	185, // 161: api.Actions.community:type_name -> api.CommunityAction
+	186, // 162: api.Actions.med:type_name -> api.MedAction
+	187, // 163: api.Actions.as_prepend:type_name -> api.AsPrependAction
+	185, // 164: api.Actions.ext_community:type_name -> api.CommunityAction
+	188, // 165: api.Actions.nexthop:type_name -> api.NexthopAction
+	189, // 166: api.Actions.local_pref:type_name -> api.LocalPrefAction
+	185, // 167: api.Actions.large_community:type_name -> api.CommunityAction
+	190, // 168: api.Actions.origin_action:type_name -> api.OriginAction
+	184, // 169: api.Statement.conditions:type_name -> api.Conditions
+	191, // 170: api.Statement.actions:type_name -> api.Actions
+	192, // 171: api.Policy.statements:type_name -> api.Statement
+	8,   // 172: api.PolicyAssignment.direction:type_name -> api.PolicyDirection
+	193, // 173: api.PolicyAssignment.policies:type_name -> api.Policy
+	7,   // 174: api.PolicyAssignment.default_action:type_name -> api.RouteAction
+	178, // 175: api.RoutingPolicy.defined_sets:type_name -> api.DefinedSet
+	193, // 176: api.RoutingPolicy.policies:type_name -> api.Policy
+	201, // 177: api.Roa.conf:type_name -> api.RPKIConf
+	238, // 178: api.Vrf.rd:type_name -> api.RouteDistinguisher
+	239, // 179: api.Vrf.import_rt:type_name -> api.RouteTarget
+	239, // 180: api.Vrf.export_rt:type_name -> api.RouteTarget
+	166, // 181: api.Global.route_selection_options:type_name -> api.RouteSelectionOptionsConfig
+	198, // 182: api.Global.default_route_distance:type_name -> api.DefaultRouteDistance
+	200, // 183: api.Global.confederation:type_name -> api.Confederation
+	160, // 184: api.Global.graceful_restart:type_name -> api.GracefulRestart
+	236, // 185: api.RPKIState.uptime:type_name -> google.protobuf.Timestamp
+	236, // 186: api.RPKIState.downtime:type_name -> google.protobuf.Timestamp
+	201, // 187: api.Rpki.conf:type_name -> api.RPKIConf
+	202, // 188: api.Rpki.state:type_name -> api.RPKIState
+	27,  // 189: api.SetLogLevelRequest.level:type_name -> api.SetLogLevelRequest.Level
+	9,   // 190: api.BfdPeerState.session_state:type_name -> api.BfdSessionState
+	9,   // 191: api.BfdPeerState.remote_session_state:type_name -> api.BfdSessionState
+	10,  // 192: api.BfdPeerState.local_diagnostic_code:type_name -> api.BfdDiagnosticCode
+	10,  // 193: api.BfdPeerState.remote_diagnostic_code:type_name -> api.BfdDiagnosticCode
+	206, // 194: api.BfdPeerState.bfd_async:type_name -> api.BfdAsyncCounters
+	11,  // 195: api.TcpAoKey.algorithm:type_name -> api.TcpAoAlgorithm
+	210, // 196: api.TcpAoKeychain.keys:type_name -> api.TcpAoKey
+	211, // 197: api.AddTcpAoKeychainRequest.keychain:type_name -> api.TcpAoKeychain
+	210, // 198: api.UpdateTcpAoKeychainRequest.add_keys:type_name -> api.TcpAoKey
+	210, // 199: api.UpdateTcpAoKeychainRequest.delete_keys:type_name -> api.TcpAoKey
+	211, // 200: api.UpdateTcpAoKeychainResponse.keychain:type_name -> api.TcpAoKeychain
+	211, // 201: api.ListTcpAoKeychainResponse.keychain:type_name -> api.TcpAoKeychain
+	222, // 202: api.TcpAoPeerState.keys:type_name -> api.TcpAoKeyState
+	225, // 203: api.WatchEventRequest.Table.filters:type_name -> api.WatchEventRequest.Table.Filter
+	12,  // 204: api.WatchEventRequest.Table.Filter.type:type_name -> api.WatchEventRequest.Table.Filter.Type
+	13,  // 205: api.WatchEventResponse.PeerEvent.type:type_name -> api.WatchEventResponse.PeerEvent.Type
+	140, // 206: api.WatchEventResponse.PeerEvent.peer:type_name -> api.Peer
+	138, // 207: api.WatchEventResponse.TableEvent.paths:type_name -> api.Path
+	236, // 208: api.WatchEventResponse.TableEvent.timestamp:type_name -> google.protobuf.Timestamp
+	231, // 209: api.ListBmpResponse.BmpStation.conf:type_name -> api.ListBmpResponse.BmpStation.Conf
+	232, // 210: api.ListBmpResponse.BmpStation.state:type_name -> api.ListBmpResponse.BmpStation.State
+	236, // 211: api.ListBmpResponse.BmpStation.State.uptime:type_name -> google.protobuf.Timestamp
+	236, // 212: api.ListBmpResponse.BmpStation.State.downtime:type_name -> google.protobuf.Timestamp
+	28,  // 213: api.GoBgpService.StartBgp:input_type -> api.StartBgpRequest
+	30,  // 214: api.GoBgpService.StopBgp:input_type -> api.StopBgpRequest
+	32,  // 215: api.GoBgpService.GetBgp:input_type -> api.GetBgpRequest
+	34,  // 216: api.GoBgpService.WatchEvent:input_type -> api.WatchEventRequest
+	36,  // 217: api.GoBgpService.AddPeer:input_type -> api.AddPeerRequest
+	38,  // 218: api.GoBgpService.DeletePeer:input_type -> api.DeletePeerRequest
+	40,  // 219: api.GoBgpService.ListPeer:input_type -> api.ListPeerRequest
+	42,  // 220: api.GoBgpService.UpdatePeer:input_type -> api.UpdatePeerRequest
+	44,  // 221: api.GoBgpService.HardResetPeer:input_type -> api.HardResetPeerRequest
+	46,  // 222: api.GoBgpService.SoftResetPeer:input_type -> api.SoftResetPeerRequest
+	48,  // 223: api.GoBgpService.EnablePeer:input_type -> api.EnablePeerRequest
+	50,  // 224: api.GoBgpService.DisablePeer:input_type -> api.DisablePeerRequest
+	52,  // 225: api.GoBgpService.AddPeerGroup:input_type -> api.AddPeerGroupRequest
+	54,  // 226: api.GoBgpService.DeletePeerGroup:input_type -> api.DeletePeerGroupRequest
+	58,  // 227: api.GoBgpService.ListPeerGroup:input_type -> api.ListPeerGroupRequest
+	56,  // 228: api.GoBgpService.UpdatePeerGroup:input_type -> api.UpdatePeerGroupRequest
+	60,  // 229: api.GoBgpService.AddDynamicNeighbor:input_type -> api.AddDynamicNeighborRequest
+	64,  // 230: api.GoBgpService.ListDynamicNeighbor:input_type -> api.ListDynamicNeighborRequest
+	62,  // 231: api.GoBgpService.DeleteDynamicNeighbor:input_type -> api.DeleteDynamicNeighborRequest
+	66,  // 232: api.GoBgpService.AddPath:input_type -> api.AddPathRequest
+	68,  // 233: api.GoBgpService.DeletePath:input_type -> api.DeletePathRequest
+	71,  // 234: api.GoBgpService.ListPath:input_type -> api.ListPathRequest
+	73,  // 235: api.GoBgpService.AddPathStream:input_type -> api.AddPathStreamRequest
+	75,  // 236: api.GoBgpService.GetTable:input_type -> api.GetTableRequest
+	77,  // 237: api.GoBgpService.AddVrf:input_type -> api.AddVrfRequest
+	79,  // 238: api.GoBgpService.DeleteVrf:input_type -> api.DeleteVrfRequest
+	81,  // 239: api.GoBgpService.ListVrf:input_type -> api.ListVrfRequest
+	83,  // 240: api.GoBgpService.AddPolicy:input_type -> api.AddPolicyRequest
+	85,  // 241: api.GoBgpService.DeletePolicy:input_type -> api.DeletePolicyRequest
+	87,  // 242: api.GoBgpService.ListPolicy:input_type -> api.ListPolicyRequest
+	89,  // 243: api.GoBgpService.SetPolicies:input_type -> api.SetPoliciesRequest
+	91,  // 244: api.GoBgpService.AddDefinedSet:input_type -> api.AddDefinedSetRequest
+	93,  // 245: api.GoBgpService.DeleteDefinedSet:input_type -> api.DeleteDefinedSetRequest
+	95,  // 246: api.GoBgpService.ListDefinedSet:input_type -> api.ListDefinedSetRequest
+	97,  // 247: api.GoBgpService.AddStatement:input_type -> api.AddStatementRequest
+	99,  // 248: api.GoBgpService.DeleteStatement:input_type -> api.DeleteStatementRequest
+	101, // 249: api.GoBgpService.ListStatement:input_type -> api.ListStatementRequest
+	103, // 250: api.GoBgpService.AddPolicyAssignment:input_type -> api.AddPolicyAssignmentRequest
+	105, // 251: api.GoBgpService.DeletePolicyAssignment:input_type -> api.DeletePolicyAssignmentRequest
+	107, // 252: api.GoBgpService.ListPolicyAssignment:input_type -> api.ListPolicyAssignmentRequest
+	109, // 253: api.GoBgpService.SetPolicyAssignment:input_type -> api.SetPolicyAssignmentRequest
+	111, // 254: api.GoBgpService.AddRpki:input_type -> api.AddRpkiRequest
+	113, // 255: api.GoBgpService.DeleteRpki:input_type -> api.DeleteRpkiRequest
+	115, // 256: api.GoBgpService.ListRpki:input_type -> api.ListRpkiRequest
+	117, // 257: api.GoBgpService.EnableRpki:input_type -> api.EnableRpkiRequest
+	119, // 258: api.GoBgpService.DisableRpki:input_type -> api.DisableRpkiRequest
+	121, // 259: api.GoBgpService.ResetRpki:input_type -> api.ResetRpkiRequest
+	123, // 260: api.GoBgpService.ListRpkiTable:input_type -> api.ListRpkiTableRequest
+	125, // 261: api.GoBgpService.EnableZebra:input_type -> api.EnableZebraRequest
+	127, // 262: api.GoBgpService.EnableMrt:input_type -> api.EnableMrtRequest
+	129, // 263: api.GoBgpService.DisableMrt:input_type -> api.DisableMrtRequest
+	131, // 264: api.GoBgpService.AddBmp:input_type -> api.AddBmpRequest
+	133, // 265: api.GoBgpService.DeleteBmp:input_type -> api.DeleteBmpRequest
+	135, // 266: api.GoBgpService.ListBmp:input_type -> api.ListBmpRequest
+	204, // 267: api.GoBgpService.SetLogLevel:input_type -> api.SetLogLevelRequest
+	212, // 268: api.GoBgpService.AddTcpAoKeychain:input_type -> api.AddTcpAoKeychainRequest
+	214, // 269: api.GoBgpService.UpdateTcpAoKeychain:input_type -> api.UpdateTcpAoKeychainRequest
+	216, // 270: api.GoBgpService.DeleteTcpAoKeychain:input_type -> api.DeleteTcpAoKeychainRequest
+	218, // 271: api.GoBgpService.ListTcpAoKeychain:input_type -> api.ListTcpAoKeychainRequest
+	29,  // 272: api.GoBgpService.StartBgp:output_type -> api.StartBgpResponse
+	31,  // 273: api.GoBgpService.StopBgp:output_type -> api.StopBgpResponse
+	33,  // 274: api.GoBgpService.GetBgp:output_type -> api.GetBgpResponse
+	35,  // 275: api.GoBgpService.WatchEvent:output_type -> api.WatchEventResponse
+	37,  // 276: api.GoBgpService.AddPeer:output_type -> api.AddPeerResponse
+	39,  // 277: api.GoBgpService.DeletePeer:output_type -> api.DeletePeerResponse
+	41,  // 278: api.GoBgpService.ListPeer:output_type -> api.ListPeerResponse
+	43,  // 279: api.GoBgpService.UpdatePeer:output_type -> api.UpdatePeerResponse
+	45,  // 280: api.GoBgpService.HardResetPeer:output_type -> api.HardResetPeerResponse
+	47,  // 281: api.GoBgpService.SoftResetPeer:output_type -> api.SoftResetPeerResponse
+	49,  // 282: api.GoBgpService.EnablePeer:output_type -> api.EnablePeerResponse
+	51,  // 283: api.GoBgpService.DisablePeer:output_type -> api.DisablePeerResponse
+	53,  // 284: api.GoBgpService.AddPeerGroup:output_type -> api.AddPeerGroupResponse
+	55,  // 285: api.GoBgpService.DeletePeerGroup:output_type -> api.DeletePeerGroupResponse
+	59,  // 286: api.GoBgpService.ListPeerGroup:output_type -> api.ListPeerGroupResponse
+	57,  // 287: api.GoBgpService.UpdatePeerGroup:output_type -> api.UpdatePeerGroupResponse
+	61,  // 288: api.GoBgpService.AddDynamicNeighbor:output_type -> api.AddDynamicNeighborResponse
+	65,  // 289: api.GoBgpService.ListDynamicNeighbor:output_type -> api.ListDynamicNeighborResponse
+	63,  // 290: api.GoBgpService.DeleteDynamicNeighbor:output_type -> api.DeleteDynamicNeighborResponse
+	67,  // 291: api.GoBgpService.AddPath:output_type -> api.AddPathResponse
+	69,  // 292: api.GoBgpService.DeletePath:output_type -> api.DeletePathResponse
+	72,  // 293: api.GoBgpService.ListPath:output_type -> api.ListPathResponse
+	74,  // 294: api.GoBgpService.AddPathStream:output_type -> api.AddPathStreamResponse
+	76,  // 295: api.GoBgpService.GetTable:output_type -> api.GetTableResponse
+	78,  // 296: api.GoBgpService.AddVrf:output_type -> api.AddVrfResponse
+	80,  // 297: api.GoBgpService.DeleteVrf:output_type -> api.DeleteVrfResponse
+	82,  // 298: api.GoBgpService.ListVrf:output_type -> api.ListVrfResponse
+	84,  // 299: api.GoBgpService.AddPolicy:output_type -> api.AddPolicyResponse
+	86,  // 300: api.GoBgpService.DeletePolicy:output_type -> api.DeletePolicyResponse
+	88,  // 301: api.GoBgpService.ListPolicy:output_type -> api.ListPolicyResponse
+	90,  // 302: api.GoBgpService.SetPolicies:output_type -> api.SetPoliciesResponse
+	92,  // 303: api.GoBgpService.AddDefinedSet:output_type -> api.AddDefinedSetResponse
+	94,  // 304: api.GoBgpService.DeleteDefinedSet:output_type -> api.DeleteDefinedSetResponse
+	96,  // 305: api.GoBgpService.ListDefinedSet:output_type -> api.ListDefinedSetResponse
+	98,  // 306: api.GoBgpService.AddStatement:output_type -> api.AddStatementResponse
+	100, // 307: api.GoBgpService.DeleteStatement:output_type -> api.DeleteStatementResponse
+	102, // 308: api.GoBgpService.ListStatement:output_type -> api.ListStatementResponse
+	104, // 309: api.GoBgpService.AddPolicyAssignment:output_type -> api.AddPolicyAssignmentResponse
+	106, // 310: api.GoBgpService.DeletePolicyAssignment:output_type -> api.DeletePolicyAssignmentResponse
+	108, // 311: api.GoBgpService.ListPolicyAssignment:output_type -> api.ListPolicyAssignmentResponse
+	110, // 312: api.GoBgpService.SetPolicyAssignment:output_type -> api.SetPolicyAssignmentResponse
+	112, // 313: api.GoBgpService.AddRpki:output_type -> api.AddRpkiResponse
+	114, // 314: api.GoBgpService.DeleteRpki:output_type -> api.DeleteRpkiResponse
+	116, // 315: api.GoBgpService.ListRpki:output_type -> api.ListRpkiResponse
+	118, // 316: api.GoBgpService.EnableRpki:output_type -> api.EnableRpkiResponse
+	120, // 317: api.GoBgpService.DisableRpki:output_type -> api.DisableRpkiResponse
+	122, // 318: api.GoBgpService.ResetRpki:output_type -> api.ResetRpkiResponse
+	124, // 319: api.GoBgpService.ListRpkiTable:output_type -> api.ListRpkiTableResponse
+	126, // 320: api.GoBgpService.EnableZebra:output_type -> api.EnableZebraResponse
+	128, // 321: api.GoBgpService.EnableMrt:output_type -> api.EnableMrtResponse
+	130, // 322: api.GoBgpService.DisableMrt:output_type -> api.DisableMrtResponse
+	132, // 323: api.GoBgpService.AddBmp:output_type -> api.AddBmpResponse
+	134, // 324: api.GoBgpService.DeleteBmp:output_type -> api.DeleteBmpResponse
+	136, // 325: api.GoBgpService.ListBmp:output_type -> api.ListBmpResponse
+	205, // 326: api.GoBgpService.SetLogLevel:output_type -> api.SetLogLevelResponse
+	213, // 327: api.GoBgpService.AddTcpAoKeychain:output_type -> api.AddTcpAoKeychainResponse
+	215, // 328: api.GoBgpService.UpdateTcpAoKeychain:output_type -> api.UpdateTcpAoKeychainResponse
+	217, // 329: api.GoBgpService.DeleteTcpAoKeychain:output_type -> api.DeleteTcpAoKeychainResponse
+	219, // 330: api.GoBgpService.ListTcpAoKeychain:output_type -> api.ListTcpAoKeychainResponse
+	272, // [272:331] is the sub-list for method output_type
+	213, // [213:272] is the sub-list for method input_type
+	213, // [213:213] is the sub-list for extension type_name
+	213, // [213:213] is the sub-list for extension extendee
+	0,   // [0:213] is the sub-list for field type_name
 }
 
 func init() { file_api_gobgp_proto_init() }

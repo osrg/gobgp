@@ -221,7 +221,6 @@ def add_flowspec_rule(stub, params):
 
     response = stub.AddPath(
         gobgp_pb2.AddPathRequest(
-            table_type=gobgp_pb2.TABLE_TYPE_GLOBAL,
             path=gobgp_pb2.Path(
                 nlri=nlri,
                 pattrs=attributes,
@@ -241,7 +240,6 @@ def delete_flowspec_rule(stub, uuid):
     """Remove a FlowSpec rule by its UUID."""
     stub.DeletePath(
         gobgp_pb2.DeletePathRequest(
-            table_type=gobgp_pb2.TABLE_TYPE_GLOBAL,
             uuid=bytes.fromhex(uuid),
         ),
         timeout=_TIMEOUT_SECONDS,

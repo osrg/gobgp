@@ -66,7 +66,6 @@ class GobgpClient
 		current_communities->PackFrom(current_communities_t);
 
 		// Populating the request attributes
-		request.set_table_type(gobgpapi::TableType::GLOBAL);
 		request.set_allocated_path(current_path);
 
 		Status status = stub_->AddPath(&context, request, &response);

@@ -361,10 +361,8 @@ func TestNexthopAddPath(t *testing.T) {
 			Pattrs: pattrs,
 		}
 		vrfID := ""
-		tableType := api.TableType_TABLE_TYPE_GLOBAL
 		if tt.vrf {
 			vrfID = vrfName
-			tableType = api.TableType_TABLE_TYPE_VRF
 		}
 
 		for _, add := range []struct {
@@ -383,7 +381,7 @@ func TestNexthopAddPath(t *testing.T) {
 			{
 				name: "AddPathStream",
 				fn: func(s *BgpServer) error {
-					p, err := api2Path(tableType, path)
+					p, err := api2Path(path, tt.vrf)
 					if err != nil {
 						return err
 					}

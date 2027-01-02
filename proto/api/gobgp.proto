@@ -329,7 +329,8 @@ message ListDynamicNeighborResponse {
 }
 
 message AddPathRequest {
-  TableType table_type = 1;
+  reserved 1;
+  reserved "table_type";
   string vrf_id = 2;
   Path path = 3;
 }
@@ -339,7 +340,8 @@ message AddPathResponse {
 }
 
 message DeletePathRequest {
-  TableType table_type = 1;
+  reserved 1;
+  reserved "table_type";
   string vrf_id = 2;
   Family family = 3;
   Path path = 4;
@@ -387,7 +389,8 @@ message ListPathResponse {
 }
 
 message AddPathStreamRequest {
-  TableType table_type = 1;
+  reserved 1;
+  reserved "table_type";
   string vrf_id = 2;
   repeated Path paths = 3;
 }

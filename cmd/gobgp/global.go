@@ -4023,22 +4023,15 @@ usage: %s rib -a %%s %s %%s [origin { igp | egp | incomplete }] [aspath <ASPATH>
 		return err
 	}
 
-	r := api.TableType_TABLE_TYPE_GLOBAL
-	if resource == cmdVRF {
-		r = api.TableType_TABLE_TYPE_VRF
-	}
-
 	if modtype == cmdAdd {
 		_, err = client.AddPath(ctx, &api.AddPathRequest{
-			TableType: r,
-			VrfId:     name,
-			Path:      path,
+			VrfId: name,
+			Path:  path,
 		})
 	} else {
 		_, err = client.DeletePath(ctx, &api.DeletePathRequest{
-			TableType: r,
-			VrfId:     name,
-			Path:      path,
+			VrfId: name,
+			Path:  path,
 		})
 	}
 	return err
@@ -4160,8 +4153,7 @@ func newGlobalCmd() *cobra.Command {
 						exitWithError(err)
 					}
 					if _, err = client.DeletePath(ctx, &api.DeletePathRequest{
-						TableType: api.TableType_TABLE_TYPE_GLOBAL,
-						Family:    family,
+						Family: family,
 					}); err != nil {
 						exitWithError(err)
 					}

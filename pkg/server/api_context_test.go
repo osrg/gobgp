@@ -112,7 +112,7 @@ func TestGrpcAddPathDeadlineWhileLoopBusy(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 	err := returnsWhileBusy(t, release, func() error {
-		_, err := g.AddPath(ctx, &api.AddPathRequest{TableType: api.TableType_TABLE_TYPE_GLOBAL, Path: contextTestPath(t, "10.10.0.0/24")})
+		_, err := g.AddPath(ctx, &api.AddPathRequest{Path: contextTestPath(t, "10.10.0.0/24")})
 		return err
 	})
 	require.ErrorIs(t, err, context.DeadlineExceeded)
@@ -126,13 +126,13 @@ func TestGrpcDeletePathDeadlineWhileLoopBusy(t *testing.T) {
 	s := startContextServer(t)
 	g := &server{bgpServer: s, shared: s.shared}
 	path := contextTestPath(t, "10.10.0.0/24")
-	_, err := g.AddPath(context.Background(), &api.AddPathRequest{TableType: api.TableType_TABLE_TYPE_GLOBAL, Path: path})
+	_, err := g.AddPath(context.Background(), &api.AddPathRequest{Path: path})
 	require.NoError(t, err)
 	release := blockLoop(t, s)
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 	err = returnsWhileBusy(t, release, func() error {
-		_, err := g.DeletePath(ctx, &api.DeletePathRequest{TableType: api.TableType_TABLE_TYPE_GLOBAL, Path: path})
+		_, err := g.DeletePath(ctx, &api.DeletePathRequest{Path: path})
 		return err
 	})
 	require.ErrorIs(t, err, context.DeadlineExceeded)
@@ -144,7 +144,7 @@ func TestGrpcDeletePathDeadlineWhileLoopBusy(t *testing.T) {
 // busy is not added.
 func TestAddPathStreamCanceledWhileLoopBusy(t *testing.T) {
 	s := startContextServer(t)
-	path, err := api2Path(api.TableType_TABLE_TYPE_GLOBAL, contextTestPath(t, "10.10.0.0/24"))
+	path, err := api2Path(contextTestPath(t, "10.10.0.0/24"), false)
 	require.NoError(t, err)
 	release := blockLoop(t, s)
 	ctx, cancel := context.WithCancel(context.Background())
