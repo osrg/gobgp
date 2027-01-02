@@ -147,6 +147,12 @@ func setDefaultNeighborConfigValuesWithViper(v *viper.Viper, n *Neighbor, g *Glo
 		n.ErrorHandling.Config.TreatAsWithdraw = true
 	}
 
+	if n.Timers.Config.HoldTime < 0 {
+		return fmt.Errorf("hold-time must not be negative: %v", n.Timers.Config.HoldTime)
+	}
+	if n.Timers.Config.KeepaliveInterval < 0 {
+		return fmt.Errorf("keepalive-interval must not be negative: %v", n.Timers.Config.KeepaliveInterval)
+	}
 	if !v.IsSet("neighbor.timers.config.connect-retry") && n.Timers.Config.ConnectRetry == 0 {
 		n.Timers.Config.ConnectRetry = float64(DEFAULT_CONNECT_RETRY)
 	}
