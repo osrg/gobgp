@@ -296,68 +296,6 @@ func TestUpdatePeerASPathOptions(t *testing.T) {
 	}
 }
 
-func TestUpdatePeerGroupASPathOptions(t *testing.T) {
-	ctx := context.Background()
-	s := NewBgpServer()
-	go s.Serve()
-	require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{Global: &api.Global{Asn: 65000, RouterId: "192.0.2.254", ListenPort: -1}}))
-	t.Cleanup(s.Stop)
-	group := &api.PeerGroup{Conf: &api.PeerGroupConf{PeerGroupName: "as-options", PeerAsn: 65001}, Transport: &api.Transport{PassiveMode: true}}
-	require.NoError(t, s.AddPeerGroup(ctx, &api.AddPeerGroupRequest{PeerGroup: group}))
-	const addr = "192.0.2.19"
-	require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: &api.Peer{Conf: &api.PeerConf{NeighborAddress: addr, PeerGroup: group.Conf.PeerGroupName}}}))
-	const overrideAddr = "192.0.2.20"
-	// The config-file API records explicit fields for peer-group inheritance.
-	oc.RegisterConfiguredFields(overrideAddr, map[string]any{
-		"config": map[string]any{"local-as": 65010},
-		"as-path-options": map[string]any{"config": map[string]any{
-			"allow-own-as": 1, "replace-peer-as": false, "allow-as-path-loop-local": false,
-		}},
-		"timers": map[string]any{"config": map[string]any{"hold-time": 45, "keepalive-interval": 15}},
-	})
-	t.Cleanup(func() { oc.RegisterConfiguredFields(overrideAddr, nil) })
-	require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: &api.Peer{
-		Conf:   &api.PeerConf{NeighborAddress: overrideAddr, PeerGroup: group.Conf.PeerGroupName, LocalAsn: 65010, AllowOwnAsn: 1},
-		Timers: &api.Timers{Config: &api.TimersConfig{HoldTime: 45, KeepaliveInterval: 15}},
-	}}))
-	var original *peer
-	require.NoError(t, s.mgmtOperation(func() error {
-		original = s.neighborMap[netip.MustParseAddr(addr)]
-		return nil
-	}, true))
-	for _, enabled := range []bool{true, false} {
-		group.Conf.AllowOwnAsn = 0
-		if enabled {
-			group.Conf.AllowOwnAsn = 2
-		}
-		group.Conf.ReplacePeerAsn = enabled
-		group.Conf.AllowAspathLoopLocal = enabled
-		err := s.UpdatePeerGroup(ctx, &api.UpdatePeerGroupRequest{PeerGroup: group})
-		require.NoError(t, err)
-		require.NoError(t, s.ListPeer(ctx, &api.ListPeerRequest{Address: addr}, func(got *api.Peer) {
-			assert.Equal(t, group.Conf.AllowOwnAsn, got.Conf.AllowOwnAsn)
-			assert.Equal(t, enabled, got.Conf.ReplacePeerAsn)
-			assert.Equal(t, enabled, got.Conf.AllowAspathLoopLocal)
-		}))
-		require.NoError(t, s.ListPeer(ctx, &api.ListPeerRequest{Address: overrideAddr}, func(got *api.Peer) {
-			assert.Equal(t, uint32(1), got.Conf.AllowOwnAsn)
-			assert.False(t, got.Conf.ReplacePeerAsn)
-			assert.False(t, got.Conf.AllowAspathLoopLocal)
-			assert.Equal(t, uint32(65010), got.Conf.LocalAsn)
-			assert.Equal(t, uint32(65001), got.Conf.PeerAsn)
-			assert.Equal(t, uint64(45), got.Timers.Config.HoldTime)
-			assert.Equal(t, uint64(15), got.Timers.Config.KeepaliveInterval)
-		}))
-		require.NoError(t, s.mgmtOperation(func() error {
-			current := s.neighborMap[netip.MustParseAddr(addr)]
-			assert.Same(t, original, current)
-			options := current.fsm.pConf.ReadOnly().AsPathOptions
-			assert.Equal(t, oc.AsPathOptionsState(options.Config), options.State)
-			return nil
-		}, true))
-	}
-}
-
 func TestSoftResetInAfterRepeatedASLoopUpdate(t *testing.T) {
 	for _, addPath := range []bool{false, true} {
 		name := "single-path"
@@ -421,36 +359,6 @@ func TestSoftResetInAfterRepeatedASLoopUpdate(t *testing.T) {
 				}, true))
 			}
 		})
-	}
-}
-
-func TestUpdatePeerGroupPreservesCurrentASPathOverride(t *testing.T) {
-	ctx := context.Background()
-	s := NewBgpServer()
-	go s.Serve()
-	require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{Global: &api.Global{Asn: 65000, RouterId: "192.0.2.254", ListenPort: -1}}))
-	t.Cleanup(s.Stop)
-	const addr = "192.0.2.82"
-	group := &api.PeerGroup{Conf: &api.PeerGroupConf{PeerGroupName: "current-member", PeerAsn: 65001}, Transport: &api.Transport{PassiveMode: true}}
-	require.NoError(t, s.AddPeerGroup(ctx, &api.AddPeerGroupRequest{PeerGroup: group}))
-	oc.RegisterConfiguredFields(addr, map[string]any{
-		"config":          map[string]any{"admin-down": true},
-		"as-path-options": map[string]any{"config": map[string]any{"allow-own-as": 1}},
-	})
-	t.Cleanup(func() { oc.RegisterConfiguredFields(addr, nil) })
-	input := &api.Peer{Conf: &api.PeerConf{NeighborAddress: addr, PeerGroup: group.Conf.PeerGroupName, AllowOwnAsn: 1, AdminDown: true}}
-	require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: input}))
-	input.Conf.AllowOwnAsn = 2
-	err := s.UpdatePeer(ctx, &api.UpdatePeerRequest{Peer: input})
-	require.NoError(t, err)
-	for _, replace := range []bool{true, false} {
-		group.Conf.ReplacePeerAsn = replace
-		err := s.UpdatePeerGroup(ctx, &api.UpdatePeerGroupRequest{PeerGroup: group})
-		require.NoError(t, err)
-		require.NoError(t, s.ListPeer(ctx, &api.ListPeerRequest{Address: addr}, func(got *api.Peer) {
-			assert.Equal(t, uint32(2), got.Conf.AllowOwnAsn)
-			assert.Equal(t, replace, got.Conf.ReplacePeerAsn)
-		}))
 	}
 }
 

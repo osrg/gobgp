@@ -56,6 +56,9 @@ service GoBgpService {
   rpc AddPeerGroup(AddPeerGroupRequest) returns (AddPeerGroupResponse);
   rpc DeletePeerGroup(DeletePeerGroupRequest) returns (DeletePeerGroupResponse);
   rpc ListPeerGroup(ListPeerGroupRequest) returns (stream ListPeerGroupResponse);
+  // UpdatePeerGroup changes only the peer group. The existing peers of the
+  // group keep their configuration. The new values are used for a peer that is
+  // added later.
   rpc UpdatePeerGroup(UpdatePeerGroupRequest) returns (UpdatePeerGroupResponse);
 
   rpc AddDynamicNeighbor(AddDynamicNeighborRequest) returns (AddDynamicNeighborResponse);

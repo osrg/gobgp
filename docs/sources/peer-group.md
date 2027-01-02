@@ -8,6 +8,7 @@ With Peer Group, you can set the same configuration to multiple peers.
 - [Prerequisite](#prerequisite)
 - [Configuration](#configuration)
 - [Inheritance rules](#inheritance-rules)
+- [Changing a peer group](#changing-a-peer-group)
 - [Verification](#verification)
 
 ## Prerequisite
@@ -93,6 +94,16 @@ peer group even when the neighbor spelled them out, and even when the peer
 group did not set them at all. A neighbor under a peer group without a
 `peer-as` lost its own value and started accepting any AS number. Both
 settings now behave like the rest.
+
+## Changing a peer group
+
+`UpdatePeerGroup` in the API changes only the peer group. The existing
+neighbors of the group keep their configuration. The new values are used for
+a neighbor that is added later. A dynamic neighbor gets the new values when it
+connects again.
+
+When you change a peer group in the configuration file and reload the file, the
+neighbors of the group in the file are updated too.
 
 ## Verification
 

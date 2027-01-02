@@ -4248,12 +4248,6 @@ func (s *BgpServer) addNeighbor(c *oc.Neighbor) error {
 		pgConf = pg.Conf
 	}
 
-	// Keep what the caller passed. The merge below fills in the peer group
-	// values, the global configuration and the derived State fields, and
-	// after that there is no way to tell them apart. updatePeerGroup needs
-	// the unmerged copy to merge it again when the group changes.
-	configuredConf := cloneNeighborConfig(c)
-
 	if err := oc.SetDefaultNeighborConfigValues(c, pgConf, &s.bgpConfig.Global); err != nil {
 		return err
 	}
@@ -4302,7 +4296,6 @@ func (s *BgpServer) addNeighbor(c *oc.Neighbor) error {
 		rib = s.rsRib
 	}
 	peer := newPeer(&s.bgpConfig.Global, c, bgp.BGP_FSM_IDLE, rib, s.policy, tcpAoKeyBinding, s.logger)
-	peer.configuredConf = configuredConf
 	if err := s.setPeerPolicy(peer, c.ApplyPolicy); err != nil {
 		return fmt.Errorf("failed to set peer policy for %s: %v", addr, err)
 	}
@@ -4824,59 +4817,17 @@ func (s *BgpServer) updatePeerGroup(pg *oc.PeerGroup) error {
 		return status.Error(codes.Unimplemented, "TCP-AO dynamic neighbors are not supported")
 	}
 
-	members := s.peerGroupMembers(name)
-
-	// Merge every member against the new group configuration before anything
-	// is changed. A member that cannot be merged must not leave the group and
-	// the other members updated.
-	for i := range members {
-		c := cloneNeighborConfig(&members[i])
-		if err := oc.SetDefaultNeighborConfigValues(&c, pg, &s.bgpConfig.Global); err != nil {
-			return fmt.Errorf("peer-group %s: %w", name, err)
-		}
-	}
-
 	if err := s.updateDynamicNeighborMD5Keys(group, peerGroupMD5Key(group.Conf), peerGroupMD5Key(pg)); err != nil {
 		return fmt.Errorf("peer-group %s: %w", name, err)
 	}
 
 	group.Conf = pg
-
-	for i := range members {
-		if err := s.updateNeighbor(&members[i]); err != nil {
-			return err
-		}
-	}
 	return nil
 }
 
-// peerGroupMembers returns the configuration of every peer that belongs to the
-// peer group, as the operator gave it, sorted by neighbor address. The peer
-// group values are not in it, so merging it against the group configuration
-// again gives the peer its share of a group update.
-//
-// A dynamic neighbor is left out. It is built from the peer group every time
-// it connects, and newDynamicPeer forces settings of its own on top.
-func (s *BgpServer) peerGroupMembers(name string) []oc.Neighbor {
-	addrs := make([]netip.Addr, 0, len(s.neighborMap))
-	for addr, peer := range s.neighborMap {
-		if peer.isDynamicNeighbor() {
-			continue
-		}
-		if peer.fsm.pConf.ReadOnly().Config.PeerGroup != name {
-			continue
-		}
-		addrs = append(addrs, addr)
-	}
-	slices.SortFunc(addrs, func(a, b netip.Addr) int { return a.Compare(b) })
-
-	members := make([]oc.Neighbor, 0, len(addrs))
-	for _, addr := range addrs {
-		members = append(members, cloneNeighborConfig(&s.neighborMap[addr].configuredConf))
-	}
-	return members
-}
-
+// UpdatePeerGroup changes only the peer group. The existing peers of the group,
+// static and dynamic, keep their configuration. The new values are used for a
+// peer that is added later.
 func (s *BgpServer) UpdatePeerGroup(ctx context.Context, r *api.UpdatePeerGroupRequest) error {
 	if r == nil || r.PeerGroup == nil {
 		return fmt.Errorf("nil request")
@@ -4891,10 +4842,6 @@ func (s *BgpServer) UpdatePeerGroup(ctx context.Context, r *api.UpdatePeerGroupR
 }
 
 func (s *BgpServer) updateNeighbor(c *oc.Neighbor) error {
-	// UpdatePeer replaces the whole neighbor configuration, so this is the
-	// new record of what the operator asked for. See addNeighbor.
-	configuredConf := cloneNeighborConfig(c)
-
 	var pgConf *oc.PeerGroup
 	if c.Config.PeerGroup != "" {
 		if pg, ok := s.peerGroupMap[c.Config.PeerGroup]; ok {
@@ -4980,11 +4927,6 @@ func (s *BgpServer) updateNeighbor(c *oc.Neighbor) error {
 			peer.fsm.logger.Error("failed to add neighbor", slog.String("Err", err.Error()))
 			return err
 		}
-		// addNeighbor recorded c, which is already merged here. Put back what
-		// the caller passed.
-		if added, ok := s.neighborMap[netip.MustParseAddr(addr)]; ok {
-			added.configuredConf = configuredConf
-		}
 		return nil
 	}
 
@@ -5020,7 +4962,6 @@ func (s *BgpServer) updateNeighbor(c *oc.Neighbor) error {
 	if err == nil {
 		peer.fsm.pConf.Update(&conf)
 		peer.fsm.lock.Unlock()
-		peer.configuredConf = configuredConf
 		s.rebuildLocalClusterIDs()
 		if bfdConfigChanged {
 			err = s.updateBfdPeer(
