@@ -2,6 +2,7 @@ package config
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -247,6 +248,66 @@ func TestPeerGroupConfigLifecycle(t *testing.T) {
 
 	assert.Empty(t, listPeerGroupNames(t, bgpServer))
 	assert.Empty(t, listPeerGroupMembers(t, bgpServer))
+}
+
+// A change of a peer group in the configuration file reaches the neighbors of
+// the group in the file. A value that a neighbor sets itself stays.
+func TestUpdateConfigAppliesPeerGroupChangeToNeighbors(t *testing.T) {
+	configFile := filepath.Join(t.TempDir(), "gobgpd.toml")
+
+	const inherits, overrides = "198.51.100.11", "198.51.100.12"
+	readConfig := func(holdTime int) *oc.BgpConfigSet {
+		t.Helper()
+		content := fmt.Sprintf(`
+[global.config]
+  as = 65000
+  router-id = "192.0.2.1"
+  port = -1
+[[peer-groups]]
+  [peer-groups.config]
+    peer-group-name = "pg1"
+    peer-as = 65001
+  [peer-groups.timers.config]
+    hold-time = %d
+[[neighbors]]
+  [neighbors.config]
+    neighbor-address = "%s"
+    peer-group = "pg1"
+[[neighbors]]
+  [neighbors.config]
+    neighbor-address = "%s"
+    peer-group = "pg1"
+  [neighbors.timers.config]
+    hold-time = 180
+`, holdTime, inherits, overrides)
+		require.NoError(t, os.WriteFile(configFile, []byte(content), 0o600))
+		config, err := ReadConfigFile(configFile, "toml")
+		require.NoError(t, err)
+		return config
+	}
+
+	ctx := context.Background()
+	bgpServer := server.NewBgpServer()
+	go bgpServer.Serve()
+	t.Cleanup(func() {
+		require.NoError(t, bgpServer.StopBgp(ctx, &api.StopBgpRequest{}))
+	})
+	holdTimes := func() map[string]uint64 {
+		t.Helper()
+		got := make(map[string]uint64)
+		require.NoError(t, bgpServer.ListPeer(ctx, &api.ListPeerRequest{}, func(p *api.Peer) {
+			got[p.Conf.NeighborAddress] = p.Timers.Config.HoldTime
+		}))
+		return got
+	}
+
+	current, err := InitialConfig(ctx, bgpServer, readConfig(90), false)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]uint64{inherits: 90, overrides: 180}, holdTimes())
+
+	_, err = UpdateConfig(ctx, bgpServer, current, readConfig(30))
+	require.NoError(t, err)
+	assert.Equal(t, map[string]uint64{inherits: 30, overrides: 180}, holdTimes())
 }
 
 func listPeerGroupNames(t *testing.T, bgpServer *server.BgpServer) []string {
