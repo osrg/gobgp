@@ -145,6 +145,7 @@ def emit_class_def(ctx, stmt, struct_name, prefix, fd):
     print('type %s struct {' % convert_to_golang(struct_name), file=fd)
 
     equal_elems = []
+    getter_elems = []
 
     for child in stmt.i_children:
 
@@ -280,8 +281,13 @@ def emit_class_def(ctx, stmt, struct_name, prefix, fd):
         print('  {0}\t{1} `mapstructure:"{2}" json:"{2},omitempty"`'.format(val_name_go, emit_type_name, tag_name), file=fd)
 
         equal_elems.append((val_name_go, emit_type_name, equal_type, equal_data))
+        if equal_type == EQUAL_TYPE_LEAF and is_config_scalar(child, emit_type_name):
+            getter_elems.append((val_name_go, emit_type_name))
 
     print('}', file=fd)
+
+    for val_name, type_name in getter_elems:
+        emit_getter(convert_to_golang(struct_name), val_name, type_name, fd)
 
     if not struct_name.endswith('state'):
         print('func (lhs *{0}) Equal(rhs *{0}) bool {{'.format(convert_to_golang(struct_name)), file=fd)
@@ -329,6 +335,25 @@ def emit_class_def(ctx, stmt, struct_name, prefix, fd):
 
         print('return true', file=fd)
         print('}', file=fd)
+
+
+# The config statement of yang is not used here. Some state containers do not
+# have "config false".
+def is_config_scalar(stmt, type_name):
+    if type_name in _type_no_getter:
+        return False
+    parent = stmt.parent
+    while parent is not None:
+        if is_container(parent) and parent.arg == 'state':
+            return False
+        parent = parent.parent
+    return True
+
+
+def emit_getter(struct_name, val_name, type_name, fd):
+    print('func (c *{0}) Get{1}() {2} {{'.format(struct_name, val_name, type_name), file=fd)
+    print('return c.{0}'.format(val_name), file=fd)
+    print('}', file=fd)
 
 
 def get_orig_prefix(mod):
@@ -738,6 +763,14 @@ _type_builtin = [
     "uint16",
     "uint32",
     "uint64",
+]
+
+
+# The zero value of these types already means unset.
+_type_no_getter = [
+    'netip.Addr',
+    'netip.Prefix',
+    '[]byte',
 ]
 
 

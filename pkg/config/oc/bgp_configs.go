@@ -1173,6 +1173,21 @@ type KeyConfig struct {
 	ExcludeTcpOptions bool `mapstructure:"exclude-tcp-options" json:"exclude-tcp-options,omitempty"`
 }
 
+func (c *KeyConfig) GetKeyId() uint8 {
+	return c.KeyId
+}
+func (c *KeyConfig) GetSecretKey() string {
+	return c.SecretKey
+}
+func (c *KeyConfig) GetCryptoAlgorithm() CryptoType {
+	return c.CryptoAlgorithm
+}
+func (c *KeyConfig) GetReceiveId() uint8 {
+	return c.ReceiveId
+}
+func (c *KeyConfig) GetExcludeTcpOptions() bool {
+	return c.ExcludeTcpOptions
+}
 func (lhs *KeyConfig) Equal(rhs *KeyConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -1222,6 +1237,9 @@ type KeychainConfig struct {
 	Name string `mapstructure:"name" json:"name,omitempty"`
 }
 
+func (c *KeychainConfig) GetName() string {
+	return c.Name
+}
 func (lhs *KeychainConfig) Equal(rhs *KeychainConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -1280,6 +1298,9 @@ type DynamicNeighborConfig struct {
 	PeerGroup string `mapstructure:"peer-group" json:"peer-group,omitempty"`
 }
 
+func (c *DynamicNeighborConfig) GetPeerGroup() string {
+	return c.PeerGroup
+}
 func (lhs *DynamicNeighborConfig) Equal(rhs *DynamicNeighborConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -1372,6 +1393,27 @@ type ZebraConfig struct {
 	SoftwareName string `mapstructure:"software-name" json:"software-name,omitempty"`
 }
 
+func (c *ZebraConfig) GetEnabled() bool {
+	return c.Enabled
+}
+func (c *ZebraConfig) GetUrl() string {
+	return c.Url
+}
+func (c *ZebraConfig) GetVersion() uint8 {
+	return c.Version
+}
+func (c *ZebraConfig) GetNexthopTriggerEnable() bool {
+	return c.NexthopTriggerEnable
+}
+func (c *ZebraConfig) GetNexthopTriggerDelay() uint8 {
+	return c.NexthopTriggerDelay
+}
+func (c *ZebraConfig) GetMplsLabelRangeSize() uint32 {
+	return c.MplsLabelRangeSize
+}
+func (c *ZebraConfig) GetSoftwareName() string {
+	return c.SoftwareName
+}
 func (lhs *ZebraConfig) Equal(rhs *ZebraConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -1443,6 +1485,18 @@ type MrtConfig struct {
 	RotationInterval uint64 `mapstructure:"rotation-interval" json:"rotation-interval,omitempty"`
 }
 
+func (c *MrtConfig) GetDumpType() MrtType {
+	return c.DumpType
+}
+func (c *MrtConfig) GetFileName() string {
+	return c.FileName
+}
+func (c *MrtConfig) GetDumpInterval() uint64 {
+	return c.DumpInterval
+}
+func (c *MrtConfig) GetRotationInterval() uint64 {
+	return c.RotationInterval
+}
 func (lhs *MrtConfig) Equal(rhs *MrtConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -1526,6 +1580,15 @@ type VrfConfig struct {
 	BothRtList []string `mapstructure:"both-rt-list" json:"both-rt-list,omitempty"`
 }
 
+func (c *VrfConfig) GetName() string {
+	return c.Name
+}
+func (c *VrfConfig) GetId() uint32 {
+	return c.Id
+}
+func (c *VrfConfig) GetRd() string {
+	return c.Rd
+}
 func (lhs *VrfConfig) Equal(rhs *VrfConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -1646,6 +1709,24 @@ type BmpServerConfig struct {
 	SysDescr string `mapstructure:"sys-descr" json:"sys-descr,omitempty"`
 }
 
+func (c *BmpServerConfig) GetPort() uint32 {
+	return c.Port
+}
+func (c *BmpServerConfig) GetRouteMonitoringPolicy() BmpRouteMonitoringPolicyType {
+	return c.RouteMonitoringPolicy
+}
+func (c *BmpServerConfig) GetStatisticsTimeout() uint16 {
+	return c.StatisticsTimeout
+}
+func (c *BmpServerConfig) GetRouteMirroringEnabled() bool {
+	return c.RouteMirroringEnabled
+}
+func (c *BmpServerConfig) GetSysName() string {
+	return c.SysName
+}
+func (c *BmpServerConfig) GetSysDescr() string {
+	return c.SysDescr
+}
 func (lhs *BmpServerConfig) Equal(rhs *BmpServerConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -1865,6 +1946,21 @@ type RpkiServerConfig struct {
 	Preference uint8 `mapstructure:"preference" json:"preference,omitempty"`
 }
 
+func (c *RpkiServerConfig) GetPort() uint32 {
+	return c.Port
+}
+func (c *RpkiServerConfig) GetRefreshTime() int64 {
+	return c.RefreshTime
+}
+func (c *RpkiServerConfig) GetHoldTime() int64 {
+	return c.HoldTime
+}
+func (c *RpkiServerConfig) GetRecordLifetime() int64 {
+	return c.RecordLifetime
+}
+func (c *RpkiServerConfig) GetPreference() uint8 {
+	return c.Preference
+}
 func (lhs *RpkiServerConfig) Equal(rhs *RpkiServerConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -2008,6 +2104,36 @@ type PeerGroupConfig struct {
 	SendSoftwareVersion bool `mapstructure:"send-software-version" json:"send-software-version,omitempty"`
 }
 
+func (c *PeerGroupConfig) GetPeerAs() uint32 {
+	return c.PeerAs
+}
+func (c *PeerGroupConfig) GetLocalAs() uint32 {
+	return c.LocalAs
+}
+func (c *PeerGroupConfig) GetPeerType() PeerType {
+	return c.PeerType
+}
+func (c *PeerGroupConfig) GetAuthPassword() string {
+	return c.AuthPassword
+}
+func (c *PeerGroupConfig) GetRemovePrivateAs() RemovePrivateAsOption {
+	return c.RemovePrivateAs
+}
+func (c *PeerGroupConfig) GetRouteFlapDamping() bool {
+	return c.RouteFlapDamping
+}
+func (c *PeerGroupConfig) GetSendCommunity() CommunityType {
+	return c.SendCommunity
+}
+func (c *PeerGroupConfig) GetDescription() string {
+	return c.Description
+}
+func (c *PeerGroupConfig) GetPeerGroupName() string {
+	return c.PeerGroupName
+}
+func (c *PeerGroupConfig) GetSendSoftwareVersion() bool {
+	return c.SendSoftwareVersion
+}
 func (lhs *PeerGroupConfig) Equal(rhs *PeerGroupConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -2183,6 +2309,12 @@ type TcpAoConfig struct {
 	SendId uint8 `mapstructure:"send-id" json:"send-id,omitempty"`
 }
 
+func (c *TcpAoConfig) GetKeychain() KeychainRef {
+	return c.Keychain
+}
+func (c *TcpAoConfig) GetSendId() uint8 {
+	return c.SendId
+}
 func (lhs *TcpAoConfig) Equal(rhs *TcpAoConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -2338,6 +2470,24 @@ type BfdConfig struct {
 	DetectionMultiplier uint8 `mapstructure:"detection-multiplier" json:"detection-multiplier,omitempty"`
 }
 
+func (c *BfdConfig) GetEnabled() bool {
+	return c.Enabled
+}
+func (c *BfdConfig) GetPort() uint16 {
+	return c.Port
+}
+func (c *BfdConfig) GetMultihop() bool {
+	return c.Multihop
+}
+func (c *BfdConfig) GetDesiredMinimumTxInterval() uint32 {
+	return c.DesiredMinimumTxInterval
+}
+func (c *BfdConfig) GetRequiredMinimumReceive() uint32 {
+	return c.RequiredMinimumReceive
+}
+func (c *BfdConfig) GetDetectionMultiplier() uint8 {
+	return c.DetectionMultiplier
+}
 func (lhs *BfdConfig) Equal(rhs *BfdConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -2408,6 +2558,12 @@ type TtlSecurityConfig struct {
 	TtlMin uint8 `mapstructure:"ttl-min" json:"ttl-min,omitempty"`
 }
 
+func (c *TtlSecurityConfig) GetEnabled() bool {
+	return c.Enabled
+}
+func (c *TtlSecurityConfig) GetTtlMin() uint8 {
+	return c.TtlMin
+}
 func (lhs *TtlSecurityConfig) Equal(rhs *TtlSecurityConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -2474,6 +2630,12 @@ type RouteServerConfig struct {
 	SecondaryRoute bool `mapstructure:"secondary-route" json:"secondary-route,omitempty"`
 }
 
+func (c *RouteServerConfig) GetRouteServerClient() bool {
+	return c.RouteServerClient
+}
+func (c *RouteServerConfig) GetSecondaryRoute() bool {
+	return c.SecondaryRoute
+}
 func (lhs *RouteServerConfig) Equal(rhs *RouteServerConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -2585,6 +2747,15 @@ type AsPathOptionsConfig struct {
 	AllowAsPathLoopLocal bool `mapstructure:"allow-as-path-loop-local" json:"allow-as-path-loop-local,omitempty"`
 }
 
+func (c *AsPathOptionsConfig) GetAllowOwnAs() uint8 {
+	return c.AllowOwnAs
+}
+func (c *AsPathOptionsConfig) GetReplacePeerAs() bool {
+	return c.ReplacePeerAs
+}
+func (c *AsPathOptionsConfig) GetAllowAsPathLoopLocal() bool {
+	return c.AllowAsPathLoopLocal
+}
 func (lhs *AsPathOptionsConfig) Equal(rhs *AsPathOptionsConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -2659,6 +2830,9 @@ type RouteReflectorConfig struct {
 	RouteReflectorClient bool `mapstructure:"route-reflector-client" json:"route-reflector-client,omitempty"`
 }
 
+func (c *RouteReflectorConfig) GetRouteReflectorClient() bool {
+	return c.RouteReflectorClient
+}
 func (lhs *RouteReflectorConfig) Equal(rhs *RouteReflectorConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -2727,6 +2901,12 @@ type EbgpMultihopConfig struct {
 	MultihopTtl uint8 `mapstructure:"multihop-ttl" json:"multihop-ttl,omitempty"`
 }
 
+func (c *EbgpMultihopConfig) GetEnabled() bool {
+	return c.Enabled
+}
+func (c *EbgpMultihopConfig) GetMultihopTtl() uint8 {
+	return c.MultihopTtl
+}
 func (lhs *EbgpMultihopConfig) Equal(rhs *EbgpMultihopConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -2785,6 +2965,9 @@ type LoggingOptionsConfig struct {
 	LogNeighborStateChanges bool `mapstructure:"log-neighbor-state-changes" json:"log-neighbor-state-changes,omitempty"`
 }
 
+func (c *LoggingOptionsConfig) GetLogNeighborStateChanges() bool {
+	return c.LogNeighborStateChanges
+}
 func (lhs *LoggingOptionsConfig) Equal(rhs *LoggingOptionsConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -2849,6 +3032,9 @@ type ErrorHandlingConfig struct {
 	TreatAsWithdraw bool `mapstructure:"treat-as-withdraw" json:"treat-as-withdraw,omitempty"`
 }
 
+func (c *ErrorHandlingConfig) GetTreatAsWithdraw() bool {
+	return c.TreatAsWithdraw
+}
 func (lhs *ErrorHandlingConfig) Equal(rhs *ErrorHandlingConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -2964,6 +3150,27 @@ type TransportConfig struct {
 	IpTos uint8 `mapstructure:"ip-tos" json:"ip-tos,omitempty"`
 }
 
+func (c *TransportConfig) GetTcpMss() uint16 {
+	return c.TcpMss
+}
+func (c *TransportConfig) GetMtuDiscovery() bool {
+	return c.MtuDiscovery
+}
+func (c *TransportConfig) GetPassiveMode() bool {
+	return c.PassiveMode
+}
+func (c *TransportConfig) GetLocalPort() uint16 {
+	return c.LocalPort
+}
+func (c *TransportConfig) GetRemotePort() uint16 {
+	return c.RemotePort
+}
+func (c *TransportConfig) GetBindInterface() string {
+	return c.BindInterface
+}
+func (c *TransportConfig) GetIpTos() uint8 {
+	return c.IpTos
+}
 func (lhs *TransportConfig) Equal(rhs *TransportConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -3113,6 +3320,21 @@ type TimersConfig struct {
 	IdleHoldTimeAfterReset float64 `mapstructure:"idle-hold-time-after-reset" json:"idle-hold-time-after-reset,omitempty"`
 }
 
+func (c *TimersConfig) GetConnectRetry() float64 {
+	return c.ConnectRetry
+}
+func (c *TimersConfig) GetHoldTime() float64 {
+	return c.HoldTime
+}
+func (c *TimersConfig) GetKeepaliveInterval() float64 {
+	return c.KeepaliveInterval
+}
+func (c *TimersConfig) GetMinimumAdvertisementInterval() float64 {
+	return c.MinimumAdvertisementInterval
+}
+func (c *TimersConfig) GetIdleHoldTimeAfterReset() float64 {
+	return c.IdleHoldTimeAfterReset
+}
 func (lhs *TimersConfig) Equal(rhs *TimersConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -3550,6 +3772,45 @@ type NeighborConfig struct {
 	SendSoftwareVersion bool `mapstructure:"send-software-version" json:"send-software-version,omitempty"`
 }
 
+func (c *NeighborConfig) GetPeerAs() uint32 {
+	return c.PeerAs
+}
+func (c *NeighborConfig) GetLocalAs() uint32 {
+	return c.LocalAs
+}
+func (c *NeighborConfig) GetPeerType() PeerType {
+	return c.PeerType
+}
+func (c *NeighborConfig) GetAuthPassword() string {
+	return c.AuthPassword
+}
+func (c *NeighborConfig) GetRemovePrivateAs() RemovePrivateAsOption {
+	return c.RemovePrivateAs
+}
+func (c *NeighborConfig) GetRouteFlapDamping() bool {
+	return c.RouteFlapDamping
+}
+func (c *NeighborConfig) GetSendCommunity() CommunityType {
+	return c.SendCommunity
+}
+func (c *NeighborConfig) GetDescription() string {
+	return c.Description
+}
+func (c *NeighborConfig) GetPeerGroup() string {
+	return c.PeerGroup
+}
+func (c *NeighborConfig) GetAdminDown() bool {
+	return c.AdminDown
+}
+func (c *NeighborConfig) GetNeighborInterface() string {
+	return c.NeighborInterface
+}
+func (c *NeighborConfig) GetVrf() string {
+	return c.Vrf
+}
+func (c *NeighborConfig) GetSendSoftwareVersion() bool {
+	return c.SendSoftwareVersion
+}
 func (lhs *NeighborConfig) Equal(rhs *NeighborConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -3752,6 +4013,12 @@ type AddPathsConfig struct {
 	SendMax uint8 `mapstructure:"send-max" json:"send-max,omitempty"`
 }
 
+func (c *AddPathsConfig) GetReceive() bool {
+	return c.Receive
+}
+func (c *AddPathsConfig) GetSendMax() uint8 {
+	return c.SendMax
+}
 func (lhs *AddPathsConfig) Equal(rhs *AddPathsConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -3811,6 +4078,12 @@ type LongLivedGracefulRestartConfig struct {
 	LongLivedStaleTime uint32 `mapstructure:"long-lived-stale-time" json:"long-lived-stale-time,omitempty"`
 }
 
+func (c *LongLivedGracefulRestartConfig) GetEnabled() bool {
+	return c.Enabled
+}
+func (c *LongLivedGracefulRestartConfig) GetLongLivedStaleTime() uint32 {
+	return c.LongLivedStaleTime
+}
 func (lhs *LongLivedGracefulRestartConfig) Equal(rhs *LongLivedGracefulRestartConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -3854,6 +4127,9 @@ type RouteTargetMembershipConfig struct {
 	DeferralTime uint16 `mapstructure:"deferral-time" json:"deferral-time,omitempty"`
 }
 
+func (c *RouteTargetMembershipConfig) GetDeferralTime() uint16 {
+	return c.DeferralTime
+}
 func (lhs *RouteTargetMembershipConfig) Equal(rhs *RouteTargetMembershipConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -4054,6 +4330,9 @@ type Ipv6UnicastConfig struct {
 	SendDefaultRoute bool `mapstructure:"send-default-route" json:"send-default-route,omitempty"`
 }
 
+func (c *Ipv6UnicastConfig) GetSendDefaultRoute() bool {
+	return c.SendDefaultRoute
+}
 func (lhs *Ipv6UnicastConfig) Equal(rhs *Ipv6UnicastConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -4114,6 +4393,9 @@ type Ipv4UnicastConfig struct {
 	SendDefaultRoute bool `mapstructure:"send-default-route" json:"send-default-route,omitempty"`
 }
 
+func (c *Ipv4UnicastConfig) GetSendDefaultRoute() bool {
+	return c.SendDefaultRoute
+}
 func (lhs *Ipv4UnicastConfig) Equal(rhs *Ipv4UnicastConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -4168,6 +4450,15 @@ type PrefixLimitConfig struct {
 	RestartTimer float64 `mapstructure:"restart-timer" json:"restart-timer,omitempty"`
 }
 
+func (c *PrefixLimitConfig) GetMaxPrefixes() uint32 {
+	return c.MaxPrefixes
+}
+func (c *PrefixLimitConfig) GetShutdownThresholdPct() Percentage {
+	return c.ShutdownThresholdPct
+}
+func (c *PrefixLimitConfig) GetRestartTimer() float64 {
+	return c.RestartTimer
+}
 func (lhs *PrefixLimitConfig) Equal(rhs *PrefixLimitConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -4288,6 +4579,12 @@ type ApplyPolicyConfig struct {
 	DefaultExportPolicy DefaultPolicyType `mapstructure:"default-export-policy" json:"default-export-policy,omitempty"`
 }
 
+func (c *ApplyPolicyConfig) GetDefaultImportPolicy() DefaultPolicyType {
+	return c.DefaultImportPolicy
+}
+func (c *ApplyPolicyConfig) GetDefaultExportPolicy() DefaultPolicyType {
+	return c.DefaultExportPolicy
+}
 func (lhs *ApplyPolicyConfig) Equal(rhs *ApplyPolicyConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -4377,6 +4674,12 @@ type AfiSafiConfig struct {
 	Enabled bool `mapstructure:"enabled" json:"enabled,omitempty"`
 }
 
+func (c *AfiSafiConfig) GetAfiSafiName() AfiSafiType {
+	return c.AfiSafiName
+}
+func (c *AfiSafiConfig) GetEnabled() bool {
+	return c.Enabled
+}
 func (lhs *AfiSafiConfig) Equal(rhs *AfiSafiConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -4429,6 +4732,9 @@ type MpGracefulRestartConfig struct {
 	Enabled bool `mapstructure:"enabled" json:"enabled,omitempty"`
 }
 
+func (c *MpGracefulRestartConfig) GetEnabled() bool {
+	return c.Enabled
+}
 func (lhs *MpGracefulRestartConfig) Equal(rhs *MpGracefulRestartConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -4698,6 +5004,27 @@ type GracefulRestartConfig struct {
 	LongLivedEnabled bool `mapstructure:"long-lived-enabled" json:"long-lived-enabled,omitempty"`
 }
 
+func (c *GracefulRestartConfig) GetEnabled() bool {
+	return c.Enabled
+}
+func (c *GracefulRestartConfig) GetRestartTime() uint16 {
+	return c.RestartTime
+}
+func (c *GracefulRestartConfig) GetStaleRoutesTime() float64 {
+	return c.StaleRoutesTime
+}
+func (c *GracefulRestartConfig) GetHelperOnly() bool {
+	return c.HelperOnly
+}
+func (c *GracefulRestartConfig) GetDeferralTime() uint16 {
+	return c.DeferralTime
+}
+func (c *GracefulRestartConfig) GetNotificationEnabled() bool {
+	return c.NotificationEnabled
+}
+func (c *GracefulRestartConfig) GetLongLivedEnabled() bool {
+	return c.LongLivedEnabled
+}
 func (lhs *GracefulRestartConfig) Equal(rhs *GracefulRestartConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -4765,6 +5092,9 @@ type IbgpConfig struct {
 	MaximumPaths uint32 `mapstructure:"maximum-paths" json:"maximum-paths,omitempty"`
 }
 
+func (c *IbgpConfig) GetMaximumPaths() uint32 {
+	return c.MaximumPaths
+}
 func (lhs *IbgpConfig) Equal(rhs *IbgpConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -4826,6 +5156,12 @@ type EbgpConfig struct {
 	MaximumPaths uint32 `mapstructure:"maximum-paths" json:"maximum-paths,omitempty"`
 }
 
+func (c *EbgpConfig) GetAllowMultipleAs() bool {
+	return c.AllowMultipleAs
+}
+func (c *EbgpConfig) GetMaximumPaths() uint32 {
+	return c.MaximumPaths
+}
 func (lhs *EbgpConfig) Equal(rhs *EbgpConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -4882,6 +5218,9 @@ type UseMultiplePathsConfig struct {
 	Enabled bool `mapstructure:"enabled" json:"enabled,omitempty"`
 }
 
+func (c *UseMultiplePathsConfig) GetEnabled() bool {
+	return c.Enabled
+}
 func (lhs *UseMultiplePathsConfig) Equal(rhs *UseMultiplePathsConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -4964,6 +5303,12 @@ type ConfederationConfig struct {
 	MemberAsList []uint32 `mapstructure:"member-as-list" json:"member-as-list,omitempty"`
 }
 
+func (c *ConfederationConfig) GetEnabled() bool {
+	return c.Enabled
+}
+func (c *ConfederationConfig) GetIdentifier() uint32 {
+	return c.Identifier
+}
 func (lhs *ConfederationConfig) Equal(rhs *ConfederationConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -5034,6 +5379,12 @@ type DefaultRouteDistanceConfig struct {
 	InternalRouteDistance uint8 `mapstructure:"internal-route-distance" json:"internal-route-distance,omitempty"`
 }
 
+func (c *DefaultRouteDistanceConfig) GetExternalRouteDistance() uint8 {
+	return c.ExternalRouteDistance
+}
+func (c *DefaultRouteDistanceConfig) GetInternalRouteDistance() uint8 {
+	return c.InternalRouteDistance
+}
 func (lhs *DefaultRouteDistanceConfig) Equal(rhs *DefaultRouteDistanceConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -5160,6 +5511,27 @@ type RouteSelectionOptionsConfig struct {
 	DisableBestPathSelection bool `mapstructure:"disable-best-path-selection" json:"disable-best-path-selection,omitempty"`
 }
 
+func (c *RouteSelectionOptionsConfig) GetAlwaysCompareMed() bool {
+	return c.AlwaysCompareMed
+}
+func (c *RouteSelectionOptionsConfig) GetIgnoreAsPathLength() bool {
+	return c.IgnoreAsPathLength
+}
+func (c *RouteSelectionOptionsConfig) GetExternalCompareRouterId() bool {
+	return c.ExternalCompareRouterId
+}
+func (c *RouteSelectionOptionsConfig) GetAdvertiseInactiveRoutes() bool {
+	return c.AdvertiseInactiveRoutes
+}
+func (c *RouteSelectionOptionsConfig) GetEnableAigp() bool {
+	return c.EnableAigp
+}
+func (c *RouteSelectionOptionsConfig) GetIgnoreNextHopIgpMetric() bool {
+	return c.IgnoreNextHopIgpMetric
+}
+func (c *RouteSelectionOptionsConfig) GetDisableBestPathSelection() bool {
+	return c.DisableBestPathSelection
+}
 func (lhs *RouteSelectionOptionsConfig) Equal(rhs *RouteSelectionOptionsConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -5262,6 +5634,15 @@ type GlobalConfig struct {
 	BindToDevice string `mapstructure:"bind-to-device" json:"bind-to-device,omitempty"`
 }
 
+func (c *GlobalConfig) GetAs() uint32 {
+	return c.As
+}
+func (c *GlobalConfig) GetPort() int32 {
+	return c.Port
+}
+func (c *GlobalConfig) GetBindToDevice() string {
+	return c.BindToDevice
+}
 func (lhs *GlobalConfig) Equal(rhs *GlobalConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -5488,6 +5869,9 @@ type SetLargeCommunity struct {
 	Options BgpSetCommunityOptionType `mapstructure:"options" json:"options,omitempty"`
 }
 
+func (c *SetLargeCommunity) GetOptions() BgpSetCommunityOptionType {
+	return c.Options
+}
 func (lhs *SetLargeCommunity) Equal(rhs *SetLargeCommunity) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -5516,6 +5900,9 @@ type SetExtCommunityMethod struct {
 	ExtCommunitySetRef string `mapstructure:"ext-community-set-ref" json:"ext-community-set-ref,omitempty"`
 }
 
+func (c *SetExtCommunityMethod) GetExtCommunitySetRef() string {
+	return c.ExtCommunitySetRef
+}
 func (lhs *SetExtCommunityMethod) Equal(rhs *SetExtCommunityMethod) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -5552,6 +5939,9 @@ type SetExtCommunity struct {
 	Options string `mapstructure:"options" json:"options,omitempty"`
 }
 
+func (c *SetExtCommunity) GetOptions() string {
+	return c.Options
+}
 func (lhs *SetExtCommunity) Equal(rhs *SetExtCommunity) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -5579,6 +5969,9 @@ type SetCommunityMethod struct {
 	CommunitySetRef string `mapstructure:"community-set-ref" json:"community-set-ref,omitempty"`
 }
 
+func (c *SetCommunityMethod) GetCommunitySetRef() string {
+	return c.CommunitySetRef
+}
 func (lhs *SetCommunityMethod) Equal(rhs *SetCommunityMethod) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -5613,6 +6006,9 @@ type SetCommunity struct {
 	Options string `mapstructure:"options" json:"options,omitempty"`
 }
 
+func (c *SetCommunity) GetOptions() string {
+	return c.Options
+}
 func (lhs *SetCommunity) Equal(rhs *SetCommunity) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -5641,6 +6037,12 @@ type SetAsPathPrepend struct {
 	As string `mapstructure:"as" json:"as,omitempty"`
 }
 
+func (c *SetAsPathPrepend) GetRepeatN() uint8 {
+	return c.RepeatN
+}
+func (c *SetAsPathPrepend) GetAs() string {
+	return c.As
+}
 func (lhs *SetAsPathPrepend) Equal(rhs *SetAsPathPrepend) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -5690,6 +6092,18 @@ type BgpActions struct {
 	SetLargeCommunity SetLargeCommunity `mapstructure:"set-large-community" json:"set-large-community,omitempty"`
 }
 
+func (c *BgpActions) GetSetRouteOrigin() BgpOriginAttrType {
+	return c.SetRouteOrigin
+}
+func (c *BgpActions) GetSetLocalPref() uint32 {
+	return c.SetLocalPref
+}
+func (c *BgpActions) GetSetNextHop() BgpNextHopType {
+	return c.SetNextHop
+}
+func (c *BgpActions) GetSetMed() BgpSetMedType {
+	return c.SetMed
+}
 func (lhs *BgpActions) Equal(rhs *BgpActions) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -5730,6 +6144,9 @@ type IgpActions struct {
 	SetTag TagType `mapstructure:"set-tag" json:"set-tag,omitempty"`
 }
 
+func (c *IgpActions) GetSetTag() TagType {
+	return c.SetTag
+}
 func (lhs *IgpActions) Equal(rhs *IgpActions) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -5758,6 +6175,9 @@ type Actions struct {
 	BgpActions BgpActions `mapstructure:"bgp-actions" json:"bgp-actions,omitempty"`
 }
 
+func (c *Actions) GetRouteDisposition() RouteDisposition {
+	return c.RouteDisposition
+}
 func (lhs *Actions) Equal(rhs *Actions) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -5784,6 +6204,12 @@ type MatchLargeCommunitySet struct {
 	MatchSetOptions MatchSetOptionsType `mapstructure:"match-set-options" json:"match-set-options,omitempty"`
 }
 
+func (c *MatchLargeCommunitySet) GetLargeCommunitySet() string {
+	return c.LargeCommunitySet
+}
+func (c *MatchLargeCommunitySet) GetMatchSetOptions() MatchSetOptionsType {
+	return c.MatchSetOptions
+}
 func (lhs *MatchLargeCommunitySet) Equal(rhs *MatchLargeCommunitySet) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -5809,6 +6235,12 @@ type AsPathLength struct {
 	Value uint32 `mapstructure:"value" json:"value,omitempty"`
 }
 
+func (c *AsPathLength) GetOperator() AttributeComparison {
+	return c.Operator
+}
+func (c *AsPathLength) GetValue() uint32 {
+	return c.Value
+}
 func (lhs *AsPathLength) Equal(rhs *AsPathLength) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -5834,6 +6266,12 @@ type CommunityCount struct {
 	Value uint32 `mapstructure:"value" json:"value,omitempty"`
 }
 
+func (c *CommunityCount) GetOperator() AttributeComparison {
+	return c.Operator
+}
+func (c *CommunityCount) GetValue() uint32 {
+	return c.Value
+}
 func (lhs *CommunityCount) Equal(rhs *CommunityCount) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -5860,6 +6298,12 @@ type MatchAsPathSet struct {
 	MatchSetOptions MatchSetOptionsType `mapstructure:"match-set-options" json:"match-set-options,omitempty"`
 }
 
+func (c *MatchAsPathSet) GetAsPathSet() string {
+	return c.AsPathSet
+}
+func (c *MatchAsPathSet) GetMatchSetOptions() MatchSetOptionsType {
+	return c.MatchSetOptions
+}
 func (lhs *MatchAsPathSet) Equal(rhs *MatchAsPathSet) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -5886,6 +6330,12 @@ type MatchExtCommunitySet struct {
 	MatchSetOptions MatchSetOptionsType `mapstructure:"match-set-options" json:"match-set-options,omitempty"`
 }
 
+func (c *MatchExtCommunitySet) GetExtCommunitySet() string {
+	return c.ExtCommunitySet
+}
+func (c *MatchExtCommunitySet) GetMatchSetOptions() MatchSetOptionsType {
+	return c.MatchSetOptions
+}
 func (lhs *MatchExtCommunitySet) Equal(rhs *MatchExtCommunitySet) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -5912,6 +6362,12 @@ type MatchCommunitySet struct {
 	MatchSetOptions MatchSetOptionsType `mapstructure:"match-set-options" json:"match-set-options,omitempty"`
 }
 
+func (c *MatchCommunitySet) GetCommunitySet() string {
+	return c.CommunitySet
+}
+func (c *MatchCommunitySet) GetMatchSetOptions() MatchSetOptionsType {
+	return c.MatchSetOptions
+}
 func (lhs *MatchCommunitySet) Equal(rhs *MatchCommunitySet) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -5981,6 +6437,21 @@ type BgpConditions struct {
 	MatchLargeCommunitySet MatchLargeCommunitySet `mapstructure:"match-large-community-set" json:"match-large-community-set,omitempty"`
 }
 
+func (c *BgpConditions) GetMedEq() uint32 {
+	return c.MedEq
+}
+func (c *BgpConditions) GetOriginEq() BgpOriginAttrType {
+	return c.OriginEq
+}
+func (c *BgpConditions) GetLocalPrefEq() uint32 {
+	return c.LocalPrefEq
+}
+func (c *BgpConditions) GetRouteType() RouteType {
+	return c.RouteType
+}
+func (c *BgpConditions) GetRpkiValidationResult() RpkiValidationResultType {
+	return c.RpkiValidationResult
+}
 func (lhs *BgpConditions) Equal(rhs *BgpConditions) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -6064,6 +6535,12 @@ type MatchTagSet struct {
 	MatchSetOptions MatchSetOptionsRestrictedType `mapstructure:"match-set-options" json:"match-set-options,omitempty"`
 }
 
+func (c *MatchTagSet) GetTagSet() string {
+	return c.TagSet
+}
+func (c *MatchTagSet) GetMatchSetOptions() MatchSetOptionsRestrictedType {
+	return c.MatchSetOptions
+}
 func (lhs *MatchTagSet) Equal(rhs *MatchTagSet) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -6092,6 +6569,12 @@ type MatchNeighborSet struct {
 	MatchSetOptions MatchSetOptionsRestrictedType `mapstructure:"match-set-options" json:"match-set-options,omitempty"`
 }
 
+func (c *MatchNeighborSet) GetNeighborSet() string {
+	return c.NeighborSet
+}
+func (c *MatchNeighborSet) GetMatchSetOptions() MatchSetOptionsRestrictedType {
+	return c.MatchSetOptions
+}
 func (lhs *MatchNeighborSet) Equal(rhs *MatchNeighborSet) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -6120,6 +6603,12 @@ type MatchPrefixSet struct {
 	MatchSetOptions MatchSetOptionsRestrictedType `mapstructure:"match-set-options" json:"match-set-options,omitempty"`
 }
 
+func (c *MatchPrefixSet) GetPrefixSet() string {
+	return c.PrefixSet
+}
+func (c *MatchPrefixSet) GetMatchSetOptions() MatchSetOptionsRestrictedType {
+	return c.MatchSetOptions
+}
 func (lhs *MatchPrefixSet) Equal(rhs *MatchPrefixSet) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -6176,6 +6665,12 @@ type Conditions struct {
 	BgpConditions BgpConditions `mapstructure:"bgp-conditions" json:"bgp-conditions,omitempty"`
 }
 
+func (c *Conditions) GetCallPolicy() string {
+	return c.CallPolicy
+}
+func (c *Conditions) GetInstallProtocolEq() InstallProtocolType {
+	return c.InstallProtocolEq
+}
 func (lhs *Conditions) Equal(rhs *Conditions) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -6223,6 +6718,9 @@ type Statement struct {
 	Actions Actions `mapstructure:"actions" json:"actions,omitempty"`
 }
 
+func (c *Statement) GetName() string {
+	return c.Name
+}
 func (lhs *Statement) Equal(rhs *Statement) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -6254,6 +6752,9 @@ type PolicyDefinition struct {
 	Statements []Statement `mapstructure:"statements" json:"statements,omitempty"`
 }
 
+func (c *PolicyDefinition) GetName() string {
+	return c.Name
+}
 func (lhs *PolicyDefinition) Equal(rhs *PolicyDefinition) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -6281,6 +6782,9 @@ type LargeCommunitySet struct {
 	LargeCommunityList []string `mapstructure:"large-community-list" json:"large-community-list,omitempty"`
 }
 
+func (c *LargeCommunitySet) GetLargeCommunitySetName() string {
+	return c.LargeCommunitySetName
+}
 func (lhs *LargeCommunitySet) Equal(rhs *LargeCommunitySet) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -6311,6 +6815,9 @@ type AsPathSet struct {
 	AsPathList []string `mapstructure:"as-path-list" json:"as-path-list,omitempty"`
 }
 
+func (c *AsPathSet) GetAsPathSetName() string {
+	return c.AsPathSetName
+}
 func (lhs *AsPathSet) Equal(rhs *AsPathSet) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -6341,6 +6848,9 @@ type ExtCommunitySet struct {
 	ExtCommunityList []string `mapstructure:"ext-community-list" json:"ext-community-list,omitempty"`
 }
 
+func (c *ExtCommunitySet) GetExtCommunitySetName() string {
+	return c.ExtCommunitySetName
+}
 func (lhs *ExtCommunitySet) Equal(rhs *ExtCommunitySet) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -6371,6 +6881,9 @@ type CommunitySet struct {
 	CommunityList []string `mapstructure:"community-list" json:"community-list,omitempty"`
 }
 
+func (c *CommunitySet) GetCommunitySetName() string {
+	return c.CommunitySetName
+}
 func (lhs *CommunitySet) Equal(rhs *CommunitySet) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -6452,6 +6965,9 @@ type Tag struct {
 	Value TagType `mapstructure:"value" json:"value,omitempty"`
 }
 
+func (c *Tag) GetValue() TagType {
+	return c.Value
+}
 func (lhs *Tag) Equal(rhs *Tag) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -6474,6 +6990,9 @@ type TagSet struct {
 	TagList []Tag `mapstructure:"tag-list" json:"tag-list,omitempty"`
 }
 
+func (c *TagSet) GetTagSetName() string {
+	return c.TagSetName
+}
 func (lhs *TagSet) Equal(rhs *TagSet) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -6504,6 +7023,9 @@ type NeighborSet struct {
 	NeighborInfoList []string `mapstructure:"neighbor-info-list" json:"neighbor-info-list,omitempty"`
 }
 
+func (c *NeighborSet) GetNeighborSetName() string {
+	return c.NeighborSetName
+}
 func (lhs *NeighborSet) Equal(rhs *NeighborSet) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -6553,6 +7075,12 @@ type Prefix struct {
 	RtcPrefix string `mapstructure:"rtc-prefix" json:"rtc-prefix,omitempty"`
 }
 
+func (c *Prefix) GetMasklengthRange() string {
+	return c.MasklengthRange
+}
+func (c *Prefix) GetRtcPrefix() string {
+	return c.RtcPrefix
+}
 func (lhs *Prefix) Equal(rhs *Prefix) bool {
 	if lhs == nil || rhs == nil {
 		return false
@@ -6581,6 +7109,9 @@ type PrefixSet struct {
 	PrefixList []Prefix `mapstructure:"prefix-list" json:"prefix-list,omitempty"`
 }
 
+func (c *PrefixSet) GetPrefixSetName() string {
+	return c.PrefixSetName
+}
 func (lhs *PrefixSet) Equal(rhs *PrefixSet) bool {
 	if lhs == nil || rhs == nil {
 		return false
