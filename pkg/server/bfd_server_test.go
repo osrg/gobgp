@@ -138,14 +138,14 @@ func Test_NewBfdConfigFromAPIStructRejectsOverflow(t *testing.T) {
 		DetectionMultiplier: 3,
 	})
 	assert.NoError(err)
-	assert.True(config.Enabled)
-	assert.Equal(uint16(BfdServerPort), config.Port)
-	assert.Equal(uint8(3), config.DetectionMultiplier)
-	assert.False(config.Multihop)
+	assert.True(config.GetEnabled())
+	assert.Equal(uint16(BfdServerPort), config.GetPort())
+	assert.Equal(uint8(3), config.GetDetectionMultiplier())
+	assert.False(config.GetMultihop())
 
 	config, err = newBfdConfigFromAPIStruct(&api.BfdPeerConfig{Enabled: true, Multihop: true})
 	assert.NoError(err)
-	assert.True(config.Multihop)
+	assert.True(config.GetMultihop())
 }
 
 // newServer starts a server that listens on port, and on port + 1000 for
@@ -1565,10 +1565,10 @@ func Test_BfdServer_ConcurrentPublicMethods(t *testing.T) {
 				addErr(s.Start(context.Background(), oc.BfdConfig{Port: 35884}))
 				addErr(s.AddPeer(context.Background(), peerAddr, oc.BfdConfig{
 					Port:                     remotePort,
-					Enabled:                  cfg.Enabled,
-					DetectionMultiplier:      cfg.DetectionMultiplier,
-					RequiredMinimumReceive:   cfg.RequiredMinimumReceive,
-					DesiredMinimumTxInterval: cfg.DesiredMinimumTxInterval,
+					Enabled:                  cfg.GetEnabled(),
+					DetectionMultiplier:      cfg.GetDetectionMultiplier(),
+					RequiredMinimumReceive:   cfg.GetRequiredMinimumReceive(),
+					DesiredMinimumTxInterval: cfg.GetDesiredMinimumTxInterval(),
 				}, ""))
 				_, _ = s.GetPeerState(peerAddr)
 				list := s.GetPeerStateList()

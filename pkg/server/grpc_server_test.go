@@ -115,8 +115,8 @@ func TestNewNeighborFromAPIStructTcpAo(t *testing.T) {
 	t.Run("keychain_and_send_id", func(t *testing.T) {
 		pconf, err := newNeighbor(t, &api.TcpAoPeerConfig{Keychain: "fabric", SendId: 3})
 		require.NoError(t, err)
-		assert.Equal(t, oc.KeychainRef("fabric"), pconf.TcpAo.Config.Keychain)
-		assert.Equal(t, uint8(3), pconf.TcpAo.Config.SendId)
+		assert.Equal(t, oc.KeychainRef("fabric"), pconf.TcpAo.Config.GetKeychain())
+		assert.Equal(t, uint8(3), pconf.TcpAo.Config.GetSendId())
 	})
 
 	// RFC 5925 section 3.1 requires every MKT ID from 0 to 255 to be
@@ -125,7 +125,7 @@ func TestNewNeighborFromAPIStructTcpAo(t *testing.T) {
 		for _, sendID := range []uint32{0, 255} {
 			pconf, err := newNeighbor(t, &api.TcpAoPeerConfig{Keychain: "fabric", SendId: sendID})
 			require.NoError(t, err)
-			assert.Equal(t, uint8(sendID), pconf.TcpAo.Config.SendId)
+			assert.Equal(t, uint8(sendID), pconf.TcpAo.Config.GetSendId())
 		}
 	})
 
@@ -153,8 +153,8 @@ func TestNewPeerGroupFromAPIStructTcpAo(t *testing.T) {
 	t.Run("keychain_and_send_id", func(t *testing.T) {
 		pconf, err := newPeerGroup(t, &api.TcpAoPeerConfig{Keychain: "fabric", SendId: 7})
 		require.NoError(t, err)
-		assert.Equal(t, oc.KeychainRef("fabric"), pconf.TcpAo.Config.Keychain)
-		assert.Equal(t, uint8(7), pconf.TcpAo.Config.SendId)
+		assert.Equal(t, oc.KeychainRef("fabric"), pconf.TcpAo.Config.GetKeychain())
+		assert.Equal(t, uint8(7), pconf.TcpAo.Config.GetSendId())
 	})
 
 	t.Run("send_id_out_of_range", func(t *testing.T) {
@@ -855,29 +855,29 @@ func TestNewConfigPrefixFromAPIStruct(t *testing.T) {
 	c, err := newConfigPrefixFromAPIStruct(&api.Prefix{IpPrefix: "10.1.2.3/24", MaskLengthMin: 24, MaskLengthMax: 24})
 	assert.NoError(t, err)
 	assert.Equal(t, "10.1.2.3/24", c.IpPrefix.String())
-	assert.Equal(t, "", c.RtcPrefix)
-	assert.Equal(t, "24..24", c.MasklengthRange)
+	assert.Equal(t, "", c.GetRtcPrefix())
+	assert.Equal(t, "24..24", c.GetMasklengthRange())
 
 	// rtc-prefix is canonicalized (dotted AS -> asplain, /0 -> 0:0:0/0).
 	c, err = newConfigPrefixFromAPIStruct(&api.Prefix{RtcPrefix: "100.1000:65000:100/80", MaskLengthMin: 80, MaskLengthMax: 80})
 	assert.NoError(t, err)
-	assert.Equal(t, "6554600:65000:100/80", c.RtcPrefix)
+	assert.Equal(t, "6554600:65000:100/80", c.GetRtcPrefix())
 	assert.False(t, c.IpPrefix.IsValid())
 
 	// A length-less rtc-prefix is accepted on input and canonicalized to /96.
 	c, err = newConfigPrefixFromAPIStruct(&api.Prefix{RtcPrefix: "65000:65000:100", MaskLengthMin: 96, MaskLengthMax: 96})
 	assert.NoError(t, err)
-	assert.Equal(t, "65000:65000:100/96", c.RtcPrefix)
+	assert.Equal(t, "65000:65000:100/96", c.GetRtcPrefix())
 
 	// /0 wildcard (RTC default-route) keeps the caller's mask range.
 	c, err = newConfigPrefixFromAPIStruct(&api.Prefix{RtcPrefix: "0:0:0/0", MaskLengthMin: 0, MaskLengthMax: 96})
 	assert.NoError(t, err)
-	assert.Equal(t, "0:0:0/0", c.RtcPrefix)
+	assert.Equal(t, "0:0:0/0", c.GetRtcPrefix())
 	assert.False(t, c.IpPrefix.IsValid())
-	assert.Equal(t, "0..96", c.MasklengthRange)
+	assert.Equal(t, "0..96", c.GetMasklengthRange())
 	c, err = newConfigPrefixFromAPIStruct(&api.Prefix{RtcPrefix: "0:0/0", MaskLengthMin: 0, MaskLengthMax: 0})
 	assert.NoError(t, err)
-	assert.Equal(t, "0:0:0/0", c.RtcPrefix)
+	assert.Equal(t, "0:0:0/0", c.GetRtcPrefix())
 
 	_, err = newConfigPrefixFromAPIStruct(&api.Prefix{IpPrefix: "10.0.0.0/8", RtcPrefix: "65000:65000:100/96"})
 	assert.NotNil(t, err)

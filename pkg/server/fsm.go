@@ -338,7 +338,7 @@ func (ocm *outgoingConnManager) run(ch chan<- outgoingConn, delay time.Duration)
 
 	fsm := ocm.fsm
 	conf := fsm.pConf.ReadOnly()
-	isPassive := conf.Transport.Config.PassiveMode
+	isPassive := conf.Transport.Config.GetPassiveMode()
 
 	if isPassive {
 		return
@@ -621,7 +621,7 @@ func (fsm *fsm) tryReceiveOutgoingConn() (outgoingConn, bool) {
 func (fsm *fsm) isDominant(open *bgp.BGPOpen) bool {
 	fsm.lock.Lock()
 	myID := fsm.gConf.Config.RouterId
-	myAS := fsm.pConf.ReadOnly().Config.LocalAs
+	myAS := fsm.pConf.ReadOnly().Config.GetLocalAs()
 	fsm.lock.Unlock()
 
 	localIDbin := myID.As4()
@@ -761,7 +761,7 @@ func newFSM(gConf *oc.Global, pConf *oc.Neighbor, state bgp.FSMState, logger *sl
 	fsm.familyMap.Store(make(map[bgp.Family]bgp.BGPAddPathMode))
 	fsm.state.Store(state)
 	adminState := adminStateUp
-	if pConf.Config.AdminDown {
+	if pConf.Config.GetAdminDown() {
 		adminState = adminStateDown
 	}
 	fsm.adminState.Store(adminState)
@@ -796,10 +796,10 @@ func getASN(m *bgp.BGPOpen) uint32 {
 // would be one third of the Hold Time interval." So the configured interval is
 // used only if it is smaller than that.
 func negotiateTimers(c *oc.TimersConfig, received uint16) (holdTime, keepalive float64) {
-	holdTime = min(c.HoldTime, float64(received))
+	holdTime = min(c.GetHoldTime(), float64(received))
 	keepalive = holdTime / 3
-	if c.KeepaliveInterval > 0 {
-		keepalive = min(keepalive, c.KeepaliveInterval)
+	if c.GetKeepaliveInterval() > 0 {
+		keepalive = min(keepalive, c.GetKeepaliveInterval())
 	}
 	return holdTime, keepalive
 }
@@ -836,11 +836,11 @@ func (fsm *fsm) stateChange(nextState bgp.FSMState, reason *fsmStateReason) {
 		conf.State.EstablishedCount++
 
 		body := fsm.recvOpen.Body.(*bgp.BGPOpen)
-		localAS := conf.Config.LocalAs
+		localAS := conf.Config.GetLocalAs()
 		remoteAS := getASN(body)
 
 		// ASN negotiation was skipped
-		asnNegotiationSkipped := conf.Config.PeerAs == 0
+		asnNegotiationSkipped := conf.Config.GetPeerAs() == 0
 		if asnNegotiationSkipped {
 			typ := oc.PEER_TYPE_EXTERNAL
 			if localAS == remoteAS {
@@ -853,7 +853,7 @@ func (fsm *fsm) stateChange(nextState bgp.FSMState, reason *fsmStateReason) {
 				slog.Uint64("Asn", uint64(remoteAS)),
 				slog.Any("PeerType", typ))
 		} else {
-			conf.State.PeerType = conf.Config.PeerType
+			conf.State.PeerType = conf.Config.GetPeerType()
 		}
 
 		conf.State.PeerAs = remoteAS
@@ -893,7 +893,7 @@ func (fsm *fsm) stateChange(nextState bgp.FSMState, reason *fsmStateReason) {
 		}
 
 		gr, ok := fsm.capMap[bgp.BGP_CAP_GRACEFUL_RESTART]
-		if conf.GracefulRestart.Config.Enabled && ok {
+		if conf.GracefulRestart.Config.GetEnabled() && ok {
 			state := &conf.GracefulRestart.State
 			state.Enabled = true
 			cap := gr[len(gr)-1].(*bgp.CapGracefulRestart)
@@ -902,7 +902,7 @@ func (fsm *fsm) stateChange(nextState bgp.FSMState, reason *fsmStateReason) {
 			for _, t := range cap.Tuples {
 				n := bgp.AddressFamilyNameMap[bgp.NewFamily(t.AFI, t.SAFI)]
 				for i, a := range conf.AfiSafis {
-					if string(a.Config.AfiSafiName) == n {
+					if string(a.Config.GetAfiSafiName()) == n {
 						conf.AfiSafis[i].MpGracefulRestart.State.Enabled = true
 						conf.AfiSafis[i].MpGracefulRestart.State.Received = true
 						break
@@ -910,18 +910,18 @@ func (fsm *fsm) stateChange(nextState bgp.FSMState, reason *fsmStateReason) {
 				}
 			}
 
-			if conf.GracefulRestart.Config.NotificationEnabled && cap.Flags&0x04 > 0 {
+			if conf.GracefulRestart.Config.GetNotificationEnabled() && cap.Flags&0x04 > 0 {
 				conf.GracefulRestart.State.NotificationEnabled = true
 			}
 		}
 		llgr, ok2 := fsm.capMap[bgp.BGP_CAP_LONG_LIVED_GRACEFUL_RESTART]
-		if conf.GracefulRestart.Config.LongLivedEnabled && ok && ok2 {
+		if conf.GracefulRestart.Config.GetLongLivedEnabled() && ok && ok2 {
 			conf.GracefulRestart.State.LongLivedEnabled = true
 			cap := llgr[len(llgr)-1].(*bgp.CapLongLivedGracefulRestart)
 			for _, t := range cap.Tuples {
 				n := bgp.AddressFamilyNameMap[bgp.NewFamily(t.AFI, t.SAFI)]
 				for i, a := range conf.AfiSafis {
-					if string(a.Config.AfiSafiName) == n {
+					if string(a.Config.GetAfiSafiName()) == n {
 						conf.AfiSafis[i].LongLivedGracefulRestart.State.Enabled = true
 						conf.AfiSafis[i].LongLivedGracefulRestart.State.Received = true
 						conf.AfiSafis[i].LongLivedGracefulRestart.State.PeerLongLivedStaleTime = t.LLST
@@ -1140,7 +1140,7 @@ func (h *fsmHandler) idle(ctx context.Context) (bgp.FSMState, *fsmStateReason) {
 			// administratively down.
 			if fsm.adminState.Load() == adminStateUp {
 				conf := fsm.pConf.ReadOnly()
-				fsm.idleHoldTime, fsm.idleHoldBackoff = nextIdleHoldTime(fsm.idleHoldBackoff, conf.Timers.Config.IdleHoldTimeAfterReset, newfsmStateReason(fsmAdminReset, nil, nil))
+				fsm.idleHoldTime, fsm.idleHoldBackoff = nextIdleHoldTime(fsm.idleHoldBackoff, conf.Timers.Config.GetIdleHoldTimeAfterReset(), newfsmStateReason(fsmAdminReset, nil, nil))
 				idleHoldTimer.Reset(time.Second * time.Duration(fsm.idleHoldTime))
 			}
 		case stateOp := <-fsm.adminStateCh:
@@ -1167,31 +1167,31 @@ func (h *fsmHandler) connectLoop(ctx context.Context, delay time.Duration) net.C
 
 	retryInterval, addr, port, password, ttl, ttlMin, mss, localAddress, localPort, bindInterface, tos := func() (int, netip.Addr, int, string, uint8, uint8, uint16, string, int, string, uint8) {
 		conf := fsm.pConf.ReadOnly()
-		tick := max(int(conf.Timers.Config.ConnectRetry), minConnectRetryInterval)
+		tick := max(int(conf.Timers.Config.GetConnectRetry()), minConnectRetryInterval)
 
 		addr := conf.State.NeighborAddress
 		port := int(bgp.BGP_PORT)
-		if conf.Transport.Config.RemotePort != 0 {
-			port = int(conf.Transport.Config.RemotePort)
+		if conf.Transport.Config.GetRemotePort() != 0 {
+			port = int(conf.Transport.Config.GetRemotePort())
 		}
-		password := conf.Config.AuthPassword
+		password := conf.Config.GetAuthPassword()
 		ttl := uint8(0)
 		ttlMin := uint8(0)
 		tos := uint8(0)
 
-		if conf.Transport.Config.IpTos != 0 {
-			tos = conf.Transport.Config.IpTos
+		if conf.Transport.Config.GetIpTos() != 0 {
+			tos = conf.Transport.Config.GetIpTos()
 		}
-		if conf.TtlSecurity.Config.Enabled {
+		if conf.TtlSecurity.Config.GetEnabled() {
 			ttl = 255
-			ttlMin = conf.TtlSecurity.Config.TtlMin
-		} else if conf.Config.PeerAs != 0 && conf.Config.PeerType == oc.PEER_TYPE_EXTERNAL {
+			ttlMin = conf.TtlSecurity.Config.GetTtlMin()
+		} else if conf.Config.GetPeerAs() != 0 && conf.Config.GetPeerType() == oc.PEER_TYPE_EXTERNAL {
 			ttl = 1
-			if conf.EbgpMultihop.Config.Enabled {
-				ttl = conf.EbgpMultihop.Config.MultihopTtl
+			if conf.EbgpMultihop.Config.GetEnabled() {
+				ttl = conf.EbgpMultihop.Config.GetMultihopTtl()
 			}
 		}
-		return tick, addr, port, password, ttl, ttlMin, conf.Transport.Config.TcpMss, conf.Transport.Config.LocalAddress.String(), int(conf.Transport.Config.LocalPort), conf.Transport.Config.BindInterface, tos
+		return tick, addr, port, password, ttl, ttlMin, conf.Transport.Config.GetTcpMss(), conf.Transport.Config.LocalAddress.String(), int(conf.Transport.Config.GetLocalPort()), conf.Transport.Config.GetBindInterface(), tos
 	}()
 
 	for {
@@ -1355,12 +1355,12 @@ func setPeerConnTTL(fsm *fsm, conn net.Conn) error {
 	ttlMin := 0
 
 	conf := fsm.pConf.ReadOnly()
-	if conf.TtlSecurity.Config.Enabled {
+	if conf.TtlSecurity.Config.GetEnabled() {
 		ttl = 255
-		ttlMin = int(conf.TtlSecurity.Config.TtlMin)
-	} else if conf.Config.PeerAs != 0 && conf.Config.PeerType == oc.PEER_TYPE_EXTERNAL {
-		if conf.EbgpMultihop.Config.Enabled {
-			ttl = int(conf.EbgpMultihop.Config.MultihopTtl)
+		ttlMin = int(conf.TtlSecurity.Config.GetTtlMin())
+	} else if conf.Config.GetPeerAs() != 0 && conf.Config.GetPeerType() == oc.PEER_TYPE_EXTERNAL {
+		if conf.EbgpMultihop.Config.GetEnabled() {
+			ttl = int(conf.EbgpMultihop.Config.GetMultihopTtl())
 		} else {
 			ttl = 1
 		}
@@ -1381,7 +1381,7 @@ func setPeerConnTTL(fsm *fsm, conn net.Conn) error {
 
 func setPeerConnTOS(fsm *fsm, conn net.Conn) error {
 	conf := fsm.pConf.ReadOnly()
-	tos := conf.Transport.Config.IpTos
+	tos := conf.Transport.Config.GetIpTos()
 	if tos == 0 {
 		return nil
 	}
@@ -1393,7 +1393,7 @@ func setPeerConnTOS(fsm *fsm, conn net.Conn) error {
 
 func setPeerConnMSS(fsm *fsm, conn net.Conn) error {
 	conf := fsm.pConf.ReadOnly()
-	mss := conf.Transport.Config.TcpMss
+	mss := conf.Transport.Config.GetTcpMss()
 	if mss == 0 {
 		return nil
 	}
@@ -1429,7 +1429,7 @@ func capabilitiesFromConfig(pConf *oc.Neighbor) []bgp.ParameterCapabilityInterfa
 	caps = append(caps, bgp.NewCapRouteRefresh())
 	caps = append(caps, bgp.NewCapFQDN(fqdn, ""))
 
-	if pConf.Config.SendSoftwareVersion || pConf.Config.PeerType == oc.PEER_TYPE_INTERNAL {
+	if pConf.Config.GetSendSoftwareVersion() || pConf.Config.GetPeerType() == oc.PEER_TYPE_INTERNAL {
 		softwareVersion := fmt.Sprintf("GoBGP/%s", version.Version())
 		caps = append(caps, bgp.NewCapSoftwareVersion(softwareVersion))
 	}
@@ -1445,9 +1445,9 @@ func capabilitiesFromConfig(pConf *oc.Neighbor) []bgp.ParameterCapabilityInterfa
 	for _, af := range pConf.AfiSafis {
 		caps = append(caps, bgp.NewCapMultiProtocol(af.State.Family))
 	}
-	caps = append(caps, bgp.NewCapFourOctetASNumber(pConf.Config.LocalAs))
+	caps = append(caps, bgp.NewCapFourOctetASNumber(pConf.Config.GetLocalAs()))
 
-	if c := pConf.GracefulRestart.Config; c.Enabled {
+	if c := pConf.GracefulRestart.Config; c.GetEnabled() {
 		tuples := []*bgp.CapGracefulRestartTuple{}
 		ltuples := []*bgp.CapLongLivedGracefulRestartTuple{}
 
@@ -1457,12 +1457,12 @@ func capabilitiesFromConfig(pConf *oc.Neighbor) []bgp.ParameterCapabilityInterfa
 		// of the OPEN message.
 		restarting := pConf.GracefulRestart.State.LocalRestarting
 
-		if !c.HelperOnly {
+		if !c.GetHelperOnly() {
 			for i, rf := range pConf.AfiSafis {
 				// Update advertised flag on sending new OPEN message. Retain advertised flag on PeerDown
 				// event since remote peer might treat it as Graceful Restart and in this case, GR caps
 				// are still "advertised" to it. However, if config is changed to disabled, reset it.
-				if m := rf.MpGracefulRestart.Config; m.Enabled {
+				if m := rf.MpGracefulRestart.Config; m.GetEnabled() {
 					// When restarting, always flag forwaring bit.
 					// This can be a lie, depending on how gobgpd is used.
 					// For a route-server use-case, since a route-server
@@ -1472,18 +1472,18 @@ func capabilitiesFromConfig(pConf *oc.Neighbor) []bgp.ParameterCapabilityInterfa
 					// TODO consideration of other use-cases
 					tuples = append(tuples, bgp.NewCapGracefulRestartTuple(rf.State.Family, restarting))
 				}
-				pConf.AfiSafis[i].MpGracefulRestart.State.Advertised = rf.MpGracefulRestart.Config.Enabled
+				pConf.AfiSafis[i].MpGracefulRestart.State.Advertised = rf.MpGracefulRestart.Config.GetEnabled()
 
-				if m := rf.LongLivedGracefulRestart.Config; m.Enabled {
-					ltuples = append(ltuples, bgp.NewCapLongLivedGracefulRestartTuple(rf.State.Family, restarting, m.LongLivedStaleTime))
+				if m := rf.LongLivedGracefulRestart.Config; m.GetEnabled() {
+					ltuples = append(ltuples, bgp.NewCapLongLivedGracefulRestartTuple(rf.State.Family, restarting, m.GetLongLivedStaleTime()))
 				}
-				pConf.AfiSafis[i].LongLivedGracefulRestart.State.Advertised = rf.LongLivedGracefulRestart.Config.Enabled
+				pConf.AfiSafis[i].LongLivedGracefulRestart.State.Advertised = rf.LongLivedGracefulRestart.Config.GetEnabled()
 			}
 		}
-		restartTime := c.RestartTime
-		notification := c.NotificationEnabled
+		restartTime := c.GetRestartTime()
+		notification := c.GetNotificationEnabled()
 		caps = append(caps, bgp.NewCapGracefulRestart(restarting, notification, restartTime, tuples))
-		if c.LongLivedEnabled {
+		if c.GetLongLivedEnabled() {
 			caps = append(caps, bgp.NewCapLongLivedGracefulRestart(ltuples))
 		}
 	}
@@ -1524,8 +1524,8 @@ func capabilitiesFromConfig(pConf *oc.Neighbor) []bgp.ParameterCapabilityInterfa
 func buildopen(gConf *oc.Global, pConf *oc.Neighbor) *bgp.BGPMessage {
 	caps := capabilitiesFromConfig(pConf)
 	opt := bgp.NewOptionParameterCapability(caps)
-	holdTime := uint16(pConf.Timers.Config.HoldTime)
-	as := pConf.Config.LocalAs
+	holdTime := uint16(pConf.Timers.Config.GetHoldTime())
+	as := pConf.Config.GetLocalAs()
 	if as > 1<<16-1 {
 		as = bgp.AS_TRANS
 	}
@@ -1773,8 +1773,8 @@ func (fsm *fsm) handleOpen(fmsg *fsmMsg) (bgp.FSMState, *fsmStateReason, *bgp.BG
 
 			localID := fsm.gConf.Config.RouterId
 			conf := fsm.pConf.ReadOnly()
-			fsmPeerAS := conf.Config.PeerAs
-			localAS := conf.Config.LocalAs
+			fsmPeerAS := conf.Config.GetPeerAs()
+			localAS := conf.Config.GetLocalAs()
 
 			if _, err := bgp.ValidateOpenMsg(body, fsmPeerAS, localAS, localID); err != nil {
 				err := err.(*bgp.MessageError)
@@ -2571,7 +2571,7 @@ func (h *fsmHandler) loop(ctx context.Context, wg *sync.WaitGroup, oldState bgp.
 				fsm.idleHoldTime = 0
 			} else {
 				conf := fsm.pConf.ReadOnly()
-				fsm.idleHoldTime, fsm.idleHoldBackoff = nextIdleHoldTime(fsm.idleHoldBackoff, conf.Timers.Config.IdleHoldTimeAfterReset, reason)
+				fsm.idleHoldTime, fsm.idleHoldBackoff = nextIdleHoldTime(fsm.idleHoldBackoff, conf.Timers.Config.GetIdleHoldTimeAfterReset(), reason)
 			}
 		case bgp.BGP_FSM_ESTABLISHED:
 			fsm.idleHoldBackoff = idleHoldTimeInitial

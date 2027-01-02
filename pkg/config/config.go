@@ -69,7 +69,7 @@ func assignGlobalpolicy(ctx context.Context, bgpServer *server.BgpServer, a *oc.
 		return p
 	}
 
-	def := toDefaultTable(a.DefaultImportPolicy)
+	def := toDefaultTable(a.GetDefaultImportPolicy())
 	ps := toPolicies(a.ImportPolicyList)
 	if err := bgpServer.SetPolicyAssignment(ctx, &api.SetPolicyAssignmentRequest{
 		Assignment: table.NewAPIPolicyAssignmentFromTableStruct(&table.PolicyAssignment{
@@ -89,7 +89,7 @@ func assignGlobalpolicy(ctx context.Context, bgpServer *server.BgpServer, a *oc.
 		}
 	}
 
-	def = toDefaultTable(a.DefaultExportPolicy)
+	def = toDefaultTable(a.GetDefaultExportPolicy())
 	ps = toPolicies(a.ExportPolicyList)
 	if err := bgpServer.SetPolicyAssignment(ctx, &api.SetPolicyAssignmentRequest{
 		Assignment: table.NewAPIPolicyAssignmentFromTableStruct(&table.PolicyAssignment{
@@ -116,7 +116,7 @@ func addPeerGroups(ctx context.Context, bgpServer *server.BgpServer, addedPg []o
 	for _, pg := range addedPg {
 		bgpServer.Log().Info("add peer group",
 			slog.String("Topic", "config"),
-			slog.String("Key", pg.Config.PeerGroupName),
+			slog.String("Key", pg.Config.GetPeerGroupName()),
 		)
 
 		err := bgpServer.AddPeerGroup(ctx, &api.AddPeerGroupRequest{
@@ -125,7 +125,7 @@ func addPeerGroups(ctx context.Context, bgpServer *server.BgpServer, addedPg []o
 		if err != nil {
 			bgpServer.Log().Error("failed to add peer group",
 				slog.String("Topic", "config"),
-				slog.String("Key", pg.Config.PeerGroupName),
+				slog.String("Key", pg.Config.GetPeerGroupName()),
 				slog.Any("Error", err))
 			if stopOnError {
 				return fmt.Errorf("failed to add peer group: %w", err)
@@ -140,15 +140,15 @@ func deletePeerGroups(ctx context.Context, bgpServer *server.BgpServer, deletedP
 	for _, pg := range deletedPg {
 		bgpServer.Log().Info("delete peer group",
 			slog.String("Topic", "config"),
-			slog.String("Key", pg.Config.PeerGroupName),
+			slog.String("Key", pg.Config.GetPeerGroupName()),
 		)
 		err := bgpServer.DeletePeerGroup(ctx, &api.DeletePeerGroupRequest{
-			Name: pg.Config.PeerGroupName,
+			Name: pg.Config.GetPeerGroupName(),
 		})
 		if err != nil {
 			bgpServer.Log().Error("failed to delete peer group",
 				slog.String("Topic", "config"),
-				slog.String("Key", pg.Config.PeerGroupName),
+				slog.String("Key", pg.Config.GetPeerGroupName()),
 				slog.Any("Error", err),
 			)
 		}
@@ -159,14 +159,14 @@ func updatePeerGroups(ctx context.Context, bgpServer *server.BgpServer, updatedP
 	for _, pg := range updatedPg {
 		bgpServer.Log().Info("update peer group",
 			slog.String("Topic", "config"),
-			slog.String("Key", pg.Config.PeerGroupName),
+			slog.String("Key", pg.Config.GetPeerGroupName()),
 		)
 		if err := bgpServer.UpdatePeerGroup(ctx, &api.UpdatePeerGroupRequest{
 			PeerGroup: oc.NewPeerGroupFromConfigStruct(&pg),
 		}); err != nil {
 			bgpServer.Log().Error("failed to update peer group",
 				slog.String("Topic", "config"),
-				slog.String("Key", pg.Config.PeerGroupName),
+				slog.String("Key", pg.Config.GetPeerGroupName()),
 				slog.Any("Error", err),
 			)
 		}
@@ -177,19 +177,19 @@ func addDynamicNeighbors(ctx context.Context, bgpServer *server.BgpServer, dynam
 	for _, dn := range dynamicNeighbors {
 		bgpServer.Log().Info("add dynamic neighbor to peer group",
 			slog.String("Topic", "config"),
-			slog.String("Key", dn.Config.PeerGroup),
+			slog.String("Key", dn.Config.GetPeerGroup()),
 			slog.String("Prefix", dn.Config.Prefix.String()),
 		)
 		err := bgpServer.AddDynamicNeighbor(ctx, &api.AddDynamicNeighborRequest{
 			DynamicNeighbor: &api.DynamicNeighbor{
 				Prefix:    dn.Config.Prefix.String(),
-				PeerGroup: dn.Config.PeerGroup,
+				PeerGroup: dn.Config.GetPeerGroup(),
 			},
 		})
 		if err != nil {
 			bgpServer.Log().Error("failed to add dynamic neighbor to peer group",
 				slog.String("Topic", "config"),
-				slog.String("Key", dn.Config.PeerGroup),
+				slog.String("Key", dn.Config.GetPeerGroup()),
 				slog.String("Prefix", dn.Config.Prefix.String()),
 				slog.Any("Error", err),
 			)
@@ -211,11 +211,11 @@ func removedDynamicNeighbors(oldDns, newDns []oc.DynamicNeighbor) []oc.DynamicNe
 	}
 	keep := make(map[key]struct{}, len(newDns))
 	for _, dn := range newDns {
-		keep[key{dn.Config.Prefix, dn.Config.PeerGroup}] = struct{}{}
+		keep[key{dn.Config.Prefix, dn.Config.GetPeerGroup()}] = struct{}{}
 	}
 	var removed []oc.DynamicNeighbor
 	for _, dn := range oldDns {
-		if _, ok := keep[key{dn.Config.Prefix, dn.Config.PeerGroup}]; !ok {
+		if _, ok := keep[key{dn.Config.Prefix, dn.Config.GetPeerGroup()}]; !ok {
 			removed = append(removed, dn)
 		}
 	}
@@ -226,17 +226,17 @@ func deleteDynamicNeighbors(ctx context.Context, bgpServer *server.BgpServer, de
 	for _, dn := range deleted {
 		bgpServer.Log().Info("delete dynamic neighbor from peer group",
 			slog.String("Topic", "config"),
-			slog.String("Key", dn.Config.PeerGroup),
+			slog.String("Key", dn.Config.GetPeerGroup()),
 			slog.String("Prefix", dn.Config.Prefix.String()),
 		)
 		err := bgpServer.DeleteDynamicNeighbor(ctx, &api.DeleteDynamicNeighborRequest{
 			Prefix:    dn.Config.Prefix.String(),
-			PeerGroup: dn.Config.PeerGroup,
+			PeerGroup: dn.Config.GetPeerGroup(),
 		})
 		if err != nil {
 			bgpServer.Log().Error("failed to delete dynamic neighbor from peer group",
 				slog.String("Topic", "config"),
-				slog.String("Key", dn.Config.PeerGroup),
+				slog.String("Key", dn.Config.GetPeerGroup()),
 				slog.String("Prefix", dn.Config.Prefix.String()),
 				slog.Any("Error", err),
 			)
@@ -315,18 +315,18 @@ func InitialConfig(ctx context.Context, bgpServer *server.BgpServer, newConfig *
 		return nil, err
 	}
 
-	if newConfig.Zebra.Config.Enabled {
+	if newConfig.Zebra.Config.GetEnabled() {
 		tps := newConfig.Zebra.Config.RedistributeRouteTypeList
 		l := make([]string, 0, len(tps))
 		l = append(l, tps...)
 		err := bgpServer.EnableZebra(ctx, &api.EnableZebraRequest{
-			Url:                  newConfig.Zebra.Config.Url,
+			Url:                  newConfig.Zebra.Config.GetUrl(),
 			RouteTypes:           l,
-			Version:              uint32(newConfig.Zebra.Config.Version),
-			NexthopTriggerEnable: newConfig.Zebra.Config.NexthopTriggerEnable,
-			NexthopTriggerDelay:  uint32(newConfig.Zebra.Config.NexthopTriggerDelay),
-			MplsLabelRangeSize:   newConfig.Zebra.Config.MplsLabelRangeSize,
-			SoftwareName:         newConfig.Zebra.Config.SoftwareName,
+			Version:              uint32(newConfig.Zebra.Config.GetVersion()),
+			NexthopTriggerEnable: newConfig.Zebra.Config.GetNexthopTriggerEnable(),
+			NexthopTriggerDelay:  uint32(newConfig.Zebra.Config.GetNexthopTriggerDelay()),
+			MplsLabelRangeSize:   newConfig.Zebra.Config.GetMplsLabelRangeSize(),
+			SoftwareName:         newConfig.Zebra.Config.GetSoftwareName(),
 		})
 		if err != nil {
 			// Do not abort startup here. zebra.NewClient dials the zserv
@@ -340,8 +340,8 @@ func InitialConfig(ctx context.Context, bgpServer *server.BgpServer, newConfig *
 	for _, c := range newConfig.RpkiServers {
 		err := bgpServer.AddRpki(ctx, &api.AddRpkiRequest{
 			Address:  c.Config.Address.String(),
-			Port:     c.Config.Port,
-			Lifetime: c.Config.RecordLifetime,
+			Port:     c.Config.GetPort(),
+			Lifetime: c.Config.GetRecordLifetime(),
 		})
 		if err != nil {
 			bgpServer.Log().Error("failed to set rpki config",
@@ -368,11 +368,11 @@ func InitialConfig(ctx context.Context, bgpServer *server.BgpServer, newConfig *
 	for _, c := range newConfig.BmpServers {
 		err := bgpServer.AddBmp(ctx, &api.AddBmpRequest{
 			Address:           c.Config.Address.String(),
-			Port:              c.Config.Port,
-			SysName:           c.Config.SysName,
-			SysDescr:          c.Config.SysDescr,
-			Policy:            f(c.Config.RouteMonitoringPolicy),
-			StatisticsTimeout: int32(c.Config.StatisticsTimeout),
+			Port:              c.Config.GetPort(),
+			SysName:           c.Config.GetSysName(),
+			SysDescr:          c.Config.GetSysDescr(),
+			Policy:            f(c.Config.GetRouteMonitoringPolicy()),
+			StatisticsTimeout: int32(c.Config.GetStatisticsTimeout()),
 		})
 		if err != nil {
 			bgpServer.Log().Error("failed to set bmp config",
@@ -381,7 +381,7 @@ func InitialConfig(ctx context.Context, bgpServer *server.BgpServer, newConfig *
 		}
 	}
 	for _, vrf := range newConfig.Vrfs {
-		rd, err := bgp.ParseRouteDistinguisher(vrf.Config.Rd)
+		rd, err := bgp.ParseRouteDistinguisher(vrf.Config.GetRd())
 		if err != nil {
 			bgpServer.Log().Error("failed to load vrf rd config",
 				slog.String("Topic", "config"), slog.Any("Error", err))
@@ -409,9 +409,9 @@ func InitialConfig(ctx context.Context, bgpServer *server.BgpServer, newConfig *
 		}
 		err = bgpServer.AddVrf(ctx, &api.AddVrfRequest{
 			Vrf: &api.Vrf{
-				Name:     vrf.Config.Name,
+				Name:     vrf.Config.GetName(),
 				Rd:       a,
-				Id:       vrf.Config.Id,
+				Id:       vrf.Config.GetId(),
 				ImportRt: importRtList,
 				ExportRt: exportRtList,
 			},
@@ -423,12 +423,12 @@ func InitialConfig(ctx context.Context, bgpServer *server.BgpServer, newConfig *
 		}
 	}
 	for _, c := range newConfig.MrtDump {
-		if len(c.Config.FileName) == 0 {
+		if len(c.Config.GetFileName()) == 0 {
 			continue
 		}
 
 		dump_type := api.EnableMrtRequest_DUMP_TYPE_UNSPECIFIED
-		switch c.Config.DumpType {
+		switch c.Config.GetDumpType() {
 		case oc.MRT_TYPE_UPDATES:
 			dump_type = api.EnableMrtRequest_DUMP_TYPE_UPDATES
 		case oc.MRT_TYPE_TABLE:
@@ -437,9 +437,9 @@ func InitialConfig(ctx context.Context, bgpServer *server.BgpServer, newConfig *
 
 		err := bgpServer.EnableMrt(ctx, &api.EnableMrtRequest{
 			DumpType:         dump_type,
-			Filename:         c.Config.FileName,
-			DumpInterval:     c.Config.DumpInterval,
-			RotationInterval: c.Config.RotationInterval,
+			Filename:         c.Config.GetFileName(),
+			DumpInterval:     c.Config.GetDumpInterval(),
+			RotationInterval: c.Config.GetRotationInterval(),
 		})
 		if err != nil {
 			bgpServer.Log().Error("failed to set mrt config",
@@ -478,7 +478,7 @@ func InitialConfig(ctx context.Context, bgpServer *server.BgpServer, newConfig *
 	addedPg := newConfig.PeerGroups
 	if isGracefulRestart {
 		for i, n := range added {
-			if n.GracefulRestart.Config.Enabled {
+			if n.GracefulRestart.Config.GetEnabled() {
 				added[i].GracefulRestart.State.LocalRestarting = true
 			}
 		}

@@ -2673,7 +2673,7 @@ func TestDynamicNeighborIsAlwaysPassive(t *testing.T) {
 			}
 			p := newDynamicPeer(&oc.Global{Config: oc.GlobalConfig{As: 1}}, "127.0.0.1", pg, nil, nil, logger)
 			require.NotNil(t, p)
-			assert.True(t, p.fsm.pConf.ReadOnly().Transport.Config.PassiveMode)
+			assert.True(t, p.fsm.pConf.ReadOnly().Transport.Config.GetPassiveMode())
 		})
 	}
 }
@@ -3101,12 +3101,12 @@ func peerTwoServers(t *testing.T, ctx context.Context, server, peer *BgpServer, 
 	neighborConfig := &oc.Neighbor{
 		Config: oc.NeighborConfig{
 			NeighborAddress: netip.MustParseAddr("127.0.0.1"),
-			PeerAs:          peer.bgpConfig.Global.Config.As,
+			PeerAs:          peer.bgpConfig.Global.Config.GetAs(),
 		},
 		AfiSafis: oc.AfiSafis{},
 		Transport: oc.Transport{
 			Config: oc.TransportConfig{
-				RemotePort: uint16(peer.bgpConfig.Global.Config.Port),
+				RemotePort: uint16(peer.bgpConfig.Global.Config.GetPort()),
 			},
 		},
 		Timers: oc.Timers{
@@ -4859,7 +4859,7 @@ func TestEBGPRouteStuck(test *testing.T) {
 	// Use only eBGP
 	for i, server := range peers {
 		for j, peer := range peers {
-			if i == j || server.bgpConfig.Global.Config.As == peer.bgpConfig.Global.Config.As {
+			if i == j || server.bgpConfig.Global.Config.GetAs() == peer.bgpConfig.Global.Config.GetAs() {
 				continue
 			}
 			ctx := context.Background()

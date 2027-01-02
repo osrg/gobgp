@@ -275,9 +275,9 @@ func TestUpdatePeerASPathOptions(t *testing.T) {
 		{},
 		{},
 	} {
-		p.Conf.AllowOwnAsn = uint32(options.AllowOwnAs)
-		p.Conf.ReplacePeerAsn = options.ReplacePeerAs
-		p.Conf.AllowAspathLoopLocal = options.AllowAsPathLoopLocal
+		p.Conf.AllowOwnAsn = uint32(options.GetAllowOwnAs())
+		p.Conf.ReplacePeerAsn = options.GetReplacePeerAs()
+		p.Conf.AllowAspathLoopLocal = options.GetAllowAsPathLoopLocal()
 		err := s.UpdatePeer(ctx, &api.UpdatePeerRequest{Peer: p})
 		require.NoError(t, err)
 		require.NoError(t, s.ListPeer(ctx, &api.ListPeerRequest{Address: p.Conf.NeighborAddress}, func(got *api.Peer) {

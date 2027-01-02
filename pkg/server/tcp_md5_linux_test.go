@@ -71,7 +71,7 @@ func TestUpdatePeerGroupDynamicNeighborMD5Key(t *testing.T) {
 	}
 	requireGroupPassword := func(password string) {
 		require.NoError(t, s.mgmtOperation(func() error {
-			require.Equal(t, password, s.peerGroupMap["md5"].Conf.Config.AuthPassword)
+			require.Equal(t, password, s.peerGroupMap["md5"].Conf.Config.GetAuthPassword())
 			return nil
 		}, true))
 	}

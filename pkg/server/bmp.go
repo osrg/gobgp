@@ -177,7 +177,7 @@ func (b *bmpClient) globalInfo() (uint32, netip.Addr, []bgp.Family) {
 	defer b.s.shared.mu.RUnlock()
 
 	c := b.s.bgpConfig.Global.Config
-	return c.As, c.RouterId, b.s.globalRib.GetRFlist()
+	return c.GetAs(), c.RouterId, b.s.globalRib.GetRFlist()
 }
 
 func (b *bmpClient) loop() {
@@ -194,23 +194,23 @@ func (b *bmpClient) loop() {
 				conn.Close()
 			}()
 			ops := []WatchOption{WatchPeer()}
-			if b.c.RouteMonitoringPolicy == oc.BMP_ROUTE_MONITORING_POLICY_TYPE_BOTH {
+			if b.c.GetRouteMonitoringPolicy() == oc.BMP_ROUTE_MONITORING_POLICY_TYPE_BOTH {
 				b.s.logger.Warn("both option for route-monitoring-policy is obsoleted", slog.String("Topic", "bmp"))
 			}
-			if b.c.RouteMonitoringPolicy == oc.BMP_ROUTE_MONITORING_POLICY_TYPE_PRE_POLICY || b.c.RouteMonitoringPolicy == oc.BMP_ROUTE_MONITORING_POLICY_TYPE_ALL {
+			if b.c.GetRouteMonitoringPolicy() == oc.BMP_ROUTE_MONITORING_POLICY_TYPE_PRE_POLICY || b.c.GetRouteMonitoringPolicy() == oc.BMP_ROUTE_MONITORING_POLICY_TYPE_ALL {
 				ops = append(ops, WatchUpdate(true, "", ""))
 				// Adj-RIB-In withdrawals generated on peer down / graceful-restart
 				// expiry are not received on the wire, so they arrive on a separate
 				// watch type.
 				ops = append(ops, WatchAdjInWithdraw())
 			}
-			if b.c.RouteMonitoringPolicy == oc.BMP_ROUTE_MONITORING_POLICY_TYPE_POST_POLICY || b.c.RouteMonitoringPolicy == oc.BMP_ROUTE_MONITORING_POLICY_TYPE_ALL {
+			if b.c.GetRouteMonitoringPolicy() == oc.BMP_ROUTE_MONITORING_POLICY_TYPE_POST_POLICY || b.c.GetRouteMonitoringPolicy() == oc.BMP_ROUTE_MONITORING_POLICY_TYPE_ALL {
 				ops = append(ops, WatchPostUpdate(true, "", ""))
 			}
-			if b.c.RouteMonitoringPolicy == oc.BMP_ROUTE_MONITORING_POLICY_TYPE_LOCAL_RIB || b.c.RouteMonitoringPolicy == oc.BMP_ROUTE_MONITORING_POLICY_TYPE_ALL {
+			if b.c.GetRouteMonitoringPolicy() == oc.BMP_ROUTE_MONITORING_POLICY_TYPE_LOCAL_RIB || b.c.GetRouteMonitoringPolicy() == oc.BMP_ROUTE_MONITORING_POLICY_TYPE_ALL {
 				ops = append(ops, WatchBestPath(true))
 			}
-			if b.c.RouteMirroringEnabled {
+			if b.c.GetRouteMirroringEnabled() {
 				ops = append(ops, watchRecvMessage())
 			}
 			w, err := b.s.watch(ops...)
@@ -227,10 +227,10 @@ func (b *bmpClient) loop() {
 			globalAS, globalID, globalFamilies := b.globalInfo()
 
 			var tickerCh <-chan time.Time
-			if b.c.StatisticsTimeout == 0 {
+			if b.c.GetStatisticsTimeout() == 0 {
 				debuglog.Log(b.s.logger, "statistics reports disabled", slog.String("Topic", "bmp"))
 			} else {
-				t := time.NewTicker(time.Duration(b.c.StatisticsTimeout) * time.Second)
+				t := time.NewTicker(time.Duration(b.c.GetStatisticsTimeout()) * time.Second)
 				defer t.Stop()
 				tickerCh = t.C
 			}
@@ -248,8 +248,8 @@ func (b *bmpClient) loop() {
 			}
 
 			tlv := []bmp.BMPInfoTLVInterface{
-				bmp.NewBMPInfoTLVString(bmp.BMP_INIT_TLV_TYPE_SYS_NAME, b.c.SysName),
-				bmp.NewBMPInfoTLVString(bmp.BMP_INIT_TLV_TYPE_SYS_DESCR, b.c.SysDescr),
+				bmp.NewBMPInfoTLVString(bmp.BMP_INIT_TLV_TYPE_SYS_NAME, b.c.GetSysName()),
+				bmp.NewBMPInfoTLVString(bmp.BMP_INIT_TLV_TYPE_SYS_DESCR, b.c.GetSysDescr()),
 			}
 
 			if err := write(bmp.NewBMPInitiation(tlv)); err != nil {
@@ -259,7 +259,7 @@ func (b *bmpClient) loop() {
 			// RFC9069 (minimal): announce a single Loc-RIB instance only when
 			// route-monitoring-policy includes local-rib.
 			sentLocRIBPeerUp := false
-			if b.c.RouteMonitoringPolicy == oc.BMP_ROUTE_MONITORING_POLICY_TYPE_LOCAL_RIB || b.c.RouteMonitoringPolicy == oc.BMP_ROUTE_MONITORING_POLICY_TYPE_ALL {
+			if b.c.GetRouteMonitoringPolicy() == oc.BMP_ROUTE_MONITORING_POLICY_TYPE_LOCAL_RIB || b.c.GetRouteMonitoringPolicy() == oc.BMP_ROUTE_MONITORING_POLICY_TYPE_ALL {
 				// For now, use PD=0 and VRF/Table Name="global".
 				if err := write(bmpLocRIBPeerUp(
 					globalAS,
@@ -532,7 +532,7 @@ func bmpPeerRouteMirroring(peerType uint8, peerDist uint64, peerInfo *table.Peer
 }
 
 func (b *bmpClientManager) addServer(c *oc.BmpServerConfig) error {
-	host := netip.AddrPortFrom(c.Address, uint16(c.Port))
+	host := netip.AddrPortFrom(c.Address, uint16(c.GetPort()))
 	if _, y := b.clientMap[host]; y {
 		return fmt.Errorf("bmp client %s is already configured", host)
 	}
@@ -547,7 +547,7 @@ func (b *bmpClientManager) addServer(c *oc.BmpServerConfig) error {
 }
 
 func (b *bmpClientManager) deleteServer(c *oc.BmpServerConfig) error {
-	host := netip.AddrPortFrom(c.Address, uint16(c.Port))
+	host := netip.AddrPortFrom(c.Address, uint16(c.GetPort()))
 	if c, y := b.clientMap[host]; !y {
 		return fmt.Errorf("bmp client %s isn't found", host)
 	} else {

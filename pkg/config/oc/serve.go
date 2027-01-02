@@ -90,7 +90,7 @@ func UpdatePeerGroupConfig(logger *slog.Logger, curC, newC *BgpConfigSet) ([]Pee
 	updatedPg := []PeerGroup{}
 
 	for _, n := range newC.PeerGroups {
-		if idx := existPeerGroup(n.Config.PeerGroupName, curC.PeerGroups); idx < 0 {
+		if idx := existPeerGroup(n.Config.GetPeerGroupName(), curC.PeerGroups); idx < 0 {
 			addedPg = append(addedPg, n)
 		} else if !n.Equal(&curC.PeerGroups[idx]) {
 			debuglog.Log(logger, "Current peer-group config", slog.String("Topic", "Config"), slog.Any("Key", n))
@@ -99,7 +99,7 @@ func UpdatePeerGroupConfig(logger *slog.Logger, curC, newC *BgpConfigSet) ([]Pee
 	}
 
 	for _, n := range curC.PeerGroups {
-		if existPeerGroup(n.Config.PeerGroupName, newC.PeerGroups) < 0 {
+		if existPeerGroup(n.Config.GetPeerGroupName(), newC.PeerGroups) < 0 {
 			deletedPg = append(deletedPg, n)
 		}
 	}

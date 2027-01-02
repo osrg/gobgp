@@ -203,7 +203,7 @@ func (s *bfdServer) addPeer(ctx context.Context, peerAddress netip.Addr, config 
 		return errors.New("bfd server stopped")
 	}
 
-	if !config.Enabled {
+	if !config.GetEnabled() {
 		return nil
 	}
 
@@ -334,7 +334,7 @@ func (s *bfdServer) start() bool {
 }
 
 func (s *bfdServer) startListener(l *bfdListener) bool {
-	port := s.config.Port
+	port := s.config.GetPort()
 	if l.mhop {
 		port = s.multihopPort
 	}
@@ -576,12 +576,12 @@ func (s *bfdServer) addBfdPeer(peerAddress netip.Addr, config oc.BfdConfig, loca
 	s.peersMutex.RUnlock()
 
 	if ok {
-		peerPort := int(config.Port)
+		peerPort := int(config.GetPort())
 		if peerPort == 0 {
 			peerPort = BfdServerPort
 		}
 		if existing.localAddress == localAddress && existing.bindInterface == bindInterface &&
-			existing.multihop == config.Multihop && existing.minTTL == minTTL && existing.peerPort == peerPort {
+			existing.multihop == config.GetMultihop() && existing.minTTL == minTTL && existing.peerPort == peerPort {
 			debuglog.Log(s.logger, "BFD peer already exist",
 				slog.String("Topic", "bfd"),
 				slog.Any("Peer", debuglog.Lazy(peerAddress)),

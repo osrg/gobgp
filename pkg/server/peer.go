@@ -59,7 +59,7 @@ func (pg *peerGroup) DeleteDynamicNeighbor(prefix string) {
 }
 
 func newDynamicPeer(g *oc.Global, neighborAddress string, pg *oc.PeerGroup, loc *table.TableManager, policy *table.RoutingPolicy, logger *slog.Logger) *peer {
-	if pg.TcpAo.Config.Keychain != "" {
+	if pg.TcpAo.Config.GetKeychain() != "" {
 		debuglog.Log(logger, "TCP-AO dynamic neighbors are not supported",
 			slog.String("Topic", "Peer"),
 			slog.String("Key", neighborAddress))
@@ -67,7 +67,7 @@ func newDynamicPeer(g *oc.Global, neighborAddress string, pg *oc.PeerGroup, loc 
 	}
 	conf := oc.Neighbor{
 		Config: oc.NeighborConfig{
-			PeerGroup: pg.Config.PeerGroupName,
+			PeerGroup: pg.Config.GetPeerGroupName(),
 		},
 		State: oc.NeighborState{
 			NeighborAddress: netip.MustParseAddr(neighborAddress),
@@ -290,7 +290,7 @@ func (peer *peer) updatePolicyIDs() {
 
 func (peer *peer) allowAsPathLoopLocal() bool {
 	conf := peer.fsm.pConf.ReadOnly()
-	return conf.AsPathOptions.Config.AllowAsPathLoopLocal
+	return conf.AsPathOptions.Config.GetAllowAsPathLoopLocal()
 }
 
 func (peer *peer) isIBGPPeer() bool {
@@ -300,17 +300,17 @@ func (peer *peer) isIBGPPeer() bool {
 
 func (peer *peer) isRouteServerClient() bool {
 	conf := peer.fsm.pConf.ReadOnly()
-	return conf.RouteServer.Config.RouteServerClient
+	return conf.RouteServer.Config.GetRouteServerClient()
 }
 
 func (peer *peer) isSecondaryRouteEnabled() bool {
 	conf := peer.fsm.pConf.ReadOnly()
-	return conf.RouteServer.Config.RouteServerClient && conf.RouteServer.Config.SecondaryRoute
+	return conf.RouteServer.Config.GetRouteServerClient() && conf.RouteServer.Config.GetSecondaryRoute()
 }
 
 func (peer *peer) isRouteReflectorClient() bool {
 	conf := peer.fsm.pConf.ReadOnly()
-	return conf.RouteReflector.Config.RouteReflectorClient
+	return conf.RouteReflector.Config.GetRouteReflectorClient()
 }
 
 func (peer *peer) isGracefulRestartEnabled() bool {
@@ -344,7 +344,7 @@ func (peer *peer) getAddPathSendMax(family bgp.Family) uint8 {
 	conf := peer.fsm.pConf.ReadOnly()
 	for _, a := range conf.AfiSafis {
 		if a.State.Family == family {
-			return a.AddPaths.Config.SendMax
+			return a.AddPaths.Config.GetSendMax()
 		}
 	}
 	return 0
@@ -483,7 +483,7 @@ func (peer *peer) isDynamicNeighbor() bool {
 // isDynamicNeighborConf is the identity check behind isDynamicNeighbor. A
 // dynamic neighbor has no configured address or interface of its own.
 func isDynamicNeighborConf(conf *oc.Neighbor) bool {
-	return !conf.Config.NeighborAddress.IsValid() && conf.Config.NeighborInterface == ""
+	return !conf.Config.NeighborAddress.IsValid() && conf.Config.GetNeighborInterface() == ""
 }
 
 func (peer *peer) getRtcEORWait() bool {
@@ -515,7 +515,7 @@ func (peer *peer) negotiatedRFList() []bgp.Family {
 
 func (peer *peer) toGlobalFamilies(families []bgp.Family) []bgp.Family {
 	conf := peer.fsm.pConf.ReadOnly()
-	if conf.Config.Vrf != "" {
+	if conf.Config.GetVrf() != "" {
 		fs := make([]bgp.Family, 0, len(families))
 		for _, f := range families {
 			switch f {
@@ -530,7 +530,7 @@ func (peer *peer) toGlobalFamilies(families []bgp.Family) []bgp.Family {
 			default:
 				peer.fsm.logger.Warn("invalid family configured for neighbor with vrf",
 					slog.String("Family", f.String()),
-					slog.String("VRF", conf.Config.Vrf))
+					slog.String("VRF", conf.Config.GetVrf()))
 			}
 		}
 		families = fs
@@ -616,7 +616,7 @@ func (peer *peer) extendedNexthopFamily(family bgp.Family) bool {
 
 func (peer *peer) isLLGREnabledFamily(family bgp.Family) bool {
 	conf := peer.fsm.pConf.ReadOnly()
-	llgrEnabled := conf.GracefulRestart.Config.LongLivedEnabled
+	llgrEnabled := conf.GracefulRestart.Config.GetLongLivedEnabled()
 	if !llgrEnabled {
 		return false
 	}
@@ -699,9 +699,9 @@ func (peer *peer) reset(communication []byte) {
 
 // needs to be called under fsm.lock
 func (peer *peer) isPrefixLimit(k bgp.Family, c *oc.PrefixLimitConfig) bool {
-	if maxPrefixes := int(c.MaxPrefixes); maxPrefixes > 0 {
+	if maxPrefixes := int(c.GetMaxPrefixes()); maxPrefixes > 0 {
 		count := peer.adjRibIn.Count([]bgp.Family{k})
-		pct := int(c.ShutdownThresholdPct)
+		pct := int(c.GetShutdownThresholdPct())
 
 		warned := peer.prefixLimitWarned[k]
 		if pct > 0 && !warned && count > maxPrefixes*pct/100 {
@@ -736,11 +736,11 @@ func (peer *peer) updatePrefixLimitConfig(conf *oc.Neighbor, c []oc.AfiSafi) (bo
 			return false, fmt.Errorf("changing supported afi-safi is not allowed")
 		} else if !p.Equal(&e.PrefixLimit.Config) {
 			peer.fsm.logger.Warn("update prefix limit configuration",
-				slog.String("AddressFamily", string(e.Config.AfiSafiName)),
-				slog.Uint64("OldMaxPrefixes", uint64(p.MaxPrefixes)),
-				slog.Uint64("NewMaxPrefixes", uint64(e.PrefixLimit.Config.MaxPrefixes)),
-				slog.Int("OldShutdownThresholdPct", int(p.ShutdownThresholdPct)),
-				slog.Int("NewShutdownThresholdPct", int(e.PrefixLimit.Config.ShutdownThresholdPct)))
+				slog.String("AddressFamily", string(e.Config.GetAfiSafiName())),
+				slog.Uint64("OldMaxPrefixes", uint64(p.GetMaxPrefixes())),
+				slog.Uint64("NewMaxPrefixes", uint64(e.PrefixLimit.Config.GetMaxPrefixes())),
+				slog.Int("OldShutdownThresholdPct", int(p.GetShutdownThresholdPct())),
+				slog.Int("NewShutdownThresholdPct", int(e.PrefixLimit.Config.GetShutdownThresholdPct())))
 
 			peer.prefixLimitWarned[e.State.Family] = false
 			if peer.isPrefixLimit(e.State.Family, &e.PrefixLimit.Config) {
@@ -768,9 +768,9 @@ func (peer *peer) loopCheckGlobals(clusterIDs map[netip.Addr]struct{}) loopCheck
 	peer.fsm.lock.Lock()
 	defer peer.fsm.lock.Unlock()
 	return loopCheckGlobals{
-		globalAS:      peer.fsm.gConf.Config.As,
-		confedEnabled: peer.fsm.gConf.Confederation.Config.Enabled,
-		confedID:      peer.fsm.gConf.Confederation.Config.Identifier,
+		globalAS:      peer.fsm.gConf.Config.GetAs(),
+		confedEnabled: peer.fsm.gConf.Confederation.Config.GetEnabled(),
+		confedID:      peer.fsm.gConf.Confederation.Config.GetIdentifier(),
 		routerID:      peer.fsm.gConf.Config.RouterId,
 		clusterIDs:    clusterIDs,
 	}
@@ -799,8 +799,8 @@ func (peer *peer) detectsLoop(path *table.Path, g loopCheckGlobals) bool {
 	//
 	// RFC 5065 Section 4: a Confederation ID counts as our own AS.
 	if aspath := path.GetAsPath(); aspath != nil {
-		localAS := conf.Config.LocalAs
-		allowOwnAS := int(conf.AsPathOptions.Config.AllowOwnAs)
+		localAS := conf.Config.GetLocalAs()
+		allowOwnAS := int(conf.AsPathOptions.Config.GetAllowOwnAs())
 		if hasOwnASLoop(localAS, allowOwnAS, aspath, g.confedID, g.confedEnabled) {
 			return true
 		}
@@ -827,7 +827,7 @@ func (peer *peer) detectsLoop(path *table.Path, g loopCheckGlobals) bool {
 		return true
 	}
 
-	if conf.RouteServer.Config.RouteServerClient {
+	if conf.RouteServer.Config.GetRouteServerClient() {
 		return false
 	}
 

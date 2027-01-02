@@ -437,7 +437,7 @@ func TestZebraClientGlobalRibOptions(t *testing.T) {
 	// Before StartBgp there is no table manager.
 	selection, multiPaths := z.globalRibOptions()
 	assert.Equal(t, oc.RouteSelectionOptionsConfig{}, selection)
-	assert.False(t, multiPaths.Enabled)
+	assert.False(t, multiPaths.GetEnabled())
 
 	want := oc.RouteSelectionOptionsConfig{AlwaysCompareMed: true}
 	s.shared.mu.Lock()
@@ -447,7 +447,7 @@ func TestZebraClientGlobalRibOptions(t *testing.T) {
 
 	selection, multiPaths = z.globalRibOptions()
 	assert.Equal(t, want, selection)
-	assert.True(t, multiPaths.Enabled)
+	assert.True(t, multiPaths.GetEnabled())
 }
 
 // newNexthopVrfTestPath returns a path to prefix with the next hop

@@ -1602,7 +1602,7 @@ func TestAsPathConditionEvaluate(t *testing.T) {
 		asPathSet4, asPathSet5, asPathSet6,
 	} {
 		a, _ := NewAsPathSet(s)
-		m[s.AsPathSetName] = a
+		m[s.GetAsPathSetName()] = a
 	}
 
 	createAspathC := func(name string, option oc.MatchSetOptionsType) *AsPathCondition {
@@ -1705,7 +1705,7 @@ func TestMultipleAsPathConditionEvaluate(t *testing.T) {
 		asPathSet4, asPathSet5, asPathSet6, asPathSet7, asPathSet8, asPathSet9,
 	} {
 		a, _ := NewAsPathSet(s)
-		m[s.AsPathSetName] = a
+		m[s.GetAsPathSetName()] = a
 	}
 
 	createAspathC := func(name string, option oc.MatchSetOptionsType) *AsPathCondition {
@@ -1948,7 +1948,7 @@ func TestAs4PathConditionEvaluate(t *testing.T) {
 		asPathSet4, asPathSet5, asPathSet6,
 	} {
 		a, _ := NewAsPathSet(s)
-		m[s.AsPathSetName] = a
+		m[s.GetAsPathSetName()] = a
 	}
 
 	createAspathC := func(name string, option oc.MatchSetOptionsType) *AsPathCondition {
@@ -2072,7 +2072,7 @@ func TestMultipleAs4PathConditionEvaluate(t *testing.T) {
 		asPathSet4, asPathSet5, asPathSet6, asPathSet7, asPathSet8, asPathSet9,
 	} {
 		a, _ := NewAsPathSet(s)
-		m[s.AsPathSetName] = a
+		m[s.GetAsPathSetName()] = a
 	}
 
 	createAspathC := func(name string, option oc.MatchSetOptionsType) *AsPathCondition {
@@ -2235,7 +2235,7 @@ func TestAs4PathConditionEvaluateMixedWith2byteAS(t *testing.T) {
 		asPathSet4, asPathSet5, asPathSet6, asPathSet7,
 	} {
 		a, _ := NewAsPathSet(s)
-		m[s.AsPathSetName] = a
+		m[s.GetAsPathSetName()] = a
 	}
 
 	createAspathC := func(name string, option oc.MatchSetOptionsType) *AsPathCondition {
@@ -2371,7 +2371,7 @@ func TestCommunityConditionEvaluate(t *testing.T) {
 		comSet4, comSet5, comSet6, comSet7, comSet8, comSet9, comSet10,
 	} {
 		s, _ := NewCommunitySet(c)
-		m[c.CommunitySetName] = s
+		m[c.GetCommunitySetName()] = s
 	}
 
 	createCommunityC := func(name string, option oc.MatchSetOptionsType) *CommunityCondition {
@@ -2591,7 +2591,7 @@ func TestCommunityCountConditionEvaluate(t *testing.T) {
 							}
 							want := true
 							if got := p.Evaluate(tt.inPath, nil); got != want {
-								t.Errorf("Evaluate CommunityCount (%v %v %v): got: %v, want: %v", tt.inCommunityCount, tttt.inCondition.Operator, tttt.inCondition.Value, want, got)
+								t.Errorf("Evaluate CommunityCount (%v %v %v): got: %v, want: %v", tt.inCommunityCount, tttt.inCondition.GetOperator(), tttt.inCondition.GetValue(), want, got)
 							}
 						})
 					}
@@ -4976,11 +4976,11 @@ func TestPrefixSetRtcRoundTrip(t *testing.T) {
 	cfg := ps.ToConfig()
 	assert.Len(t, cfg.PrefixList, 2)
 	// Host bits beyond /64 are kept (as for ip-prefix), so the value (100) round-trips.
-	assert.Equal(t, "123:65000:100/64", cfg.PrefixList[0].RtcPrefix)
-	assert.Equal(t, "64..96", cfg.PrefixList[0].MasklengthRange)
-	assert.Equal(t, "65000:65000:100/96", cfg.PrefixList[1].RtcPrefix)
+	assert.Equal(t, "123:65000:100/64", cfg.PrefixList[0].GetRtcPrefix())
+	assert.Equal(t, "64..96", cfg.PrefixList[0].GetMasklengthRange())
+	assert.Equal(t, "65000:65000:100/96", cfg.PrefixList[1].GetRtcPrefix())
 	assert.False(t, cfg.PrefixList[1].IpPrefix.IsValid())
-	assert.Equal(t, "96..96", cfg.PrefixList[1].MasklengthRange)
+	assert.Equal(t, "96..96", cfg.PrefixList[1].GetMasklengthRange())
 }
 
 func TestLargeCommunityMatchAction(t *testing.T) {

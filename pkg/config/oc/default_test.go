@@ -68,8 +68,8 @@ func TestOverwriteNeighborConfigWithPeerGroupTcpAo(t *testing.T) {
 
 		n := newNeighborForTcpAoInheritanceTest()
 		require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, newPeerGroupForTcpAoInheritanceTest()))
-		assert.Equal(t, KeychainRef("group-chain"), n.TcpAo.Config.Keychain)
-		assert.Equal(t, uint8(1), n.TcpAo.Config.SendId)
+		assert.Equal(t, KeychainRef("group-chain"), n.TcpAo.Config.GetKeychain())
+		assert.Equal(t, uint8(1), n.TcpAo.Config.GetSendId())
 	})
 
 	t.Run("kept_when_configured", func(t *testing.T) {
@@ -89,8 +89,8 @@ func TestOverwriteNeighborConfigWithPeerGroupTcpAo(t *testing.T) {
 		n := newNeighborForTcpAoInheritanceTest()
 		n.TcpAo.Config = TcpAoConfig{Keychain: "peer-chain", SendId: 2}
 		require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, newPeerGroupForTcpAoInheritanceTest()))
-		assert.Equal(t, KeychainRef("peer-chain"), n.TcpAo.Config.Keychain)
-		assert.Equal(t, uint8(2), n.TcpAo.Config.SendId)
+		assert.Equal(t, KeychainRef("peer-chain"), n.TcpAo.Config.GetKeychain())
+		assert.Equal(t, uint8(2), n.TcpAo.Config.GetSendId())
 	})
 
 	// The peer group is consulted per leaf, so a neighbor that names only a
@@ -111,8 +111,8 @@ func TestOverwriteNeighborConfigWithPeerGroupTcpAo(t *testing.T) {
 		n := newNeighborForTcpAoInheritanceTest()
 		n.TcpAo.Config = TcpAoConfig{Keychain: "peer-chain"}
 		require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, newPeerGroupForTcpAoInheritanceTest()))
-		assert.Equal(t, KeychainRef("peer-chain"), n.TcpAo.Config.Keychain)
-		assert.Equal(t, uint8(1), n.TcpAo.Config.SendId)
+		assert.Equal(t, KeychainRef("peer-chain"), n.TcpAo.Config.GetKeychain())
+		assert.Equal(t, uint8(1), n.TcpAo.Config.GetSendId())
 	})
 }
 
@@ -167,13 +167,13 @@ func TestOverwriteNeighborConfigWithPeerGroupUnnumbered(t *testing.T) {
 
 	require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, pg))
 
-	assert.Equal(t, float64(180), n.Timers.Config.HoldTime)
+	assert.Equal(t, float64(180), n.Timers.Config.GetHoldTime())
 	// A field configured to its zero value still wins over the peer group.
-	assert.False(t, n.Transport.Config.PassiveMode)
+	assert.False(t, n.Transport.Config.GetPassiveMode())
 	require.Len(t, n.AfiSafis, 1)
-	assert.Equal(t, AFI_SAFI_TYPE_L3VPN_IPV4_UNICAST, n.AfiSafis[0].Config.AfiSafiName)
+	assert.Equal(t, AFI_SAFI_TYPE_L3VPN_IPV4_UNICAST, n.AfiSafis[0].Config.GetAfiSafiName())
 	// Nothing was said about the description, so it comes from the peer group.
-	assert.Equal(t, "group description", n.Config.Description)
+	assert.Equal(t, "group description", n.Config.GetDescription())
 }
 
 // A neighbor that has both an address and an interface is recorded under the
@@ -207,7 +207,7 @@ func TestOverwriteNeighborConfigWithPeerGroupAddressWins(t *testing.T) {
 
 	require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, pg))
 
-	assert.Equal(t, float64(180), n.Timers.Config.HoldTime)
+	assert.Equal(t, float64(180), n.Timers.Config.GetHoldTime())
 }
 
 // clearConfiguredFields drops the config file record, as if the neighbor had
@@ -247,11 +247,11 @@ func TestOverwriteNeighborConfigWithPeerGroupFromAPI(t *testing.T) {
 
 		require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, pg))
 
-		assert.Equal(t, "neighbor description", n.Config.Description)
-		assert.Equal(t, float64(180), n.Timers.Config.HoldTime)
-		assert.Equal(t, "group password", n.Config.AuthPassword)
-		assert.Equal(t, uint32(65000), n.Config.LocalAs)
-		assert.Equal(t, float64(30), n.Timers.Config.KeepaliveInterval)
+		assert.Equal(t, "neighbor description", n.Config.GetDescription())
+		assert.Equal(t, float64(180), n.Timers.Config.GetHoldTime())
+		assert.Equal(t, "group password", n.Config.GetAuthPassword())
+		assert.Equal(t, uint32(65000), n.Config.GetLocalAs())
+		assert.Equal(t, float64(30), n.Timers.Config.GetKeepaliveInterval())
 	})
 
 	// TCP-AO reaches the neighbor config through the API as well.
@@ -261,8 +261,8 @@ func TestOverwriteNeighborConfigWithPeerGroupFromAPI(t *testing.T) {
 		n := newNeighborForTcpAoInheritanceTest()
 		n.TcpAo.Config = TcpAoConfig{Keychain: "peer-chain", SendId: 2}
 		require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, newPeerGroupForTcpAoInheritanceTest()))
-		assert.Equal(t, KeychainRef("peer-chain"), n.TcpAo.Config.Keychain)
-		assert.Equal(t, uint8(2), n.TcpAo.Config.SendId)
+		assert.Equal(t, KeychainRef("peer-chain"), n.TcpAo.Config.GetKeychain())
+		assert.Equal(t, uint8(2), n.TcpAo.Config.GetSendId())
 	})
 
 	t.Run("afi_safis_kept", func(t *testing.T) {
@@ -283,7 +283,7 @@ func TestOverwriteNeighborConfigWithPeerGroupFromAPI(t *testing.T) {
 		require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, pg))
 
 		require.Len(t, n.AfiSafis, 1)
-		assert.Equal(t, AFI_SAFI_TYPE_IPV6_UNICAST, n.AfiSafis[0].Config.AfiSafiName)
+		assert.Equal(t, AFI_SAFI_TYPE_IPV6_UNICAST, n.AfiSafis[0].Config.GetAfiSafiName())
 	})
 
 	t.Run("afi_safis_inherited_when_empty", func(t *testing.T) {
@@ -303,7 +303,7 @@ func TestOverwriteNeighborConfigWithPeerGroupFromAPI(t *testing.T) {
 		require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, pg))
 
 		require.Len(t, n.AfiSafis, 1)
-		assert.Equal(t, AFI_SAFI_TYPE_IPV4_UNICAST, n.AfiSafis[0].Config.AfiSafiName)
+		assert.Equal(t, AFI_SAFI_TYPE_IPV4_UNICAST, n.AfiSafis[0].Config.GetAfiSafiName())
 	})
 
 	// peer-as and minimum-advertisement-interval used to be copied from the
@@ -327,8 +327,8 @@ func TestOverwriteNeighborConfigWithPeerGroupFromAPI(t *testing.T) {
 
 		require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, pg))
 
-		assert.Equal(t, uint32(65002), n.Config.PeerAs)
-		assert.Equal(t, float64(5), n.Timers.Config.MinimumAdvertisementInterval)
+		assert.Equal(t, uint32(65002), n.Config.GetPeerAs())
+		assert.Equal(t, float64(5), n.Timers.Config.GetMinimumAdvertisementInterval())
 	})
 
 	// A peer group that does not set peer-as must not wipe what the caller
@@ -349,8 +349,8 @@ func TestOverwriteNeighborConfigWithPeerGroupFromAPI(t *testing.T) {
 
 		require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, pg))
 
-		assert.Equal(t, uint32(65002), n.Config.PeerAs)
-		assert.Equal(t, float64(5), n.Timers.Config.MinimumAdvertisementInterval)
+		assert.Equal(t, uint32(65002), n.Config.GetPeerAs())
+		assert.Equal(t, float64(5), n.Timers.Config.GetMinimumAdvertisementInterval())
 	})
 
 	t.Run("peer_as_inherited_when_the_caller_left_it_empty", func(t *testing.T) {
@@ -366,7 +366,7 @@ func TestOverwriteNeighborConfigWithPeerGroupFromAPI(t *testing.T) {
 
 		require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, pg))
 
-		assert.Equal(t, uint32(65001), n.Config.PeerAs)
+		assert.Equal(t, uint32(65001), n.Config.GetPeerAs())
 	})
 }
 
@@ -399,9 +399,9 @@ func TestOverwriteNeighborConfigWithPeerGroupKeepsConfiguredZeroValues(t *testin
 
 	require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, pg))
 
-	assert.Equal(t, "", n.Config.Description)
-	assert.False(t, n.Config.RouteFlapDamping)
-	assert.Equal(t, "group password", n.Config.AuthPassword)
+	assert.Equal(t, "", n.Config.GetDescription())
+	assert.False(t, n.Config.GetRouteFlapDamping())
+	assert.Equal(t, "group password", n.Config.GetAuthPassword())
 }
 
 // peer-as 0 means "accept any AS number in the received OPEN". A neighbor
@@ -427,7 +427,7 @@ func TestOverwriteNeighborConfigWithPeerGroupKeepsConfiguredZeroPeerAs(t *testin
 
 	require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, pg))
 
-	assert.Equal(t, uint32(0), n.Config.PeerAs)
+	assert.Equal(t, uint32(0), n.Config.GetPeerAs())
 }
 
 func TestSetDefaultNeighborConfigValuesBfdPort(t *testing.T) {
@@ -460,7 +460,7 @@ func TestSetDefaultNeighborConfigValuesBfdPort(t *testing.T) {
 				n.Config.PeerGroup = "pg"
 			}
 			require.NoError(t, SetDefaultNeighborConfigValues(n, pg, g))
-			assert.Equal(t, tt.want, n.Bfd.Config.Port)
+			assert.Equal(t, tt.want, n.Bfd.Config.GetPort())
 		})
 	}
 }
@@ -493,9 +493,9 @@ func TestOverwriteNeighborConfigWithPeerGroupGracefulRestart(t *testing.T) {
 
 		n := newNeighbor()
 		require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, newPeerGroup()))
-		assert.True(t, n.GracefulRestart.Config.Enabled)
-		assert.Equal(t, uint16(120), n.GracefulRestart.Config.RestartTime)
-		assert.Equal(t, uint16(300), n.GracefulRestart.Config.DeferralTime)
+		assert.True(t, n.GracefulRestart.Config.GetEnabled())
+		assert.Equal(t, uint16(120), n.GracefulRestart.Config.GetRestartTime())
+		assert.Equal(t, uint16(300), n.GracefulRestart.Config.GetDeferralTime())
 	})
 
 	t.Run("kept_when_configured", func(t *testing.T) {
@@ -515,10 +515,10 @@ func TestOverwriteNeighborConfigWithPeerGroupGracefulRestart(t *testing.T) {
 		n := newNeighbor()
 		n.GracefulRestart.Config = GracefulRestartConfig{Enabled: false, RestartTime: 90}
 		require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, newPeerGroup()))
-		assert.False(t, n.GracefulRestart.Config.Enabled)
-		assert.Equal(t, uint16(90), n.GracefulRestart.Config.RestartTime)
+		assert.False(t, n.GracefulRestart.Config.GetEnabled())
+		assert.Equal(t, uint16(90), n.GracefulRestart.Config.GetRestartTime())
 		// Not set by the neighbor, so it comes from the peer group.
-		assert.Equal(t, uint16(300), n.GracefulRestart.Config.DeferralTime)
+		assert.Equal(t, uint16(300), n.GracefulRestart.Config.GetDeferralTime())
 	})
 }
 
@@ -537,7 +537,7 @@ func TestSetDefaultNeighborConfigValuesIPv4MappedAddress(t *testing.T) {
 	assert.Equal(t, netip.MustParseAddr("::ffff:192.0.2.2"), n.Config.NeighborAddress)
 	assert.Equal(t, netip.MustParseAddr("0.0.0.0"), n.Transport.Config.LocalAddress)
 	require.Len(t, n.AfiSafis, 1)
-	assert.Equal(t, AFI_SAFI_TYPE_IPV4_UNICAST, n.AfiSafis[0].Config.AfiSafiName)
+	assert.Equal(t, AFI_SAFI_TYPE_IPV4_UNICAST, n.AfiSafis[0].Config.GetAfiSafiName())
 }
 
 // The Long-Lived Stale Time has 24 bits in the capability, but the

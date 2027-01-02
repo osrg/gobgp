@@ -327,7 +327,7 @@ func (s *BgpServer) listListeners(addr string) []*net.TCPListener {
 }
 
 func (s *BgpServer) active() error {
-	if s.bgpConfig.Global.Config.As == 0 {
+	if s.bgpConfig.Global.Config.GetAs() == 0 {
 		return fmt.Errorf("bgp server hasn't started yet")
 	}
 	return nil
@@ -461,7 +461,7 @@ func (s *BgpServer) passConnToPeer(conn net.Conn) {
 		}
 		conf := peer.fsm.pConf.ReadOnly()
 		localAddr := conf.Transport.Config.LocalAddress
-		bindInterface := conf.Transport.Config.BindInterface
+		bindInterface := conf.Transport.Config.GetBindInterface()
 		localAddrValid := func(laddr netip.Addr) bool {
 			if !laddr.IsValid() || laddr.IsUnspecified() {
 				return true
@@ -510,7 +510,7 @@ func (s *BgpServer) passConnToPeer(conn net.Conn) {
 			slog.Any("Key", debuglog.Lazy(addr)),
 		)
 		rib := s.globalRib
-		if pg.Conf.RouteServer.Config.RouteServerClient {
+		if pg.Conf.RouteServer.Config.GetRouteServerClient() {
 			rib = s.rsRib
 		}
 		peer := newDynamicPeer(&s.bgpConfig.Global, addr.String(), pg.Conf, rib, s.policy, s.logger)
@@ -533,7 +533,7 @@ func (s *BgpServer) passConnToPeer(conn net.Conn) {
 		s.neighborMap[addr] = peer
 		s.rebuildLocalClusterIDs()
 		// As with static peers, an unspecified source waits for Established.
-		if s.bfdServer != nil && conf.Bfd.Config.Enabled {
+		if s.bfdServer != nil && conf.Bfd.Config.GetEnabled() {
 			if err := s.addBFDPeer(conf); err != nil {
 				s.logger.Warn("failed to add BFD peer for dynamic neighbor",
 					slog.String("Topic", "Peer"),
@@ -812,7 +812,7 @@ func (s *BgpServer) prePolicyFilterpath(peer *peer, path *table.Path) (*table.Pa
 	// also check we can import this path using table.CanImportToVrf()
 	// if we can, make it local path by calling (*Path).ToLocal()
 	conf := peer.fsm.pConf.ReadOnly()
-	peerVrf := conf.Config.Vrf
+	peerVrf := conf.Config.GetVrf()
 	if path != nil && peerVrf != "" {
 		if f := path.GetFamily(); f != bgp.RF_IPv4_VPN && f != bgp.RF_IPv6_VPN && f != bgp.RF_FS_IPv4_VPN && f != bgp.RF_FS_IPv6_VPN {
 			return nil, nil, true
@@ -830,7 +830,7 @@ func (s *BgpServer) prePolicyFilterpath(peer *peer, path *table.Path) (*table.Pa
 
 	// replace-peer-as handling
 	if path != nil && !path.IsWithdraw && conf.AsPathOptions.State.ReplacePeerAs {
-		path = path.ReplaceAS(conf.Config.LocalAs, conf.Config.PeerAs)
+		path = path.ReplaceAS(conf.Config.GetLocalAs(), conf.Config.GetPeerAs())
 	}
 
 	if path = filterpath(peer, path); path == nil {
@@ -1244,7 +1244,7 @@ func (s *BgpServer) notifyPrePolicyUpdateWatcher(peer *peer, pathList []*table.P
 	ev := &watchEventUpdate{
 		Message:      msg,
 		PeerAS:       conf.State.PeerAs,
-		LocalAS:      conf.Config.LocalAs,
+		LocalAS:      conf.Config.GetLocalAs(),
 		PeerAddress:  conf.State.NeighborAddress,
 		LocalAddress: conf.Transport.State.LocalAddress,
 		PeerID:       conf.State.RemoteRouterId,
@@ -1274,7 +1274,7 @@ func (s *BgpServer) notifyPostPolicyUpdateWatcher(peer *peer, pathList []*table.
 	peer.fsm.lock.Unlock()
 	ev := &watchEventUpdate{
 		PeerAS:       conf.State.PeerAs,
-		LocalAS:      conf.Config.LocalAs,
+		LocalAS:      conf.Config.GetLocalAs(),
 		PeerAddress:  conf.State.NeighborAddress,
 		LocalAddress: conf.Transport.State.LocalAddress,
 		PeerID:       conf.State.RemoteRouterId,
@@ -1319,7 +1319,7 @@ func (s *BgpServer) notifyAdjInWithdrawWatcher(peer *peer, pathList []*table.Pat
 	peer.fsm.lock.Unlock()
 	ev := &watchEventUpdate{
 		PeerAS:       conf.State.PeerAs,
-		LocalAS:      conf.Config.LocalAs,
+		LocalAS:      conf.Config.GetLocalAs(),
 		PeerAddress:  conf.State.NeighborAddress,
 		LocalAddress: conf.Transport.State.LocalAddress,
 		PeerID:       conf.State.RemoteRouterId,
@@ -1360,7 +1360,7 @@ func newWatchEventPeer(peer *peer, m *fsmMsg, newState, oldState bgp.FSMState, t
 	e := &watchEventPeer{
 		Type:          t,
 		PeerAS:        conf.State.PeerAs,
-		LocalAS:       conf.Config.LocalAs,
+		LocalAS:       conf.Config.GetLocalAs(),
 		PeerAddress:   conf.State.NeighborAddress,
 		LocalAddress:  conf.Transport.State.LocalAddress,
 		PeerPort:      conf.Transport.State.RemotePort,
@@ -1372,11 +1372,11 @@ func newWatchEventPeer(peer *peer, m *fsmMsg, newState, oldState bgp.FSMState, t
 		OldState:      oldState,
 		AdminState:    peer.AdminState(),
 		Timestamp:     time.Now(),
-		PeerInterface: conf.Config.NeighborInterface,
+		PeerInterface: conf.Config.GetNeighborInterface(),
 		RemoteCap:     capList,
 		LocalCap:      localCaps,
-		PeerGroup:     conf.Config.PeerGroup,
-		Description:   conf.Config.Description,
+		PeerGroup:     conf.Config.GetPeerGroup(),
+		Description:   conf.Config.GetDescription(),
 	}
 
 	if m != nil {
@@ -1498,7 +1498,7 @@ func filteredPathForPeer(peer *peer, path *table.Path) *table.Path {
 		return nil
 	}
 	conf := peer.fsm.pConf.ReadOnly()
-	if conf.Config.Vrf == "" {
+	if conf.Config.GetVrf() == "" {
 		return path
 	}
 	switch path.GetFamily() {
@@ -1524,13 +1524,13 @@ func pathForPeer(peer *peer, path *table.Path) *table.Path {
 		return nil
 	}
 	conf := peer.fsm.pConf.ReadOnly()
-	if conf.Config.Vrf != "" {
+	if conf.Config.GetVrf() != "" {
 		switch path.GetFamily() {
 		case bgp.RF_IPv4_VPN, bgp.RF_IPv6_VPN, bgp.RF_FS_IPv4_VPN, bgp.RF_FS_IPv6_VPN:
 		default:
 			return nil
 		}
-		vrf, ok := peer.localRib.GetVrf(conf.Config.Vrf)
+		vrf, ok := peer.localRib.GetVrf(conf.Config.GetVrf())
 		if !ok || !table.CanImportToVrf(vrf, path) {
 			return nil
 		}
@@ -1689,9 +1689,9 @@ func (s *BgpServer) propagateUpdate(peer *peer, pathList []*table.Path) {
 	var peerVrf string
 	if peer != nil {
 		conf := peer.fsm.pConf.ReadOnly()
-		vrf = !rs && conf.Config.Vrf != ""
+		vrf = !rs && conf.Config.GetVrf() != ""
 		if vrf {
-			peerVrf = conf.Config.Vrf
+			peerVrf = conf.Config.GetVrf()
 		}
 	}
 
@@ -1961,7 +1961,7 @@ func (s *BgpServer) propagateUpdateToNeighbors(rib *table.TableManager, source *
 		}
 		f := func() bgp.Family {
 			conf := targetPeer.fsm.pConf.ReadOnly()
-			peerVrf := conf.Config.Vrf
+			peerVrf := conf.Config.GetVrf()
 			if peerVrf != "" {
 				switch family {
 				case bgp.RF_IPv4_VPN:
@@ -2205,7 +2205,7 @@ func (s *BgpServer) deferred(f bgp.Family) bool {
 // file when gobgpd is started with -r, or through the API.
 func (s *BgpServer) restartPeerAdded(peer *peer, c *oc.Neighbor) {
 	families, _ := oc.AfiSafis(c.AfiSafis).ToRfList()
-	deferral := time.Duration(c.GracefulRestart.Config.DeferralTime) * time.Second
+	deferral := time.Duration(c.GracefulRestart.Config.GetDeferralTime()) * time.Second
 	s.restartMu.Lock()
 	a := s.restart.PeerAdded(peer.ID(), families)
 	s.restartMu.Unlock()
@@ -2443,7 +2443,7 @@ func (s *BgpServer) handleFSMMessage(peer *peer, e *fsmMsg) {
 			s.resetAdvertisedRoutes(peer)
 			s.dropAdjRIBIn(peer, dropFamilies)
 
-			if newConf.Config.PeerAs == 0 {
+			if newConf.Config.GetPeerAs() == 0 {
 				peer.fsm.lock.Lock()
 				conf := peer.fsm.pConf.ReadCopy()
 				conf.State.PeerAs = 0
@@ -2479,18 +2479,18 @@ func (s *BgpServer) handleFSMMessage(peer *peer, e *fsmMsg) {
 			// An explicit source already has its session and is left alone. An
 			// inferred source is kept across reconnects; the BFD server replaces
 			// it only when the established socket's source differs.
-			if conf.Bfd.Config.Enabled && s.bfdServer != nil && s.neighborMap[conf.State.NeighborAddress] == peer {
+			if conf.Bfd.Config.GetEnabled() && s.bfdServer != nil && s.neighborMap[conf.State.NeighborAddress] == peer {
 				if err := s.addBFDPeer(conf); err != nil {
 					peer.fsm.logger.Warn("failed to add established BFD session", slog.Any("Error", err))
 				}
 			}
 			peerInfo := table.NewPeerInfo(peer.fsm.gConf, conf,
-				conf.State.PeerAs, conf.Config.LocalAs,
+				conf.State.PeerAs, conf.Config.GetLocalAs(),
 				conf.State.RemoteRouterId,
 				peer.fsm.gConf.Config.RouterId, conf.Transport.State.RemoteAddress, conf.Transport.State.LocalAddress)
 			// DeleteVrf fails while a neighbor is in the VRF, so the ID
 			// does not change while the paths from this session exist.
-			if vrf, ok := s.globalRib.GetVrf(conf.Config.Vrf); ok {
+			if vrf, ok := s.globalRib.GetVrf(conf.Config.GetVrf()); ok {
 				peerInfo.VrfID = vrf.Id
 			}
 			previous := peer.peerInfo.Swap(peerInfo)
@@ -2517,7 +2517,7 @@ func (s *BgpServer) handleFSMMessage(peer *peer, e *fsmMsg) {
 			// any routes (and EORs) before we send ours (or deferral-timer expires).
 			c := conf.GetAfiSafi(bgp.RF_RTC_UC)
 			notPeerRestarting := !peer.grRestarting()
-			waitRTC := peer.IsFamilyEnabled(bgp.RF_RTC_UC) && notPeerRestarting && c.RouteTargetMembership.Config.DeferralTime > 0
+			waitRTC := peer.IsFamilyEnabled(bgp.RF_RTC_UC) && notPeerRestarting && c.RouteTargetMembership.Config.GetDeferralTime() > 0
 			peer.setRtcEORWait(waitRTC)
 			// Publish Established after preparing the peer and before queuing
 			// the initial update, so subsequent withdrawals are not suppressed
@@ -2534,7 +2534,7 @@ func (s *BgpServer) handleFSMMessage(peer *peer, e *fsmMsg) {
 						sendfsmOutgoingMsg(peer, paths)
 					}
 				})
-				s.startDeferralTimer(peer, time.Second*time.Duration(c.RouteTargetMembership.Config.DeferralTime))
+				s.startDeferralTimer(peer, time.Second*time.Duration(c.RouteTargetMembership.Config.GetDeferralTime()))
 			} else {
 				s.getBestFromLocalCallback(peer, peer.negotiatedRFList(), true, true, func(paths []*table.Path, filtered []*table.Path) {
 					if len(paths) > 0 {
@@ -2798,7 +2798,7 @@ func (s *BgpServer) ListBmp(ctx context.Context, req *api.ListBmpRequest, fn fun
 			stations = append(stations, &api.ListBmpResponse_BmpStation{
 				Conf: &api.ListBmpResponse_BmpStation_Conf{
 					Address: s.c.Address.String(),
-					Port:    s.c.Port,
+					Port:    s.c.GetPort(),
 				},
 				State: &api.ListBmpResponse_BmpStation_State{
 					Uptime:   oc.ProtoTimestamp(s.uptime.Load()),
@@ -3360,10 +3360,10 @@ func (s *BgpServer) StartBgp(ctx context.Context, r *api.StartBgpRequest) error 
 			return err
 		}
 
-		if c.Config.Port > 0 {
+		if c.Config.GetPort() > 0 {
 			acceptCh := make(chan net.Conn, 32)
 			for _, addr := range c.Config.LocalAddressList {
-				l, err := netutils.NewTCPListener(s.logger, addr.String(), uint32(c.Config.Port), g.BindToDevice, acceptCh)
+				l, err := netutils.NewTCPListener(s.logger, addr.String(), uint32(c.Config.GetPort()), g.BindToDevice, acceptCh)
 				if err != nil {
 					return err
 				}
@@ -3455,7 +3455,7 @@ func (s *BgpServer) AddVrf(ctx context.Context, r *api.AddVrfRequest) error {
 		}
 
 		pi := &table.PeerInfo{
-			AS:      s.bgpConfig.Global.Config.As,
+			AS:      s.bgpConfig.Global.Config.GetAs(),
 			LocalID: s.bgpConfig.Global.Config.RouterId,
 		}
 
@@ -3483,7 +3483,7 @@ func (s *BgpServer) DeleteVrf(ctx context.Context, r *api.DeleteVrfRequest) erro
 		name := r.Name
 		for _, n := range s.neighborMap {
 			conf := n.fsm.pConf.ReadOnly()
-			peerVrf := conf.Config.Vrf
+			peerVrf := conf.Config.GetVrf()
 			if peerVrf == name {
 				return fmt.Errorf("failed to delete VRF %s: neighbor %s is in use", name, n.ID())
 			}
@@ -4048,12 +4048,12 @@ func (s *BgpServer) GetBgp(ctx context.Context, r *api.GetBgpRequest) (rsp *api.
 		}
 		rsp = &api.GetBgpResponse{
 			Global: &api.Global{
-				Asn:              g.Config.As,
+				Asn:              g.Config.GetAs(),
 				RouterId:         g.Config.RouterId.String(),
-				ListenPort:       g.Config.Port,
+				ListenPort:       g.Config.GetPort(),
 				ListenAddresses:  l,
-				UseMultiplePaths: g.UseMultiplePaths.Config.Enabled,
-				BindToDevice:     g.Config.BindToDevice,
+				UseMultiplePaths: g.UseMultiplePaths.Config.GetEnabled(),
+				BindToDevice:     g.Config.GetBindToDevice(),
 			},
 		}
 		return nil
@@ -4068,7 +4068,7 @@ func (s *BgpServer) ListDynamicNeighbor(ctx context.Context, r *api.ListDynamicN
 	toApi := func(dn *oc.DynamicNeighbor) *api.DynamicNeighbor {
 		return &api.DynamicNeighbor{
 			Prefix:    dn.Config.Prefix.String(),
-			PeerGroup: dn.Config.PeerGroup,
+			PeerGroup: dn.Config.GetPeerGroup(),
 		}
 	}
 	var l []*api.DynamicNeighbor
@@ -4136,7 +4136,7 @@ func (s *BgpServer) ListPeer(ctx context.Context, r *api.ListPeerRequest, fn fun
 		l = make([]*api.Peer, 0, len(s.neighborMap))
 		for k, peer := range s.neighborMap {
 			conf := peer.fsm.pConf.ReadOnly()
-			neighborIface := conf.Config.NeighborInterface
+			neighborIface := conf.Config.GetNeighborInterface()
 			if address != "" && address != k.String() && address != neighborIface {
 				continue
 			}
@@ -4194,7 +4194,7 @@ func (s *BgpServer) ListPeer(ctx context.Context, r *api.ListPeerRequest, fn fun
 }
 
 func (s *BgpServer) addPeerGroup(c *oc.PeerGroup) error {
-	name := c.Config.PeerGroupName
+	name := c.Config.GetPeerGroupName()
 	if _, y := s.peerGroupMap[name]; y {
 		return fmt.Errorf("can't overwrite the existing peer-group: %s", name)
 	}
@@ -4206,7 +4206,7 @@ func (s *BgpServer) addPeerGroup(c *oc.PeerGroup) error {
 		slog.String("Topic", "Peer"),
 		slog.String("Name", name))
 
-	s.peerGroupMap[c.Config.PeerGroupName] = newPeerGroup(c)
+	s.peerGroupMap[c.Config.GetPeerGroupName()] = newPeerGroup(c)
 
 	return nil
 }
@@ -4216,10 +4216,10 @@ func (s *BgpServer) addPeerGroup(c *oc.PeerGroup) error {
 func (s *BgpServer) setPeerPolicy(peer *peer, a oc.ApplyPolicy) error {
 	// Route-server clients use their own assignment even when none is configured.
 	if peer.isRouteServerClient() {
-		if a.Config.DefaultImportPolicy == "" {
+		if a.Config.GetDefaultImportPolicy() == "" {
 			a.Config.DefaultImportPolicy = oc.DEFAULT_POLICY_TYPE_ACCEPT_ROUTE
 		}
-		if a.Config.DefaultExportPolicy == "" {
+		if a.Config.GetDefaultExportPolicy() == "" {
 			a.Config.DefaultExportPolicy = oc.DEFAULT_POLICY_TYPE_ACCEPT_ROUTE
 		}
 	}
@@ -4240,10 +4240,10 @@ func (s *BgpServer) addNeighbor(c *oc.Neighbor) error {
 	// neighbor up front with "NeighborAddress is not configured". The config-file
 	// path already defaults before addNeighbor; this makes the gRPC path match.
 	var pgConf *oc.PeerGroup
-	if c.Config.PeerGroup != "" {
-		pg, ok := s.peerGroupMap[c.Config.PeerGroup]
+	if c.Config.GetPeerGroup() != "" {
+		pg, ok := s.peerGroupMap[c.Config.GetPeerGroup()]
 		if !ok {
-			return fmt.Errorf("no such peer-group: %s", c.Config.PeerGroup)
+			return fmt.Errorf("no such peer-group: %s", c.Config.GetPeerGroup())
 		}
 		pgConf = pg.Conf
 	}
@@ -4264,8 +4264,8 @@ func (s *BgpServer) addNeighbor(c *oc.Neighbor) error {
 		return fmt.Errorf("can't overwrite the existing peer: %s", addr)
 	}
 
-	if vrf := c.Config.Vrf; vrf != "" {
-		if c.RouteServer.Config.RouteServerClient {
+	if vrf := c.Config.GetVrf(); vrf != "" {
+		if c.RouteServer.Config.GetRouteServerClient() {
 			return fmt.Errorf("route server client can't be enslaved to VRF")
 		}
 		families, _ := oc.AfiSafis(c.AfiSafis).ToRfList()
@@ -4280,10 +4280,10 @@ func (s *BgpServer) addNeighbor(c *oc.Neighbor) error {
 		}
 	}
 
-	if c.RouteServer.Config.RouteServerClient && c.RouteReflector.Config.RouteReflectorClient {
+	if c.RouteServer.Config.GetRouteServerClient() && c.RouteReflector.Config.GetRouteReflectorClient() {
 		return fmt.Errorf("can't be both route-server-client and route-reflector-client")
 	}
-	if c.Config.AuthPassword != "" && c.TcpAo.Config.Keychain != "" {
+	if c.Config.GetAuthPassword() != "" && c.TcpAo.Config.GetKeychain() != "" {
 		return fmt.Errorf("TCP-AO and TCP-MD5 authentication are mutually exclusive")
 	}
 
@@ -4292,14 +4292,14 @@ func (s *BgpServer) addNeighbor(c *oc.Neighbor) error {
 		return err
 	}
 	rib := s.globalRib
-	if c.RouteServer.Config.RouteServerClient {
+	if c.RouteServer.Config.GetRouteServerClient() {
 		rib = s.rsRib
 	}
 	peer := newPeer(&s.bgpConfig.Global, c, bgp.BGP_FSM_IDLE, rib, s.policy, tcpAoKeyBinding, s.logger)
 	if err := s.setPeerPolicy(peer, c.ApplyPolicy); err != nil {
 		return fmt.Errorf("failed to set peer policy for %s: %v", addr, err)
 	}
-	if s.bgpConfig.Global.Config.Port > 0 {
+	if s.bgpConfig.Global.Config.GetPort() > 0 {
 		if err := s.addAuthKeysToListeners(s.listListeners(addr), ipAddr, c, tcpAoKeyBinding); err != nil {
 			s.policy.DeletePeerPolicy(peer.ID())
 			return err
@@ -4326,15 +4326,15 @@ func (s *BgpServer) addNeighbor(c *oc.Neighbor) error {
 }
 
 func (s *BgpServer) getTcpAoKeyBinding(config *oc.TcpAoConfig) (*tcpAoKeyBinding, error) {
-	if config == nil || config.Keychain == "" {
+	if config == nil || config.GetKeychain() == "" {
 		return nil, nil
 	}
-	name := string(config.Keychain)
+	name := string(config.GetKeychain())
 	keychain, ok := s.keychainStore.getKeychain(name)
 	if !ok {
 		return nil, fmt.Errorf("TCP-AO keychain %q does not exist", name)
 	}
-	preferred := config.SendId
+	preferred := config.GetSendId()
 	if !keychain.hasSendID(preferred) {
 		return nil, fmt.Errorf("TCP-AO keychain %q has no key with send ID %d", name, preferred)
 	}
@@ -4351,8 +4351,8 @@ func (s *BgpServer) addAuthKeysToListeners(listeners []*net.TCPListener, peerAdd
 			return fmt.Errorf("failed to configure TCP-AO listener for peer %s: %w", peerAddr, err)
 		}
 	}
-	if config.Config.AuthPassword != "" {
-		if err := s.addMD5KeyToListeners(listeners, config.Transport.Config.BindInterface, peerAddr.String(), config.Config.AuthPassword); err != nil {
+	if config.Config.GetAuthPassword() != "" {
+		if err := s.addMD5KeyToListeners(listeners, config.Transport.Config.GetBindInterface(), peerAddr.String(), config.Config.GetAuthPassword()); err != nil {
 			return err
 		}
 	}
@@ -4396,8 +4396,8 @@ type md5Key struct {
 
 func peerGroupMD5Key(pg *oc.PeerGroup) md5Key {
 	return md5Key{
-		password:      pg.Config.AuthPassword,
-		bindInterface: pg.Transport.Config.BindInterface,
+		password:      pg.Config.GetAuthPassword(),
+		bindInterface: pg.Transport.Config.GetBindInterface(),
 	}
 }
 
@@ -4453,7 +4453,7 @@ func (s *BgpServer) rebuildLocalClusterIDs() {
 	ids := make(map[netip.Addr]struct{})
 	for _, peer := range s.neighborMap {
 		conf := peer.fsm.pConf.ReadOnly()
-		if !conf.RouteReflector.Config.RouteReflectorClient {
+		if !conf.RouteReflector.Config.GetRouteReflectorClient() {
 			continue
 		}
 		clusterID := conf.RouteReflector.State.RouteReflectorClusterId
@@ -4496,9 +4496,9 @@ func bfdSourceAddress(conf *oc.Neighbor) netip.Addr {
 // the listener, so it binds to the global bind-to-device as before.
 func (s *BgpServer) bfdBindInterface(conf *oc.Neighbor) string {
 	if isDynamicNeighborConf(conf) {
-		return s.bgpConfig.Global.Config.BindToDevice
+		return s.bgpConfig.Global.Config.GetBindToDevice()
 	}
-	return conf.Transport.Config.BindInterface
+	return conf.Transport.Config.GetBindInterface()
 }
 
 func (s *BgpServer) addBFDPeer(conf *oc.Neighbor) error {
@@ -4520,12 +4520,12 @@ func (s *BgpServer) addBFDPeer(conf *oc.Neighbor) error {
 // iBGP, any TTL is accepted.
 func bfdMinTTL(conf *oc.Neighbor) int {
 	ttl := 0
-	if conf.TtlSecurity.Config.Enabled {
+	if conf.TtlSecurity.Config.GetEnabled() {
 		ttl = 255
-	} else if conf.Config.PeerAs != 0 && conf.Config.PeerType == oc.PEER_TYPE_EXTERNAL {
+	} else if conf.Config.GetPeerAs() != 0 && conf.Config.GetPeerType() == oc.PEER_TYPE_EXTERNAL {
 		ttl = 1
-		if conf.EbgpMultihop.Config.Enabled {
-			ttl = int(conf.EbgpMultihop.Config.MultihopTtl)
+		if conf.EbgpMultihop.Config.GetEnabled() {
+			ttl = int(conf.EbgpMultihop.Config.GetMultihopTtl())
 		}
 	}
 	if ttl == 0 {
@@ -4552,11 +4552,11 @@ func (s *BgpServer) updateBfdPeer(
 
 	// addPeer keeps a running session when only its timers change and replaces
 	// it otherwise, so the session is deleted here only when none follows.
-	if newConfig.Enabled && localAddress.IsValid() && !localAddress.IsUnspecified() {
+	if newConfig.GetEnabled() && localAddress.IsValid() && !localAddress.IsUnspecified() {
 		return s.bfdServer.addPeer(context.Background(), ipAddr, newConfig, localAddress, newBindInterface, minTTL)
 	}
 
-	if oldConfig.Enabled {
+	if oldConfig.GetEnabled() {
 		if err := s.bfdServer.DeletePeer(context.Background(), ipAddr); err != nil {
 			return err
 		}
@@ -4610,11 +4610,11 @@ func (s *BgpServer) AddDynamicNeighbor(ctx context.Context, r *api.AddDynamicNei
 				PeerGroup: r.DynamicNeighbor.PeerGroup,
 			},
 		}
-		pg, ok := s.peerGroupMap[c.Config.PeerGroup]
+		pg, ok := s.peerGroupMap[c.Config.GetPeerGroup()]
 		if !ok {
-			return fmt.Errorf("no such peer-group: %s", c.Config.PeerGroup)
+			return fmt.Errorf("no such peer-group: %s", c.Config.GetPeerGroup())
 		}
-		if pg.Conf.TcpAo.Config.Keychain != "" {
+		if pg.Conf.TcpAo.Config.GetKeychain() != "" {
 			return status.Error(codes.Unimplemented, "TCP-AO dynamic neighbors are not supported")
 		}
 
@@ -4622,10 +4622,10 @@ func (s *BgpServer) AddDynamicNeighbor(ctx context.Context, r *api.AddDynamicNei
 		// group, so that a failure leaves no prefix whose connections would
 		// be accepted without authentication.
 		pConf := pg.Conf
-		if pConf.Config.AuthPassword != "" {
+		if pConf.Config.GetAuthPassword() != "" {
 			prefix := r.DynamicNeighbor.Prefix
 			addr, _, _ := net.ParseCIDR(prefix)
-			if err := s.addMD5KeyToListeners(s.listListeners(addr.String()), pConf.Transport.Config.BindInterface, prefix, pConf.Config.AuthPassword); err != nil {
+			if err := s.addMD5KeyToListeners(s.listListeners(addr.String()), pConf.Transport.Config.GetBindInterface(), prefix, pConf.Config.GetAuthPassword()); err != nil {
 				return err
 			}
 			s.logger.Info("successfully set md5 for dynamic peer",
@@ -4680,8 +4680,8 @@ func (s *BgpServer) deleteNeighborStart(n *peer, code, subcode uint8, sendNotifi
 		}
 	}
 	for _, l := range listeners {
-		if configured.Config.AuthPassword != "" {
-			if err := netutils.SetTCPMD5SigSockopt(l, configured.Transport.Config.BindInterface, addr, ""); err != nil {
+		if configured.Config.GetAuthPassword() != "" {
+			if err := netutils.SetTCPMD5SigSockopt(l, configured.Transport.Config.GetBindInterface(), addr, ""); err != nil {
 				n.fsm.logger.Warn("failed to unset md5", slog.String("Err", err.Error()))
 			}
 		}
@@ -4709,7 +4709,7 @@ func (s *BgpServer) DeletePeerGroup(ctx context.Context, r *api.DeletePeerGroupR
 		name := r.Name
 		for _, n := range s.neighborMap {
 			conf := n.fsm.pConf.ReadOnly()
-			peerGroup := conf.Config.PeerGroup
+			peerGroup := conf.Config.GetPeerGroup()
 			if peerGroup == name {
 				return fmt.Errorf("failed to delete peer-group %s: neighbor %s is in use", name, n.ID())
 			}
@@ -4751,13 +4751,13 @@ func (s *BgpServer) findNeighbor(addr netip.Addr, intf string) (*peer, error) {
 		if !ok {
 			return nil, fmt.Errorf("can't find a peer configuration for %s", addr)
 		}
-		if intf != "" && n.fsm.pConf.ReadOnly().Config.NeighborInterface != intf {
+		if intf != "" && n.fsm.pConf.ReadOnly().Config.GetNeighborInterface() != intf {
 			return nil, fmt.Errorf("peer %s is not configured on interface %s", addr, intf)
 		}
 		return n, nil
 	}
 	for _, n := range s.neighborMap {
-		if n.fsm.pConf.ReadOnly().Config.NeighborInterface == intf {
+		if n.fsm.pConf.ReadOnly().Config.GetNeighborInterface() == intf {
 			return n, nil
 		}
 	}
@@ -4779,12 +4779,12 @@ func (s *BgpServer) DeleteDynamicNeighbor(ctx context.Context, r *api.DeleteDyna
 		pg.DeleteDynamicNeighbor(r.Prefix)
 
 		pConf := pg.Conf
-		if pConf.Config.AuthPassword != "" {
+		if pConf.Config.GetAuthPassword() != "" {
 			prefix := r.Prefix
 			addr, _, perr := net.ParseCIDR(prefix)
 			if perr == nil {
 				for _, l := range s.listListeners(addr.String()) {
-					if err := netutils.SetTCPMD5SigSockopt(l, pConf.Transport.Config.BindInterface, prefix, ""); err != nil {
+					if err := netutils.SetTCPMD5SigSockopt(l, pConf.Transport.Config.GetBindInterface(), prefix, ""); err != nil {
 						s.logger.Warn("failed to clear md5",
 							slog.String("Topic", "Peer"),
 							slog.String("Key", prefix),
@@ -4804,7 +4804,7 @@ func (s *BgpServer) DeleteDynamicNeighbor(ctx context.Context, r *api.DeleteDyna
 }
 
 func (s *BgpServer) updatePeerGroup(pg *oc.PeerGroup) error {
-	name := pg.Config.PeerGroupName
+	name := pg.Config.GetPeerGroupName()
 
 	group, ok := s.peerGroupMap[name]
 	if !ok {
@@ -4813,7 +4813,7 @@ func (s *BgpServer) updatePeerGroup(pg *oc.PeerGroup) error {
 	if err := oc.ValidateAfiSafis(pg.AfiSafis); err != nil {
 		return fmt.Errorf("peer-group %s: %w", name, err)
 	}
-	if pg.TcpAo.Config.Keychain != "" && len(group.dynamicNeighbors) != 0 {
+	if pg.TcpAo.Config.GetKeychain() != "" && len(group.dynamicNeighbors) != 0 {
 		return status.Error(codes.Unimplemented, "TCP-AO dynamic neighbors are not supported")
 	}
 
@@ -4843,11 +4843,11 @@ func (s *BgpServer) UpdatePeerGroup(ctx context.Context, r *api.UpdatePeerGroupR
 
 func (s *BgpServer) updateNeighbor(c *oc.Neighbor) error {
 	var pgConf *oc.PeerGroup
-	if c.Config.PeerGroup != "" {
-		if pg, ok := s.peerGroupMap[c.Config.PeerGroup]; ok {
+	if c.Config.GetPeerGroup() != "" {
+		if pg, ok := s.peerGroupMap[c.Config.GetPeerGroup()]; ok {
 			pgConf = pg.Conf
 		} else {
-			return fmt.Errorf("no such peer-group: %s", c.Config.PeerGroup)
+			return fmt.Errorf("no such peer-group: %s", c.Config.GetPeerGroup())
 		}
 	}
 	if err := oc.SetDefaultNeighborConfigValues(c, pgConf, &s.bgpConfig.Global); err != nil {
@@ -4890,22 +4890,22 @@ func (s *BgpServer) updateNeighbor(c *oc.Neighbor) error {
 		conf.Bfd.Config = c.Bfd.Config
 	}
 
-	if original.Transport.Config.BindInterface != c.Transport.Config.BindInterface {
+	if original.Transport.Config.GetBindInterface() != c.Transport.Config.GetBindInterface() {
 		peer.fsm.logger.Info("Update BFD interface binding")
 		bfdConfigChanged = true
 	}
 
 	if original.NeedsResendOpenMessage(c) {
 		sub := uint8(bgp.BGP_ERROR_SUB_OTHER_CONFIGURATION_CHANGE)
-		if original.Config.AdminDown != c.Config.AdminDown {
+		if original.Config.GetAdminDown() != c.Config.GetAdminDown() {
 			sub = bgp.BGP_ERROR_SUB_ADMINISTRATIVE_SHUTDOWN
 			state := "Admin Down"
 
-			if !c.Config.AdminDown {
+			if !c.Config.GetAdminDown() {
 				state = "Admin Up"
 			}
 			peer.fsm.logger.Info("Update admin-state configuration", slog.String("State", state))
-		} else if original.Config.PeerAs != c.Config.PeerAs {
+		} else if original.Config.GetPeerAs() != c.Config.GetPeerAs() {
 			sub = bgp.BGP_ERROR_SUB_PEER_DECONFIGURED
 		}
 		// we don't hold fsm lock during del/add peer, deleteNeighbor do read only config
@@ -5210,11 +5210,11 @@ func (s *BgpServer) ListDefinedSet(ctx context.Context, r *api.ListDefinedSetReq
 	for _, cs := range cd.PrefixSets {
 		ad := &api.DefinedSet{
 			DefinedType: api.DefinedType_DEFINED_TYPE_PREFIX,
-			Name:        cs.PrefixSetName,
+			Name:        cs.GetPrefixSetName(),
 			Prefixes: func() []*api.Prefix {
 				l := make([]*api.Prefix, 0, len(cs.PrefixList))
 				for _, p := range cs.PrefixList {
-					elems := _regexpPrefixMaskLengthRange.FindStringSubmatch(p.MasklengthRange)
+					elems := _regexpPrefixMaskLengthRange.FindStringSubmatch(p.GetMasklengthRange())
 					min, _ := strconv.ParseUint(elems[1], 10, 32)
 					max, _ := strconv.ParseUint(elems[2], 10, 32)
 
@@ -5224,7 +5224,7 @@ func (s *BgpServer) ListDefinedSet(ctx context.Context, r *api.ListDefinedSetReq
 					}
 					l = append(l, &api.Prefix{
 						IpPrefix:      ipPrefix,
-						RtcPrefix:     p.RtcPrefix,
+						RtcPrefix:     p.GetRtcPrefix(),
 						MaskLengthMin: uint32(min),
 						MaskLengthMax: uint32(max),
 					})
@@ -5239,7 +5239,7 @@ func (s *BgpServer) ListDefinedSet(ctx context.Context, r *api.ListDefinedSetReq
 	for _, cs := range cd.NeighborSets {
 		ad := &api.DefinedSet{
 			DefinedType: api.DefinedType_DEFINED_TYPE_NEIGHBOR,
-			Name:        cs.NeighborSetName,
+			Name:        cs.GetNeighborSetName(),
 			List:        cs.NeighborInfoList,
 		}
 		if err := exec(ad); err != nil {
@@ -5249,7 +5249,7 @@ func (s *BgpServer) ListDefinedSet(ctx context.Context, r *api.ListDefinedSetReq
 	for _, cs := range cd.BgpDefinedSets.CommunitySets {
 		ad := &api.DefinedSet{
 			DefinedType: api.DefinedType_DEFINED_TYPE_COMMUNITY,
-			Name:        cs.CommunitySetName,
+			Name:        cs.GetCommunitySetName(),
 			List:        cs.CommunityList,
 		}
 		if err := exec(ad); err != nil {
@@ -5259,7 +5259,7 @@ func (s *BgpServer) ListDefinedSet(ctx context.Context, r *api.ListDefinedSetReq
 	for _, cs := range cd.BgpDefinedSets.ExtCommunitySets {
 		ad := &api.DefinedSet{
 			DefinedType: api.DefinedType_DEFINED_TYPE_EXT_COMMUNITY,
-			Name:        cs.ExtCommunitySetName,
+			Name:        cs.GetExtCommunitySetName(),
 			List:        cs.ExtCommunityList,
 		}
 		if err := exec(ad); err != nil {
@@ -5269,7 +5269,7 @@ func (s *BgpServer) ListDefinedSet(ctx context.Context, r *api.ListDefinedSetReq
 	for _, cs := range cd.BgpDefinedSets.LargeCommunitySets {
 		ad := &api.DefinedSet{
 			DefinedType: api.DefinedType_DEFINED_TYPE_LARGE_COMMUNITY,
-			Name:        cs.LargeCommunitySetName,
+			Name:        cs.GetLargeCommunitySetName(),
 			List:        cs.LargeCommunityList,
 		}
 		if err := exec(ad); err != nil {
@@ -5279,7 +5279,7 @@ func (s *BgpServer) ListDefinedSet(ctx context.Context, r *api.ListDefinedSetReq
 	for _, cs := range cd.BgpDefinedSets.AsPathSets {
 		ad := &api.DefinedSet{
 			DefinedType: api.DefinedType_DEFINED_TYPE_AS_PATH,
-			Name:        cs.AsPathSetName,
+			Name:        cs.GetAsPathSetName(),
 			List:        cs.AsPathList,
 		}
 		if err := exec(ad); err != nil {
@@ -5604,7 +5604,7 @@ func (s *BgpServer) ListRpki(ctx context.Context, r *api.ListRpkiRequest, fn fun
 			rpki := &api.Rpki{
 				Conf: &api.RPKIConf{
 					Address:    r.Config.Address.String(),
-					RemotePort: r.Config.Port,
+					RemotePort: r.Config.GetPort(),
 				},
 				State: &api.RPKIState{
 					Uptime:        oc.ProtoTimestamp(r.State.Uptime),
@@ -6361,7 +6361,7 @@ func (s *BgpServer) watch(opts ...WatchOption) (*watcher, error) {
 					conf := peer.fsm.pConf.ReadOnly()
 					update := &watchEventUpdate{
 						PeerAS:       conf.State.PeerAs,
-						LocalAS:      conf.Config.LocalAs,
+						LocalAS:      conf.Config.GetLocalAs(),
 						PeerAddress:  conf.State.NeighborAddress,
 						LocalAddress: conf.Transport.State.LocalAddress,
 						PeerID:       conf.State.RemoteRouterId,
@@ -6378,7 +6378,7 @@ func (s *BgpServer) watch(opts ...WatchOption) (*watcher, error) {
 					update = &watchEventUpdate{
 						Message:      eor,
 						PeerAS:       conf.State.PeerAs,
-						LocalAS:      conf.Config.LocalAs,
+						LocalAS:      conf.Config.GetLocalAs(),
 						PeerAddress:  conf.State.NeighborAddress,
 						LocalAddress: conf.Transport.State.LocalAddress,
 						PeerID:       conf.State.RemoteRouterId,
@@ -6616,13 +6616,13 @@ func (s *BgpServer) ListTcpAoKeychain(ctx context.Context, r *api.ListTcpAoKeych
 func (s *BgpServer) tcpAoKeychainUsed(name string) bool {
 	for _, group := range s.peerGroupMap {
 		config := &group.Conf.TcpAo.Config
-		if config.Keychain != "" && string(config.Keychain) == name {
+		if config.GetKeychain() != "" && string(config.GetKeychain()) == name {
 			return true
 		}
 	}
 	for _, peer := range s.neighborMap {
 		config := &peer.fsm.pConf.ReadOnly().TcpAo.Config
-		if config.Keychain != "" && string(config.Keychain) == name {
+		if config.GetKeychain() != "" && string(config.GetKeychain()) == name {
 			return true
 		}
 		keyBinding := peer.fsm.tcpAoKeyBinding.Load()
@@ -6636,7 +6636,7 @@ func (s *BgpServer) tcpAoKeychainUsed(name string) bool {
 func (s *BgpServer) tcpAoKeyConfigured(keychainName string, sendID uint8) bool {
 	for _, group := range s.peerGroupMap {
 		config := &group.Conf.TcpAo.Config
-		if config.Keychain != "" && string(config.Keychain) == keychainName && config.SendId == sendID {
+		if config.GetKeychain() != "" && string(config.GetKeychain()) == keychainName && config.GetSendId() == sendID {
 			return true
 		}
 	}
@@ -6729,8 +6729,8 @@ func (s *BgpServer) updateTcpAoKeychainSockets(name string, added, deleted []net
 }
 
 func (s *BgpServer) tcpAoBindInterface(peerConfig oc.TransportConfig) string {
-	if peerConfig.BindInterface != "" {
-		return peerConfig.BindInterface
+	if peerConfig.GetBindInterface() != "" {
+		return peerConfig.GetBindInterface()
 	}
-	return s.bgpConfig.Global.Config.BindToDevice
+	return s.bgpConfig.Global.Config.GetBindToDevice()
 }

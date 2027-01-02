@@ -471,7 +471,7 @@ func TestTcpAoPeerOperations(t *testing.T) {
 	peer = s.neighborMap[netip.MustParseAddr("192.0.2.1")]
 	require.NotNil(t, peer)
 	assert.Nil(t, peer.fsm.tcpAoKeyBinding.Load())
-	assert.Empty(t, peer.fsm.pConf.ReadOnly().TcpAo.Config.Keychain)
+	assert.Empty(t, peer.fsm.pConf.ReadOnly().TcpAo.Config.GetKeychain())
 
 	err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: tcpAoTestPeer("192.0.2.1", "primary", 1)})
 	require.NoError(t, err)
@@ -485,7 +485,7 @@ func TestTcpAoPeerOperations(t *testing.T) {
 	require.NoError(t, err)
 	peer = s.neighborMap[netip.MustParseAddr("192.0.2.1")]
 	require.NotNil(t, peer)
-	assert.Equal(t, uint8(1), peer.fsm.pConf.ReadOnly().TcpAo.Config.SendId)
+	assert.Equal(t, uint8(1), peer.fsm.pConf.ReadOnly().TcpAo.Config.GetSendId())
 
 	// Replacing the keychain recreates the peer so new sockets use the new keys.
 	previousPeer := peer
@@ -522,7 +522,7 @@ func TestTcpAoPeerOperations(t *testing.T) {
 	peer = s.neighborMap[netip.MustParseAddr("192.0.2.1")]
 	assert.Same(t, previousPeer, peer)
 	assert.Equal(t, uint8(5), peer.fsm.tcpAoKeyBinding.Load().preferredSendID)
-	assert.Equal(t, uint8(5), peer.fsm.pConf.ReadOnly().TcpAo.Config.SendId)
+	assert.Equal(t, uint8(5), peer.fsm.pConf.ReadOnly().TcpAo.Config.GetSendId())
 
 	// The old key can be removed after the peer has switched away from it.
 	_, err = s.UpdateTcpAoKeychain(context.Background(), &api.UpdateTcpAoKeychainRequest{
@@ -550,7 +550,7 @@ func TestTcpAoPeerOperations(t *testing.T) {
 	require.NoError(t, err)
 	peer = s.neighborMap[netip.MustParseAddr("192.0.2.1")]
 	assert.NotSame(t, previousPeer, peer)
-	assert.Equal(t, "blue", peer.fsm.pConf.ReadOnly().Transport.Config.BindInterface)
+	assert.Equal(t, "blue", peer.fsm.pConf.ReadOnly().Transport.Config.GetBindInterface())
 	assert.Equal(t, "blue", s.tcpAoBindInterface(peer.fsm.pConf.ReadOnly().Transport.Config))
 	assert.Equal(t, "primary", peer.fsm.tcpAoKeyBinding.Load().keychain.name)
 
@@ -585,7 +585,7 @@ func TestTcpAoPeerOperations(t *testing.T) {
 
 	peer = s.neighborMap[netip.MustParseAddr("192.0.2.20")]
 	require.NotNil(t, peer)
-	assert.Equal(t, "blue", peer.fsm.pConf.ReadOnly().Config.Vrf)
+	assert.Equal(t, "blue", peer.fsm.pConf.ReadOnly().Config.GetVrf())
 	keyBinding = peer.fsm.tcpAoKeyBinding.Load()
 	require.NotNil(t, keyBinding)
 	assert.Equal(t, "vrf-chain", keyBinding.keychain.name)
@@ -606,7 +606,7 @@ func TestTcpAoPeerOperations(t *testing.T) {
 	keyBinding = peer.fsm.tcpAoKeyBinding.Load()
 	require.NotNil(t, keyBinding)
 	assert.Equal(t, "group-chain", keyBinding.keychain.name)
-	assert.Equal(t, "group-chain", string(peer.fsm.pConf.ReadOnly().TcpAo.Config.Keychain))
+	assert.Equal(t, "group-chain", string(peer.fsm.pConf.ReadOnly().TcpAo.Config.GetKeychain()))
 }
 
 func TestTcpAoUpdatePeerWithClosedConnection(t *testing.T) {

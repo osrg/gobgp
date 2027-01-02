@@ -560,7 +560,7 @@ func (z *zebraClient) loop() {
 			switch msg := ev.(type) {
 			case *watchEventBestPath:
 				_, multiplePathsOptions := z.globalRibOptions()
-				if multiplePathsOptions.Enabled {
+				if multiplePathsOptions.GetEnabled() {
 					for _, paths := range msg.MultiPathList {
 						z.updatePathByNexthopCache(paths)
 						for i := range msg.Vrf {

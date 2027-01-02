@@ -332,7 +332,7 @@ func NewPrefix(c oc.Prefix) (*Prefix, error) {
 		Prefix:        prefix,
 		AddressFamily: rf,
 	}
-	maskRange := c.MasklengthRange
+	maskRange := c.GetMasklengthRange()
 
 	if maskRange == "" {
 		l := prefix.Bits()
@@ -494,7 +494,7 @@ func NewPrefixSetFromApiStruct(name string, prefixes []*Prefix) (*PrefixSet, err
 }
 
 func NewPrefixSet(c oc.PrefixSet) (*PrefixSet, error) {
-	name := c.PrefixSetName
+	name := c.GetPrefixSetName()
 	if name == "" {
 		if len(c.PrefixList) == 0 {
 			return nil, nil
@@ -772,7 +772,7 @@ func NewNeighborSetFromApiStruct(name string, list []string) (*NeighborSet, erro
 }
 
 func NewNeighborSet(c oc.NeighborSet) (*NeighborSet, error) {
-	name := c.NeighborSetName
+	name := c.GetNeighborSetName()
 	if name == "" {
 		if len(c.NeighborInfoList) == 0 {
 			return nil, nil
@@ -984,7 +984,7 @@ func (s *AsPathSet) MarshalJSON() ([]byte, error) {
 }
 
 func NewAsPathSet(c oc.AsPathSet) (*AsPathSet, error) {
-	name := c.AsPathSetName
+	name := c.GetAsPathSetName()
 	if name == "" {
 		if len(c.AsPathList) == 0 {
 			return nil, nil
@@ -1620,7 +1620,7 @@ func ParseExtCommunityRegexp(arg string) (bgp.ExtendedCommunityAttrSubType, *reg
 }
 
 func NewCommunitySet(c oc.CommunitySet) (*CommunitySet, error) {
-	name := c.CommunitySetName
+	name := c.GetCommunitySetName()
 	if name == "" {
 		if len(c.CommunityList) == 0 {
 			return nil, nil
@@ -1968,7 +1968,7 @@ func (s *ExtCommunitySet) rebuildExtMatchers() {
 }
 
 func NewExtCommunitySet(c oc.ExtCommunitySet) (*ExtCommunitySet, error) {
-	name := c.ExtCommunitySetName
+	name := c.GetExtCommunitySetName()
 	if name == "" {
 		if len(c.ExtCommunityList) == 0 {
 			return nil, nil
@@ -2085,7 +2085,7 @@ func ParseLargeCommunityRegexp(arg string) (*regexp.Regexp, error) {
 }
 
 func NewLargeCommunitySet(c oc.LargeCommunitySet) (*LargeCommunitySet, error) {
-	name := c.LargeCommunitySetName
+	name := c.GetLargeCommunitySetName()
 	if name == "" {
 		if len(c.LargeCommunityList) == 0 {
 			return nil, nil
@@ -2252,16 +2252,16 @@ func prefixAfi(p netip.Prefix) uint16 {
 }
 
 func NewPrefixCondition(c oc.MatchPrefixSet) (*PrefixCondition, error) {
-	if c.PrefixSet == "" {
+	if c.GetPrefixSet() == "" {
 		return nil, nil
 	}
-	o, err := NewMatchOption(c.MatchSetOptions)
+	o, err := NewMatchOption(c.GetMatchSetOptions())
 	if err != nil {
 		return nil, err
 	}
 	return &PrefixCondition{
 		set: &PrefixSet{
-			name: c.PrefixSet,
+			name: c.GetPrefixSet(),
 		},
 		option: o,
 	}, nil
@@ -2321,16 +2321,16 @@ func (c *NeighborCondition) Evaluate(path *Path, options *PolicyOptions) bool {
 func (c *NeighborCondition) Name() string { return c.set.name }
 
 func NewNeighborCondition(c oc.MatchNeighborSet) (*NeighborCondition, error) {
-	if c.NeighborSet == "" {
+	if c.GetNeighborSet() == "" {
 		return nil, nil
 	}
-	o, err := NewMatchOption(c.MatchSetOptions)
+	o, err := NewMatchOption(c.GetMatchSetOptions())
 	if err != nil {
 		return nil, err
 	}
 	return &NeighborCondition{
 		set: &NeighborSet{
-			name: c.NeighborSet,
+			name: c.GetNeighborSet(),
 		},
 		option: o,
 	}, nil
@@ -2397,16 +2397,16 @@ func (c *AsPathCondition) Evaluate(path *Path, _ *PolicyOptions) bool {
 func (c *AsPathCondition) Name() string { return c.set.name }
 
 func NewAsPathCondition(c oc.MatchAsPathSet) (*AsPathCondition, error) {
-	if c.AsPathSet == "" {
+	if c.GetAsPathSet() == "" {
 		return nil, nil
 	}
-	o, err := NewMatchOption(c.MatchSetOptions)
+	o, err := NewMatchOption(c.GetMatchSetOptions())
 	if err != nil {
 		return nil, err
 	}
 	return &AsPathCondition{
 		set: &AsPathSet{
-			name: c.AsPathSet,
+			name: c.GetAsPathSet(),
 		},
 		option: o,
 	}, nil
@@ -2471,17 +2471,17 @@ func (c *CommunityCondition) Evaluate(path *Path, _ *PolicyOptions) bool {
 func (c *CommunityCondition) Name() string { return c.set.name }
 
 func NewCommunityCondition(c oc.MatchCommunitySet) (*CommunityCondition, error) {
-	if c.CommunitySet == "" {
+	if c.GetCommunitySet() == "" {
 		return nil, nil
 	}
-	o, err := NewMatchOption(c.MatchSetOptions)
+	o, err := NewMatchOption(c.GetMatchSetOptions())
 	if err != nil {
 		return nil, err
 	}
 	return &CommunityCondition{
 		set: &CommunitySet{
 			regExpSet: regExpSet{
-				name: c.CommunitySet,
+				name: c.GetCommunitySet(),
 			},
 		},
 		option: o,
@@ -2537,17 +2537,17 @@ func (c *ExtCommunityCondition) Evaluate(path *Path, _ *PolicyOptions) bool {
 func (c *ExtCommunityCondition) Name() string { return c.set.name }
 
 func NewExtCommunityCondition(c oc.MatchExtCommunitySet) (*ExtCommunityCondition, error) {
-	if c.ExtCommunitySet == "" {
+	if c.GetExtCommunitySet() == "" {
 		return nil, nil
 	}
-	o, err := NewMatchOption(c.MatchSetOptions)
+	o, err := NewMatchOption(c.GetMatchSetOptions())
 	if err != nil {
 		return nil, err
 	}
 	return &ExtCommunityCondition{
 		set: &ExtCommunitySet{
 			regExpSet: regExpSet{
-				name: c.ExtCommunitySet,
+				name: c.GetExtCommunitySet(),
 			},
 		},
 		option: o,
@@ -2598,17 +2598,17 @@ func (c *LargeCommunityCondition) Evaluate(path *Path, _ *PolicyOptions) bool {
 func (c *LargeCommunityCondition) Name() string { return c.set.name }
 
 func NewLargeCommunityCondition(c oc.MatchLargeCommunitySet) (*LargeCommunityCondition, error) {
-	if c.LargeCommunitySet == "" {
+	if c.GetLargeCommunitySet() == "" {
 		return nil, nil
 	}
-	o, err := NewMatchOption(c.MatchSetOptions)
+	o, err := NewMatchOption(c.GetMatchSetOptions())
 	if err != nil {
 		return nil, err
 	}
 	return &LargeCommunityCondition{
 		set: &LargeCommunitySet{
 			regExpSet: regExpSet{
-				name: c.LargeCommunitySet,
+				name: c.GetLargeCommunitySet(),
 			},
 		},
 		option: o,
@@ -2651,19 +2651,19 @@ func (c *CommunityCountCondition) String() string {
 }
 
 func NewCommunityCountCondition(c oc.CommunityCount) (*CommunityCountCondition, error) {
-	if c.Value == 0 && c.Operator == "" {
+	if c.GetValue() == 0 && c.GetOperator() == "" {
 		return nil, nil
 	}
 	var op AttributeComparison
-	if i := c.Operator.ToInt(); i < 0 {
-		return nil, fmt.Errorf("invalid community count operator: %s", c.Operator)
+	if i := c.GetOperator().ToInt(); i < 0 {
+		return nil, fmt.Errorf("invalid community count operator: %s", c.GetOperator())
 	} else {
 		// take mod 3 because we have extended openconfig attribute-comparison
 		// for simple configuration. see oc.AttributeComparison definition
 		op = AttributeComparison(i % 3)
 	}
 	return &CommunityCountCondition{
-		count:    c.Value,
+		count:    c.GetValue(),
 		operator: op,
 	}, nil
 }
@@ -2704,19 +2704,19 @@ func (c *AsPathLengthCondition) String() string {
 }
 
 func NewAsPathLengthCondition(c oc.AsPathLength) (*AsPathLengthCondition, error) {
-	if c.Value == 0 && c.Operator == "" {
+	if c.GetValue() == 0 && c.GetOperator() == "" {
 		return nil, nil
 	}
 	var op AttributeComparison
-	if i := c.Operator.ToInt(); i < 0 {
-		return nil, fmt.Errorf("invalid as path length operator: %s", c.Operator)
+	if i := c.GetOperator().ToInt(); i < 0 {
+		return nil, fmt.Errorf("invalid as path length operator: %s", c.GetOperator())
 	} else {
 		// take mod 3 because we have extended openconfig attribute-comparison
 		// for simple configuration. see oc.AttributeComparison definition
 		op = AttributeComparison(i % 3)
 	}
 	return &AsPathLengthCondition{
-		length:   c.Value,
+		length:   c.GetValue(),
 		operator: op,
 	}, nil
 }
@@ -3101,12 +3101,12 @@ func (a *CommunityAction) String() string {
 }
 
 func NewCommunityAction(c oc.SetCommunity) (*CommunityAction, error) {
-	a, ok := CommunityOptionValueMap[strings.ToLower(c.Options)]
+	a, ok := CommunityOptionValueMap[strings.ToLower(c.GetOptions())]
 	if !ok {
 		if len(c.SetCommunityMethod.CommunitiesList) == 0 {
 			return nil, nil
 		}
-		return nil, fmt.Errorf("invalid option name: %s", c.Options)
+		return nil, fmt.Errorf("invalid option name: %s", c.GetOptions())
 	}
 	var list []uint32
 	var removeList []*regexp.Regexp
@@ -3245,12 +3245,12 @@ func (a *ExtCommunityAction) MarshalJSON() ([]byte, error) {
 }
 
 func NewExtCommunityAction(c oc.SetExtCommunity) (*ExtCommunityAction, error) {
-	a, ok := CommunityOptionValueMap[strings.ToLower(c.Options)]
+	a, ok := CommunityOptionValueMap[strings.ToLower(c.GetOptions())]
 	if !ok {
 		if len(c.SetExtCommunityMethod.CommunitiesList) == 0 {
 			return nil, nil
 		}
-		return nil, fmt.Errorf("invalid option name: %s", c.Options)
+		return nil, fmt.Errorf("invalid option name: %s", c.GetOptions())
 	}
 	var list, list8, list6 []bgp.ExtendedCommunityInterface
 	var removeList []*regexp.Regexp
@@ -3358,12 +3358,12 @@ func (a *LargeCommunityAction) MarshalJSON() ([]byte, error) {
 }
 
 func NewLargeCommunityAction(c oc.SetLargeCommunity) (*LargeCommunityAction, error) {
-	a, ok := CommunityOptionValueMap[strings.ToLower(string(c.Options))]
+	a, ok := CommunityOptionValueMap[strings.ToLower(string(c.GetOptions()))]
 	if !ok {
 		if len(c.SetLargeCommunityMethod.CommunitiesList) == 0 {
 			return nil, nil
 		}
-		return nil, fmt.Errorf("invalid option name: %s", c.Options)
+		return nil, fmt.Errorf("invalid option name: %s", c.GetOptions())
 	}
 	var list []*bgp.LargeCommunity
 	var removeList []*regexp.Regexp
@@ -3576,7 +3576,7 @@ func (a *AsPathPrependAction) ToConfig() *oc.SetAsPathPrepend {
 
 func (a *AsPathPrependAction) String() string {
 	c := a.ToConfig()
-	return fmt.Sprintf("prepend %s %d times", c.As, c.RepeatN)
+	return fmt.Sprintf("prepend %s %d times", c.GetAs(), c.GetRepeatN())
 }
 
 func (a *AsPathPrependAction) MarshalJSON() ([]byte, error) {
@@ -3587,9 +3587,9 @@ func (a *AsPathPrependAction) MarshalJSON() ([]byte, error) {
 // If ASN cannot be parsed, nil will be returned.
 func NewAsPathPrependAction(action oc.SetAsPathPrepend) (*AsPathPrependAction, error) {
 	a := &AsPathPrependAction{
-		repeat: action.RepeatN,
+		repeat: action.GetRepeatN(),
 	}
-	switch action.As {
+	switch action.GetAs() {
 	case "":
 		if a.repeat == 0 {
 			return nil, nil
@@ -3598,7 +3598,7 @@ func NewAsPathPrependAction(action oc.SetAsPathPrepend) (*AsPathPrependAction, e
 	case "last-as":
 		a.useLeftMost = true
 	default:
-		asn, err := strconv.ParseUint(action.As, 10, 32)
+		asn, err := strconv.ParseUint(action.GetAs(), 10, 32)
 		if err != nil {
 			return nil, fmt.Errorf("AS number string invalid")
 		}
@@ -3954,7 +3954,7 @@ func (lhs *Statement) Replace(rhs *Statement) error {
 }
 
 func NewStatement(c oc.Statement) (*Statement, error) {
-	if c.Name == "" {
+	if c.GetName() == "" {
 		return nil, fmt.Errorf("empty statement name")
 	}
 	var ra Action
@@ -3975,13 +3975,13 @@ func NewStatement(c oc.Statement) (*Statement, error) {
 			return NewAsPathLengthCondition(c.Conditions.BgpConditions.AsPathLength)
 		},
 		func() (Condition, error) {
-			return NewRpkiValidationCondition(c.Conditions.BgpConditions.RpkiValidationResult)
+			return NewRpkiValidationCondition(c.Conditions.BgpConditions.GetRpkiValidationResult())
 		},
 		func() (Condition, error) {
-			return NewRouteTypeCondition(c.Conditions.BgpConditions.RouteType)
+			return NewRouteTypeCondition(c.Conditions.BgpConditions.GetRouteType())
 		},
 		func() (Condition, error) {
-			return NewOriginCondition(c.Conditions.BgpConditions.OriginEq)
+			return NewOriginCondition(c.Conditions.BgpConditions.GetOriginEq())
 		},
 		func() (Condition, error) {
 			return NewAsPathCondition(c.Conditions.BgpConditions.MatchAsPathSet)
@@ -4006,10 +4006,10 @@ func NewStatement(c oc.Statement) (*Statement, error) {
 			return NewAfiSafiInCondition(c.Conditions.BgpConditions.AfiSafiInList)
 		},
 		func() (Condition, error) {
-			return NewLocalPrefEqCondition(c.Conditions.BgpConditions.LocalPrefEq)
+			return NewLocalPrefEqCondition(c.Conditions.BgpConditions.GetLocalPrefEq())
 		},
 		func() (Condition, error) {
-			return NewMedEqCondition(c.Conditions.BgpConditions.MedEq)
+			return NewMedEqCondition(c.Conditions.BgpConditions.GetMedEq())
 		},
 	}
 	cs = make([]Condition, 0, len(cfs))
@@ -4022,7 +4022,7 @@ func NewStatement(c oc.Statement) (*Statement, error) {
 			cs = append(cs, c)
 		}
 	}
-	ra, err = NewRoutingAction(c.Actions.RouteDisposition)
+	ra, err = NewRoutingAction(c.Actions.GetRouteDisposition())
 	if err != nil {
 		return nil, err
 	}
@@ -4037,19 +4037,19 @@ func NewStatement(c oc.Statement) (*Statement, error) {
 			return NewLargeCommunityAction(c.Actions.BgpActions.SetLargeCommunity)
 		},
 		func() (Action, error) {
-			return NewMedAction(c.Actions.BgpActions.SetMed)
+			return NewMedAction(c.Actions.BgpActions.GetSetMed())
 		},
 		func() (Action, error) {
-			return NewLocalPrefAction(c.Actions.BgpActions.SetLocalPref)
+			return NewLocalPrefAction(c.Actions.BgpActions.GetSetLocalPref())
 		},
 		func() (Action, error) {
 			return NewAsPathPrependAction(c.Actions.BgpActions.SetAsPathPrepend)
 		},
 		func() (Action, error) {
-			return NewNexthopAction(c.Actions.BgpActions.SetNextHop)
+			return NewNexthopAction(c.Actions.BgpActions.GetSetNextHop())
 		},
 		func() (Action, error) {
-			return NewOriginAction(c.Actions.BgpActions.SetRouteOrigin)
+			return NewOriginAction(c.Actions.BgpActions.GetSetRouteOrigin())
 		},
 	}
 	as = make([]Action, 0, len(afs))
@@ -4063,7 +4063,7 @@ func NewStatement(c oc.Statement) (*Statement, error) {
 		}
 	}
 	return &Statement{
-		Name:        c.Name,
+		Name:        c.GetName(),
 		Conditions:  cs,
 		RouteAction: ra,
 		ModActions:  as,
@@ -4158,7 +4158,7 @@ func (p *Policy) MarshalJSON() ([]byte, error) {
 }
 
 func NewPolicy(c oc.PolicyDefinition) (*Policy, error) {
-	if c.Name == "" {
+	if c.GetName() == "" {
 		return nil, fmt.Errorf("empty policy name")
 	}
 	var st []*Statement
@@ -4166,8 +4166,8 @@ func NewPolicy(c oc.PolicyDefinition) (*Policy, error) {
 	if len(stmts) != 0 {
 		st = make([]*Statement, 0, len(stmts))
 		for idx, stmt := range stmts {
-			if stmt.Name == "" {
-				stmt.Name = fmt.Sprintf("%s_stmt%d", c.Name, idx)
+			if stmt.GetName() == "" {
+				stmt.Name = fmt.Sprintf("%s_stmt%d", c.GetName(), idx)
 			}
 			s, err := NewStatement(stmt)
 			if err != nil {
@@ -4177,7 +4177,7 @@ func NewPolicy(c oc.PolicyDefinition) (*Policy, error) {
 		}
 	}
 	return &Policy{
-		Name:       c.Name,
+		Name:       c.GetName(),
 		Statements: st,
 	}, nil
 }
@@ -4315,10 +4315,10 @@ func (r *RoutingPolicy) getAssignmentFromConfig(dir PolicyDirection, a oc.ApplyP
 	switch dir {
 	case POLICY_DIRECTION_IMPORT:
 		names = c.ImportPolicyList
-		cdef = c.DefaultImportPolicy
+		cdef = c.GetDefaultImportPolicy()
 	case POLICY_DIRECTION_EXPORT:
 		names = c.ExportPolicyList
-		cdef = c.DefaultExportPolicy
+		cdef = c.GetDefaultExportPolicy()
 	default:
 		return nil, def, fmt.Errorf("invalid policy direction")
 	}
@@ -4845,16 +4845,16 @@ func (r *RoutingPolicy) AddPolicyAssignment(id string, dir PolicyDirection, poli
 	ps := make([]*Policy, 0, len(policies))
 	seen := make(map[string]bool)
 	for _, x := range policies {
-		p, ok := r.policyMap[x.Name]
+		p, ok := r.policyMap[x.GetName()]
 		if !ok {
-			err = fmt.Errorf("not found policy %s", x.Name)
+			err = fmt.Errorf("not found policy %s", x.GetName())
 			return err
 		}
-		if seen[x.Name] {
-			err = fmt.Errorf("duplicated policy %s", x.Name)
+		if seen[x.GetName()] {
+			err = fmt.Errorf("duplicated policy %s", x.GetName())
 			return err
 		}
-		seen[x.Name] = true
+		seen[x.GetName()] = true
 		ps = append(ps, p)
 	}
 	cur := r.getPolicy(id, dir)
@@ -4885,16 +4885,16 @@ func (r *RoutingPolicy) DeletePolicyAssignment(id string, dir PolicyDirection, p
 	ps := make([]*Policy, 0, len(policies))
 	seen := make(map[string]bool)
 	for _, x := range policies {
-		p, ok := r.policyMap[x.Name]
+		p, ok := r.policyMap[x.GetName()]
 		if !ok {
-			err = fmt.Errorf("not found policy %s", x.Name)
+			err = fmt.Errorf("not found policy %s", x.GetName())
 			return err
 		}
-		if seen[x.Name] {
-			err = fmt.Errorf("duplicated policy %s", x.Name)
+		if seen[x.GetName()] {
+			err = fmt.Errorf("duplicated policy %s", x.GetName())
 			return err
 		}
-		seen[x.Name] = true
+		seen[x.GetName()] = true
 		ps = append(ps, p)
 	}
 	cur := r.getPolicy(id, dir)
@@ -4933,16 +4933,16 @@ func (r *RoutingPolicy) SetPolicyAssignment(id string, dir PolicyDirection, poli
 	ps := make([]*Policy, 0, len(policies))
 	seen := make(map[string]bool)
 	for _, x := range policies {
-		p, ok := r.policyMap[x.Name]
+		p, ok := r.policyMap[x.GetName()]
 		if !ok {
-			err = fmt.Errorf("not found policy %s", x.Name)
+			err = fmt.Errorf("not found policy %s", x.GetName())
 			return err
 		}
-		if seen[x.Name] {
-			err = fmt.Errorf("duplicated policy %s", x.Name)
+		if seen[x.GetName()] {
+			err = fmt.Errorf("duplicated policy %s", x.GetName())
 			return err
 		}
-		seen[x.Name] = true
+		seen[x.GetName()] = true
 		ps = append(ps, p)
 	}
 	r.getPolicy(id, dir)
@@ -5107,29 +5107,29 @@ var _regexpMedActionType = regexp.MustCompile(`([+-]?)(\d+)`)
 
 func ToStatementApi(s *oc.Statement) *api.Statement {
 	cs := &api.Conditions{}
-	o, _ := NewMatchOption(s.Conditions.MatchPrefixSet.MatchSetOptions)
-	if s.Conditions.MatchPrefixSet.PrefixSet != "" {
+	o, _ := NewMatchOption(s.Conditions.MatchPrefixSet.GetMatchSetOptions())
+	if s.Conditions.MatchPrefixSet.GetPrefixSet() != "" {
 		cs.PrefixSet = &api.MatchSet{
 			Type: o.ToApi(),
-			Name: s.Conditions.MatchPrefixSet.PrefixSet,
+			Name: s.Conditions.MatchPrefixSet.GetPrefixSet(),
 		}
 	}
-	if s.Conditions.MatchNeighborSet.NeighborSet != "" {
-		o, _ := NewMatchOption(s.Conditions.MatchNeighborSet.MatchSetOptions)
+	if s.Conditions.MatchNeighborSet.GetNeighborSet() != "" {
+		o, _ := NewMatchOption(s.Conditions.MatchNeighborSet.GetMatchSetOptions())
 		cs.NeighborSet = &api.MatchSet{
 			Type: o.ToApi(),
-			Name: s.Conditions.MatchNeighborSet.NeighborSet,
+			Name: s.Conditions.MatchNeighborSet.GetNeighborSet(),
 		}
 	}
 
-	if s.Conditions.BgpConditions.CommunityCount.Operator != "" {
+	if s.Conditions.BgpConditions.CommunityCount.GetOperator() != "" {
 		cs.CommunityCount = &api.CommunityCount{
-			Count: s.Conditions.BgpConditions.CommunityCount.Value,
-			Type:  ToComparisonApi(s.Conditions.BgpConditions.CommunityCount.Operator),
+			Count: s.Conditions.BgpConditions.CommunityCount.GetValue(),
+			Type:  ToComparisonApi(s.Conditions.BgpConditions.CommunityCount.GetOperator()),
 		}
 	}
-	if s.Conditions.BgpConditions.OriginEq.ToInt() != -1 {
-		switch s.Conditions.BgpConditions.OriginEq {
+	if s.Conditions.BgpConditions.GetOriginEq().ToInt() != -1 {
+		switch s.Conditions.BgpConditions.GetOriginEq() {
 		case oc.BGP_ORIGIN_ATTR_TYPE_IGP:
 			cs.Origin = api.OriginType_ORIGIN_TYPE_IGP
 		case oc.BGP_ORIGIN_ATTR_TYPE_EGP:
@@ -5138,42 +5138,42 @@ func ToStatementApi(s *oc.Statement) *api.Statement {
 			cs.Origin = api.OriginType_ORIGIN_TYPE_INCOMPLETE
 		}
 	}
-	if s.Conditions.BgpConditions.AsPathLength.Operator != "" {
+	if s.Conditions.BgpConditions.AsPathLength.GetOperator() != "" {
 		cs.AsPathLength = &api.AsPathLength{
-			Length: s.Conditions.BgpConditions.AsPathLength.Value,
-			Type:   ToComparisonApi(s.Conditions.BgpConditions.AsPathLength.Operator),
+			Length: s.Conditions.BgpConditions.AsPathLength.GetValue(),
+			Type:   ToComparisonApi(s.Conditions.BgpConditions.AsPathLength.GetOperator()),
 		}
 	}
-	if s.Conditions.BgpConditions.MatchAsPathSet.AsPathSet != "" {
-		o, _ := NewMatchOption(s.Conditions.BgpConditions.MatchAsPathSet.MatchSetOptions)
+	if s.Conditions.BgpConditions.MatchAsPathSet.GetAsPathSet() != "" {
+		o, _ := NewMatchOption(s.Conditions.BgpConditions.MatchAsPathSet.GetMatchSetOptions())
 		cs.AsPathSet = &api.MatchSet{
 			Type: o.ToApi(),
-			Name: s.Conditions.BgpConditions.MatchAsPathSet.AsPathSet,
+			Name: s.Conditions.BgpConditions.MatchAsPathSet.GetAsPathSet(),
 		}
 	}
-	if s.Conditions.BgpConditions.MatchCommunitySet.CommunitySet != "" {
-		o, _ := NewMatchOption(s.Conditions.BgpConditions.MatchCommunitySet.MatchSetOptions)
+	if s.Conditions.BgpConditions.MatchCommunitySet.GetCommunitySet() != "" {
+		o, _ := NewMatchOption(s.Conditions.BgpConditions.MatchCommunitySet.GetMatchSetOptions())
 		cs.CommunitySet = &api.MatchSet{
 			Type: o.ToApi(),
-			Name: s.Conditions.BgpConditions.MatchCommunitySet.CommunitySet,
+			Name: s.Conditions.BgpConditions.MatchCommunitySet.GetCommunitySet(),
 		}
 	}
-	if s.Conditions.BgpConditions.MatchExtCommunitySet.ExtCommunitySet != "" {
-		o, _ := NewMatchOption(s.Conditions.BgpConditions.MatchExtCommunitySet.MatchSetOptions)
+	if s.Conditions.BgpConditions.MatchExtCommunitySet.GetExtCommunitySet() != "" {
+		o, _ := NewMatchOption(s.Conditions.BgpConditions.MatchExtCommunitySet.GetMatchSetOptions())
 		cs.ExtCommunitySet = &api.MatchSet{
 			Type: o.ToApi(),
-			Name: s.Conditions.BgpConditions.MatchExtCommunitySet.ExtCommunitySet,
+			Name: s.Conditions.BgpConditions.MatchExtCommunitySet.GetExtCommunitySet(),
 		}
 	}
-	if s.Conditions.BgpConditions.MatchLargeCommunitySet.LargeCommunitySet != "" {
-		o, _ := NewMatchOption(s.Conditions.BgpConditions.MatchLargeCommunitySet.MatchSetOptions)
+	if s.Conditions.BgpConditions.MatchLargeCommunitySet.GetLargeCommunitySet() != "" {
+		o, _ := NewMatchOption(s.Conditions.BgpConditions.MatchLargeCommunitySet.GetMatchSetOptions())
 		cs.LargeCommunitySet = &api.MatchSet{
 			Type: o.ToApi(),
-			Name: s.Conditions.BgpConditions.MatchLargeCommunitySet.LargeCommunitySet,
+			Name: s.Conditions.BgpConditions.MatchLargeCommunitySet.GetLargeCommunitySet(),
 		}
 	}
-	if s.Conditions.BgpConditions.RouteType != "" {
-		cs.RouteType = api.Conditions_RouteType(s.Conditions.BgpConditions.RouteType.ToInt())
+	if s.Conditions.BgpConditions.GetRouteType() != "" {
+		cs.RouteType = api.Conditions_RouteType(s.Conditions.BgpConditions.GetRouteType().ToInt())
 	}
 	if len(s.Conditions.BgpConditions.NextHopInList) > 0 {
 		l := make([]string, 0, len(s.Conditions.BgpConditions.NextHopInList))
@@ -5191,13 +5191,13 @@ func ToStatementApi(s *oc.Statement) *api.Statement {
 		}
 		cs.AfiSafiIn = afiSafiIn
 	}
-	if s.Conditions.BgpConditions.LocalPrefEq != 0 {
-		cs.LocalPrefEq = &api.LocalPrefEq{Value: s.Conditions.BgpConditions.LocalPrefEq}
+	if s.Conditions.BgpConditions.GetLocalPrefEq() != 0 {
+		cs.LocalPrefEq = &api.LocalPrefEq{Value: s.Conditions.BgpConditions.GetLocalPrefEq()}
 	}
-	if s.Conditions.BgpConditions.MedEq != 0 {
-		cs.MedEq = &api.MedEq{Value: s.Conditions.BgpConditions.MedEq}
+	if s.Conditions.BgpConditions.GetMedEq() != 0 {
+		cs.MedEq = &api.MedEq{Value: s.Conditions.BgpConditions.GetMedEq()}
 	}
-	switch s.Conditions.BgpConditions.RpkiValidationResult {
+	switch s.Conditions.BgpConditions.GetRpkiValidationResult() {
 	case oc.RPKI_VALIDATION_RESULT_TYPE_NONE:
 		cs.RpkiResult = api.ValidationState_VALIDATION_STATE_NONE
 	case oc.RPKI_VALIDATION_RESULT_TYPE_NOT_FOUND:
@@ -5220,7 +5220,7 @@ func ToStatementApi(s *oc.Statement) *api.Statement {
 	}
 	as := &api.Actions{
 		RouteAction: func() api.RouteAction {
-			switch s.Actions.RouteDisposition {
+			switch s.Actions.GetRouteDisposition() {
 			case oc.ROUTE_DISPOSITION_ACCEPT_ROUTE:
 				return api.RouteAction_ROUTE_ACTION_ACCEPT
 			case oc.ROUTE_DISPOSITION_REJECT_ROUTE:
@@ -5229,7 +5229,7 @@ func ToStatementApi(s *oc.Statement) *api.Statement {
 			return api.RouteAction_ROUTE_ACTION_UNSPECIFIED
 		}(),
 		Community: func() *api.CommunityAction {
-			t := community_action(s.Actions.BgpActions.SetCommunity.Options)
+			t := community_action(s.Actions.BgpActions.SetCommunity.GetOptions())
 			if t == api.CommunityAction_TYPE_UNSPECIFIED {
 				return nil
 			}
@@ -5239,7 +5239,7 @@ func ToStatementApi(s *oc.Statement) *api.Statement {
 			}
 		}(),
 		Med: func() *api.MedAction {
-			medStr := strings.TrimSpace(string(s.Actions.BgpActions.SetMed))
+			medStr := strings.TrimSpace(string(s.Actions.BgpActions.GetSetMed()))
 			if len(medStr) == 0 {
 				return nil
 			}
@@ -5262,19 +5262,19 @@ func ToStatementApi(s *oc.Statement) *api.Statement {
 			}
 		}(),
 		AsPrepend: func() *api.AsPrependAction {
-			if len(s.Actions.BgpActions.SetAsPathPrepend.As) == 0 {
+			if len(s.Actions.BgpActions.SetAsPathPrepend.GetAs()) == 0 {
 				return nil
 			}
 			var asn uint64
 			useleft := false
-			if s.Actions.BgpActions.SetAsPathPrepend.As != "last-as" {
-				asn, _ = strconv.ParseUint(s.Actions.BgpActions.SetAsPathPrepend.As, 10, 32)
+			if s.Actions.BgpActions.SetAsPathPrepend.GetAs() != "last-as" {
+				asn, _ = strconv.ParseUint(s.Actions.BgpActions.SetAsPathPrepend.GetAs(), 10, 32)
 			} else {
 				useleft = true
 			}
 			return &api.AsPrependAction{
 				Asn:         uint32(asn),
-				Repeat:      uint32(s.Actions.BgpActions.SetAsPathPrepend.RepeatN),
+				Repeat:      uint32(s.Actions.BgpActions.SetAsPathPrepend.GetRepeatN()),
 				UseLeftMost: useleft,
 			}
 		}(),
@@ -5283,7 +5283,7 @@ func ToStatementApi(s *oc.Statement) *api.Statement {
 				return nil
 			}
 			return &api.CommunityAction{
-				Type:        community_action(s.Actions.BgpActions.SetExtCommunity.Options),
+				Type:        community_action(s.Actions.BgpActions.SetExtCommunity.GetOptions()),
 				Communities: s.Actions.BgpActions.SetExtCommunity.SetExtCommunityMethod.CommunitiesList,
 			}
 		}(),
@@ -5292,16 +5292,16 @@ func ToStatementApi(s *oc.Statement) *api.Statement {
 				return nil
 			}
 			return &api.CommunityAction{
-				Type:        community_action(string(s.Actions.BgpActions.SetLargeCommunity.Options)),
+				Type:        community_action(string(s.Actions.BgpActions.SetLargeCommunity.GetOptions())),
 				Communities: s.Actions.BgpActions.SetLargeCommunity.SetLargeCommunityMethod.CommunitiesList,
 			}
 		}(),
 		Nexthop: func() *api.NexthopAction {
-			if len(string(s.Actions.BgpActions.SetNextHop)) == 0 {
+			if len(string(s.Actions.BgpActions.GetSetNextHop())) == 0 {
 				return nil
 			}
 
-			switch string(s.Actions.BgpActions.SetNextHop) {
+			switch string(s.Actions.BgpActions.GetSetNextHop()) {
 			case "self":
 				return &api.NexthopAction{
 					Self: true,
@@ -5316,21 +5316,21 @@ func ToStatementApi(s *oc.Statement) *api.Statement {
 				}
 			}
 			return &api.NexthopAction{
-				Address: string(s.Actions.BgpActions.SetNextHop),
+				Address: string(s.Actions.BgpActions.GetSetNextHop()),
 			}
 		}(),
 		LocalPref: func() *api.LocalPrefAction {
-			if s.Actions.BgpActions.SetLocalPref == 0 {
+			if s.Actions.BgpActions.GetSetLocalPref() == 0 {
 				return nil
 			}
-			return &api.LocalPrefAction{Value: s.Actions.BgpActions.SetLocalPref}
+			return &api.LocalPrefAction{Value: s.Actions.BgpActions.GetSetLocalPref()}
 		}(),
 		OriginAction: func() *api.OriginAction {
-			if s.Actions.BgpActions.SetRouteOrigin.ToInt() == -1 {
+			if s.Actions.BgpActions.GetSetRouteOrigin().ToInt() == -1 {
 				return nil
 			}
 			var apiOrigin api.OriginType
-			switch s.Actions.BgpActions.SetRouteOrigin {
+			switch s.Actions.BgpActions.GetSetRouteOrigin() {
 			case oc.BGP_ORIGIN_ATTR_TYPE_IGP:
 				apiOrigin = api.OriginType_ORIGIN_TYPE_IGP
 			case oc.BGP_ORIGIN_ATTR_TYPE_EGP:
@@ -5344,7 +5344,7 @@ func ToStatementApi(s *oc.Statement) *api.Statement {
 		}(),
 	}
 	return &api.Statement{
-		Name:       s.Name,
+		Name:       s.GetName(),
 		Conditions: cs,
 		Actions:    as,
 	}
@@ -5356,7 +5356,7 @@ func NewAPIPolicyFromTableStruct(p *Policy) *api.Policy {
 
 func ToPolicyApi(p *oc.PolicyDefinition) *api.Policy {
 	return &api.Policy{
-		Name: p.Name,
+		Name: p.GetName(),
 		Statements: func() []*api.Statement {
 			l := make([]*api.Statement, 0)
 			for _, s := range p.Statements {

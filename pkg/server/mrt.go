@@ -266,7 +266,7 @@ func (m *mrtWriter) updateToMrt(e *watchEventUpdate) *mrt.MRTMessage {
 
 func (m *mrtWriter) loop(ctx context.Context) error {
 	ops := []WatchOption{}
-	switch m.c.DumpType {
+	switch m.c.GetDumpType() {
 	case oc.MRT_TYPE_UPDATES:
 		ops = append(ops, WatchUpdate(false, "", ""))
 	}
@@ -347,7 +347,7 @@ func (m *mrtWriter) loop(ctx context.Context) error {
 
 	rotateFile := func() {
 		m.file.Close()
-		file, err := mrtFileOpen(m.s.logger, m.c.FileName, m.rotationInterval)
+		file, err := mrtFileOpen(m.s.logger, m.c.GetFileName(), m.rotationInterval)
 		if err == nil {
 			m.file = file
 		} else {
@@ -364,11 +364,11 @@ func (m *mrtWriter) loop(ctx context.Context) error {
 			// nothing
 		case e := <-w.Event():
 			msgs = append(msgs, eventToMrtMsg(e)...)
-			if m.c.DumpType == oc.MRT_TYPE_TABLE && m.rotationInterval != 0 {
+			if m.c.GetDumpType() == oc.MRT_TYPE_TABLE && m.rotationInterval != 0 {
 				rotateFile()
 			}
 		case <-rotator.C:
-			if m.c.DumpType == oc.MRT_TYPE_UPDATES {
+			if m.c.GetDumpType() == oc.MRT_TYPE_UPDATES {
 				rotateFile()
 			} else {
 				msgs = append(msgs, m.dumpTable()...)
@@ -432,7 +432,7 @@ func mrtFileOpen(logger *slog.Logger, filename string, rInterval uint64) (*os.Fi
 }
 
 func newMrtWriter(s *BgpServer, c *oc.MrtConfig, rInterval, dInterval uint64) (*mrtWriter, error) {
-	file, err := mrtFileOpen(s.logger, c.FileName, rInterval)
+	file, err := mrtFileOpen(s.logger, c.GetFileName(), rInterval)
 	if err != nil {
 		return nil, err
 	}
@@ -455,12 +455,12 @@ type mrtManager struct {
 }
 
 func (m *mrtManager) enable(c *oc.MrtConfig) error {
-	if _, ok := m.writer[c.FileName]; ok {
-		return fmt.Errorf("%s already exists", c.FileName)
+	if _, ok := m.writer[c.GetFileName()]; ok {
+		return fmt.Errorf("%s already exists", c.GetFileName())
 	}
 
-	rInterval := c.RotationInterval
-	dInterval := c.DumpInterval
+	rInterval := c.GetRotationInterval()
+	dInterval := c.GetDumpInterval()
 
 	setRotationMin := func() {
 		if rInterval < minRotationInterval {
@@ -471,7 +471,7 @@ func (m *mrtManager) enable(c *oc.MrtConfig) error {
 		}
 	}
 
-	switch c.DumpType {
+	switch c.GetDumpType() {
 	case oc.MRT_TYPE_TABLE:
 		if rInterval == 0 {
 			if dInterval < minDumpInterval {
@@ -496,18 +496,18 @@ func (m *mrtManager) enable(c *oc.MrtConfig) error {
 
 	w, err := newMrtWriter(m.bgpServer, c, rInterval, dInterval)
 	if err == nil {
-		m.writer[c.FileName] = w
+		m.writer[c.GetFileName()] = w
 	}
 	return err
 }
 
 func (m *mrtManager) disable(c *oc.MrtConfig) error {
-	w, ok := m.writer[c.FileName]
+	w, ok := m.writer[c.GetFileName()]
 	if !ok {
-		return fmt.Errorf("%s does not exist", c.FileName)
+		return fmt.Errorf("%s does not exist", c.GetFileName())
 	}
 	w.Stop()
-	delete(m.writer, c.FileName)
+	delete(m.writer, c.GetFileName())
 	return nil
 }
 

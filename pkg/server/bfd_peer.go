@@ -150,7 +150,7 @@ func NewBfdPeer(ps peerState, logger *slog.Logger, peerAddress netip.Addr, confi
 // newBfdPeer creates a session. myDiscriminator must be nonzero and must not
 // be used by any other session; see bfdServer.newDiscriminator.
 func newBfdPeer(ps peerState, logger *slog.Logger, peerAddress netip.Addr, config oc.BfdConfig, localAddress netip.Addr, bindInterface string, myDiscriminator uint32, minTTL int) *bfdPeer {
-	peerPort := int(config.Port)
+	peerPort := int(config.GetPort())
 	if peerPort == 0 {
 		peerPort = BfdServerPort
 	}
@@ -162,7 +162,7 @@ func newBfdPeer(ps peerState, logger *slog.Logger, peerAddress netip.Addr, confi
 		peerPort:      peerPort,
 		localAddress:  localAddress,
 		bindInterface: bindInterface,
-		multihop:      config.Multihop,
+		multihop:      config.GetMultihop(),
 		minTTL:        minTTL,
 
 		myDiscriminator: myDiscriminator,
@@ -204,16 +204,16 @@ func newBfdPeer(ps peerState, logger *slog.Logger, peerAddress netip.Addr, confi
 // configured transmit interval of config, with the defaults for unset values.
 func bfdTimers(config oc.BfdConfig) (uint8, time.Duration, time.Duration) {
 	multiplier := uint8(defaultMultiplier)
-	if config.DetectionMultiplier > 0 {
-		multiplier = config.DetectionMultiplier
+	if config.GetDetectionMultiplier() > 0 {
+		multiplier = config.GetDetectionMultiplier()
 	}
 	rxInterval := defaultRxInterval
-	if config.RequiredMinimumReceive > 0 {
-		rxInterval = time.Duration(config.RequiredMinimumReceive) * time.Microsecond
+	if config.GetRequiredMinimumReceive() > 0 {
+		rxInterval = time.Duration(config.GetRequiredMinimumReceive()) * time.Microsecond
 	}
 	txInterval := defaultTxInterval
-	if config.DesiredMinimumTxInterval > 0 {
-		txInterval = time.Duration(config.DesiredMinimumTxInterval) * time.Microsecond
+	if config.GetDesiredMinimumTxInterval() > 0 {
+		txInterval = time.Duration(config.GetDesiredMinimumTxInterval()) * time.Microsecond
 	}
 	return multiplier, rxInterval, txInterval
 }

@@ -250,11 +250,13 @@ func (manager *TableManager) MultiplePathsOptions() oc.UseMultiplePathsConfig {
 }
 
 func (manager *TableManager) DisableBestPathSelection() bool {
-	return manager.SelectionOptions().DisableBestPathSelection
+	options := manager.SelectionOptions()
+	return options.GetDisableBestPathSelection()
 }
 
 func (manager *TableManager) UseMultiplePathsEnabled() bool {
-	return manager.MultiplePathsOptions().Enabled
+	options := manager.MultiplePathsOptions()
+	return options.GetEnabled()
 }
 
 // GetRFlist returns the list of routing families supported by the table manager.
@@ -463,7 +465,7 @@ func (manager *TableManager) updateMaxPathCounted(pathCount int) {
 }
 
 func (manager *TableManager) GetBestPathList(id string, as uint32, rfList []bgp.Family) []*Path {
-	if manager.selectionOptions.DisableBestPathSelection {
+	if manager.selectionOptions.GetDisableBestPathSelection() {
 		// Note: If best path selection disabled, there is no best path.
 		return nil
 	}
@@ -480,7 +482,7 @@ func (manager *TableManager) GetBestPathList(id string, as uint32, rfList []bgp.
 }
 
 func (manager *TableManager) GetBestMultiPathList(id string, rfList []bgp.Family) [][]*Path {
-	if !manager.useMultiplePaths.Enabled || manager.selectionOptions.DisableBestPathSelection {
+	if !manager.useMultiplePaths.GetEnabled() || manager.selectionOptions.GetDisableBestPathSelection() {
 		// Note: If multi path not enabled or best path selection disabled,
 		// there is no best multi path.
 		return nil

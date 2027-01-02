@@ -119,11 +119,11 @@ func TestIntegerRangeHookKeepsInRangeValues(t *testing.T) {
 			"  [neighbors.ttl-security.config]\n    enabled = true\n    ttl-min = 254\n")), "toml")
 	require.NoError(t, err)
 
-	assert.Equal(t, uint32(65000), config.Global.Config.As)
+	assert.Equal(t, uint32(65000), config.Global.Config.GetAs())
 	require.Len(t, config.Neighbors, 1)
-	assert.Equal(t, uint32(65001), config.Neighbors[0].Config.PeerAs)
-	assert.Equal(t, uint16(1400), config.Neighbors[0].Transport.Config.TcpMss)
-	assert.Equal(t, uint8(254), config.Neighbors[0].TtlSecurity.Config.TtlMin)
+	assert.Equal(t, uint32(65001), config.Neighbors[0].Config.GetPeerAs())
+	assert.Equal(t, uint16(1400), config.Neighbors[0].Transport.Config.GetTcpMss())
+	assert.Equal(t, uint8(254), config.Neighbors[0].TtlSecurity.Config.GetTtlMin())
 }
 
 // TestIntegerRangeHookLeavesOtherInputAlone checks the input kinds the hook
@@ -134,7 +134,7 @@ func TestIntegerRangeHookLeavesOtherInputAlone(t *testing.T) {
 		config, err := ReadConfig(strings.NewReader(
 			"[global.config]\n  router-id = \"192.0.2.1\"\n  as = \"65000\"\n"), "toml")
 		require.NoError(t, err)
-		assert.Equal(t, uint32(65000), config.Global.Config.As)
+		assert.Equal(t, uint32(65000), config.Global.Config.GetAs())
 	})
 
 	t.Run("string out of range is still rejected by mapstructure", func(t *testing.T) {
@@ -148,6 +148,6 @@ func TestIntegerRangeHookLeavesOtherInputAlone(t *testing.T) {
 		config, err := ReadConfig(strings.NewReader(
 			"[global.config]\n  router-id = \"192.0.2.1\"\n  as = 6.5e4\n"), "toml")
 		require.NoError(t, err)
-		assert.Equal(t, uint32(65000), config.Global.Config.As)
+		assert.Equal(t, uint32(65000), config.Global.Config.GetAs())
 	})
 }

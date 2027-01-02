@@ -2114,7 +2114,7 @@ func TestHandleFSMMessage_WithGracefulRestart(t *testing.T) {
 
 	// Verify graceful restart config is set
 	conf := *p.fsm.pConf.ReadOnly()
-	assert.True(t, conf.GracefulRestart.Config.Enabled, "GR should be enabled in config")
+	assert.True(t, conf.GracefulRestart.Config.GetEnabled(), "GR should be enabled in config")
 
 	// Send state change message
 	msg := &fsmMsg{
@@ -2652,9 +2652,9 @@ func TestHandleFSMMessage_ParallelDifferentPeers(t *testing.T) {
 			// Verify GR config settings are still correct
 			conf := *p.fsm.pConf.ReadOnly()
 			if i%2 == 0 {
-				assert.True(t, conf.GracefulRestart.Config.Enabled, "peer %d should have GR enabled in config", i)
+				assert.True(t, conf.GracefulRestart.Config.GetEnabled(), "peer %d should have GR enabled in config", i)
 			} else {
-				assert.False(t, conf.GracefulRestart.Config.Enabled, "peer %d should not have GR enabled in config", i)
+				assert.False(t, conf.GracefulRestart.Config.GetEnabled(), "peer %d should not have GR enabled in config", i)
 			}
 		}
 		return nil

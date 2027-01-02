@@ -184,13 +184,13 @@ func NewPeerInfo(g *oc.Global, p *oc.Neighbor, AS, localAS uint32, ID, localID n
 		LocalAS:                 localAS,
 		LocalID:                 localID,
 		LocalAddress:            localAddr,
-		RouteReflectorClient:    p.RouteReflector.Config.RouteReflectorClient,
+		RouteReflectorClient:    p.RouteReflector.Config.GetRouteReflectorClient(),
 		RouteReflectorClusterID: p.RouteReflector.State.RouteReflectorClusterId,
-		RouteServerClient:       p.RouteServer.Config.RouteServerClient,
-		MultihopTtl:             p.EbgpMultihop.Config.MultihopTtl,
+		RouteServerClient:       p.RouteServer.Config.GetRouteServerClient(),
+		MultihopTtl:             p.EbgpMultihop.Config.GetMultihopTtl(),
 		Confederation:           g.IsConfederationMember(AS),
 		RemovePrivateAs:         p.State.RemovePrivateAs,
-		PeerGroup:               p.Config.PeerGroup,
+		PeerGroup:               p.Config.GetPeerGroup(),
 		localNh:                 &Nexthops{global: localAddr},
 		addressNh:               &Nexthops{global: addr},
 	}
@@ -805,7 +805,7 @@ func compareByASPath(path1, path2 *Path, selectionOptions oc.RouteSelectionOptio
 	//
 	// Shortest as-path length is preferred. If both path have same lengths,
 	// we return None.
-	if selectionOptions.IgnoreAsPathLength {
+	if selectionOptions.GetIgnoreAsPathLength() {
 		return nil
 	}
 
@@ -866,7 +866,7 @@ func compareByMED(path1, path2 *Path, selectionOptions oc.RouteSelectionOptionsC
 		return nil
 	}
 
-	if !selectionOptions.AlwaysCompareMed {
+	if !selectionOptions.GetAlwaysCompareMed() {
 		// Use zero for the local AS, distinct from an invalid AS 0 in a sequence.
 		firstAS := func(path *Path) (uint32, bool) {
 			if asPath := path.GetAsPath(); asPath != nil {
@@ -947,11 +947,11 @@ func compareByRouterID(path1, path2 *Path, selectionOptions oc.RouteSelectionOpt
 
 	// If both paths are from eBGP peers, then according to RFC we need
 	// not tie break using router id.
-	if !selectionOptions.ExternalCompareRouterId && !path1.IsIBGP() && !path2.IsIBGP() {
+	if !selectionOptions.GetExternalCompareRouterId() && !path1.IsIBGP() && !path2.IsIBGP() {
 		return nil, nil
 	}
 
-	if !selectionOptions.ExternalCompareRouterId && path1.IsIBGP() != path2.IsIBGP() {
+	if !selectionOptions.GetExternalCompareRouterId() && path1.IsIBGP() != path2.IsIBGP() {
 		return nil, fmt.Errorf("this method does not support comparing ebgp with ibgp path")
 	}
 
@@ -993,7 +993,7 @@ func compareByNeighborAddress(path1, path2 *Path) *Path {
 }
 
 func compareByAge(path1, path2 *Path, selectionOptions oc.RouteSelectionOptionsConfig) *Path {
-	if !path1.IsIBGP() && !path2.IsIBGP() && !selectionOptions.ExternalCompareRouterId {
+	if !path1.IsIBGP() && !path2.IsIBGP() && !selectionOptions.GetExternalCompareRouterId() {
 		age1 := path1.GetTimestamp().UnixNano()
 		age2 := path2.GetTimestamp().UnixNano()
 		if age1 == age2 {

@@ -125,20 +125,20 @@ func TestConfigExample(t *testing.T) {
 
 	// Test if we can set the parameters for a peer-group
 	for _, peerGroup := range c.PeerGroups {
-		if peerGroup.Config.PeerGroupName != "my-peer-group" {
+		if peerGroup.Config.GetPeerGroupName() != "my-peer-group" {
 			continue
 		}
 
-		assert.True(peerGroup.Config.SendSoftwareVersion)
+		assert.True(peerGroup.Config.GetSendSoftwareVersion())
 	}
 
 	// Test if the peer-group inheritance works for neighbors
 	for _, neighbor := range c.Neighbors {
-		if neighbor.Config.PeerGroup != "my-peer-group" {
+		if neighbor.Config.GetPeerGroup() != "my-peer-group" {
 			continue
 		}
 
-		assert.True(neighbor.Config.SendSoftwareVersion)
+		assert.True(neighbor.Config.GetSendSoftwareVersion())
 	}
 }
 
