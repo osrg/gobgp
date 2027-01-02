@@ -696,13 +696,14 @@ message Validation {
 }
 
 message Path {
+  reserved 8;
+  reserved "no_implicit_withdraw";
   NLRI nlri = 1;
   repeated Attribute pattrs = 2;
   google.protobuf.Timestamp age = 3;
   bool best = 4;
   bool is_withdraw = 5;
   Validation validation = 7;
-  bool no_implicit_withdraw = 8;
   Family family = 9;
   uint32 source_asn = 10;
   string source_id = 11;

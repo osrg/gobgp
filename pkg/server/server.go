@@ -3175,7 +3175,7 @@ func apiutil2Path(path *apiutil.Path, isVRFTable bool, isWithdraw ...bool) (*tab
 	if path.Age != 0 {
 		timestamp = time.Unix(path.Age, 0)
 	}
-	p := table.NewPath(path.Family, source, bgp.PathNLRI{NLRI: path.Nlri, ID: path.RemoteID}, doWithdraw, pattrs, timestamp, path.NoImplicitWithdraw)
+	p := table.NewPath(path.Family, source, bgp.PathNLRI{NLRI: path.Nlri, ID: path.RemoteID}, doWithdraw, pattrs, timestamp, false)
 	if p == nil {
 		return nil, fmt.Errorf("invalid path: %v", path)
 	}
@@ -5835,17 +5835,16 @@ func convertFSMStateReasonToAPI(stateReason *fsmStateReason, graceful bool) (api
 func toPathApiUtil(path *table.Path) *apiutil.Path {
 	// Best and SendMaxFiltered are set in ListPath API
 	p := &apiutil.Path{
-		Family:             path.GetFamily(),
-		Nlri:               path.GetNlri(),
-		Age:                path.GetTimestamp().Unix(),
-		Attrs:              path.GetFullPathAttrs(),
-		Stale:              path.IsStale(),
-		Withdrawal:         path.IsWithdraw,
-		IsFromExternal:     path.IsFromExternal(),
-		NoImplicitWithdraw: path.NoImplicitWithdraw(),
-		IsNexthopInvalid:   path.IsNexthopInvalid,
-		RemoteID:           path.RemoteID(),
-		LocalID:            path.LocalID(),
+		Family:           path.GetFamily(),
+		Nlri:             path.GetNlri(),
+		Age:              path.GetTimestamp().Unix(),
+		Attrs:            path.GetFullPathAttrs(),
+		Stale:            path.IsStale(),
+		Withdrawal:       path.IsWithdraw,
+		IsFromExternal:   path.IsFromExternal(),
+		IsNexthopInvalid: path.IsNexthopInvalid,
+		RemoteID:         path.RemoteID(),
+		LocalID:          path.LocalID(),
 	}
 	if s := path.GetSource(); s != nil {
 		p.PeerASN = s.AS

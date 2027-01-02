@@ -146,12 +146,14 @@ func TestUUIDOfPathRejectedByImportPolicy(t *testing.T) {
 	require.Error(t, deleteByUUID(s, old, rejected))
 }
 
-func TestDeletePathByUUIDWithNoImplicitWithdraw(t *testing.T) {
+// Paths with different identifiers are in the table side by side, and each UUID
+// deletes only its own path.
+func TestDeletePathByUUIDWithIdentifiers(t *testing.T) {
 	s := startContextServer(t)
 	var ids []uuid.UUID
 	for med := range uint32(3) {
 		p := uuidTestPath(t, bgp.RF_IPv4_UC, med)
-		p.NoImplicitWithdraw = true
+		p.RemoteID = med + 1
 		ids = append(ids, addForUUID(t, s, "", p))
 	}
 

@@ -6751,30 +6751,29 @@ func (x *Validation) GetUnmatchedLength() []*Roa {
 }
 
 type Path struct {
-	state              protoimpl.MessageState `protogen:"open.v1"`
-	Nlri               *NLRI                  `protobuf:"bytes,1,opt,name=nlri,proto3" json:"nlri,omitempty"`
-	Pattrs             []*Attribute           `protobuf:"bytes,2,rep,name=pattrs,proto3" json:"pattrs,omitempty"`
-	Age                *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=age,proto3" json:"age,omitempty"`
-	Best               bool                   `protobuf:"varint,4,opt,name=best,proto3" json:"best,omitempty"`
-	IsWithdraw         bool                   `protobuf:"varint,5,opt,name=is_withdraw,json=isWithdraw,proto3" json:"is_withdraw,omitempty"`
-	Validation         *Validation            `protobuf:"bytes,7,opt,name=validation,proto3" json:"validation,omitempty"`
-	NoImplicitWithdraw bool                   `protobuf:"varint,8,opt,name=no_implicit_withdraw,json=noImplicitWithdraw,proto3" json:"no_implicit_withdraw,omitempty"`
-	Family             *Family                `protobuf:"bytes,9,opt,name=family,proto3" json:"family,omitempty"`
-	SourceAsn          uint32                 `protobuf:"varint,10,opt,name=source_asn,json=sourceAsn,proto3" json:"source_asn,omitempty"`
-	SourceId           string                 `protobuf:"bytes,11,opt,name=source_id,json=sourceId,proto3" json:"source_id,omitempty"`
-	Filtered           bool                   `protobuf:"varint,12,opt,name=filtered,proto3" json:"filtered,omitempty"`
-	Stale              bool                   `protobuf:"varint,13,opt,name=stale,proto3" json:"stale,omitempty"`
-	IsFromExternal     bool                   `protobuf:"varint,14,opt,name=is_from_external,json=isFromExternal,proto3" json:"is_from_external,omitempty"`
-	NeighborIp         string                 `protobuf:"bytes,15,opt,name=neighbor_ip,json=neighborIp,proto3" json:"neighbor_ip,omitempty"`
-	Uuid               []byte                 `protobuf:"bytes,16,opt,name=uuid,proto3" json:"uuid,omitempty"` // only paths installed by AddPath API have this
-	IsNexthopInvalid   bool                   `protobuf:"varint,17,opt,name=is_nexthop_invalid,json=isNexthopInvalid,proto3" json:"is_nexthop_invalid,omitempty"`
-	Identifier         uint32                 `protobuf:"varint,18,opt,name=identifier,proto3" json:"identifier,omitempty"`
-	LocalIdentifier    uint32                 `protobuf:"varint,19,opt,name=local_identifier,json=localIdentifier,proto3" json:"local_identifier,omitempty"`
-	NlriBinary         []byte                 `protobuf:"bytes,20,opt,name=nlri_binary,json=nlriBinary,proto3" json:"nlri_binary,omitempty"`
-	PattrsBinary       [][]byte               `protobuf:"bytes,21,rep,name=pattrs_binary,json=pattrsBinary,proto3" json:"pattrs_binary,omitempty"`
-	SendMaxFiltered    bool                   `protobuf:"varint,22,opt,name=send_max_filtered,json=sendMaxFiltered,proto3" json:"send_max_filtered,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Nlri             *NLRI                  `protobuf:"bytes,1,opt,name=nlri,proto3" json:"nlri,omitempty"`
+	Pattrs           []*Attribute           `protobuf:"bytes,2,rep,name=pattrs,proto3" json:"pattrs,omitempty"`
+	Age              *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=age,proto3" json:"age,omitempty"`
+	Best             bool                   `protobuf:"varint,4,opt,name=best,proto3" json:"best,omitempty"`
+	IsWithdraw       bool                   `protobuf:"varint,5,opt,name=is_withdraw,json=isWithdraw,proto3" json:"is_withdraw,omitempty"`
+	Validation       *Validation            `protobuf:"bytes,7,opt,name=validation,proto3" json:"validation,omitempty"`
+	Family           *Family                `protobuf:"bytes,9,opt,name=family,proto3" json:"family,omitempty"`
+	SourceAsn        uint32                 `protobuf:"varint,10,opt,name=source_asn,json=sourceAsn,proto3" json:"source_asn,omitempty"`
+	SourceId         string                 `protobuf:"bytes,11,opt,name=source_id,json=sourceId,proto3" json:"source_id,omitempty"`
+	Filtered         bool                   `protobuf:"varint,12,opt,name=filtered,proto3" json:"filtered,omitempty"`
+	Stale            bool                   `protobuf:"varint,13,opt,name=stale,proto3" json:"stale,omitempty"`
+	IsFromExternal   bool                   `protobuf:"varint,14,opt,name=is_from_external,json=isFromExternal,proto3" json:"is_from_external,omitempty"`
+	NeighborIp       string                 `protobuf:"bytes,15,opt,name=neighbor_ip,json=neighborIp,proto3" json:"neighbor_ip,omitempty"`
+	Uuid             []byte                 `protobuf:"bytes,16,opt,name=uuid,proto3" json:"uuid,omitempty"` // only paths installed by AddPath API have this
+	IsNexthopInvalid bool                   `protobuf:"varint,17,opt,name=is_nexthop_invalid,json=isNexthopInvalid,proto3" json:"is_nexthop_invalid,omitempty"`
+	Identifier       uint32                 `protobuf:"varint,18,opt,name=identifier,proto3" json:"identifier,omitempty"`
+	LocalIdentifier  uint32                 `protobuf:"varint,19,opt,name=local_identifier,json=localIdentifier,proto3" json:"local_identifier,omitempty"`
+	NlriBinary       []byte                 `protobuf:"bytes,20,opt,name=nlri_binary,json=nlriBinary,proto3" json:"nlri_binary,omitempty"`
+	PattrsBinary     [][]byte               `protobuf:"bytes,21,rep,name=pattrs_binary,json=pattrsBinary,proto3" json:"pattrs_binary,omitempty"`
+	SendMaxFiltered  bool                   `protobuf:"varint,22,opt,name=send_max_filtered,json=sendMaxFiltered,proto3" json:"send_max_filtered,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *Path) Reset() {
@@ -6847,13 +6846,6 @@ func (x *Path) GetValidation() *Validation {
 		return x.Validation
 	}
 	return nil
-}
-
-func (x *Path) GetNoImplicitWithdraw() bool {
-	if x != nil {
-		return x.NoImplicitWithdraw
-	}
-	return false
 }
 
 func (x *Path) GetFamily() *Family {
@@ -13756,7 +13748,7 @@ const file_api_gobgp_proto_rawDesc = "" +
 	"\vREASON_NONE\x10\x01\x12\x0e\n" +
 	"\n" +
 	"REASON_ASN\x10\x02\x12\x11\n" +
-	"\rREASON_LENGTH\x10\x03\"\xf0\x05\n" +
+	"\rREASON_LENGTH\x10\x03\"\xda\x05\n" +
 	"\x04Path\x12\x1d\n" +
 	"\x04nlri\x18\x01 \x01(\v2\t.api.NLRIR\x04nlri\x12&\n" +
 	"\x06pattrs\x18\x02 \x03(\v2\x0e.api.AttributeR\x06pattrs\x12,\n" +
@@ -13766,8 +13758,7 @@ const file_api_gobgp_proto_rawDesc = "" +
 	"isWithdraw\x12/\n" +
 	"\n" +
 	"validation\x18\a \x01(\v2\x0f.api.ValidationR\n" +
-	"validation\x120\n" +
-	"\x14no_implicit_withdraw\x18\b \x01(\bR\x12noImplicitWithdraw\x12#\n" +
+	"validation\x12#\n" +
 	"\x06family\x18\t \x01(\v2\v.api.FamilyR\x06family\x12\x1d\n" +
 	"\n" +
 	"source_asn\x18\n" +
@@ -13787,7 +13778,7 @@ const file_api_gobgp_proto_rawDesc = "" +
 	"\vnlri_binary\x18\x14 \x01(\fR\n" +
 	"nlriBinary\x12#\n" +
 	"\rpattrs_binary\x18\x15 \x03(\fR\fpattrsBinary\x12*\n" +
-	"\x11send_max_filtered\x18\x16 \x01(\bR\x0fsendMaxFiltered\"F\n" +
+	"\x11send_max_filtered\x18\x16 \x01(\bR\x0fsendMaxFilteredJ\x04\b\b\x10\tR\x14no_implicit_withdraw\"F\n" +
 	"\vDestination\x12\x16\n" +
 	"\x06prefix\x18\x01 \x01(\tR\x06prefix\x12\x1f\n" +
 	"\x05paths\x18\x02 \x03(\v2\t.api.PathR\x05paths\"\xf6\x04\n" +

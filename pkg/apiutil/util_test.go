@@ -64,7 +64,6 @@ func TestNewDestinationOptionalFields(t *testing.T) {
 	keys := []string{
 		"peer-asn",
 		"is-from-external",
-		"no-implicit-withdraw",
 		"is-nexthop-invalid",
 		"filtered",
 	}
@@ -80,7 +79,6 @@ func TestNewDestinationOptionalFields(t *testing.T) {
 	p.SourceId = "192.0.2.1"
 	p.NeighborIp = "192.0.2.2"
 	p.IsFromExternal = true
-	p.NoImplicitWithdraw = true
 	p.IsNexthopInvalid = true
 	p.Filtered = true
 

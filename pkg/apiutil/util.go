@@ -103,19 +103,18 @@ type LookupPrefix struct {
 
 // used by server.WatchEventMessages API
 type Path struct {
-	Family             bgp.Family
-	Nlri               bgp.NLRI                     `json:"nlri"`
-	Age                int64                        `json:"age"`
-	Best               bool                         `json:"best"`
-	Attrs              []bgp.PathAttributeInterface `json:"attrs"`
-	Stale              bool                         `json:"stale"`
-	Withdrawal         bool                         `json:"withdrawal,omitempty"`
-	PeerASN            uint32                       `json:"peer-asn,omitempty"`
-	PeerID             netip.Addr                   `json:"peer-id,omitzero"`
-	PeerAddress        netip.Addr                   `json:"peer-address,omitzero"`
-	IsFromExternal     bool                         `json:"is-from-external,omitempty"`
-	NoImplicitWithdraw bool                         `json:"no-implicit-withdraw,omitempty"`
-	IsNexthopInvalid   bool                         `json:"is-nexthop-invalid,omitempty"`
+	Family           bgp.Family
+	Nlri             bgp.NLRI                     `json:"nlri"`
+	Age              int64                        `json:"age"`
+	Best             bool                         `json:"best"`
+	Attrs            []bgp.PathAttributeInterface `json:"attrs"`
+	Stale            bool                         `json:"stale"`
+	Withdrawal       bool                         `json:"withdrawal,omitempty"`
+	PeerASN          uint32                       `json:"peer-asn,omitempty"`
+	PeerID           netip.Addr                   `json:"peer-id,omitzero"`
+	PeerAddress      netip.Addr                   `json:"peer-address,omitzero"`
+	IsFromExternal   bool                         `json:"is-from-external,omitempty"`
+	IsNexthopInvalid bool                         `json:"is-nexthop-invalid,omitempty"`
 	// the following fields are used only repoted by GetList() API
 	SendMaxFiltered bool            `json:"send-max-filtered,omitempty"` // true if the path has been filtered out due to max path count reached
 	Filtered        bool            `json:"filtered,omitempty"`
@@ -173,22 +172,21 @@ func NewDestination(dst *api.Destination) *Destination {
 		nlri, _ := GetNativeNlri(p)
 		attrs, _ := GetNativePathAttributes(p)
 		l = append(l, &Path{
-			Nlri:               nlri,
-			Age:                p.Age.AsTime().Unix(),
-			Best:               p.Best,
-			Attrs:              attrs,
-			Stale:              p.Stale,
-			SendMaxFiltered:    p.SendMaxFiltered,
-			Withdrawal:         p.IsWithdraw,
-			PeerASN:            p.SourceAsn,
-			PeerID:             src,
-			PeerAddress:        neighbor,
-			IsFromExternal:     p.IsFromExternal,
-			NoImplicitWithdraw: p.NoImplicitWithdraw,
-			IsNexthopInvalid:   p.IsNexthopInvalid,
-			Filtered:           p.Filtered,
-			RemoteID:           p.Identifier,
-			LocalID:            p.LocalIdentifier,
+			Nlri:             nlri,
+			Age:              p.Age.AsTime().Unix(),
+			Best:             p.Best,
+			Attrs:            attrs,
+			Stale:            p.Stale,
+			SendMaxFiltered:  p.SendMaxFiltered,
+			Withdrawal:       p.IsWithdraw,
+			PeerASN:          p.SourceAsn,
+			PeerID:           src,
+			PeerAddress:      neighbor,
+			IsFromExternal:   p.IsFromExternal,
+			IsNexthopInvalid: p.IsNexthopInvalid,
+			Filtered:         p.Filtered,
+			RemoteID:         p.Identifier,
+			LocalID:          p.LocalIdentifier,
 		})
 	}
 	return &Destination{Paths: l}
