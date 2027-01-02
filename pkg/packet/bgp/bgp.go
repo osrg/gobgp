@@ -6375,8 +6375,8 @@ func NewLsAttributeTLVs(lsAttr *LsAttribute) []LsTLVInterface {
 	if lsAttr.Prefix.Opaque != nil {
 		tlvs = append(tlvs, NewLsTLVOpaquePrefixAttr(lsAttr.Prefix.Opaque))
 	}
-	if lsAttr.Prefix.SrPrefixSID != nil {
-		tlvs = append(tlvs, NewLsTLVPrefixSID(lsAttr.Prefix.SrPrefixSID))
+	for i := range lsAttr.Prefix.SrPrefixSIDs {
+		tlvs = append(tlvs, NewLsTLVPrefixSID(&lsAttr.Prefix.SrPrefixSIDs[i]))
 	}
 	if lsAttr.Prefix.Srv6Locator != nil {
 		tlvs = append(tlvs, NewLsTLVSrv6Locator(lsAttr.Prefix.Srv6Locator))
@@ -10654,16 +10654,24 @@ type LsTLVPrefixSID struct {
 	SID       uint32
 }
 
-func NewLsTLVPrefixSID(l *uint32) *LsTLVPrefixSID {
-	var flags uint8
+// lsPrefixSIDValueFlag is the V-Flag of a Prefix-SID. It is the same bit in
+// IS-IS (RFC 8667 Section 2.1), OSPFv2 (RFC 8665 Section 5) and OSPFv3 (RFC
+// 8666 Section 6). See lsAdjacencySIDLabelFlag for how it gives the length.
+const lsPrefixSIDValueFlag = 0x08
+
+func NewLsTLVPrefixSID(l *LsAttributePrefixSID) *LsTLVPrefixSID {
+	length := uint16(8)
+	if l.Flags&lsPrefixSIDValueFlag != 0 {
+		length = 7
+	}
 	return &LsTLVPrefixSID{
 		LsTLV: LsTLV{
 			Type:   LS_TLV_PREFIX_SID,
-			Length: 8,
+			Length: length,
 		},
-		Flags:     flags, // TODO: Implementation for IGP
-		Algorithm: 0,     // TODO: Implementation for IGP
-		SID:       *l,
+		Flags:     l.Flags,
+		Algorithm: l.Algorithm,
+		SID:       l.SID,
 	}
 }
 
@@ -10702,6 +10710,10 @@ func (l *LsTLVPrefixSID) DecodeFromBytes(data []byte) error {
 }
 
 func (l *LsTLVPrefixSID) Serialize() ([]byte, error) {
+	if l.Length == 7 && l.SID > lsMaxLabel {
+		return nil, malformedAttrListErr("Prefix-SID label is larger than 20 bits")
+	}
+
 	buf := make([]byte, 0)
 	buf = append(buf, l.Flags)
 	buf = append(buf, l.Algorithm)
@@ -11632,14 +11644,7 @@ type LsAttributePrefix struct {
 	// PrefixMetric is the Prefix Metric TLV (RFC 9552 Section 5.3.3.4).
 	PrefixMetric *uint32 `json:"prefix_metric,omitempty"`
 
-	// SrPrefixSID holds the SR-MPLS Prefix-SID of the prefix when the
-	// originator advertised it with Algorithm = 0 (default SPF). RFC
-	// 9085 Section 2.1.1 permits several Prefix-SID TLVs on the same
-	// Prefix NLRI, one per algorithm, so SrPrefixSIDs below carries
-	// the full list (Algorithm + Flags + SID) without losing entries.
-	// SrPrefixSID stays for backward compatibility with the singular
-	// Algorithm-0 lookup callers already perform.
-	SrPrefixSID  *uint32                `json:"sr_prefix_sid,omitempty"`
+	// SrPrefixSIDs retains every Prefix-SID TLV in TLV order.
 	SrPrefixSIDs []LsAttributePrefixSID `json:"sr_prefix_sids,omitempty"`
 
 	// FadPrefixMetrics carries any FAPM (Flexible Algorithm Prefix
@@ -11651,7 +11656,7 @@ type LsAttributePrefix struct {
 }
 
 // LsAttributePrefixSID projects one Prefix-SID TLV (RFC 9085
-// Section 2.1.1) into the LsAttribute surface so callers can read
+// Section 2.3.1) into the LsAttribute surface so callers can read
 // Algorithm + Flags without re-parsing the wire bytes.
 type LsAttributePrefixSID struct {
 	Algorithm uint8  `json:"algorithm"`
@@ -11827,20 +11832,11 @@ func (p *PathAttributeLs) Extract() *LsAttribute {
 			l.Prefix.Opaque = &v.Attr
 
 		case *LsTLVPrefixSID:
-			// RFC 9085 Section 2.1.1 allows multiple Prefix-SID TLVs
-			// on the same Prefix NLRI (one per SR algorithm). Append
-			// every observation here so Algorithm 128..255 Flex-Algo
-			// SIDs survive; mirror the Algorithm-0 SID into
-			// SrPrefixSID for the singular legacy field.
 			l.Prefix.SrPrefixSIDs = append(l.Prefix.SrPrefixSIDs, LsAttributePrefixSID{
 				Algorithm: v.Algorithm,
 				Flags:     v.Flags,
 				SID:       v.SID,
 			})
-			if v.Algorithm == 0 && l.Prefix.SrPrefixSID == nil {
-				sid := v.SID
-				l.Prefix.SrPrefixSID = &sid
-			}
 
 		case *LsTLVFlexAlgoDef:
 			// RFC 9351 Section 3: one FAD per algorithm; aggregate

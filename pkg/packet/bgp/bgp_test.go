@@ -5994,8 +5994,8 @@ func Test_LsTLVConstructorsUseLsTLVTypes(t *testing.T) {
 		assert.EqualValues(LS_TLV_SID_LABEL_TLV, srLocalBlock.Ranges[0].FirstLabel.Type)
 	}
 
-	prefixSID := uint32(16000)
-	assert.EqualValues(LS_TLV_PREFIX_SID, NewLsTLVPrefixSID(&prefixSID).Type)
+	prefixSID := &LsAttributePrefixSID{SID: 16000}
+	assert.EqualValues(LS_TLV_PREFIX_SID, NewLsTLVPrefixSID(prefixSID).Type)
 
 	peerSID := &LsBgpPeerSegmentSID{SID: 16000}
 	assert.EqualValues(LS_TLV_PEER_NODE_SID, NewLsTLVPeerNodeSID(peerSID).Type)
@@ -6188,8 +6188,7 @@ func Test_LsTLVSerializeLength(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Len(t, b, tlvHdrLen+16)
 
-	sid := uint32(1000002)
-	b, err = NewLsTLVPrefixSID(&sid).Serialize()
+	b, err = NewLsTLVPrefixSID(&LsAttributePrefixSID{SID: 1000002}).Serialize()
 	assert.NoError(t, err)
 	assert.Len(t, b, tlvHdrLen+8)
 
@@ -6711,12 +6710,6 @@ func Test_PathAttributeLs(t *testing.T) {
 				0x04, 0x86, 0x00, 0x07, 0x01, 0x01, 0x00, 0x00, 0x01, 0x88, 0x94, // Prefix SID: 100500
 			},
 			"{LsAttributes: {IGP Flags: XXXXPLND} {Prefix opaque attribute: [1 2 3]} {Prefix SID: 100500} }",
-			// Per RFC 9085 Section 2.1.1 the Prefix-SID TLV carries
-			// a Flags + Algorithm header. The wire bytes above set
-			// Algorithm=1 / Flags=1 / SID=100500, so the projection
-			// puts the entry into sr_prefix_sids; the singular
-			// sr_prefix_sid is reserved for the Algorithm-0
-			// (default SPF) SID and stays unset here.
 			`{"type":41,"flags":128,"node":{},"link":{},"prefix":{"igp_flags":{"down":true,"no_unicast":true,"local_address":true,"propagate_nssa":true},"opaque":"AQID","sr_prefix_sids":[{"algorithm":1,"flags":1,"sid":100500}]},"bgp_peer_segment":{},"srv6_sid":{}}`,
 			true, false,
 		},
@@ -7111,34 +7104,38 @@ func Test_PathAttributeLs_Srv6Locator(t *testing.T) {
 	assert.Nil(t, none.Extract().Prefix.Srv6Locator)
 }
 
-// Test_PathAttributeLs_MultiPrefixSID confirms that the Extract path
-// aggregates every Prefix-SID TLV observed on the same Prefix NLRI
-// instead of overwriting earlier entries. Regression test for the
-// last-write-wins behaviour the legacy projection had.
 func Test_PathAttributeLs_MultiPrefixSID(t *testing.T) {
-	assert := assert.New(t)
-
 	in := []byte{
-		0x80, 0x29, 0x16, // Optional attribute, BGP_ATTR_TYPE_LS, length 22 (two 11-byte Prefix-SID TLVs)
-		0x04, 0x86, 0x00, 0x07, 0x00, 0x00, 0x00, 0x00, 0x01, 0x88, 0x94, // Prefix-SID algo 0, SID 100500
-		0x04, 0x86, 0x00, 0x07, 0x40, 0x80, 0x00, 0x00, 0x01, 0x88, 0x95, // Prefix-SID algo 128, SID 100501
+		0x80, 0x1d, 0x17, // Optional attribute, BGP_ATTR_TYPE_LS (29), length 23
+		0x04, 0x86, 0x00, 0x08, 0x40, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x01, // N, algorithm 0, index 16777217
+		0x04, 0x86, 0x00, 0x07, 0x4c, 0x80, 0x00, 0x00, 0x01, 0x88, 0x95, // N, V, L, algorithm 128, label 100501
+	}
+	want := []LsAttributePrefixSID{
+		{Flags: 0x40, SID: 16777217},
+		{Algorithm: 128, Flags: 0x4c, SID: 100501},
 	}
 
 	attr := PathAttributeLs{}
-	assert.NoError(attr.DecodeFromBytes(in))
-
+	require.NoError(t, attr.DecodeFromBytes(in))
 	ls := attr.Extract()
-	assert.NotNil(ls.Prefix.SrPrefixSID)
-	if ls.Prefix.SrPrefixSID != nil {
-		assert.Equal(uint32(100500), *ls.Prefix.SrPrefixSID)
+	assert.Equal(t, want, ls.Prefix.SrPrefixSIDs)
+
+	built := PathAttributeLs{
+		PathAttribute: PathAttribute{Flags: attr.Flags, Type: BGP_ATTR_TYPE_LS},
+		TLVs:          NewLsAttributeTLVs(ls),
 	}
-	assert.Len(ls.Prefix.SrPrefixSIDs, 2)
-	if len(ls.Prefix.SrPrefixSIDs) == 2 {
-		assert.Equal(uint8(0), ls.Prefix.SrPrefixSIDs[0].Algorithm)
-		assert.Equal(uint32(100500), ls.Prefix.SrPrefixSIDs[0].SID)
-		assert.Equal(uint8(128), ls.Prefix.SrPrefixSIDs[1].Algorithm)
-		assert.Equal(uint32(100501), ls.Prefix.SrPrefixSIDs[1].SID)
-	}
+	wire, err := built.Serialize()
+	require.NoError(t, err)
+	assert.Equal(t, in, wire)
+}
+
+func Test_LsTLVPrefixSIDLabelRange(t *testing.T) {
+	_, err := NewLsTLVPrefixSID(&LsAttributePrefixSID{Flags: 0x0c, SID: 0xfffff}).Serialize()
+	require.NoError(t, err)
+	_, err = NewLsTLVPrefixSID(&LsAttributePrefixSID{Flags: 0x0c, SID: 0x100000}).Serialize()
+	require.Error(t, err)
+	_, err = NewLsTLVPrefixSID(&LsAttributePrefixSID{SID: 0xffffffff}).Serialize()
+	require.NoError(t, err)
 }
 
 func Test_PathAttributeLs_PrefixMetric(t *testing.T) {

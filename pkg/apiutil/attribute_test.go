@@ -2498,8 +2498,6 @@ func TestFullCycleFlexAlgoDefAndFAPM(t *testing.T) {
 	assert.Equal(t, uint32(128), apiAttr.Prefix.SrPrefixSids[1].Algorithm)
 	assert.Equal(t, uint32(0x08), apiAttr.Prefix.SrPrefixSids[1].Flags)
 	assert.Equal(t, srgbStart+128, apiAttr.Prefix.SrPrefixSids[1].Sid)
-	// Singular field still populated for the Algorithm-0 SID.
-	assert.Equal(t, srgbStart+1, apiAttr.Prefix.SrPrefixSid)
 
 	require.Len(t, apiAttr.Prefix.FadPrefixMetrics, 1)
 	assert.Equal(t, uint32(128), apiAttr.Prefix.FadPrefixMetrics[0].Algorithm)
@@ -2561,6 +2559,53 @@ func TestLsAttributeAdjacencySIDValidation(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			_, err := UnmarshalLsAttribute(&api.LsAttribute{Link: &api.LsAttributeLink{
 				SrAdjacencySids: []*api.LsAttributeLinkAdjacencySID{test.sid},
+			}})
+			require.ErrorContains(t, err, test.err)
+		})
+	}
+}
+
+func TestLsAttributePrefixSIDRoundTrip(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		sids []*api.LsAttributePrefixSID
+	}{
+		// An IGP Flags TLV alone must not add a Prefix-SID TLV.
+		{name: "none"},
+		{name: "index and label", sids: []*api.LsAttributePrefixSID{
+			{Flags: 0x40, Sid: 1 << 24},
+			{Algorithm: 128, Flags: 0x4c, Sid: 100501},
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ls := &api.LsAttribute{Prefix: &api.LsAttributePrefix{IgpFlags: &api.LsIGPFlags{}, SrPrefixSids: test.sids}}
+			attrs, err := GetNativePathAttributes(&api.Path{Pattrs: []*api.Attribute{{Attr: &api.Attribute_Ls{Ls: ls}}}})
+			require.NoError(t, err)
+			require.Len(t, attrs, 1)
+			wire, err := attrs[0].Serialize()
+			require.NoError(t, err)
+			var decoded bgp.PathAttributeLs
+			require.NoError(t, decoded.DecodeFromBytes(wire))
+			got, err := NewLsAttributeFromNative(&decoded)
+			require.NoError(t, err)
+			require.True(t, proto.Equal(ls.Prefix, got.Prefix), "got %v", got.Prefix)
+		})
+	}
+}
+
+func TestLsAttributePrefixSIDValidation(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		sid  *api.LsAttributePrefixSID
+		err  string
+	}{
+		{name: "algorithm", sid: &api.LsAttributePrefixSID{Algorithm: 0x100}, err: "8-bit values"},
+		{name: "flags", sid: &api.LsAttributePrefixSID{Flags: 0x100}, err: "8-bit values"},
+		{name: "label", sid: &api.LsAttributePrefixSID{Flags: 0x0c, Sid: 0x100000}, err: "larger than 20 bits"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := UnmarshalLsAttribute(&api.LsAttribute{Prefix: &api.LsAttributePrefix{
+				SrPrefixSids: []*api.LsAttributePrefixSID{test.sid},
 			}})
 			require.ErrorContains(t, err, test.err)
 		})
@@ -2648,8 +2693,6 @@ func TestFlexAlgo_FullWirePath(t *testing.T) {
 	assert.Equal(t, uint8(128), ls.Prefix.SrPrefixSIDs[1].Algorithm)
 	assert.Equal(t, uint8(0x08), ls.Prefix.SrPrefixSIDs[1].Flags)
 	assert.Equal(t, srgbStart+128, ls.Prefix.SrPrefixSIDs[1].SID)
-	require.NotNil(t, ls.Prefix.SrPrefixSID)
-	assert.Equal(t, srgbStart+1, *ls.Prefix.SrPrefixSID)
 
 	require.Len(t, ls.Prefix.FadPrefixMetrics, 1)
 	assert.Equal(t, uint8(128), ls.Prefix.FadPrefixMetrics[0].Algorithm)

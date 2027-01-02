@@ -4016,15 +4016,7 @@ type LsAttributePrefix struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	IgpFlags *LsIGPFlags            `protobuf:"bytes,1,opt,name=igp_flags,json=igpFlags,proto3" json:"igp_flags,omitempty"`
 	Opaque   []byte                 `protobuf:"bytes,2,opt,name=opaque,proto3" json:"opaque,omitempty"`
-	// sr_prefix_sid is the SR-MPLS Prefix-SID label when the originator
-	// advertised it with Algorithm = 0 (default SPF). Kept for backward
-	// compatibility with the singular Algorithm-0 lookup callers used
-	// before multi-SID aggregation landed.
-	SrPrefixSid uint32 `protobuf:"varint,3,opt,name=sr_prefix_sid,json=srPrefixSid,proto3" json:"sr_prefix_sid,omitempty"`
-	// sr_prefix_sids carries every Prefix-SID TLV (RFC 9085
-	// Section 2.1.1) observed on this Prefix NLRI, including the
-	// Algorithm + Flags fields the singular sr_prefix_sid field drops.
-	// Algorithm 0 entries also populate sr_prefix_sid above.
+	// Every Prefix-SID TLV (TLV 1158, RFC 9085 Section 2.3.1) in TLV order.
 	SrPrefixSids []*LsAttributePrefixSID `protobuf:"bytes,4,rep,name=sr_prefix_sids,json=srPrefixSids,proto3" json:"sr_prefix_sids,omitempty"`
 	// fad_prefix_metrics carries every Flexible Algorithm Prefix Metric
 	// TLV (FAPM, TLV 1044, RFC 9351 Section 4) observed on this Prefix
@@ -4088,13 +4080,6 @@ func (x *LsAttributePrefix) GetOpaque() []byte {
 		return x.Opaque
 	}
 	return nil
-}
-
-func (x *LsAttributePrefix) GetSrPrefixSid() uint32 {
-	if x != nil {
-		return x.SrPrefixSid
-	}
-	return 0
 }
 
 func (x *LsAttributePrefix) GetSrPrefixSids() []*LsAttributePrefixSID {
@@ -4208,9 +4193,10 @@ func (x *LsSrv6Locator) GetMetric() uint32 {
 	return 0
 }
 
-// LsAttributePrefixSID is one Prefix-SID TLV (RFC 9085 Section 2.1.1)
-// projected onto the LsAttribute surface so consumers can read the
-// Algorithm and Flags fields without re-parsing the wire bytes.
+// LsAttributePrefixSID is one Prefix-SID TLV (TLV 1158, RFC 9085 Section
+// 2.3.1). flags are copied from the IGP. The V-Flag (0x08) and the L-Flag
+// (0x04) must be both set when sid is a label, and both clear when it is an
+// index.
 type LsAttributePrefixSID struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Algorithm     uint32                 `protobuf:"varint,1,opt,name=algorithm,proto3" json:"algorithm,omitempty"`
@@ -8586,11 +8572,10 @@ const file_api_attribute_proto_rawDesc = "" +
 	"\x1bLsAttributeLinkAdjacencySID\x12\x14\n" +
 	"\x05flags\x18\x01 \x01(\rR\x05flags\x12\x16\n" +
 	"\x06weight\x18\x02 \x01(\rR\x06weight\x12\x10\n" +
-	"\x03sid\x18\x03 \x01(\rR\x03sid\"\x92\x04\n" +
+	"\x03sid\x18\x03 \x01(\rR\x03sid\"\x83\x04\n" +
 	"\x11LsAttributePrefix\x12,\n" +
 	"\tigp_flags\x18\x01 \x01(\v2\x0f.api.LsIGPFlagsR\bigpFlags\x12\x16\n" +
-	"\x06opaque\x18\x02 \x01(\fR\x06opaque\x12\"\n" +
-	"\rsr_prefix_sid\x18\x03 \x01(\rR\vsrPrefixSid\x12?\n" +
+	"\x06opaque\x18\x02 \x01(\fR\x06opaque\x12?\n" +
 	"\x0esr_prefix_sids\x18\x04 \x03(\v2\x19.api.LsAttributePrefixSIDR\fsrPrefixSids\x12M\n" +
 	"\x12fad_prefix_metrics\x18\x05 \x03(\v2\x1f.api.LsAttributeFADPrefixMetricR\x10fadPrefixMetrics\x12(\n" +
 	"\rprefix_metric\x18\x06 \x01(\rH\x00R\fprefixMetric\x88\x01\x01\x12$\n" +
@@ -8599,7 +8584,7 @@ const file_api_attribute_proto_rawDesc = "" +
 	"\x19ospf_forwarding_addresses\x18\t \x03(\tR\x17ospfForwardingAddresses\x125\n" +
 	"\fsrv6_locator\x18\n" +
 	" \x01(\v2\x12.api.LsSrv6LocatorR\vsrv6LocatorB\x10\n" +
-	"\x0e_prefix_metric\"[\n" +
+	"\x0e_prefix_metricJ\x04\b\x03\x10\x04R\rsr_prefix_sid\"[\n" +
 	"\rLsSrv6Locator\x12\x14\n" +
 	"\x05flags\x18\x01 \x01(\rR\x05flags\x12\x1c\n" +
 	"\talgorithm\x18\x02 \x01(\rR\talgorithm\x12\x16\n" +

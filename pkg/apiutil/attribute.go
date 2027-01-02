@@ -1198,6 +1198,22 @@ func unmarshalLsAttributeLinkAdjacencySID(sid *api.LsAttributeLinkAdjacencySID) 
 	return native, nil
 }
 
+func unmarshalLsAttributePrefixSID(sid *api.LsAttributePrefixSID) (bgp.LsAttributePrefixSID, error) {
+	if sid.Algorithm > 0xff || sid.Flags > 0xff {
+		return bgp.LsAttributePrefixSID{}, fmt.Errorf("prefix SID algorithm and flags must be 8-bit values")
+	}
+	native := bgp.LsAttributePrefixSID{
+		Algorithm: uint8(sid.Algorithm),
+		Flags:     uint8(sid.Flags),
+		SID:       sid.Sid,
+	}
+	// Reject at AddPath what the encoder would reject at send time.
+	if _, err := bgp.NewLsTLVPrefixSID(&native).Serialize(); err != nil {
+		return bgp.LsAttributePrefixSID{}, fmt.Errorf("invalid prefix SID: %w", err)
+	}
+	return native, nil
+}
+
 // validateLsSrv6SIDFields checks the API fields of a LAN End.X SID against
 // their wire widths: a 16-bit endpoint behavior and 8-bit octets.
 func validateLsSrv6SIDFields(endpointBehavior uint32, octets ...uint32) error {
@@ -1522,18 +1538,18 @@ func UnmarshalLsAttribute(a *api.LsAttribute) (*bgp.LsAttribute, error) {
 
 	// For AttributePrefix
 	if a.Prefix != nil {
-		// RFC 9085 Section 2.1.1: rehydrate every Prefix-SID entry
+		// RFC 9085 Section 2.3.1: rehydrate every Prefix-SID entry
 		// from the api side, plus the FAPM entries from RFC 9351
 		// Section 4. These are populated independently of IgpFlags
 		// because a Prefix NLRI can advertise SR or FAPM without
 		// carrying an IGP-Flags TLV.
 		var prefixSIDs []bgp.LsAttributePrefixSID
 		for _, sid := range a.Prefix.SrPrefixSids {
-			prefixSIDs = append(prefixSIDs, bgp.LsAttributePrefixSID{
-				Algorithm: uint8(sid.Algorithm),
-				Flags:     uint8(sid.Flags),
-				SID:       sid.Sid,
-			})
+			prefixSID, err := unmarshalLsAttributePrefixSID(sid)
+			if err != nil {
+				return nil, err
+			}
+			prefixSIDs = append(prefixSIDs, prefixSID)
 		}
 		var fapms []bgp.LsAttributeFADPrefixMetric
 		for _, fapm := range a.Prefix.FadPrefixMetrics {
@@ -1559,7 +1575,6 @@ func UnmarshalLsAttribute(a *api.LsAttribute) (*bgp.LsAttribute, error) {
 				LocalAddress:  a.Prefix.IgpFlags.LocalAddress,
 				PropagateNSSA: a.Prefix.IgpFlags.PropagateNssa,
 			}
-			lsAttr.Prefix.SrPrefixSID = &a.Prefix.SrPrefixSid
 		}
 		if loc := a.Prefix.Srv6Locator; loc != nil {
 			if loc.Flags > 0xff || loc.Algorithm > 0xff {
@@ -3390,7 +3405,6 @@ func NewLsAttributeFromNative(a *bgp.PathAttributeLs) (*api.LsAttribute, error) 
 			ExtendedRouteTags: append([]uint64(nil), attr.Prefix.ExtendedRouteTags...),
 			Opaque:            bytesOrDefault(attr.Prefix.Opaque),
 
-			SrPrefixSid:  uint32OrDefault(attr.Prefix.SrPrefixSID),
 			PrefixMetric: attr.Prefix.PrefixMetric,
 		},
 		BgpPeerSegment: bgpPeerSegment,
@@ -3497,9 +3511,6 @@ func NewLsAttributeFromNative(a *bgp.PathAttributeLs) (*api.LsAttribute, error) 
 		})
 	}
 
-	// RFC 9085 Section 2.1.1: surface every Prefix-SID TLV; the
-	// singular sr_prefix_sid field above is already populated for
-	// Algorithm-0 by the projection path.
 	for _, sid := range attr.Prefix.SrPrefixSIDs {
 		apiAttr.Prefix.SrPrefixSids = append(apiAttr.Prefix.SrPrefixSids, &api.LsAttributePrefixSID{
 			Algorithm: uint32(sid.Algorithm),

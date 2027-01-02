@@ -506,19 +506,13 @@ message LsAttributeLinkAdjacencySID {
   uint32 sid = 3;
 }
 message LsAttributePrefix {
+  reserved 3;
+  reserved "sr_prefix_sid";
+
   LsIGPFlags igp_flags = 1;
   bytes opaque = 2;
 
-  // sr_prefix_sid is the SR-MPLS Prefix-SID label when the originator
-  // advertised it with Algorithm = 0 (default SPF). Kept for backward
-  // compatibility with the singular Algorithm-0 lookup callers used
-  // before multi-SID aggregation landed.
-  uint32 sr_prefix_sid = 3;
-
-  // sr_prefix_sids carries every Prefix-SID TLV (RFC 9085
-  // Section 2.1.1) observed on this Prefix NLRI, including the
-  // Algorithm + Flags fields the singular sr_prefix_sid field drops.
-  // Algorithm 0 entries also populate sr_prefix_sid above.
+  // Every Prefix-SID TLV (TLV 1158, RFC 9085 Section 2.3.1) in TLV order.
   repeated LsAttributePrefixSID sr_prefix_sids = 4;
 
   // fad_prefix_metrics carries every Flexible Algorithm Prefix Metric
@@ -551,9 +545,10 @@ message LsSrv6Locator {
   uint32 metric = 3;
 }
 
-// LsAttributePrefixSID is one Prefix-SID TLV (RFC 9085 Section 2.1.1)
-// projected onto the LsAttribute surface so consumers can read the
-// Algorithm and Flags fields without re-parsing the wire bytes.
+// LsAttributePrefixSID is one Prefix-SID TLV (TLV 1158, RFC 9085 Section
+// 2.3.1). flags are copied from the IGP. The V-Flag (0x08) and the L-Flag
+// (0x04) must be both set when sid is a label, and both clear when it is an
+// index.
 message LsAttributePrefixSID {
   uint32 algorithm = 1;
   uint32 flags = 2;
