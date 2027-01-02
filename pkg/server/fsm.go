@@ -785,6 +785,25 @@ func getASN(m *bgp.BGPOpen) uint32 {
 	return asn
 }
 
+// negotiateTimers returns the hold time and the keepalive interval of a
+// session, in seconds. received is the Hold Time in the OPEN of the peer.
+//
+// RFC 4271 Section 4.2: "Upon receipt of an OPEN message, a BGP speaker MUST
+// calculate the value of the Hold Timer by using the smaller of its configured
+// Hold Time and the Hold Time received in the OPEN message."
+//
+// RFC 4271 Section 4.4: "A reasonable maximum time between KEEPALIVE messages
+// would be one third of the Hold Time interval." So the configured interval is
+// used only if it is smaller than that.
+func negotiateTimers(c *oc.TimersConfig, received uint16) (holdTime, keepalive float64) {
+	holdTime = min(c.HoldTime, float64(received))
+	keepalive = holdTime / 3
+	if c.KeepaliveInterval > 0 {
+		keepalive = min(keepalive, c.KeepaliveInterval)
+	}
+	return holdTime, keepalive
+}
+
 func (fsm *fsm) stateChange(nextState bgp.FSMState, reason *fsmStateReason) {
 	fsm.lock.Lock()
 	conf := fsm.pConf.ReadCopy()
@@ -854,24 +873,7 @@ func (fsm *fsm) stateChange(nextState bgp.FSMState, reason *fsmStateReason) {
 		_, peerExt := fsm.capMap[bgp.BGP_CAP_EXTENDED_MESSAGE]
 		fsm.extendedMessage.Store(peerExt)
 
-		// calculate HoldTime
-		// RFC 4271 P.13
-		// a BGP speaker MUST calculate the value of the Hold Timer
-		// by using the smaller of its configured Hold Time and the Hold Time
-		// received in the OPEN message.
-		holdTime := float64(body.HoldTime)
-		myHoldTime := conf.Timers.Config.HoldTime
-		if holdTime > myHoldTime {
-			conf.Timers.State.NegotiatedHoldTime = myHoldTime
-		} else {
-			conf.Timers.State.NegotiatedHoldTime = holdTime
-		}
-
-		keepalive := conf.Timers.Config.KeepaliveInterval
-		if n := conf.Timers.State.NegotiatedHoldTime; n < myHoldTime {
-			keepalive = n / 3
-		}
-		conf.Timers.State.KeepaliveInterval = keepalive
+		conf.Timers.State.NegotiatedHoldTime, conf.Timers.State.KeepaliveInterval = negotiateTimers(&conf.Timers.Config, body.HoldTime)
 
 		// The negotiated graceful restart State below comes from the
 		// OPEN of this session. Clear the values of the previous

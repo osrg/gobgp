@@ -520,6 +520,35 @@ func TestFSMHandlerEstablish_HardResetReceived(t *testing.T) {
 	assert.Equal(t, fsmHardReset, reason.Type)
 }
 
+func TestNegotiateTimers(t *testing.T) {
+	tests := []struct {
+		name          string
+		holdTime      float64
+		keepalive     float64
+		received      uint16
+		wantHoldTime  float64
+		wantKeepalive float64
+	}{
+		{"default", 90, 30, 90, 90, 30},
+		{"keepalive not set", 90, 0, 90, 90, 30},
+		{"short keepalive", 90, 5, 90, 90, 5},
+		{"short keepalive, smaller hold time of the peer", 90, 5, 30, 30, 5},
+		{"smaller hold time of the peer", 90, 30, 30, 30, 10},
+		{"larger hold time of the peer", 90, 30, 180, 90, 30},
+		{"keepalive larger than the hold time", 90, 100, 90, 90, 30},
+		{"hold time 0 of the peer", 90, 30, 0, 0, 0},
+		{"hold time 0", 0, 30, 90, 0, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := &oc.TimersConfig{HoldTime: tt.holdTime, KeepaliveInterval: tt.keepalive}
+			holdTime, keepalive := negotiateTimers(c, tt.received)
+			assert.Equal(t, tt.wantHoldTime, holdTime)
+			assert.Equal(t, tt.wantKeepalive, keepalive)
+		})
+	}
+}
+
 func TestFSMHandlerOpenconfirm_HoldtimeZero(t *testing.T) {
 	assert := assert.New(t)
 
