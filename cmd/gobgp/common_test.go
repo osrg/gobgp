@@ -21,6 +21,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/osrg/gobgp/v5/pkg/packet/bgp"
 )
@@ -73,4 +74,30 @@ func Test_getNextHopFromPathAttributes(t *testing.T) {
 			assert.Equal(t, tt.want, getNextHopFromPathAttributes([]bgp.PathAttributeInterface{mpReach}))
 		})
 	}
+}
+
+func TestNewConnTLSOptionWithoutTLS(t *testing.T) {
+	saved := globalOpts
+	t.Cleanup(func() { globalOpts = saved })
+
+	for name, opt := range map[string]*string{
+		"--tls-ca-file":          &globalOpts.CaFile,
+		"--tls-client-cert-file": &globalOpts.ClientCertFile,
+		"--tls-client-key-file":  &globalOpts.ClientKeyFile,
+	} {
+		t.Run(name, func(t *testing.T) {
+			globalOpts = saved
+			*opt = "file.pem"
+			conn, err := newConn()
+			if conn != nil {
+				conn.Close()
+			}
+			assert.EqualError(t, err, name+" requires --tls")
+		})
+	}
+
+	globalOpts = saved
+	conn, err := newConn()
+	require.NoError(t, err)
+	conn.Close()
 }

@@ -99,6 +99,11 @@ func main() {
 		os.Exit(0)
 	}
 
+	if err := checkTLSOptions(opts.TLS, opts.TLSCertFile, opts.TLSKeyFile, opts.TLSClientCAFile); err != nil {
+		logger.Error("Invalid TLS options", slog.String("Error", err.Error()))
+		os.Exit(1)
+	}
+
 	// if Sentry DSN is provided, initialize Sentry
 	// We would like to capture errors and exceptions, but not traces
 	if opts.SentryDSN != "" {
@@ -297,6 +302,25 @@ func main() {
 			continue
 		}
 	}
+}
+
+// checkTLSOptions returns an error if a TLS option is set without --tls.
+// Without --tls, gobgpd would serve the gRPC API in plain text and accept
+// every client, even when --tls-client-ca-file asks it to authenticate them.
+func checkTLSOptions(enabled bool, certFile, keyFile, clientCAFile string) error {
+	if enabled {
+		return nil
+	}
+	for _, o := range []struct{ name, value string }{
+		{"--tls-client-ca-file", clientCAFile},
+		{"--tls-cert-file", certFile},
+		{"--tls-key-file", keyFile},
+	} {
+		if o.value != "" {
+			return fmt.Errorf("%s requires --tls", o.name)
+		}
+	}
+	return nil
 }
 
 func notifyReady(useSdNotify bool) {

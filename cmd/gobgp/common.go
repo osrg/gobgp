@@ -303,6 +303,17 @@ func newConn() (*grpc.ClientConn, error) {
 		creds = credentials.NewTLS(tlsConfig)
 		grpcOpts = append(grpcOpts, grpc.WithTransportCredentials(creds))
 	} else {
+		// Do not fall back to plain text when a TLS option is set. The
+		// requests can contain secrets, such as the password of a neighbor.
+		for _, o := range []struct{ name, value string }{
+			{"--tls-ca-file", globalOpts.CaFile},
+			{"--tls-client-cert-file", globalOpts.ClientCertFile},
+			{"--tls-client-key-file", globalOpts.ClientKeyFile},
+		} {
+			if o.value != "" {
+				return nil, fmt.Errorf("%s requires --tls", o.name)
+			}
+		}
 		grpcOpts = append(grpcOpts, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	}
 
