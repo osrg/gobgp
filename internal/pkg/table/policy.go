@@ -2747,12 +2747,13 @@ func (c *LocalPreqEqCondition) String() string {
 	return fmt.Sprintf("=%d", c.localPref)
 }
 
-func NewLocalPrefEqCondition(value uint32) (*LocalPreqEqCondition, error) {
-	if value == 0 {
+// NewLocalPrefEqCondition returns nil if value is nil. 0 is a valid value.
+func NewLocalPrefEqCondition(value *uint32) (*LocalPreqEqCondition, error) {
+	if value == nil {
 		return nil, nil
 	}
 	return &LocalPreqEqCondition{
-		localPref: value,
+		localPref: *value,
 	}, nil
 }
 
@@ -2782,12 +2783,13 @@ func (c *MedEqCondition) String() string {
 	return fmt.Sprintf("=%d", c.med)
 }
 
-func NewMedEqCondition(value uint32) (*MedEqCondition, error) {
-	if value == 0 {
+// NewMedEqCondition returns nil if value is nil. 0 is a valid value.
+func NewMedEqCondition(value *uint32) (*MedEqCondition, error) {
+	if value == nil {
 		return nil, nil
 	}
 	return &MedEqCondition{
-		med: value,
+		med: *value,
 	}, nil
 }
 
@@ -3484,12 +3486,13 @@ func (a *LocalPrefAction) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a.ToConfig())
 }
 
-func NewLocalPrefAction(value uint32) (*LocalPrefAction, error) {
-	if value == 0 {
+// NewLocalPrefAction returns nil if value is nil. 0 is a valid value.
+func NewLocalPrefAction(value *uint32) (*LocalPrefAction, error) {
+	if value == nil {
 		return nil, nil
 	}
 	return &LocalPrefAction{
-		value: value,
+		value: *value,
 	}, nil
 }
 
@@ -4006,10 +4009,10 @@ func NewStatement(c oc.Statement) (*Statement, error) {
 			return NewAfiSafiInCondition(c.Conditions.BgpConditions.AfiSafiInList)
 		},
 		func() (Condition, error) {
-			return NewLocalPrefEqCondition(c.Conditions.BgpConditions.GetLocalPrefEq())
+			return NewLocalPrefEqCondition(c.Conditions.BgpConditions.LocalPrefEq)
 		},
 		func() (Condition, error) {
-			return NewMedEqCondition(c.Conditions.BgpConditions.GetMedEq())
+			return NewMedEqCondition(c.Conditions.BgpConditions.MedEq)
 		},
 	}
 	cs = make([]Condition, 0, len(cfs))
@@ -4040,7 +4043,7 @@ func NewStatement(c oc.Statement) (*Statement, error) {
 			return NewMedAction(c.Actions.BgpActions.GetSetMed())
 		},
 		func() (Action, error) {
-			return NewLocalPrefAction(c.Actions.BgpActions.GetSetLocalPref())
+			return NewLocalPrefAction(c.Actions.BgpActions.SetLocalPref)
 		},
 		func() (Action, error) {
 			return NewAsPathPrependAction(c.Actions.BgpActions.SetAsPathPrepend)
@@ -5191,11 +5194,11 @@ func ToStatementApi(s *oc.Statement) *api.Statement {
 		}
 		cs.AfiSafiIn = afiSafiIn
 	}
-	if s.Conditions.BgpConditions.GetLocalPrefEq() != 0 {
-		cs.LocalPrefEq = &api.LocalPrefEq{Value: s.Conditions.BgpConditions.GetLocalPrefEq()}
+	if v := s.Conditions.BgpConditions.LocalPrefEq; v != nil {
+		cs.LocalPrefEq = &api.LocalPrefEq{Value: *v}
 	}
-	if s.Conditions.BgpConditions.GetMedEq() != 0 {
-		cs.MedEq = &api.MedEq{Value: s.Conditions.BgpConditions.GetMedEq()}
+	if v := s.Conditions.BgpConditions.MedEq; v != nil {
+		cs.MedEq = &api.MedEq{Value: *v}
 	}
 	switch s.Conditions.BgpConditions.GetRpkiValidationResult() {
 	case oc.RPKI_VALIDATION_RESULT_TYPE_NONE:
@@ -5320,10 +5323,11 @@ func ToStatementApi(s *oc.Statement) *api.Statement {
 			}
 		}(),
 		LocalPref: func() *api.LocalPrefAction {
-			if s.Actions.BgpActions.GetSetLocalPref() == 0 {
+			v := s.Actions.BgpActions.SetLocalPref
+			if v == nil {
 				return nil
 			}
-			return &api.LocalPrefAction{Value: s.Actions.BgpActions.GetSetLocalPref()}
+			return &api.LocalPrefAction{Value: *v}
 		}(),
 		OriginAction: func() *api.OriginAction {
 			if s.Actions.BgpActions.GetSetRouteOrigin().ToInt() == -1 {

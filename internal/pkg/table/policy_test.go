@@ -950,7 +950,7 @@ func TestLocalPrefEqConditionEvaluate(t *testing.T) {
 	t.Run("True", func(t *testing.T) {
 		// create match condition
 		expectedLocalPref := uint32(100)
-		c, _ := NewLocalPrefEqCondition(expectedLocalPref)
+		c, _ := NewLocalPrefEqCondition(new(expectedLocalPref))
 
 		// test
 		assert.Equal(t, true, c.Evaluate(path, nil))
@@ -959,7 +959,7 @@ func TestLocalPrefEqConditionEvaluate(t *testing.T) {
 	t.Run("False", func(t *testing.T) {
 		// create match condition
 		expectedLocalPref := uint32(200)
-		c, _ := NewLocalPrefEqCondition(expectedLocalPref)
+		c, _ := NewLocalPrefEqCondition(new(expectedLocalPref))
 
 		// test
 		assert.Equal(t, false, c.Evaluate(path, nil))
@@ -1059,7 +1059,7 @@ func TestMedEqConditionEvaluate(t *testing.T) {
 	t.Run("True", func(t *testing.T) {
 		// create match condition
 		expectedMed := uint32(100)
-		c, _ := NewMedEqCondition(expectedMed)
+		c, _ := NewMedEqCondition(new(expectedMed))
 
 		// test
 		assert.Equal(t, true, c.Evaluate(path, nil))
@@ -1068,10 +1068,74 @@ func TestMedEqConditionEvaluate(t *testing.T) {
 	t.Run("False", func(t *testing.T) {
 		// create match condition
 		expectedMed := uint32(200)
-		c, _ := NewMedEqCondition(expectedMed)
+		c, _ := NewMedEqCondition(new(expectedMed))
 
 		// test
 		assert.Equal(t, false, c.Evaluate(path, nil))
+	})
+}
+
+// 0 is a valid value of med-eq, local-pref-eq and set-local-pref. Only an unset
+// field means no condition and no action.
+func TestStatementZeroValues(t *testing.T) {
+	newPath := func(med, localPref uint32) *Path {
+		nexthop, err := bgp.NewPathAttributeNextHop(netip.MustParseAddr("10.0.0.1"))
+		require.NoError(t, err)
+		nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.0/24"))
+		require.NoError(t, err)
+		attrs := []bgp.PathAttributeInterface{
+			bgp.NewPathAttributeOrigin(0), nexthop,
+			bgp.NewPathAttributeMultiExitDisc(med), bgp.NewPathAttributeLocalPref(localPref),
+		}
+		return NewPath(bgp.RF_IPv4_UC, &PeerInfo{AS: 65001}, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
+	}
+	newStatement := func(c oc.BgpConditions, a oc.BgpActions) *Statement {
+		s, err := NewStatement(oc.Statement{
+			Name:       new("s"),
+			Conditions: oc.Conditions{BgpConditions: c},
+			Actions:    oc.Actions{RouteDisposition: new(oc.ROUTE_DISPOSITION_ACCEPT_ROUTE), BgpActions: a},
+		})
+		require.NoError(t, err)
+		return s
+	}
+
+	t.Run("unset", func(t *testing.T) {
+		s := newStatement(oc.BgpConditions{}, oc.BgpActions{})
+		assert.Empty(t, s.Conditions)
+		assert.Empty(t, s.ModActions)
+		st := ToStatementApi(s.ToConfig())
+		assert.Nil(t, st.Conditions.MedEq)
+		assert.Nil(t, st.Conditions.LocalPrefEq)
+		assert.Nil(t, st.Actions.LocalPref)
+	})
+
+	t.Run("med-eq", func(t *testing.T) {
+		s := newStatement(oc.BgpConditions{MedEq: new(uint32(0))}, oc.BgpActions{})
+		assert.True(t, s.Evaluate(newPath(0, 100), nil))
+		assert.False(t, s.Evaluate(newPath(1, 100), nil))
+		st := ToStatementApi(s.ToConfig())
+		require.NotNil(t, st.Conditions.MedEq)
+		assert.Zero(t, st.Conditions.MedEq.Value)
+	})
+
+	t.Run("local-pref-eq", func(t *testing.T) {
+		s := newStatement(oc.BgpConditions{LocalPrefEq: new(uint32(0))}, oc.BgpActions{})
+		assert.True(t, s.Evaluate(newPath(0, 0), nil))
+		assert.False(t, s.Evaluate(newPath(0, 100), nil))
+		st := ToStatementApi(s.ToConfig())
+		require.NotNil(t, st.Conditions.LocalPrefEq)
+		assert.Zero(t, st.Conditions.LocalPrefEq.Value)
+	})
+
+	t.Run("set-local-pref", func(t *testing.T) {
+		s := newStatement(oc.BgpConditions{}, oc.BgpActions{SetLocalPref: new(uint32(0))})
+		_, path := s.Apply(logger, newPath(0, 100), nil)
+		localPref, err := path.GetLocalPref()
+		require.NoError(t, err)
+		assert.Zero(t, localPref)
+		st := ToStatementApi(s.ToConfig())
+		require.NotNil(t, st.Actions.LocalPref)
+		assert.Zero(t, st.Actions.LocalPref.Value)
 	})
 }
 
@@ -4445,7 +4509,7 @@ func TestParseCommunityRegexp(t *testing.T) {
 }
 
 func TestLocalPrefAction(t *testing.T) {
-	action, err := NewLocalPrefAction(10)
+	action, err := NewLocalPrefAction(new(uint32(10)))
 	assert.NoError(t, err)
 
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.0.0.0/24"))

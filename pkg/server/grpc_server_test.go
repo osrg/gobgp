@@ -1266,6 +1266,32 @@ func TestGRPCListPolicyAndListStatementAgree(t *testing.T) {
 	}
 }
 
+func TestNewStatementFromApiStructZeroValues(t *testing.T) {
+	st, err := newStatementFromApiStruct(&api.Statement{
+		Name: "s",
+		Conditions: &api.Conditions{
+			MedEq:       &api.MedEq{Value: 0},
+			LocalPrefEq: &api.LocalPrefEq{Value: 0},
+		},
+		Actions: &api.Actions{LocalPref: &api.LocalPrefAction{Value: 0}},
+	})
+	require.NoError(t, err)
+	assert.Len(t, st.Conditions, 2)
+	assert.Len(t, st.ModActions, 1)
+
+	got := table.ToStatementApi(st.ToConfig())
+	assert.NotNil(t, got.Conditions.MedEq)
+	assert.NotNil(t, got.Conditions.LocalPrefEq)
+	assert.NotNil(t, got.Actions.LocalPref)
+}
+
+func TestNewAsPathPrependActionFromApiStructRange(t *testing.T) {
+	_, err := newAsPathPrependActionFromApiStruct(&api.AsPrependAction{Asn: 65001, Repeat: 255})
+	require.NoError(t, err)
+	_, err = newAsPathPrependActionFromApiStruct(&api.AsPrependAction{Asn: 65001, Repeat: 256})
+	assert.ErrorContains(t, err, "repeat is out of range")
+}
+
 // watchTableEvents starts a WatchEvent whose consumer is held until release is
 // closed, so that the events are read well after they are queued. It returns
 // what the consumer received.

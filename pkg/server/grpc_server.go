@@ -1563,17 +1563,17 @@ func newAsPathLengthConditionFromApiStruct(a *api.AsPathLength) (*table.AsPathLe
 }
 
 func newLocalPrefEqConditionFromApiStruct(a *api.LocalPrefEq) (*table.LocalPreqEqCondition, error) {
-	if a == nil || a.Value == 0 {
+	if a == nil {
 		return nil, nil
 	}
-	return table.NewLocalPrefEqCondition(a.Value)
+	return table.NewLocalPrefEqCondition(new(a.Value))
 }
 
 func newMedEqConditionFromApiStruct(a *api.MedEq) (*table.MedEqCondition, error) {
-	if a == nil || a.Value == 0 {
+	if a == nil {
 		return nil, nil
 	}
-	return table.NewMedEqCondition(a.Value)
+	return table.NewMedEqCondition(new(a.Value))
 }
 
 func newAsPathConditionFromApiStruct(a *api.MatchSet) (*table.AsPathCondition, error) {
@@ -1787,10 +1787,10 @@ func newMedActionFromApiStruct(a *api.MedAction) (*table.MedAction, error) {
 }
 
 func newLocalPrefActionFromApiStruct(a *api.LocalPrefAction) (*table.LocalPrefAction, error) {
-	if a == nil || a.Value == 0 {
+	if a == nil {
 		return nil, nil
 	}
-	return table.NewLocalPrefAction(a.Value)
+	return table.NewLocalPrefAction(new(a.Value))
 }
 
 func newOriginActionFromApiStruct(a *api.OriginAction) (*table.OriginAction, error) {
@@ -1819,8 +1819,13 @@ func newAsPathPrependActionFromApiStruct(a *api.AsPrependAction) (*table.AsPathP
 	if a == nil {
 		return nil, nil
 	}
+	r := &apiIntReader{}
+	repeat := r.uint8("repeat", a.Repeat)
+	if r.err != nil {
+		return nil, r.err
+	}
 	return table.NewAsPathPrependAction(oc.SetAsPathPrepend{
-		RepeatN: new(uint8(a.Repeat)),
+		RepeatN: new(repeat),
 		As: new(func() string {
 			if a.UseLeftMost {
 				return "last-as"
