@@ -547,9 +547,29 @@ func (b *tcpAoKeyBinding) socketKeys() (*tcpAoSocketKeys, error) {
 	return b.keychain.socketKeys(b.preferredSendID)
 }
 
+// messageCounters counts the messages of a peer. The atomic types are used
+// because a plain 64-bit field might not be aligned to 8 bytes on 32-bit
+// platforms.
+type messageCounters struct {
+	received directionCounters
+	sent     directionCounters
+}
+
+type directionCounters struct {
+	total          atomic.Uint64
+	update         atomic.Uint64
+	notification   atomic.Uint64
+	open           atomic.Uint64
+	refresh        atomic.Uint64
+	keepalive      atomic.Uint64
+	discarded      atomic.Uint64
+	withdrawUpdate atomic.Uint32
+	withdrawPrefix atomic.Uint32
+}
+
 type fsm struct {
-	counterStats oc.Messages
-	timerStats   oc.Timers
+	counterStats   messageCounters
+	updateRecvTime atomic.Int64 // Unix time of the last received UPDATE
 
 	lock  sync.Mutex
 	gConf *oc.Global
@@ -659,71 +679,71 @@ func (fsm *fsm) resolveCollision(open *bgp.BGPOpen, incoming, outgoing net.Conn)
 }
 
 func (fsm *fsm) bgpMessageResetStats() {
-	atomic.StoreUint64(&fsm.counterStats.Received.Total, 0)
-	atomic.StoreUint64(&fsm.counterStats.Received.Update, 0)
-	atomic.StoreUint64(&fsm.counterStats.Received.Notification, 0)
-	atomic.StoreUint64(&fsm.counterStats.Received.Open, 0)
-	atomic.StoreUint64(&fsm.counterStats.Received.Refresh, 0)
-	atomic.StoreUint64(&fsm.counterStats.Received.Keepalive, 0)
-	atomic.StoreUint32(&fsm.counterStats.Received.WithdrawUpdate, 0)
-	atomic.StoreUint32(&fsm.counterStats.Received.WithdrawPrefix, 0)
-	atomic.StoreUint64(&fsm.counterStats.Received.Discarded, 0)
-	atomic.StoreUint64(&fsm.counterStats.Sent.Total, 0)
-	atomic.StoreUint64(&fsm.counterStats.Sent.Update, 0)
-	atomic.StoreUint64(&fsm.counterStats.Sent.Notification, 0)
-	atomic.StoreUint64(&fsm.counterStats.Sent.Open, 0)
-	atomic.StoreUint64(&fsm.counterStats.Sent.Refresh, 0)
-	atomic.StoreUint64(&fsm.counterStats.Sent.Keepalive, 0)
-	atomic.StoreUint32(&fsm.counterStats.Sent.WithdrawUpdate, 0)
-	atomic.StoreUint32(&fsm.counterStats.Sent.WithdrawPrefix, 0)
-	atomic.StoreUint64(&fsm.counterStats.Sent.Discarded, 0)
+	fsm.counterStats.received.total.Store(0)
+	fsm.counterStats.received.update.Store(0)
+	fsm.counterStats.received.notification.Store(0)
+	fsm.counterStats.received.open.Store(0)
+	fsm.counterStats.received.refresh.Store(0)
+	fsm.counterStats.received.keepalive.Store(0)
+	fsm.counterStats.received.withdrawUpdate.Store(0)
+	fsm.counterStats.received.withdrawPrefix.Store(0)
+	fsm.counterStats.received.discarded.Store(0)
+	fsm.counterStats.sent.total.Store(0)
+	fsm.counterStats.sent.update.Store(0)
+	fsm.counterStats.sent.notification.Store(0)
+	fsm.counterStats.sent.open.Store(0)
+	fsm.counterStats.sent.refresh.Store(0)
+	fsm.counterStats.sent.keepalive.Store(0)
+	fsm.counterStats.sent.withdrawUpdate.Store(0)
+	fsm.counterStats.sent.withdrawPrefix.Store(0)
+	fsm.counterStats.sent.discarded.Store(0)
 	// Reset timer stats
-	atomic.StoreInt64(&fsm.timerStats.State.UpdateRecvTime, 0)
+	fsm.updateRecvTime.Store(0)
 }
 
 func (fsm *fsm) bgpMessageStateUpdate(MessageType uint8, isIn bool) {
 	if isIn {
-		atomic.AddUint64(&fsm.counterStats.Received.Total, 1)
+		fsm.counterStats.received.total.Add(1)
 	} else {
-		atomic.AddUint64(&fsm.counterStats.Sent.Total, 1)
+		fsm.counterStats.sent.total.Add(1)
 	}
 	switch MessageType {
 	case bgp.BGP_MSG_OPEN:
 		if isIn {
-			atomic.AddUint64(&fsm.counterStats.Received.Open, 1)
+			fsm.counterStats.received.open.Add(1)
 		} else {
-			atomic.AddUint64(&fsm.counterStats.Sent.Open, 1)
+			fsm.counterStats.sent.open.Add(1)
 		}
 	case bgp.BGP_MSG_UPDATE:
 		if isIn {
-			atomic.AddUint64(&fsm.counterStats.Received.Update, 1)
-			atomic.StoreInt64(&fsm.timerStats.State.UpdateRecvTime, time.Now().Unix())
+			fsm.counterStats.received.update.Add(1)
+			fsm.updateRecvTime.Store(time.Now().Unix())
 		} else {
-			atomic.AddUint64(&fsm.counterStats.Sent.Update, 1)
+			fsm.counterStats.sent.update.Add(1)
 		}
 	case bgp.BGP_MSG_NOTIFICATION:
 		if isIn {
-			atomic.AddUint64(&fsm.counterStats.Received.Notification, 1)
+			fsm.counterStats.received.notification.Add(1)
 		} else {
-			atomic.AddUint64(&fsm.counterStats.Sent.Notification, 1)
+			fsm.counterStats.sent.notification.Add(1)
 		}
 	case bgp.BGP_MSG_KEEPALIVE:
 		if isIn {
-			atomic.AddUint64(&fsm.counterStats.Received.Keepalive, 1)
+			fsm.counterStats.received.keepalive.Add(1)
 		} else {
-			atomic.AddUint64(&fsm.counterStats.Sent.Keepalive, 1)
+			fsm.counterStats.sent.keepalive.Add(1)
 		}
 	case bgp.BGP_MSG_ROUTE_REFRESH:
 		if isIn {
-			atomic.AddUint64(&fsm.counterStats.Received.Refresh, 1)
+			fsm.counterStats.received.refresh.Add(1)
 		} else {
-			atomic.AddUint64(&fsm.counterStats.Sent.Refresh, 1)
+			fsm.counterStats.sent.refresh.Add(1)
 		}
 	default:
 		if isIn {
-			atomic.AddUint64(&fsm.counterStats.Received.Discarded, 1)
+			fsm.counterStats.received.discarded.Add(1)
 		} else {
-			atomic.AddUint64(&fsm.counterStats.Sent.Discarded, 1)
+			fsm.counterStats.sent.discarded.Add(1)
 		}
 	}
 }
@@ -733,9 +753,9 @@ func (fsm *fsm) bmpStatsUpdate(statType uint16, increment int) {
 	// TODO
 	// Support other stat types.
 	case bmp.BMP_STAT_TYPE_WITHDRAW_UPDATE:
-		atomic.AddUint32(&fsm.counterStats.Received.WithdrawUpdate, uint32(increment))
+		fsm.counterStats.received.withdrawUpdate.Add(uint32(increment))
 	case bmp.BMP_STAT_TYPE_WITHDRAW_PREFIX:
-		atomic.AddUint32(&fsm.counterStats.Received.WithdrawPrefix, uint32(increment))
+		fsm.counterStats.received.withdrawPrefix.Add(uint32(increment))
 	}
 }
 

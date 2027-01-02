@@ -76,12 +76,12 @@ func eventuallyReceivesAfter(timeout time.Duration, s *bfdServer, peerAddress ne
 }
 
 type mockPeerState struct {
-	bfdDownCount int64
+	bfdDownCount atomic.Int64
 }
 
 // bfdDown implements peerState.
 func (m *mockPeerState) bfdDown(ctx context.Context, addr netip.Addr) error {
-	atomic.AddInt64(&m.bfdDownCount, 1)
+	m.bfdDownCount.Add(1)
 	return nil
 }
 
@@ -1149,7 +1149,7 @@ func Test_BfdDown(t *testing.T) {
 
 	s1.Stop()
 
-	assert.Equal(int64(0), atomic.LoadInt64(&m1.bfdDownCount))
+	assert.Equal(int64(0), m1.bfdDownCount.Load())
 }
 
 func Test_BgpAddDeletePeer(t *testing.T) {
