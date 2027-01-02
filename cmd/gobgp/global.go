@@ -201,6 +201,9 @@ func markParser(args []string) ([]bgp.ExtendedCommunityInterface, error) {
 	if err != nil {
 		return nil, fmt.Errorf("invalid mark")
 	}
+	if dscp > 63 {
+		return nil, fmt.Errorf("invalid mark %d: DSCP must be between 0 and 63", dscp)
+	}
 	return []bgp.ExtendedCommunityInterface{bgp.NewTrafficRemarkExtended(uint8(dscp))}, nil
 }
 
