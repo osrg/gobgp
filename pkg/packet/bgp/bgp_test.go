@@ -7523,7 +7523,7 @@ func Test_LsTLVSrv6EndXSID(t *testing.T) {
 			// SID (16 bytes)
 			0xfd, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 			0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01,
-		}, "{SRv6 End.X SID: EndpointBehavior:57 SIDs: fd00::1  LocalBlock:0 LocalNode:0 LocalFunc:0 LocalArg:0}", false, true},
+		}, "{SRv6 End.X SID: EndpointBehavior:57 SID:fd00::1 LocalBlock:0 LocalNode:0 LocalFunc:0 LocalArg:0}", false, true},
 		{[]byte{
 			0x04, 0x52, 0x00, 0x15, // Incorrect length (should be at least 22)
 		}, "", true, false},
@@ -7569,21 +7569,21 @@ func TestLsTLVSrv6EndXSIDChildRoundTrip(t *testing.T) {
 		name          string
 		children      []byte
 		wantChildren  []LsTLVInterface
-		wantStructure LsSrv6SIDStructure
+		wantStructure *LsSrv6SIDStructure
 	}{
 		{name: "absent"},
-		{name: "explicit zero", children: zero, wantChildren: []LsTLVInterface{zeroStructure}},
+		{name: "explicit zero", children: zero, wantChildren: []LsTLVInterface{zeroStructure}, wantStructure: &LsSrv6SIDStructure{}},
 		{
 			name:          "nonzero",
 			children:      nonzero,
 			wantChildren:  []LsTLVInterface{nonzeroStructure},
-			wantStructure: nonzeroFields,
+			wantStructure: &nonzeroFields,
 		},
 		{
 			name:          "structure sum exceeds 128 bits",
 			children:      overlong,
 			wantChildren:  []LsTLVInterface{overlongStructure},
-			wantStructure: overlongFields,
+			wantStructure: &overlongFields,
 		},
 		{
 			name:         "unknown only",
@@ -7591,21 +7591,22 @@ func TestLsTLVSrv6EndXSIDChildRoundTrip(t *testing.T) {
 			wantChildren: []LsTLVInterface{opaqueUnknown, opaqueUnknown},
 		},
 		{
-			name:         "sixteen bytes of children",
-			children:     slices.Concat(unknown, zero),
-			wantChildren: []LsTLVInterface{opaqueUnknown, zeroStructure},
+			name:          "sixteen bytes of children",
+			children:      slices.Concat(unknown, zero),
+			wantChildren:  []LsTLVInterface{opaqueUnknown, zeroStructure},
+			wantStructure: &LsSrv6SIDStructure{},
 		},
 		{
 			name:          "unknown on both sides",
 			children:      slices.Concat(unknown, nonzero, otherUnknown),
 			wantChildren:  []LsTLVInterface{opaqueUnknown, nonzeroStructure, opaqueOtherUnknown},
-			wantStructure: nonzeroFields,
+			wantStructure: &nonzeroFields,
 		},
 		{
 			name:          "repeated structure",
 			children:      slices.Concat(nonzero, unknown, zero),
 			wantChildren:  []LsTLVInterface{nonzeroStructure, opaqueUnknown, zeroStructure},
-			wantStructure: nonzeroFields,
+			wantStructure: &nonzeroFields,
 		},
 		{
 			name:         "endpoint behavior remains opaque",
@@ -7624,7 +7625,7 @@ func TestLsTLVSrv6EndXSIDChildRoundTrip(t *testing.T) {
 			require.NoError(t, decoded.DecodeFromBytes(input))
 			clear(input)
 
-			assert.Equal(t, []netip.Addr{sid}, decoded.SIDs)
+			assert.Equal(t, sid, decoded.SID)
 			require.Len(t, decoded.SubTLVs, len(test.wantChildren))
 			for i, child := range test.wantChildren {
 				assert.Equal(t, child, decoded.SubTLVs[i])
@@ -7640,7 +7641,7 @@ func TestLsTLVSrv6EndXSIDChildRoundTrip(t *testing.T) {
 			absent, err := header.Serialize(base)
 			require.NoError(t, err)
 			require.NoError(t, decoded.DecodeFromBytes(absent))
-			assert.Equal(t, []netip.Addr{sid}, decoded.SIDs)
+			assert.Equal(t, sid, decoded.SID)
 			assert.Empty(t, decoded.SubTLVs)
 			got, err = decoded.Serialize()
 			require.NoError(t, err)
@@ -7823,9 +7824,39 @@ func Test_PathAttributeLs_MultiSrv6LanEndXSID(t *testing.T) {
 	assert.Equal(t, in, wire)
 }
 
+func Test_PathAttributeLs_MultiSrv6EndXSID(t *testing.T) {
+	in := []byte{
+		0x80, 0x1d, 0x3c, // Optional attribute, BGP_ATTR_TYPE_LS (29), length 60
+		0x04, 0x52, 0x00, 0x16, // SRv6 End.X SID, length 22
+		0x00, 0x39, 0x00, 0x00, 0x0a, 0x00, // behavior 57, flags 0, algorithm 0, weight 10, reserved
+		0x20, 0x01, 0x0d, 0xb8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x11, // 2001:db8::11
+		0x04, 0x52, 0x00, 0x1e, // SRv6 End.X SID, length 30
+		0x00, 0x39, 0x80, 0x80, 0x0b, 0x00, // behavior 57, flags B, algorithm 128, weight 11, reserved
+		0x20, 0x01, 0x0d, 0xb8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x12, // 2001:db8::12
+		0x04, 0xe4, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, // SID Structure, all zero
+	}
+	want := []LsAttributeLinkSrv6EndXSID{
+		{EndpointBehavior: 57, Weight: 10, SID: netip.MustParseAddr("2001:db8::11")},
+		{EndpointBehavior: 57, Flags: 0x80, Algorithm: 128, Weight: 11, SID: netip.MustParseAddr("2001:db8::12"), Srv6SIDStructure: &LsSrv6SIDStructure{}},
+	}
+
+	attr := PathAttributeLs{}
+	require.NoError(t, attr.DecodeFromBytes(in))
+	ls := attr.Extract()
+	assert.Equal(t, want, ls.Link.Srv6EndXSIDs)
+
+	built := PathAttributeLs{
+		PathAttribute: PathAttribute{Flags: attr.Flags, Type: BGP_ATTR_TYPE_LS},
+		TLVs:          NewLsAttributeTLVs(ls),
+	}
+	wire, err := built.Serialize()
+	require.NoError(t, err)
+	assert.Equal(t, in, wire)
+}
+
 func TestLsTLVSrv6EndXSIDConstructedLength(t *testing.T) {
 	sid := netip.MustParseAddr("2001:db8::1")
-	tlv := NewLsTLVSrv6EndXSID(&LsSrv6EndXSID{SIDs: []netip.Addr{sid}})
+	tlv := NewLsTLVSrv6EndXSID(&LsAttributeLinkSrv6EndXSID{SID: sid})
 	assert.Empty(t, tlv.SubTLVs)
 	assert.Equal(t, 26, tlv.Len())
 	assert.Equal(t, uint16(22), tlv.GetLsTLV().Length)
@@ -7839,9 +7870,9 @@ func TestLsTLVSrv6EndXSIDConstructedLength(t *testing.T) {
 	assert.Equal(t, []byte{0x04, 0x52, 0, 30}, wire[:4])
 	assert.Equal(t, []byte{0x04, 0xe4, 0, 4, 0, 0, 0, 0}, wire[26:])
 
-	tlv = NewLsTLVSrv6EndXSID(&LsSrv6EndXSID{
-		SIDs:             []netip.Addr{sid},
-		Srv6SIDStructure: LsSrv6SIDStructure{LocalBlock: 32},
+	tlv = NewLsTLVSrv6EndXSID(&LsAttributeLinkSrv6EndXSID{
+		SID:              sid,
+		Srv6SIDStructure: &LsSrv6SIDStructure{LocalBlock: 32},
 	})
 	wire, err = tlv.Serialize()
 	require.NoError(t, err)

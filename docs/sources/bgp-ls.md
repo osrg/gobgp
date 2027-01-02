@@ -88,7 +88,7 @@ $ gobgp global rib -a ls
 *> NLRI { LINK { LOCAL_NODE: 2.2.2.2 REMOTE_NODE: 1.1.1.1 LINK: 10.0.0.2->10.0.0.1} }    0.0.0.0                                   00:57:59   [{Origin: ?} {LsAttributes: {Peer Node SID: 1000002} }]
 # IPv6
    Network                                                                                                                                            Next Hop             AS_PATH              Age        Attrs
-*  NLRI { LINK { LOCAL_NODE: 0000.0000.0001 REMOTE_NODE: 0000.0000.0002 LINK: 1->2} }                                                                 0.0.0.0                                   00:09:50   [{Origin: ?} {LsAttributes: {TE Default metric: 50} {IGP metric: 10} {Max Link BW: 1000} {SRv6 End.X SID: EndpointBehavior:57 SIDs: fc00:b100:2:e000::  LocalBlock:32 LocalNode:16 LocalFunc:16 LocalArg:64} }]
+*  NLRI { LINK { LOCAL_NODE: 0000.0000.0001 REMOTE_NODE: 0000.0000.0002 LINK: 1->2} }                                                                 0.0.0.0                                   00:09:50   [{Origin: ?} {LsAttributes: {TE Default metric: 50} {IGP metric: 10} {Max Link BW: 1000} {SRv6 End.X SID: EndpointBehavior:57 SID:fc00:b100:2:e000:: LocalBlock:32 LocalNode:16 LocalFunc:16 LocalArg:64} }]
 ```
 
 ### Example - SRv6 SID NLRI

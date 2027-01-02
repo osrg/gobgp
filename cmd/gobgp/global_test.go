@@ -138,6 +138,25 @@ func Test_ParseLsLinkPeerSegmentSID(t *testing.T) {
 	}
 }
 
+func Test_ParseLsLinkSrv6EndXSIDs(t *testing.T) {
+	args := "link protocol 2 identifier 0 local-asn 65000 local-igp-router-id 0000.0000.0001 remote-asn 65000 remote-igp-router-id 0000.0000.0002 srv6-endpoint-behavior 57 srv6-weight 1 srv6-sids 2001:db8::1 2001:db8::2"
+	path, err := parsePath(bgp.RF_LS, strings.Split(args, " "))
+	require.NoError(t, err)
+	attrs, err := apiutil.GetNativePathAttributes(path)
+	require.NoError(t, err)
+
+	var got []bgp.LsAttributeLinkSrv6EndXSID
+	for _, attr := range attrs {
+		if a, ok := attr.(*bgp.PathAttributeLs); ok {
+			got = a.Extract().Link.Srv6EndXSIDs
+		}
+	}
+	require.Equal(t, []bgp.LsAttributeLinkSrv6EndXSID{
+		{EndpointBehavior: 57, Weight: 1, SID: netip.MustParseAddr("2001:db8::1")},
+		{EndpointBehavior: 57, Weight: 1, SID: netip.MustParseAddr("2001:db8::2")},
+	}, got)
+}
+
 func Test_ParseLsLinkPathDelayMetricTLVs(t *testing.T) {
 	assert := assert.New(t)
 

@@ -164,45 +164,50 @@ func Test_LsAttributeSrv6LocatorRoundTrip(t *testing.T) {
 	}
 }
 
-func TestLsAttributeEndXSIDValidation(t *testing.T) {
+func TestLsAttributeSrv6EndXSIDRoundTrip(t *testing.T) {
+	sids := []*api.LsAttributeLinkSrv6EndXSID{
+		{
+			EndpointBehavior: 57, Flags: 0xa0, Weight: 10, Sid: "2001:db8::11",
+			Srv6SidStructure: &api.LsSrv6SIDStructure{LocalBlock: 32, LocalNode: 16, LocalFunc: 24},
+		},
+		{EndpointBehavior: 57, Algorithm: 128, Weight: 1, Sid: "2001:db8::12", Srv6SidStructure: &api.LsSrv6SIDStructure{}},
+		{EndpointBehavior: 57, Weight: 1, Sid: "::ffff:192.0.2.1"},
+	}
+	ls := &api.LsAttribute{Link: &api.LsAttributeLink{Srv6EndXSids: sids}}
+	attrs, err := GetNativePathAttributes(&api.Path{Pattrs: []*api.Attribute{{Attr: &api.Attribute_Ls{Ls: ls}}}})
+	require.NoError(t, err)
+	require.Len(t, attrs, 1)
+	wire, err := attrs[0].Serialize()
+	require.NoError(t, err)
+	var decoded bgp.PathAttributeLs
+	require.NoError(t, decoded.DecodeFromBytes(wire))
+	got, err := NewLsAttributeFromNative(&decoded)
+	require.NoError(t, err)
+	require.Len(t, got.Link.Srv6EndXSids, len(sids))
+	for i := range sids {
+		assert.True(t, proto.Equal(sids[i], got.Link.Srv6EndXSids[i]), "entry %d: %v", i, got.Link.Srv6EndXSids[i])
+	}
+}
+
+func TestLsAttributeSrv6EndXSIDValidation(t *testing.T) {
 	for _, test := range []struct {
 		name string
-		endX *api.LsSrv6EndXSID
+		sid  *api.LsAttributeLinkSrv6EndXSID
 		err  string
 	}{
-		{name: "omitted"},
-		{name: "no SIDs", endX: &api.LsSrv6EndXSID{}, err: "requires exactly one SID, got 0"},
-		{name: "multiple SIDs", endX: &api.LsSrv6EndXSID{Sids: []string{"2001:db8::1", "2001:db8::2"}}, err: "requires exactly one SID, got 2"},
-		{name: "empty SID", endX: &api.LsSrv6EndXSID{Sids: []string{""}}, err: "must be an IPv6 address"},
-		{name: "malformed SID", endX: &api.LsSrv6EndXSID{Sids: []string{"invalid"}}, err: `invalid SRv6 End.X SID "invalid"`},
-		{name: "IPv4 SID", endX: &api.LsSrv6EndXSID{Sids: []string{"192.0.2.1"}}, err: "must be an IPv6 address"},
-		{name: "IPv6 SID with zone", endX: &api.LsSrv6EndXSID{Sids: []string{"fe80::1%eth0"}}, err: "address zones cannot be encoded"},
-		{name: "IPv6 SID", endX: &api.LsSrv6EndXSID{Sids: []string{"2001:db8::1"}}},
-		{name: "IPv4-mapped IPv6 SID", endX: &api.LsSrv6EndXSID{Sids: []string{"::ffff:192.0.2.1"}}},
+		{name: "empty SID", sid: &api.LsAttributeLinkSrv6EndXSID{}, err: "requires an IPv6 SID"},
+		{name: "malformed SID", sid: &api.LsAttributeLinkSrv6EndXSID{Sid: "invalid"}, err: `invalid SRv6 End.X SID "invalid"`},
+		{name: "IPv4 SID", sid: &api.LsAttributeLinkSrv6EndXSID{Sid: "192.0.2.1"}, err: "requires an IPv6 SID"},
+		{name: "IPv6 SID with zone", sid: &api.LsAttributeLinkSrv6EndXSID{Sid: "fe80::1%eth0"}, err: "address zones cannot be encoded"},
+		{name: "endpoint behavior", sid: &api.LsAttributeLinkSrv6EndXSID{EndpointBehavior: 0x10000, Sid: "2001:db8::1"}, err: "out of range"},
+		{name: "weight", sid: &api.LsAttributeLinkSrv6EndXSID{Weight: 0x100, Sid: "2001:db8::1"}, err: "out of range"},
+		{name: "SID structure", sid: &api.LsAttributeLinkSrv6EndXSID{Sid: "2001:db8::1", Srv6SidStructure: &api.LsSrv6SIDStructure{LocalArg: 0x100}}, err: "out of range"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			ls := &api.LsAttribute{Link: &api.LsAttributeLink{Srv6EndXSid: test.endX}}
-			path := &api.Path{Pattrs: []*api.Attribute{{Attr: &api.Attribute_Ls{Ls: ls}}}}
-			attrs, err := GetNativePathAttributes(path)
-			if test.err != "" {
-				require.ErrorContains(t, err, test.err)
-				return
-			}
-			require.NoError(t, err)
-			require.Len(t, attrs, 1)
-			attr, ok := attrs[0].(*bgp.PathAttributeLs)
-			require.True(t, ok)
-			if test.endX == nil {
-				require.Empty(t, attr.TLVs)
-				return
-			}
-			wire, err := attr.Serialize()
-			require.NoError(t, err)
-			var decoded bgp.PathAttributeLs
-			require.NoError(t, decoded.DecodeFromBytes(wire))
-			endX := decoded.Extract().Link.Srv6EndXSID
-			require.NotNil(t, endX)
-			require.Equal(t, []netip.Addr{netip.MustParseAddr(test.endX.Sids[0])}, endX.SIDs)
+			_, err := UnmarshalLsAttribute(&api.LsAttribute{Link: &api.LsAttributeLink{
+				Srv6EndXSids: []*api.LsAttributeLinkSrv6EndXSID{test.sid},
+			}})
+			require.ErrorContains(t, err, test.err)
 		})
 	}
 }

@@ -453,8 +453,8 @@ message LsAttributeFlexAlgoDef {
 }
 
 message LsAttributeLink {
-  reserved 13;
-  reserved "sr_adjacency_sid";
+  reserved 13, 15;
+  reserved "sr_adjacency_sid", "srv6_end_x_sid";
 
   string name = 1;
   string local_router_id = 2;
@@ -471,7 +471,6 @@ message LsAttributeLink {
   repeated float unreserved_bandwidth = 12;
 
   repeated uint32 srlgs = 14;
-  LsSrv6EndXSID srv6_end_x_sid = 15;
 
   // RFC 8571 delay/measurement TLVs.
   bool unidirectional_link_delay_anomalous = 16;
@@ -495,6 +494,9 @@ message LsAttributeLink {
   // Every IS-IS (1107) and OSPFv3 (1108) SRv6 LAN End.X SID TLV
   // (RFC 9514 Section 4.2) in TLV order.
   repeated LsAttributeLinkSrv6LanEndXSID srv6_lan_end_x_sids = 25;
+
+  // Every SRv6 End.X SID TLV (TLV 1106, RFC 9514 Section 4.1) in TLV order.
+  repeated LsAttributeLinkSrv6EndXSID srv6_end_x_sids = 26;
 }
 
 // flags are copied from the IGP, so their meaning depends on the protocol.
@@ -582,14 +584,14 @@ message LsAttributeBgpPeerSegment {
   LsBgpPeerSegmentSID bgp_peer_set_sid = 3;
 }
 
-message LsSrv6EndXSID {
+// srv6_sid_structure is unset when the TLV has no SRv6 SID Structure sub-TLV.
+message LsAttributeLinkSrv6EndXSID {
   uint32 endpoint_behavior = 1;
   uint32 flags = 2;
   uint32 algorithm = 3;
   uint32 weight = 4;
-  uint32 reserved = 5;
-  repeated string sids = 6;
-  LsSrv6SIDStructure srv6_sid_structure = 7;
+  string sid = 5;
+  LsSrv6SIDStructure srv6_sid_structure = 6;
 }
 
 // neighbor_id is an IS-IS System-ID ("0000.0000.0002") or an OSPFv3

@@ -3728,7 +3728,6 @@ type LsAttributeLink struct {
 	ReservableBandwidth float32                `protobuf:"fixed32,11,opt,name=reservable_bandwidth,json=reservableBandwidth,proto3" json:"reservable_bandwidth,omitempty"`
 	UnreservedBandwidth []float32              `protobuf:"fixed32,12,rep,packed,name=unreserved_bandwidth,json=unreservedBandwidth,proto3" json:"unreserved_bandwidth,omitempty"`
 	Srlgs               []uint32               `protobuf:"varint,14,rep,packed,name=srlgs,proto3" json:"srlgs,omitempty"`
-	Srv6EndXSid         *LsSrv6EndXSID         `protobuf:"bytes,15,opt,name=srv6_end_x_sid,json=srv6EndXSid,proto3" json:"srv6_end_x_sid,omitempty"`
 	// RFC 8571 delay/measurement TLVs.
 	UnidirectionalLinkDelayAnomalous       bool   `protobuf:"varint,16,opt,name=unidirectional_link_delay_anomalous,json=unidirectionalLinkDelayAnomalous,proto3" json:"unidirectional_link_delay_anomalous,omitempty"`
 	UnidirectionalLinkDelay                uint32 `protobuf:"varint,17,opt,name=unidirectional_link_delay,json=unidirectionalLinkDelay,proto3" json:"unidirectional_link_delay,omitempty"`
@@ -3747,8 +3746,10 @@ type LsAttributeLink struct {
 	// Every IS-IS (1107) and OSPFv3 (1108) SRv6 LAN End.X SID TLV
 	// (RFC 9514 Section 4.2) in TLV order.
 	Srv6LanEndXSids []*LsAttributeLinkSrv6LanEndXSID `protobuf:"bytes,25,rep,name=srv6_lan_end_x_sids,json=srv6LanEndXSids,proto3" json:"srv6_lan_end_x_sids,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Every SRv6 End.X SID TLV (TLV 1106, RFC 9514 Section 4.1) in TLV order.
+	Srv6EndXSids  []*LsAttributeLinkSrv6EndXSID `protobuf:"bytes,26,rep,name=srv6_end_x_sids,json=srv6EndXSids,proto3" json:"srv6_end_x_sids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *LsAttributeLink) Reset() {
@@ -3872,13 +3873,6 @@ func (x *LsAttributeLink) GetSrlgs() []uint32 {
 	return nil
 }
 
-func (x *LsAttributeLink) GetSrv6EndXSid() *LsSrv6EndXSID {
-	if x != nil {
-		return x.Srv6EndXSid
-	}
-	return nil
-}
-
 func (x *LsAttributeLink) GetUnidirectionalLinkDelayAnomalous() bool {
 	if x != nil {
 		return x.UnidirectionalLinkDelayAnomalous
@@ -3945,6 +3939,13 @@ func (x *LsAttributeLink) GetMsds() []*LsMSDEntry {
 func (x *LsAttributeLink) GetSrv6LanEndXSids() []*LsAttributeLinkSrv6LanEndXSID {
 	if x != nil {
 		return x.Srv6LanEndXSids
+	}
+	return nil
+}
+
+func (x *LsAttributeLink) GetSrv6EndXSids() []*LsAttributeLinkSrv6EndXSID {
+	if x != nil {
+		return x.Srv6EndXSids
 	}
 	return nil
 }
@@ -4507,33 +4508,33 @@ func (x *LsAttributeBgpPeerSegment) GetBgpPeerSetSid() *LsBgpPeerSegmentSID {
 	return nil
 }
 
-type LsSrv6EndXSID struct {
+// srv6_sid_structure is unset when the TLV has no SRv6 SID Structure sub-TLV.
+type LsAttributeLinkSrv6EndXSID struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	EndpointBehavior uint32                 `protobuf:"varint,1,opt,name=endpoint_behavior,json=endpointBehavior,proto3" json:"endpoint_behavior,omitempty"`
 	Flags            uint32                 `protobuf:"varint,2,opt,name=flags,proto3" json:"flags,omitempty"`
 	Algorithm        uint32                 `protobuf:"varint,3,opt,name=algorithm,proto3" json:"algorithm,omitempty"`
 	Weight           uint32                 `protobuf:"varint,4,opt,name=weight,proto3" json:"weight,omitempty"`
-	Reserved         uint32                 `protobuf:"varint,5,opt,name=reserved,proto3" json:"reserved,omitempty"`
-	Sids             []string               `protobuf:"bytes,6,rep,name=sids,proto3" json:"sids,omitempty"`
-	Srv6SidStructure *LsSrv6SIDStructure    `protobuf:"bytes,7,opt,name=srv6_sid_structure,json=srv6SidStructure,proto3" json:"srv6_sid_structure,omitempty"`
+	Sid              string                 `protobuf:"bytes,5,opt,name=sid,proto3" json:"sid,omitempty"`
+	Srv6SidStructure *LsSrv6SIDStructure    `protobuf:"bytes,6,opt,name=srv6_sid_structure,json=srv6SidStructure,proto3" json:"srv6_sid_structure,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
 
-func (x *LsSrv6EndXSID) Reset() {
-	*x = LsSrv6EndXSID{}
+func (x *LsAttributeLinkSrv6EndXSID) Reset() {
+	*x = LsAttributeLinkSrv6EndXSID{}
 	mi := &file_api_attribute_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *LsSrv6EndXSID) String() string {
+func (x *LsAttributeLinkSrv6EndXSID) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*LsSrv6EndXSID) ProtoMessage() {}
+func (*LsAttributeLinkSrv6EndXSID) ProtoMessage() {}
 
-func (x *LsSrv6EndXSID) ProtoReflect() protoreflect.Message {
+func (x *LsAttributeLinkSrv6EndXSID) ProtoReflect() protoreflect.Message {
 	mi := &file_api_attribute_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -4545,54 +4546,47 @@ func (x *LsSrv6EndXSID) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use LsSrv6EndXSID.ProtoReflect.Descriptor instead.
-func (*LsSrv6EndXSID) Descriptor() ([]byte, []int) {
+// Deprecated: Use LsAttributeLinkSrv6EndXSID.ProtoReflect.Descriptor instead.
+func (*LsAttributeLinkSrv6EndXSID) Descriptor() ([]byte, []int) {
 	return file_api_attribute_proto_rawDescGZIP(), []int{63}
 }
 
-func (x *LsSrv6EndXSID) GetEndpointBehavior() uint32 {
+func (x *LsAttributeLinkSrv6EndXSID) GetEndpointBehavior() uint32 {
 	if x != nil {
 		return x.EndpointBehavior
 	}
 	return 0
 }
 
-func (x *LsSrv6EndXSID) GetFlags() uint32 {
+func (x *LsAttributeLinkSrv6EndXSID) GetFlags() uint32 {
 	if x != nil {
 		return x.Flags
 	}
 	return 0
 }
 
-func (x *LsSrv6EndXSID) GetAlgorithm() uint32 {
+func (x *LsAttributeLinkSrv6EndXSID) GetAlgorithm() uint32 {
 	if x != nil {
 		return x.Algorithm
 	}
 	return 0
 }
 
-func (x *LsSrv6EndXSID) GetWeight() uint32 {
+func (x *LsAttributeLinkSrv6EndXSID) GetWeight() uint32 {
 	if x != nil {
 		return x.Weight
 	}
 	return 0
 }
 
-func (x *LsSrv6EndXSID) GetReserved() uint32 {
+func (x *LsAttributeLinkSrv6EndXSID) GetSid() string {
 	if x != nil {
-		return x.Reserved
+		return x.Sid
 	}
-	return 0
+	return ""
 }
 
-func (x *LsSrv6EndXSID) GetSids() []string {
-	if x != nil {
-		return x.Sids
-	}
-	return nil
-}
-
-func (x *LsSrv6EndXSID) GetSrv6SidStructure() *LsSrv6SIDStructure {
+func (x *LsAttributeLinkSrv6EndXSID) GetSrv6SidStructure() *LsSrv6SIDStructure {
 	if x != nil {
 		return x.Srv6SidStructure
 	}
@@ -8540,7 +8534,8 @@ const file_api_attribute_proto_rawDesc = "" +
 	"\x14include_all_affinity\x18\b \x03(\rR\x12includeAllAffinity\x12)\n" +
 	"\x10definition_flags\x18\t \x01(\fR\x0fdefinitionFlags\x12!\n" +
 	"\fexclude_srlg\x18\n" +
-	" \x03(\rR\vexcludeSrlg\"\xed\t\n" +
+	" \x03(\rR\vexcludeSrlg\"\x92\n" +
+	"\n" +
 	"\x0fLsAttributeLink\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12&\n" +
 	"\x0flocal_router_id\x18\x02 \x01(\tR\rlocalRouterId\x12+\n" +
@@ -8557,8 +8552,7 @@ const file_api_attribute_proto_rawDesc = "" +
 	" \x01(\x02R\tbandwidth\x121\n" +
 	"\x14reservable_bandwidth\x18\v \x01(\x02R\x13reservableBandwidth\x121\n" +
 	"\x14unreserved_bandwidth\x18\f \x03(\x02R\x13unreservedBandwidth\x12\x14\n" +
-	"\x05srlgs\x18\x0e \x03(\rR\x05srlgs\x127\n" +
-	"\x0esrv6_end_x_sid\x18\x0f \x01(\v2\x12.api.LsSrv6EndXSIDR\vsrv6EndXSid\x12M\n" +
+	"\x05srlgs\x18\x0e \x03(\rR\x05srlgs\x12M\n" +
 	"#unidirectional_link_delay_anomalous\x18\x10 \x01(\bR unidirectionalLinkDelayAnomalous\x12:\n" +
 	"\x19unidirectional_link_delay\x18\x11 \x01(\rR\x17unidirectionalLinkDelay\x12[\n" +
 	"+min_max_unidirectional_link_delay_anomalous\x18\x12 \x01(\bR&minMaxUnidirectionalLinkDelayAnomalous\x12A\n" +
@@ -8568,7 +8562,8 @@ const file_api_attribute_proto_rawDesc = "" +
 	"\x11sr_adjacency_sids\x18\x16 \x03(\v2 .api.LsAttributeLinkAdjacencySIDR\x0fsrAdjacencySids\x120\n" +
 	"\x14extended_admin_group\x18\x17 \x03(\rR\x12extendedAdminGroup\x12#\n" +
 	"\x04msds\x18\x18 \x03(\v2\x0f.api.LsMSDEntryR\x04msds\x12P\n" +
-	"\x13srv6_lan_end_x_sids\x18\x19 \x03(\v2\".api.LsAttributeLinkSrv6LanEndXSIDR\x0fsrv6LanEndXSidsJ\x04\b\r\x10\x0eR\x10sr_adjacency_sid\"]\n" +
+	"\x13srv6_lan_end_x_sids\x18\x19 \x03(\v2\".api.LsAttributeLinkSrv6LanEndXSIDR\x0fsrv6LanEndXSids\x12F\n" +
+	"\x0fsrv6_end_x_sids\x18\x1a \x03(\v2\x1f.api.LsAttributeLinkSrv6EndXSIDR\fsrv6EndXSidsJ\x04\b\r\x10\x0eJ\x04\b\x0f\x10\x10R\x10sr_adjacency_sidR\x0esrv6_end_x_sid\"]\n" +
 	"\x1bLsAttributeLinkAdjacencySID\x12\x14\n" +
 	"\x05flags\x18\x01 \x01(\rR\x05flags\x12\x16\n" +
 	"\x06weight\x18\x02 \x01(\rR\x06weight\x12\x10\n" +
@@ -8611,15 +8606,14 @@ const file_api_attribute_proto_rawDesc = "" +
 	"\x19LsAttributeBgpPeerSegment\x12C\n" +
 	"\x11bgp_peer_node_sid\x18\x01 \x01(\v2\x18.api.LsBgpPeerSegmentSIDR\x0ebgpPeerNodeSid\x12M\n" +
 	"\x16bgp_peer_adjacency_sid\x18\x02 \x01(\v2\x18.api.LsBgpPeerSegmentSIDR\x13bgpPeerAdjacencySid\x12A\n" +
-	"\x10bgp_peer_set_sid\x18\x03 \x01(\v2\x18.api.LsBgpPeerSegmentSIDR\rbgpPeerSetSid\"\xff\x01\n" +
-	"\rLsSrv6EndXSID\x12+\n" +
+	"\x10bgp_peer_set_sid\x18\x03 \x01(\v2\x18.api.LsBgpPeerSegmentSIDR\rbgpPeerSetSid\"\xee\x01\n" +
+	"\x1aLsAttributeLinkSrv6EndXSID\x12+\n" +
 	"\x11endpoint_behavior\x18\x01 \x01(\rR\x10endpointBehavior\x12\x14\n" +
 	"\x05flags\x18\x02 \x01(\rR\x05flags\x12\x1c\n" +
 	"\talgorithm\x18\x03 \x01(\rR\talgorithm\x12\x16\n" +
-	"\x06weight\x18\x04 \x01(\rR\x06weight\x12\x1a\n" +
-	"\breserved\x18\x05 \x01(\rR\breserved\x12\x12\n" +
-	"\x04sids\x18\x06 \x03(\tR\x04sids\x12E\n" +
-	"\x12srv6_sid_structure\x18\a \x01(\v2\x17.api.LsSrv6SIDStructureR\x10srv6SidStructure\"\x92\x02\n" +
+	"\x06weight\x18\x04 \x01(\rR\x06weight\x12\x10\n" +
+	"\x03sid\x18\x05 \x01(\tR\x03sid\x12E\n" +
+	"\x12srv6_sid_structure\x18\x06 \x01(\v2\x17.api.LsSrv6SIDStructureR\x10srv6SidStructure\"\x92\x02\n" +
 	"\x1dLsAttributeLinkSrv6LanEndXSID\x12+\n" +
 	"\x11endpoint_behavior\x18\x01 \x01(\rR\x10endpointBehavior\x12\x14\n" +
 	"\x05flags\x18\x02 \x01(\rR\x05flags\x12\x1c\n" +
@@ -9032,7 +9026,7 @@ var file_api_attribute_proto_goTypes = []any{
 	(*LsBgpPeerSegmentSIDFlags)(nil),                  // 64: api.LsBgpPeerSegmentSIDFlags
 	(*LsBgpPeerSegmentSID)(nil),                       // 65: api.LsBgpPeerSegmentSID
 	(*LsAttributeBgpPeerSegment)(nil),                 // 66: api.LsAttributeBgpPeerSegment
-	(*LsSrv6EndXSID)(nil),                             // 67: api.LsSrv6EndXSID
+	(*LsAttributeLinkSrv6EndXSID)(nil),                // 67: api.LsAttributeLinkSrv6EndXSID
 	(*LsAttributeLinkSrv6LanEndXSID)(nil),             // 68: api.LsAttributeLinkSrv6LanEndXSID
 	(*LsSrv6SIDStructure)(nil),                        // 69: api.LsSrv6SIDStructure
 	(*LsSrv6EndpointBehavior)(nil),                    // 70: api.LsSrv6EndpointBehavior
@@ -9141,10 +9135,10 @@ var file_api_attribute_proto_depIdxs = []int32{
 	57,  // 48: api.LsAttributeNode.flex_algo_defs:type_name -> api.LsAttributeFlexAlgoDef
 	54,  // 49: api.LsAttributeNode.msds:type_name -> api.LsMSDEntry
 	56,  // 50: api.LsAttributeNode.srv6_capabilities:type_name -> api.LsSrv6Capabilities
-	67,  // 51: api.LsAttributeLink.srv6_end_x_sid:type_name -> api.LsSrv6EndXSID
-	59,  // 52: api.LsAttributeLink.sr_adjacency_sids:type_name -> api.LsAttributeLinkAdjacencySID
-	54,  // 53: api.LsAttributeLink.msds:type_name -> api.LsMSDEntry
-	68,  // 54: api.LsAttributeLink.srv6_lan_end_x_sids:type_name -> api.LsAttributeLinkSrv6LanEndXSID
+	59,  // 51: api.LsAttributeLink.sr_adjacency_sids:type_name -> api.LsAttributeLinkAdjacencySID
+	54,  // 52: api.LsAttributeLink.msds:type_name -> api.LsMSDEntry
+	68,  // 53: api.LsAttributeLink.srv6_lan_end_x_sids:type_name -> api.LsAttributeLinkSrv6LanEndXSID
+	67,  // 54: api.LsAttributeLink.srv6_end_x_sids:type_name -> api.LsAttributeLinkSrv6EndXSID
 	50,  // 55: api.LsAttributePrefix.igp_flags:type_name -> api.LsIGPFlags
 	62,  // 56: api.LsAttributePrefix.sr_prefix_sids:type_name -> api.LsAttributePrefixSID
 	63,  // 57: api.LsAttributePrefix.fad_prefix_metrics:type_name -> api.LsAttributeFADPrefixMetric
@@ -9153,7 +9147,7 @@ var file_api_attribute_proto_depIdxs = []int32{
 	65,  // 60: api.LsAttributeBgpPeerSegment.bgp_peer_node_sid:type_name -> api.LsBgpPeerSegmentSID
 	65,  // 61: api.LsAttributeBgpPeerSegment.bgp_peer_adjacency_sid:type_name -> api.LsBgpPeerSegmentSID
 	65,  // 62: api.LsAttributeBgpPeerSegment.bgp_peer_set_sid:type_name -> api.LsBgpPeerSegmentSID
-	69,  // 63: api.LsSrv6EndXSID.srv6_sid_structure:type_name -> api.LsSrv6SIDStructure
+	69,  // 63: api.LsAttributeLinkSrv6EndXSID.srv6_sid_structure:type_name -> api.LsSrv6SIDStructure
 	69,  // 64: api.LsAttributeLinkSrv6LanEndXSID.srv6_sid_structure:type_name -> api.LsSrv6SIDStructure
 	69,  // 65: api.LsAttributeSrv6SID.srv6_sid_structure:type_name -> api.LsSrv6SIDStructure
 	70,  // 66: api.LsAttributeSrv6SID.srv6_endpoint_behavior:type_name -> api.LsSrv6EndpointBehavior

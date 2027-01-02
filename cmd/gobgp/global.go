@@ -2422,7 +2422,7 @@ func parseLsLinkNLRIType(args []string) (bgp.NLRI, *bgp.PathAttributeLs, error) 
 				Algorithm:        algorithm,
 				Weight:           weight,
 				EndpointBehavior: endpointBehavior,
-				SIDs:             []netip.Addr{netip.AddrFrom16([16]byte(sid.To16()))},
+				SID:              netip.AddrFrom16([16]byte(sid.To16())),
 			}
 			if srv6Structure != nil {
 				lsTLV.SubTLVs = append(lsTLV.SubTLVs, bgp.NewLsTLVSrv6SIDStructure(srv6Structure))
