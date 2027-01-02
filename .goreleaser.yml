@@ -36,8 +36,80 @@ builds:
       - arm
       - arm64
 
+  # Platforms that only the container image has. The archives leave them out.
+  - id: gobgp-image
+    main: ./cmd/gobgp/
+    binary: gobgp
+    flags:
+      - -a
+      - -tags=netgo
+    ldflags: -s
+    goos:
+      - linux
+    goarch:
+      - arm
+      - ppc64le
+      - riscv64
+      - s390x
+    goarm:
+      - 7
+
+  - id: gobgpd-image
+    main: ./cmd/gobgpd/
+    binary: gobgpd
+    flags:
+      - -a
+      - -tags=netgo
+    ldflags: -s
+    goos:
+      - linux
+    goarch:
+      - arm
+      - ppc64le
+      - riscv64
+      - s390x
+    goarm:
+      - 7
+
 archives:
   - id: foo
+    ids:
+      - gobgp
+      - gobgpd
     files:
       - LICENSE
       - README.md
+
+dockers_v2:
+  - id: gobgp
+    dockerfile: build/package/Dockerfile
+    ids:
+      - gobgp
+      - gobgpd
+      - gobgp-image
+      - gobgpd-image
+    extra_files:
+      - LICENSE
+    images:
+      - ghcr.io/{{ envOrDefault "GITHUB_REPOSITORY" "osrg/gobgp" | tolower }}
+    # A pre-release such as v5.0.0-rc.1 does not move the floating tags.
+    tags:
+      - "{{ .Tag }}"
+      - "{{ if not .Prerelease }}v{{ .Major }}{{ end }}"
+      - "{{ if not .Prerelease }}latest{{ end }}"
+    # All the platforms that the base image has. It has no 386 and no arm/v6.
+    platforms:
+      - linux/amd64
+      - linux/arm64
+      - linux/arm/v7
+      - linux/ppc64le
+      - linux/riscv64
+      - linux/s390x
+    labels:
+      org.opencontainers.image.title: gobgp
+      org.opencontainers.image.description: BGP implementation in Go
+      org.opencontainers.image.source: https://github.com/{{ envOrDefault "GITHUB_REPOSITORY" "osrg/gobgp" }}
+      org.opencontainers.image.version: "{{ .Version }}"
+      org.opencontainers.image.revision: "{{ .FullCommit }}"
+      org.opencontainers.image.created: "{{ .CommitDate }}"
+      org.opencontainers.image.licenses: Apache-2.0
