@@ -68,6 +68,8 @@ $ sudo -E gobgpd -t yaml -f gobgpd.yml
 
 Sending the `SIGHUP` signal to `gobgpd` triggers a configuration reload.
 The `-a` option enables the auto reloading of the configuration whenever a change is detected.
+If you use the configuration file reload, do not change the configuration
+through the gRPC API or the `gobgp` command.
 
 A reload does not re-evaluate the routes that were already received or sent.
 After you change a policy or the AS path options, run a soft reset to apply the
