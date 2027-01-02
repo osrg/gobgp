@@ -64,7 +64,7 @@ func newMrtTestPath(t *testing.T, src *table.PeerInfo, prefix, nexthop string) *
 		bgp.NewPathAttributeOrigin(0),
 		nh,
 	}
-	return table.NewPath(bgp.RF_IPv4_UC, src, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+	return table.NewPath(bgp.RF_IPv4_UC, src, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 }
 
 func TestMrtDumpTablePeerIndexTable(t *testing.T) {

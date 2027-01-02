@@ -3175,7 +3175,7 @@ func apiutil2Path(path *apiutil.Path, isVRFTable bool, isWithdraw ...bool) (*tab
 	if path.Age != 0 {
 		timestamp = time.Unix(path.Age, 0)
 	}
-	p := table.NewPath(path.Family, source, bgp.PathNLRI{NLRI: path.Nlri, ID: path.RemoteID}, doWithdraw, pattrs, timestamp, false)
+	p := table.NewPath(path.Family, source, bgp.PathNLRI{NLRI: path.Nlri, ID: path.RemoteID}, doWithdraw, pattrs, timestamp)
 	if p == nil {
 		return nil, fmt.Errorf("invalid path: %v", path)
 	}

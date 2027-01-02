@@ -152,7 +152,7 @@ func ProcessMessage(m *bgp.BGPMessage, peerInfo *PeerInfo, timestamp time.Time, 
 		v4Nexthops = &Nexthops{global: nexthop.Value}
 	}
 	for _, nlri := range update.NLRI {
-		p := NewPath(bgp.RF_IPv4_UC, peerInfo, bgp.PathNLRI{NLRI: nlri.NLRI}, treatAsWithdraw, attrs, timestamp, false)
+		p := NewPath(bgp.RF_IPv4_UC, peerInfo, bgp.PathNLRI{NLRI: nlri.NLRI}, treatAsWithdraw, attrs, timestamp)
 		p.remoteID = nlri.ID
 		p.nh = v4Nexthops
 		p.SetHash(hash)
@@ -169,7 +169,7 @@ func ProcessMessage(m *bgp.BGPMessage, peerInfo *PeerInfo, timestamp time.Time, 
 			mpNexthops = newMpReachNexthops(reach.Nexthop, reach.LinkLocalNexthop)
 		}
 		for _, nlri := range reach.Value {
-			p := NewPath(family, peerInfo, bgp.PathNLRI{NLRI: nlri.NLRI}, treatAsWithdraw, attrs, timestamp, false)
+			p := NewPath(family, peerInfo, bgp.PathNLRI{NLRI: nlri.NLRI}, treatAsWithdraw, attrs, timestamp)
 			p.remoteID = nlri.ID
 			p.nh = mpNexthops
 			p.SetHash(hash)
@@ -178,7 +178,7 @@ func ProcessMessage(m *bgp.BGPMessage, peerInfo *PeerInfo, timestamp time.Time, 
 	}
 
 	for _, nlri := range update.WithdrawnRoutes {
-		p := NewPath(bgp.RF_IPv4_UC, peerInfo, bgp.PathNLRI{NLRI: nlri.NLRI}, true, []bgp.PathAttributeInterface{}, timestamp, false)
+		p := NewPath(bgp.RF_IPv4_UC, peerInfo, bgp.PathNLRI{NLRI: nlri.NLRI}, true, []bgp.PathAttributeInterface{}, timestamp)
 		p.remoteID = nlri.ID
 		pathList = append(pathList, p)
 	}
@@ -187,7 +187,7 @@ func ProcessMessage(m *bgp.BGPMessage, peerInfo *PeerInfo, timestamp time.Time, 
 		family := bgp.NewFamily(unreach.AFI, unreach.SAFI)
 
 		for _, nlri := range unreach.Value {
-			p := NewPath(family, peerInfo, bgp.PathNLRI{NLRI: nlri.NLRI}, true, []bgp.PathAttributeInterface{}, timestamp, false)
+			p := NewPath(family, peerInfo, bgp.PathNLRI{NLRI: nlri.NLRI}, true, []bgp.PathAttributeInterface{}, timestamp)
 			p.remoteID = nlri.ID
 			pathList = append(pathList, p)
 		}
@@ -293,7 +293,7 @@ func (manager *TableManager) AddVrf(name string, id uint32, rd bgp.RouteDistingu
 		nlri := bgp.NewRouteTargetMembershipNLRI(info.AS, target)
 		pattr := make([]bgp.PathAttributeInterface, 0, 2)
 		pattr = append(pattr, bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP))
-		path := NewPath(bgp.RF_RTC_UC, info, bgp.PathNLRI{NLRI: nlri}, false, pattr, time.Now(), false)
+		path := NewPath(bgp.RF_RTC_UC, info, bgp.PathNLRI{NLRI: nlri}, false, pattr, time.Now())
 		path.setNexthops(Nexthops{global: netip.IPv4Unspecified()})
 		msgs = append(msgs, path)
 	}

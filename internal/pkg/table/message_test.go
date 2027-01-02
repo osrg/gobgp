@@ -509,7 +509,7 @@ func TestCreateUpdateMsgFromPathsTellsBgpLsNodesApart(t *testing.T) {
 	require.NoError(t, err)
 	attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0), nh}
 	node := func(area byte, withdraw bool) *Path {
-		p := NewPath(bgp.RF_LS, nil, bgp.PathNLRI{NLRI: lsNodeOfArea(t, area)}, withdraw, attrs, time.Now(), false)
+		p := NewPath(bgp.RF_LS, nil, bgp.PathNLRI{NLRI: lsNodeOfArea(t, area)}, withdraw, attrs, time.Now())
 		// The first path of a destination gets local ID 1, in each of the
 		// two destinations.
 		p.localID = 1
@@ -555,7 +555,7 @@ func newIPv4UpdatePath(t *testing.T, prefix string) *Path {
 		}),
 		nexthop,
 	}
-	return NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+	return NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 }
 
 // CreateUpdateMsgFromAdjRIBInPaths reports the identifier the peer sent, and
@@ -576,7 +576,7 @@ func TestCreateUpdateMsgFromAdjRIBInPathsUsesTheReceivedPathID(t *testing.T) {
 	paths := make([]*Path, 0, 2)
 	for _, remoteID := range []uint32{7, 8} {
 		p := NewPath(bgp.RF_IPv4_UC, peerR1(), bgp.PathNLRI{NLRI: nlri, ID: remoteID},
-			false, append(attrs, nh), time.Now(), false)
+			false, append(attrs, nh), time.Now())
 		// The identifier this speaker would use to re-advertise the path.
 		// It must not reach the wire here, and it is the same for both
 		// paths so that a packer keying on it would drop one of them.

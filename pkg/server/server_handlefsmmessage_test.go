@@ -589,7 +589,6 @@ func TestSoftResetOutSecondaryRouteWithdrawsAdvertisedFallback(t *testing.T) {
 			false,
 			attrs,
 			time.Now(),
-			false,
 		)
 	}
 	requireNoOutgoing := func() {
@@ -751,7 +750,7 @@ func TestSoftResetOutVRFWithdrawsExportPolicyFilteredRoutes(t *testing.T) {
 			}),
 			nextHop,
 			bgp.NewPathAttributeExtendedCommunities([]bgp.ExtendedCommunityInterface{rt}),
-		}, time.Now(), false)
+		}, time.Now())
 	}
 
 	advertised := makeVPNPath("192.0.2.0/32")
@@ -847,7 +846,7 @@ func TestSoftResetOutAddPathWithdrawsOnlyAdvertisedFilteredRoutes(t *testing.T) 
 				bgp.NewAsPathParam(2, []uint32{65010}),
 			}),
 			nextHop,
-		}, time.Now(), false)
+		}, time.Now())
 	}
 	requireNoOutgoing := func() {
 		t.Helper()
@@ -951,7 +950,7 @@ func TestRTCMembershipSerializesTriggeredVPNUpdates(t *testing.T) {
 	}, false, []bgp.PathAttributeInterface{
 		bgp.NewPathAttributeOrigin(0),
 		nh,
-	}, time.Now(), false)
+	}, time.Now())
 	require.NotNil(t, rtcPath)
 
 	p.routeRefreshInProgress.Lock()
@@ -1020,7 +1019,7 @@ func TestRTCMembershipDuplicateUpdatesAreNoop(t *testing.T) {
 		bgp.NewPathAttributeOrigin(0),
 		nh,
 		bgp.NewPathAttributeExtendedCommunities([]bgp.ExtendedCommunityInterface{rt}),
-	}, time.Now(), false)
+	}, time.Now())
 	require.NotNil(t, vpnPath)
 	require.NotEmpty(t, s.globalRib.Update(vpnPath))
 
@@ -1029,7 +1028,7 @@ func TestRTCMembershipDuplicateUpdatesAreNoop(t *testing.T) {
 	}, false, []bgp.PathAttributeInterface{
 		bgp.NewPathAttributeOrigin(0),
 		nh,
-	}, time.Now(), false)
+	}, time.Now())
 	require.NotNil(t, rtcPath)
 
 	// The helpers take t so that a failure inside a subtest is reported
@@ -1129,7 +1128,7 @@ func TestRTCMembershipDefaultWithdraw(t *testing.T) {
 				bgp.NewPathAttributeOrigin(0),
 				nh,
 				bgp.NewPathAttributeExtendedCommunities([]bgp.ExtendedCommunityInterface{v.rt}),
-			}, time.Now(), false)
+			}, time.Now())
 			require.NotEmpty(t, s.globalRib.Update(path))
 		}
 		return s, p
@@ -1145,7 +1144,7 @@ func TestRTCMembershipDefaultWithdraw(t *testing.T) {
 		}, false, []bgp.PathAttributeInterface{
 			bgp.NewPathAttributeOrigin(0),
 			nh,
-		}, time.Now(), false)
+		}, time.Now())
 	}
 
 	// collect returns the paths queued for the peer, as "prefix" for an
@@ -1276,7 +1275,7 @@ func TestRTCMembershipPrefix(t *testing.T) {
 			bgp.NewPathAttributeOrigin(0),
 			nh,
 			bgp.NewPathAttributeExtendedCommunities([]bgp.ExtendedCommunityInterface{ec}),
-		}, time.Now(), false)
+		}, time.Now())
 	}
 	rtcPath := func(t *testing.T, p *peer, s string) *table.Path {
 		t.Helper()
@@ -1285,7 +1284,7 @@ func TestRTCMembershipPrefix(t *testing.T) {
 		return table.NewPath(bgp.RF_RTC_UC, p.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false, []bgp.PathAttributeInterface{
 			bgp.NewPathAttributeOrigin(0),
 			nh,
-		}, time.Now(), false)
+		}, time.Now())
 	}
 	// collect returns the VPN prefixes queued for the peer, with "-" in
 	// front of a withdrawal.
@@ -2733,7 +2732,7 @@ func grAddRoute(t *testing.T, s *BgpServer, p *peer, prefix string) {
 	}
 	require.NoError(t, s.mgmtOperation(func() error {
 		p.adjRibIn.Update([]*table.Path{
-			table.NewPath(family, p.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false),
+			table.NewPath(family, p.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now()),
 		})
 		return nil
 	}, false))
@@ -3191,7 +3190,7 @@ func TestGetBestFromLocalSecondaryRouteBeforeEstablished(t *testing.T) {
 				bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65003})}),
 				nextHop,
 			}
-			path := table.NewPath(bgp.RF_IPv4_UC, source.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+			path := table.NewPath(bgp.RF_IPv4_UC, source.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 			require.NoError(t, s.mgmtOperation(func() error {
 				s.propagateUpdate(source, []*table.Path{path})
 				return nil
@@ -3457,7 +3456,7 @@ func TestHandleFSMMessage_LocalRestartReleasedAfterPeerDown(t *testing.T) {
 		bgp.NewPathAttributeAsPath(nil),
 		nh,
 	}
-	path := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+	path := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 	require.NoError(t, s.mgmtOperation(func() error {
 		s.propagateUpdate(nil, []*table.Path{path})
 		return nil
@@ -3642,7 +3641,7 @@ func TestHandleFSMMessage_InitialUpdateBeforeFSMStore(t *testing.T) {
 			require.NoError(t, err)
 			nh, err := bgp.NewPathAttributeNextHop(netip.MustParseAddr("192.0.2.254"))
 			require.NoError(t, err)
-			path := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0), nh}, time.Now(), false)
+			path := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0), nh}, time.Now())
 			require.NoError(t, s.mgmtOperation(func() error { s.propagateUpdate(nil, []*table.Path{path}); return nil }, true))
 
 			sawRoute := false
@@ -3836,7 +3835,7 @@ func TestVRFPeerWithdrawsOldPath(t *testing.T) {
 				if community != 0 {
 					attrs = append(attrs, bgp.NewPathAttributeCommunities([]uint32{community}))
 				}
-				return table.NewPath(bgp.RF_IPv4_VPN, source, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+				return table.NewPath(bgp.RF_IPv4_VPN, source, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 			}
 			recv := func() []*table.Path {
 				t.Helper()
@@ -3939,7 +3938,7 @@ func rtcTestPath(t *testing.T, source *peer, withdraw bool) *table.Path {
 	require.NoError(t, err)
 	return table.NewPath(bgp.RF_RTC_UC, source.peerInfo.Load(), bgp.PathNLRI{
 		NLRI: bgp.NewRouteTargetMembershipNLRI(65001, rt),
-	}, withdraw, []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0), nh}, time.Now(), false)
+	}, withdraw, []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0), nh}, time.Now())
 }
 
 // The local RT membership of a VRF is the best path and is sent to the
@@ -4095,7 +4094,7 @@ func ipv4OutgoingTestPath(t *testing.T, source *table.PeerInfo, prefix string, a
 	if community != 0 {
 		attrs = append(attrs, bgp.NewPathAttributeCommunities([]uint32{community}))
 	}
-	return table.NewPath(bgp.RF_IPv4_UC, source, bgp.PathNLRI{NLRI: nlri}, withdraw, attrs, time.Now(), false)
+	return table.NewPath(bgp.RF_IPv4_UC, source, bgp.PathNLRI{NLRI: nlri}, withdraw, attrs, time.Now())
 }
 
 // The export policy is changed to reject everything, then the path of a
@@ -4186,7 +4185,7 @@ func TestVRFPeerKeepsPathOfOtherRD(t *testing.T) {
 			bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65010})}),
 			nh,
 			bgp.NewPathAttributeExtendedCommunities([]bgp.ExtendedCommunityInterface{rt}),
-		}, time.Now(), false)
+		}, time.Now())
 	}
 
 	s.propagateUpdate(nil, []*table.Path{vpnPath("10:10")})
@@ -4239,7 +4238,7 @@ func TestVRFPeerRouteTargetStripped(t *testing.T) {
 		bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}),
 		nh,
 		bgp.NewPathAttributeExtendedCommunities([]bgp.ExtendedCommunityInterface{blueRT, soo}),
-	}, time.Now(), false)
+	}, time.Now())
 
 	s.propagateUpdate(redPeer, []*table.Path{path})
 
@@ -4255,7 +4254,7 @@ func TestVRFPeerRouteTargetStripped(t *testing.T) {
 		bgp.NewPathAttributeOrigin(0),
 		bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65003})}),
 		nh,
-	}, time.Now(), false)
+	}, time.Now())
 	s.propagateUpdate(blueSender, []*table.Path{bluePath})
 
 	sent := recvRTCTestPaths(t, bluePeer)
@@ -4425,7 +4424,7 @@ func TestSecondaryRouteSkipsPathTurnedIntoWithdrawal(t *testing.T) {
 		bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65003})}),
 		mp,
 		bgp.NewPathAttributeLocalPref(200),
-	}, time.Now(), false)
+	}, time.Now())
 	require.True(t, v6nh.GetNexthop().Is6())
 	s.propagateUpdate(a, []*table.Path{v6nh})
 	tbl, ok := s.rsRib.GetTable(bgp.RF_IPv4_UC)
@@ -4628,7 +4627,7 @@ func addPathTestPath(t *testing.T, source *table.PeerInfo, length int, community
 	}
 	path := ipv4OutgoingTestPath(t, source, "192.0.2.0/24", asPath, community, withdraw)
 	id := uint32(source.Address.As4()[3])
-	return table.NewPath(bgp.RF_IPv4_UC, source, bgp.PathNLRI{NLRI: path.GetNlri(), ID: id}, withdraw, path.GetPathAttrs(), time.Now(), false)
+	return table.NewPath(bgp.RF_IPv4_UC, source, bgp.PathNLRI{NLRI: path.GetNlri(), ID: id}, withdraw, path.GetPathAttrs(), time.Now())
 }
 
 // addPathTestSent returns the paths that p gets next, one string for each
@@ -4791,7 +4790,7 @@ func TestAddPathAdjRibOutSendMaxFiltered(t *testing.T) {
 		for i := range src {
 			path := addPathTestPath(t, src[i], i+1, 0, false)
 			if sameID {
-				path = table.NewPath(bgp.RF_IPv4_UC, src[i], bgp.PathNLRI{NLRI: path.GetNlri()}, false, path.GetPathAttrs(), time.Now(), false)
+				path = table.NewPath(bgp.RF_IPv4_UC, src[i], bgp.PathNLRI{NLRI: path.GetNlri()}, false, path.GetPathAttrs(), time.Now())
 			}
 			s.propagateUpdate(nil, []*table.Path{path})
 		}
@@ -4866,7 +4865,7 @@ func rtcVPNTestPath(t *testing.T, source *table.PeerInfo, id uint32, length int,
 		bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, asPath)}),
 		nh,
 		bgp.NewPathAttributeExtendedCommunities([]bgp.ExtendedCommunityInterface{ec}),
-	}, time.Now(), false)
+	}, time.Now())
 }
 
 // rtcVPNTestMembership returns an RT membership of p for the Route Target
@@ -4878,7 +4877,7 @@ func rtcVPNTestMembership(t *testing.T, p *peer) *table.Path {
 	nh, err := bgp.NewPathAttributeNextHop(netip.MustParseAddr(p.ID()))
 	require.NoError(t, err)
 	return table.NewPath(bgp.RF_RTC_UC, p.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false,
-		[]bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0), nh}, time.Now(), false)
+		[]bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0), nh}, time.Now())
 }
 
 // newRTCVPNTestPeer returns an eBGP peer of AS 65002 with the RTC and the

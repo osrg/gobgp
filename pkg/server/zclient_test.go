@@ -76,7 +76,7 @@ func Test_newPathFromIPRouteMessage(t *testing.T) {
 		logger := slog.Default()
 		zebra.BackwardIPv6RouteDelete.ToEach(v, software)
 		path := newPathFromIPRouteMessage(logger, m, v, software)
-		pp := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: path.GetNlri()}, path.IsWithdraw, path.GetFullPathAttrs(), time.Now(), false)
+		pp := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: path.GetNlri()}, path.IsWithdraw, path.GetFullPathAttrs(), time.Now())
 		pp.SetIsFromExternal(path.IsFromExternal())
 		assert.Equal("0.0.0.0", pp.GetNexthop().String())
 		assert.Equal("192.168.100.0/24", pp.GetNlri().String())
@@ -90,7 +90,7 @@ func Test_newPathFromIPRouteMessage(t *testing.T) {
 		m.Body = b
 
 		path = newPathFromIPRouteMessage(logger, m, v, software)
-		pp = table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: path.GetNlri()}, path.IsWithdraw, path.GetFullPathAttrs(), time.Now(), false)
+		pp = table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: path.GetNlri()}, path.IsWithdraw, path.GetFullPathAttrs(), time.Now())
 		pp.SetIsFromExternal(path.IsFromExternal())
 		assert.Equal("0.0.0.0", pp.GetNexthop().String())
 		assert.Equal("192.168.100.0/24", pp.GetNlri().String())
@@ -115,7 +115,7 @@ func Test_newPathFromIPRouteMessage(t *testing.T) {
 		m.Body = b
 
 		path = newPathFromIPRouteMessage(logger, m, v, software)
-		pp = table.NewPath(bgp.RF_IPv6_UC, nil, bgp.PathNLRI{NLRI: path.GetNlri()}, path.IsWithdraw, path.GetFullPathAttrs(), time.Now(), false)
+		pp = table.NewPath(bgp.RF_IPv6_UC, nil, bgp.PathNLRI{NLRI: path.GetNlri()}, path.IsWithdraw, path.GetFullPathAttrs(), time.Now())
 		pp.SetIsFromExternal(path.IsFromExternal())
 		assert.Equal("::", pp.GetNexthop().String())
 		assert.Equal("2001:db8:0:f101::/64", pp.GetNlri().String())
@@ -137,7 +137,7 @@ func Test_newPathFromIPRouteMessage(t *testing.T) {
 		m.Body = b
 
 		path = newPathFromIPRouteMessage(logger, m, v, software)
-		pp = table.NewPath(bgp.RF_IPv6_UC, nil, bgp.PathNLRI{NLRI: path.GetNlri()}, path.IsWithdraw, path.GetFullPathAttrs(), time.Now(), false)
+		pp = table.NewPath(bgp.RF_IPv6_UC, nil, bgp.PathNLRI{NLRI: path.GetNlri()}, path.IsWithdraw, path.GetFullPathAttrs(), time.Now())
 		pp.SetIsFromExternal(path.IsFromExternal())
 		assert.Equal("::", pp.GetNexthop().String())
 		assert.Equal("2001:db8:0:f101::/64", pp.GetNlri().String())
@@ -159,7 +159,7 @@ func TestApplyToPathList_UnreachableNoMED(t *testing.T) {
 		bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_INCOMPLETE),
 		nh,
 	}
-	path := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+	path := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 
 	cache := nexthopStateCache{
 		testNextHop: math.MaxUint32, // unreachable
@@ -184,7 +184,7 @@ func TestApplyToPathList_ReachableSetsMED(t *testing.T) {
 		bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_INCOMPLETE),
 		nh,
 	}
-	path := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+	path := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 
 	cache := nexthopStateCache{
 		testNextHop: 20, // reachable, metric=20
@@ -212,7 +212,7 @@ func TestApplyToPathList_TransitionReachableToUnreachable(t *testing.T) {
 		bgp.NewPathAttributeMultiExitDisc(20),
 		nh,
 	}
-	path := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+	path := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 
 	cache := nexthopStateCache{
 		testNextHop: math.MaxUint32, // now unreachable
@@ -317,7 +317,7 @@ func TestApplyToPathList_UnreachableToReachable(t *testing.T) {
 		bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_INCOMPLETE),
 		nh,
 	}
-	path := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+	path := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 	path.IsNexthopInvalid = true
 
 	cache := nexthopStateCache{
@@ -344,7 +344,7 @@ func TestApplyToPathList_MetricChange(t *testing.T) {
 		bgp.NewPathAttributeMultiExitDisc(20),
 		nh,
 	}
-	path := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+	path := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 
 	cache := nexthopStateCache{
 		testNextHop: 30, // different from current MED (20)
@@ -369,7 +369,7 @@ func TestApplyToPathList_UnknownNexthop(t *testing.T) {
 		bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_INCOMPLETE),
 		nh,
 	}
-	path := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+	path := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 
 	cache := nexthopStateCache{} // empty
 
@@ -387,7 +387,7 @@ func TestApplyToPathList_WithdrawIgnored(t *testing.T) {
 		bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_INCOMPLETE),
 		nh,
 	}
-	path := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, true, attrs, time.Now(), false)
+	path := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, true, attrs, time.Now())
 
 	cache := nexthopStateCache{
 		testNextHop: 20,
@@ -406,7 +406,7 @@ func TestNewIPRouteBodyWithdrawsInvalidNexthopPath(t *testing.T) {
 		bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_INCOMPLETE),
 		nh,
 	}
-	path := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+	path := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 	path.IsNexthopInvalid = true
 	path = path.Clone(true)
 	z := &zebraClient{
@@ -460,14 +460,14 @@ func newNexthopVrfTestPath(prefix, addr string, vrfID uint32) *table.Path {
 		nh,
 	}
 	source := &table.PeerInfo{Address: netip.MustParseAddr(addr), VrfID: vrfID}
-	return table.NewPath(bgp.RF_IPv4_UC, source, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+	return table.NewPath(bgp.RF_IPv4_UC, source, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 }
 
 func TestNexthopVrfID(t *testing.T) {
 	assert.Equal(t, uint32(zebra.DefaultVrf), nexthopVrfID(nil))
 
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.0.0.0/24"))
-	noSource := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, nil, time.Now(), false)
+	noSource := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, nil, time.Now())
 	assert.Equal(t, uint32(zebra.DefaultVrf), nexthopVrfID(noSource))
 
 	assert.Equal(t, uint32(zebra.DefaultVrf), nexthopVrfID(newNexthopVrfTestPath("10.0.0.0/24", "192.0.2.1", 0)))

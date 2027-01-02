@@ -1653,7 +1653,7 @@ func makePath(t testing.TB, prefix string, nexthop string, community uint32) *ta
 	if community != 0 {
 		attrs = append(attrs, bgp.NewPathAttributeCommunities([]uint32{community}))
 	}
-	return table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+	return table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 }
 
 // parseBGPUpdates deserializes raw bytes captured by MockConnection into
@@ -1881,7 +1881,7 @@ func TestSendMessageloop_WithdrawsTooLongUpdate(t *testing.T) {
 				require.NoError(t, err)
 				attrs = append(attrs, mp)
 			}
-			path := table.NewPath(tt.family, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+			path := table.NewPath(tt.family, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 			h.outgoing.In() <- &fsmOutgoingMsg{Paths: []*table.Path{path}}
 
 			select {
@@ -1942,7 +1942,7 @@ func TestSendMessageloop_TwoOctetAS(t *testing.T) {
 		bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001, 400000})}),
 		nh,
 		agg,
-	}, time.Now(), false)
+	}, time.Now())
 	h.outgoing.In() <- &fsmOutgoingMsg{Paths: []*table.Path{path}}
 
 	select {

@@ -100,7 +100,7 @@ func TestAdjRibOutReadEvaluatesRequestedFamilyOnly(t *testing.T) {
 			bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65001})}),
 			mp,
 		}
-		paths = append(paths, table.NewPath(bgp.RF_IPv6_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false))
+		paths = append(paths, table.NewPath(bgp.RF_IPv6_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now()))
 	}
 	require.NoError(t, s.mgmtOperation(func() error {
 		s.neighborMap[addr] = p

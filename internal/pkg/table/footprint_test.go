@@ -61,7 +61,7 @@ func TestMemoryFootprint(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			p := NewPath(bgp.RF_IPv4_UC, src, bgp.PathNLRI{NLRI: nlri}, false, attrs, now, false)
+			p := NewPath(bgp.RF_IPv4_UC, src, bgp.PathNLRI{NLRI: nlri}, false, attrs, now)
 			batch = append(batch, p)
 			if len(batch) == cap(batch) || j == prefixes-1 {
 				adjs[i].Update(batch)

@@ -398,12 +398,7 @@ func (dest *destination) explicitWithdraw(logger *slog.Logger, withdraw *Path) *
 		if path.EqualBySourceAndPathID(withdraw) {
 			isFound = i
 			withdraw.localID = path.localID
-			// Several paths can match when they have NoImplicitWithdraw. A
-			// withdrawal made from one of them has the same origin and
-			// removes that path.
-			if path.OriginInfo() == withdraw.OriginInfo() {
-				break
-			}
+			break
 		}
 	}
 
@@ -430,12 +425,6 @@ func (dest *destination) explicitWithdraw(logger *slog.Logger, withdraw *Path) *
 func (dest *destination) implicitWithdraw(logger *slog.Logger, newPath *Path) *Path {
 	found := -1
 	for i, path := range dest.knownPathList {
-		// A path that does not allow implicit withdrawal is still replaced
-		// by a copy of itself, such as the one zebra makes when the metric
-		// of the next hop changes. The copy has the same origin.
-		if path.NoImplicitWithdraw() && path.OriginInfo() != newPath.OriginInfo() {
-			continue
-		}
 		// Here we just check if source is same and not check if path
 		// version num. as newPaths are implicit withdrawal of old
 		// paths and when doing RouteRefresh (not EnhancedRouteRefresh)

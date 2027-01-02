@@ -22,7 +22,7 @@ func newBenchAdjRib(b *testing.B, prefixes int) *AdjRib {
 		if err != nil {
 			b.Fatal(err)
 		}
-		paths = append(paths, NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false))
+		paths = append(paths, NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now()))
 	}
 	adj.Update(paths)
 	return adj

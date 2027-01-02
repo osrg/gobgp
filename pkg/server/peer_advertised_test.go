@@ -223,7 +223,7 @@ func TestSentPathsTellBgpLsNodesApart(t *testing.T) {
 	require.NoError(t, err)
 	attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0), nh}
 	node := func(area byte) *table.Path {
-		return table.NewPath(bgp.RF_LS, nil, bgp.PathNLRI{NLRI: lsNodeOfArea(t, area)}, false, attrs, time.Now(), false)
+		return table.NewPath(bgp.RF_LS, nil, bgp.PathNLRI{NLRI: lsNodeOfArea(t, area)}, false, attrs, time.Now())
 	}
 	a, b := node(1), node(2)
 

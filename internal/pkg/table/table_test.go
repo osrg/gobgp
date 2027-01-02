@@ -42,7 +42,7 @@ func TestSelectExactAndHostIPv4UC(t *testing.T) {
 	attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0)}
 	addPath := func(tbl *Table, s string) {
 		nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix(s))
-		p := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+		p := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 		tbl.setDestination(newDestination(nlri, 0, p))
 	}
 
@@ -95,7 +95,7 @@ func TestSelectExactAndHostIPv6UC(t *testing.T) {
 	attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0)}
 	addPath := func(tbl *Table, s string) {
 		nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix(s))
-		p := NewPath(bgp.RF_IPv6_UC, pi, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+		p := NewPath(bgp.RF_IPv6_UC, pi, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 		tbl.setDestination(newDestination(nlri, 0, p))
 	}
 
@@ -128,7 +128,7 @@ func TestSelectLongerShorterIPv4UC(t *testing.T) {
 
 	for _, s := range []string{"14.0.0.0/8", "14.14.0.0/16", "14.14.14.0/24"} {
 		nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix(s))
-		p := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+		p := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 		tbl.setDestination(newDestination(nlri, 0, p))
 	}
 
@@ -278,7 +278,7 @@ func TestTableKeepsBgpLsNodesOfTwoAreasApart(t *testing.T) {
 	require.NoError(t, err)
 	attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0), nh}
 	src := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("192.0.2.1"), ID: netip.MustParseAddr("192.0.2.1")}
-	path := NewPath(bgp.RF_LS, src, bgp.PathNLRI{NLRI: a}, false, attrs, time.Now(), false)
+	path := NewPath(bgp.RF_LS, src, bgp.PathNLRI{NLRI: a}, false, attrs, time.Now())
 	require.NotNil(t, tbl.update(path, oc.RouteSelectionOptionsConfig{}))
 
 	assert.Len(t, tbl.GetDestinations(), 2, "two nodes of different areas became one destination")
@@ -430,11 +430,11 @@ func macIndexTestPath(t testing.TB, peer *PeerInfo, rd uint32, pathID uint32, ta
 	require.NoError(t, err)
 	return NewPath(bgp.RF_EVPN, peer, bgp.PathNLRI{NLRI: nlri, ID: pathID}, false,
 		[]bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0), bgp.NewPathAttributeExtendedCommunities(targets)},
-		time.Time{}, false)
+		time.Time{})
 }
 
 func macIndexTestWithdrawal(path *Path) *Path {
-	return NewPath(path.GetFamily(), path.GetSource(), bgp.PathNLRI{NLRI: path.GetNlri(), ID: path.remoteID}, true, nil, time.Time{}, false)
+	return NewPath(path.GetFamily(), path.GetSource(), bgp.PathNLRI{NLRI: path.GetNlri(), ID: path.remoteID}, true, nil, time.Time{})
 }
 
 func TestEVPNMACIndexTracksInstalledRouteTargets(t *testing.T) {
@@ -674,7 +674,7 @@ func TestTableSelectVPNv4(t *testing.T) {
 		rd, p, _ := bgp.ParseVPNPrefix(prefix)
 		nlri, _ := bgp.NewLabeledVPNIPAddrPrefix(p, *bgp.NewMPLSLabelStack(), rd)
 
-		destination := newDestination(nlri, 0, NewPath(bgp.RF_IPv4_VPN, nil, bgp.PathNLRI{NLRI: nlri}, false, nil, time.Now(), false))
+		destination := newDestination(nlri, 0, NewPath(bgp.RF_IPv4_VPN, nil, bgp.PathNLRI{NLRI: nlri}, false, nil, time.Now()))
 		table.setDestination(destination)
 	}
 	assert.Equal(t, 9, len(table.GetDestinations()))
@@ -769,8 +769,8 @@ func TestDeletePathsByVrfWithdrawsAllLocalPathsInDestination(t *testing.T) {
 	nlri, err := bgp.NewLabeledVPNIPAddrPrefix(netip.MustParsePrefix("10.0.0.0/24"), *bgp.NewMPLSLabelStack(), rd)
 	assert.NoError(t, err)
 	attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0)}
-	path1 := NewPath(bgp.RF_IPv4_VPN, nil, bgp.PathNLRI{NLRI: nlri, ID: 1}, false, attrs, time.Now(), false)
-	path2 := NewPath(bgp.RF_IPv4_VPN, nil, bgp.PathNLRI{NLRI: nlri, ID: 2}, false, attrs, time.Now(), false)
+	path1 := NewPath(bgp.RF_IPv4_VPN, nil, bgp.PathNLRI{NLRI: nlri, ID: 1}, false, attrs, time.Now())
+	path2 := NewPath(bgp.RF_IPv4_VPN, nil, bgp.PathNLRI{NLRI: nlri, ID: 2}, false, attrs, time.Now())
 
 	tbl := NewTable(logger, bgp.RF_IPv4_VPN)
 	require.NotNil(t, tbl.update(path1, oc.RouteSelectionOptionsConfig{}))
@@ -805,7 +805,7 @@ func TestTableSelectVPNv6(t *testing.T) {
 	for _, prefix := range prefixes {
 		rd, p, _ := bgp.ParseVPNPrefix(prefix)
 		nlri, _ := bgp.NewLabeledVPNIPAddrPrefix(p, *bgp.NewMPLSLabelStack(), rd)
-		destination := newDestination(nlri, 0, NewPath(bgp.RF_IPv6_VPN, nil, bgp.PathNLRI{NLRI: nlri}, false, nil, time.Now(), false))
+		destination := newDestination(nlri, 0, NewPath(bgp.RF_IPv6_VPN, nil, bgp.PathNLRI{NLRI: nlri}, false, nil, time.Now()))
 		table.setDestination(destination)
 	}
 	assert.Equal(t, 9, len(table.GetDestinations()))
@@ -913,7 +913,7 @@ func TableCreatePath(peerT []*PeerInfo) []*Path {
 		nlriList := updateMsgT.NLRI
 		pathAttributes := updateMsgT.PathAttributes
 		nlri_info := nlriList[0]
-		pathT[i] = NewPath(bgp.RF_IPv4_UC, peerT[i], bgp.PathNLRI{NLRI: nlri_info.NLRI}, false, pathAttributes, time.Now(), false)
+		pathT[i] = NewPath(bgp.RF_IPv4_UC, peerT[i], bgp.PathNLRI{NLRI: nlri_info.NLRI}, false, pathAttributes, time.Now())
 	}
 	return pathT
 }
@@ -1313,7 +1313,7 @@ func TestTableUpdateReportsWhetherThePathChanged(t *testing.T) {
 		aspath := bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65000})})
 		nexthop, _ := bgp.NewPathAttributeNextHop(netip.MustParseAddr("192.168.50.1"))
 		attrs := []bgp.PathAttributeInterface{origin, aspath, nexthop, bgp.NewPathAttributeMultiExitDisc(med)}
-		return NewPath(bgp.RF_IPv4_UC, peer, bgp.PathNLRI{NLRI: nlri}, isWithdraw, attrs, time.Now(), false)
+		return NewPath(bgp.RF_IPv4_UC, peer, bgp.PathNLRI{NLRI: nlri}, isWithdraw, attrs, time.Now())
 	}
 
 	tbl := NewTable(logger, bgp.RF_IPv4_UC)
@@ -1444,7 +1444,7 @@ func TestTableUpdateWithCollidingKeys(t *testing.T) {
 	attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0), nh}
 	src := &PeerInfo{AS: 65001, Address: netip.MustParseAddr("192.0.2.1"), ID: netip.MustParseAddr("192.0.2.1")}
 	newPath := func(n bgp.NLRI, withdraw bool) *Path {
-		return NewPath(bgp.RF_IPv4_UC, src, bgp.PathNLRI{NLRI: n}, withdraw, attrs, time.Now(), false)
+		return NewPath(bgp.RF_IPv4_UC, src, bgp.PathNLRI{NLRI: n}, withdraw, attrs, time.Now())
 	}
 
 	loc := NewTable(logger, bgp.RF_IPv4_UC)

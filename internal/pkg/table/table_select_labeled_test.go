@@ -38,7 +38,7 @@ func TestSelectLabeledUnicastPrefixStrings(t *testing.T) {
 		tbl := NewTable(logger, family)
 		attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0)}
 		for _, nlri := range nlris {
-			p := NewPath(family, &PeerInfo{}, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+			p := NewPath(family, &PeerInfo{}, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 			tbl.setDestination(newDestination(nlri, 0, p))
 		}
 		return tbl

@@ -71,7 +71,7 @@ func TestTableManager_UpdateRace(t *testing.T) {
 						nexthop,
 					}
 
-					path := NewPath(bgp.RF_IPv4_UC, peerInfo, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+					path := NewPath(bgp.RF_IPv4_UC, peerInfo, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 					updates := manager.Update(path)
 					assert.NotNil(t, updates)
 				}
@@ -98,7 +98,7 @@ func TestTableManager_UpdateRace(t *testing.T) {
 					}),
 				}
 
-				path := NewPath(bgp.RF_IPv4_UC, peerInfo, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+				path := NewPath(bgp.RF_IPv4_UC, peerInfo, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 				updates := manager.Update(path)
 				assert.NotNil(t, updates)
 			}(i)
@@ -130,7 +130,7 @@ func TestTableManager_UpdateRace(t *testing.T) {
 						}
 					}
 
-					path := NewPath(bgp.RF_IPv4_UC, peerInfo, bgp.PathNLRI{NLRI: nlri}, isWithdraw, attrs, time.Now(), false)
+					path := NewPath(bgp.RF_IPv4_UC, peerInfo, bgp.PathNLRI{NLRI: nlri}, isWithdraw, attrs, time.Now())
 					updates := manager.Update(path)
 					assert.NotNil(t, updates)
 				}
@@ -156,7 +156,7 @@ func TestTableManager_UpdateRace(t *testing.T) {
 						bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP),
 						nexthop,
 					}
-					path := NewPath(bgp.RF_IPv4_UC, peerInfo, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+					path := NewPath(bgp.RF_IPv4_UC, peerInfo, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 					updates := manager.Update(path)
 					assert.NotNil(t, updates)
 				} else {
@@ -172,7 +172,7 @@ func TestTableManager_UpdateRace(t *testing.T) {
 						bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP),
 						mpreach,
 					}
-					path := NewPath(bgp.RF_IPv6_UC, peerInfo, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+					path := NewPath(bgp.RF_IPv6_UC, peerInfo, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 					updates := manager.Update(path)
 					assert.NotNil(t, updates)
 				}
@@ -201,12 +201,12 @@ func TestTableManager_UpdateRace(t *testing.T) {
 						bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP),
 						nexthop,
 					}
-					path := NewPath(bgp.RF_IPv4_UC, peerInfo, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+					path := NewPath(bgp.RF_IPv4_UC, peerInfo, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 					updates := manager.Update(path)
 					assert.NotNil(t, updates)
 
 					// Withdraw
-					path = NewPath(bgp.RF_IPv4_UC, peerInfo, bgp.PathNLRI{NLRI: nlri}, true, []bgp.PathAttributeInterface{}, time.Now(), false)
+					path = NewPath(bgp.RF_IPv4_UC, peerInfo, bgp.PathNLRI{NLRI: nlri}, true, []bgp.PathAttributeInterface{}, time.Now())
 					updates = manager.Update(path)
 					assert.NotNil(t, updates)
 				}
@@ -255,7 +255,7 @@ func TestTableManager_UpdateRace(t *testing.T) {
 						bgp.NewPathAttributeExtendedCommunities([]bgp.ExtendedCommunityInterface{rt}),
 					}
 
-					path := NewPath(bgp.RF_EVPN, peerInfo, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+					path := NewPath(bgp.RF_EVPN, peerInfo, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 					updates := manager.Update(path)
 					assert.NotNil(t, updates)
 				}
@@ -300,7 +300,7 @@ func TestTableManager_UpdateAndReadRace(t *testing.T) {
 						bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP),
 						nexthop,
 					}
-					path := NewPath(bgp.RF_IPv4_UC, peerInfo, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+					path := NewPath(bgp.RF_IPv4_UC, peerInfo, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 					manager.Update(path)
 					counter++
 				}
@@ -342,7 +342,6 @@ func TestTableManager_UpdateAndReadRace(t *testing.T) {
 						false,
 						nil,
 						time.Now(),
-						false,
 					))
 				}
 			}
@@ -407,7 +406,7 @@ func TestTableManager_ConcurrentVrfAndUpdate(t *testing.T) {
 					bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP),
 					nexthop,
 				}
-				path := NewPath(bgp.RF_IPv4_UC, peerInfo, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+				path := NewPath(bgp.RF_IPv4_UC, peerInfo, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 				manager.Update(path)
 				time.Sleep(1 * time.Millisecond)
 			}

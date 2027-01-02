@@ -51,7 +51,7 @@ func validateOne(rt *ROATable, cidr, aspathStr string) oc.RpkiValidationResultTy
 		family = bgp.RF_IPv4_UC
 	}
 	attrs := []bgp.PathAttributeInterface{strToASParam(aspathStr)}
-	path := NewPath(family, &PeerInfo{LocalAS: 65500}, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+	path := NewPath(family, &PeerInfo{LocalAS: 65500}, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 	ret := rt.Validate(path)
 	return ret.Status
 }
@@ -206,7 +206,7 @@ func TestValidateASSetAfterSequence(t *testing.T) {
 			bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{65001}),
 			bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SET, set),
 		})}
-		path := NewPath(bgp.RF_IPv4_UC, &PeerInfo{LocalAS: 65500}, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+		path := NewPath(bgp.RF_IPv4_UC, &PeerInfo{LocalAS: 65500}, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 
 		v := table.Validate(path)
 		assert.Equal(v.Status, oc.RPKI_VALIDATION_RESULT_TYPE_INVALID)

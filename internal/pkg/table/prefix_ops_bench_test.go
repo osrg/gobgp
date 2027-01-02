@@ -85,7 +85,7 @@ func createTestPath(prefix string, family bgp.Family) *Path {
 		nexthop,
 	}
 
-	return NewPath(family, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+	return NewPath(family, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 }
 
 func createTestTable(family bgp.Family, count int) *Table {

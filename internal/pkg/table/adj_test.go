@@ -41,10 +41,10 @@ func TestAddPath(t *testing.T) {
 	attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0)}
 
 	nlri1, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("20.20.20.0/24"))
-	p1 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri1}, false, attrs, time.Now(), false)
+	p1 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri1}, false, attrs, time.Now())
 	p1.remoteID = 1
 	nlri2, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("20.20.20.0/24"))
-	p2 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri2}, false, attrs, time.Now(), false)
+	p2 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri2}, false, attrs, time.Now())
 	p2.remoteID = 2
 	family := p1.GetFamily()
 	families := []bgp.Family{family}
@@ -54,7 +54,7 @@ func TestAddPath(t *testing.T) {
 	assert.Equal(t, len(adj.table[family].GetDestinations()), 1)
 	assert.Equal(t, adj.Count([]bgp.Family{family}), 2)
 
-	p3 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri2}, false, attrs, time.Now(), false)
+	p3 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri2}, false, attrs, time.Now())
 	p3.remoteID = 2
 	adj.Update([]*Path{p3})
 
@@ -89,7 +89,7 @@ func TestUpdateReportsAcceptedToRejected(t *testing.T) {
 	newPath := func(rejected bool) *Path {
 		nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.0.0.0/24"))
 		require.NoError(t, err)
-		p := NewPath(family, pi, bgp.PathNLRI{NLRI: nlri, ID: 7}, false, attrs, time.Now(), false)
+		p := NewPath(family, pi, bgp.PathNLRI{NLRI: nlri, ID: 7}, false, attrs, time.Now())
 		p.SetRejected(rejected)
 		return p
 	}
@@ -143,7 +143,7 @@ func TestAdjRibSetRejectedPreservesPath(t *testing.T) {
 			source := &PeerInfo{Address: netip.MustParseAddr("192.0.2.1"), AS: 65001}
 			path := NewPath(family, source, bgp.PathNLRI{NLRI: nlri, ID: 11}, false, []bgp.PathAttributeInterface{
 				bgp.NewPathAttributeOrigin(0), bgp.NewPathAttributeMultiExitDisc(50), bgp.NewPathAttributeLocalPref(100),
-			}, time.Now(), true)
+			}, time.Now())
 			path.localID = 22
 			path.IsNexthopInvalid = true
 			path.MarkStale(true)
@@ -179,7 +179,6 @@ func TestAdjRibSetRejectedPreservesPath(t *testing.T) {
 				assert.Equal(t, localID, path.LocalID())
 				assert.True(t, path.IsStale())
 				assert.True(t, path.IsFromExternal())
-				assert.True(t, path.NoImplicitWithdraw())
 				assert.True(t, path.IsNexthopInvalid)
 				assert.False(t, path.IsWithdraw)
 				assert.Equal(t, 1, adj.Count(families))
@@ -204,19 +203,19 @@ func TestAddPathAdjOut(t *testing.T) {
 	attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0)}
 
 	nlri1, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("20.20.20.0/24"))
-	p1 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri1}, false, attrs, time.Now(), false)
+	p1 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri1}, false, attrs, time.Now())
 	p1.localID = 1
 	p1.remoteID = 1
 	nlri2, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("20.20.20.0/24"))
-	p2 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri2}, false, attrs, time.Now(), false)
+	p2 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri2}, false, attrs, time.Now())
 	p2.localID = 2
 	p2.remoteID = 1
 	nlri3, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("20.20.20.0/24"))
-	p3 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri3}, false, attrs, time.Now(), false)
+	p3 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri3}, false, attrs, time.Now())
 	p3.localID = 3
 	p3.remoteID = 2
 	nlri4, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("20.20.20.0/24"))
-	p4 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri4}, false, attrs, time.Now(), false)
+	p4 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri4}, false, attrs, time.Now())
 	p4.localID = 4
 	p4.remoteID = 3
 	family := p1.GetFamily()
@@ -233,9 +232,9 @@ func TestStale(t *testing.T) {
 	attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0)}
 
 	nlri1, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("20.20.10.0/24"))
-	p1 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri1}, false, attrs, time.Now(), false)
+	p1 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri1}, false, attrs, time.Now())
 	nlri2, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("20.20.20.0/24"))
-	p2 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri2}, false, attrs, time.Now(), false)
+	p2 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri2}, false, attrs, time.Now())
 	p2.SetRejected(true)
 
 	family := p1.GetFamily()
@@ -255,7 +254,7 @@ func TestStale(t *testing.T) {
 	}
 
 	nlri3, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("20.20.30.0/24"))
-	p3 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri3}, false, attrs, time.Now(), false)
+	p3 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri3}, false, attrs, time.Now())
 	adj.Update([]*Path{p1, p3})
 
 	droppedPathList := adj.DropStale(families)
@@ -277,7 +276,7 @@ func TestStaleAllSkipsStale(t *testing.T) {
 	families := []bgp.Family{family}
 
 	nlri1, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("20.20.10.0/24"))
-	p1 := NewPath(family, pi, bgp.PathNLRI{NLRI: nlri1}, false, attrs, time.Now(), false)
+	p1 := NewPath(family, pi, bgp.PathNLRI{NLRI: nlri1}, false, attrs, time.Now())
 	adj := NewAdjRib(slog.Default(), families)
 	adj.Update([]*Path{p1})
 	assert.Len(t, adj.StaleAll(families), 1)
@@ -285,7 +284,7 @@ func TestStaleAllSkipsStale(t *testing.T) {
 	assert.True(t, stale.IsStale())
 
 	nlri2, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("20.20.20.0/24"))
-	p2 := NewPath(family, pi, bgp.PathNLRI{NLRI: nlri2}, false, attrs, time.Now(), false)
+	p2 := NewPath(family, pi, bgp.PathNLRI{NLRI: nlri2}, false, attrs, time.Now())
 	adj.Update([]*Path{p2})
 
 	pathList := adj.StaleAll(families)
@@ -304,9 +303,9 @@ func TestDropSkipsRejected(t *testing.T) {
 	attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0)}
 
 	nlri1, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("20.20.10.0/24"))
-	p1 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri1}, false, attrs, time.Now(), false)
+	p1 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri1}, false, attrs, time.Now())
 	nlri2, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("20.20.20.0/24"))
-	p2 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri2}, false, attrs, time.Now(), false)
+	p2 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri2}, false, attrs, time.Now())
 	p2.SetRejected(true)
 
 	family := p1.GetFamily()
@@ -331,20 +330,20 @@ func TestLLGRStale(t *testing.T) {
 	attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0)}
 
 	nlri1, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("20.20.10.0/24"))
-	p1 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri1}, false, attrs, time.Now(), false)
+	p1 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri1}, false, attrs, time.Now())
 
 	nlri2, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("20.20.20.0/24"))
-	p2 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri2}, false, attrs, time.Now(), false)
+	p2 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri2}, false, attrs, time.Now())
 	p2.SetRejected(true) // Not accepted
 
 	nlri3, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("20.20.30.0/24"))
-	p3 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri3}, false, attrs, time.Now(), false)
+	p3 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri3}, false, attrs, time.Now())
 	p3.SetRejected(true)
 	// Not accepted and then dropped on MarkLLGRStaleOrDrop
 	p3.SetCommunities([]uint32{uint32(bgp.COMMUNITY_NO_LLGR)}, false)
 
 	nlri4, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("20.20.40.0/24"))
-	p4 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri4}, false, attrs, time.Now(), false)
+	p4 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri4}, false, attrs, time.Now())
 	// dropped on MarkLLGRStaleOrDrop
 	p4.SetCommunities([]uint32{uint32(bgp.COMMUNITY_NO_LLGR)}, false)
 
@@ -392,7 +391,7 @@ func TestUpdateUnknownFamily(t *testing.T) {
 	attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0)}
 
 	nlri1, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.0.0.0/24"))
-	p4 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri1}, false, attrs, time.Now(), false)
+	p4 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri1}, false, attrs, time.Now())
 	// AdjRib only knows about IPv6; IPv4 path is unconfigured.
 	adj := NewAdjRib(slog.Default(), []bgp.Family{bgp.RF_IPv6_UC})
 	assert.NotPanics(t, func() { adj.Update([]*Path{p4}) })
@@ -404,7 +403,7 @@ func TestWithdrawUnknownPath(t *testing.T) {
 	attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0)}
 
 	nlri1, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("20.20.20.0/24"))
-	p1 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri1}, true, attrs, time.Now(), false)
+	p1 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri1}, true, attrs, time.Now())
 	family := p1.GetFamily()
 	families := []bgp.Family{family}
 
@@ -425,7 +424,7 @@ func TestAdjRibCountMatchesWalk(t *testing.T) {
 	newPath := func(prefix string, remoteID uint32, withdraw, rejected bool) *Path {
 		nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix(prefix))
 		require.NoError(t, err)
-		p := NewPath(family, pi, bgp.PathNLRI{NLRI: nlri}, withdraw, attrs, time.Now(), false)
+		p := NewPath(family, pi, bgp.PathNLRI{NLRI: nlri}, withdraw, attrs, time.Now())
 		p.remoteID = remoteID
 		p.SetRejected(rejected)
 		return p
@@ -477,7 +476,7 @@ func TestAdjRibTableInfoAddPath(t *testing.T) {
 	newPath := func(prefix string, remoteID uint32, withdraw, rejected bool) *Path {
 		nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix(prefix))
 		require.NoError(t, err)
-		p := NewPath(family, pi, bgp.PathNLRI{NLRI: nlri}, withdraw, attrs, time.Now(), false)
+		p := NewPath(family, pi, bgp.PathNLRI{NLRI: nlri}, withdraw, attrs, time.Now())
 		p.remoteID = remoteID
 		p.SetRejected(rejected)
 		return p
@@ -520,9 +519,9 @@ func TestLLGRStaleAlreadyMarked(t *testing.T) {
 	pi := &PeerInfo{}
 	attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0)}
 	nlri1, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("20.20.10.0/24"))
-	p1 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri1}, false, attrs, time.Now(), false)
+	p1 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri1}, false, attrs, time.Now())
 	nlri2, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("20.20.20.0/24"))
-	p2 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri2}, false, attrs, time.Now(), false)
+	p2 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri2}, false, attrs, time.Now())
 
 	families := []bgp.Family{bgp.RF_IPv4_UC}
 	adj := NewAdjRib(slog.Default(), families)
@@ -576,7 +575,7 @@ func TestAdjRibDestinationHasNoPathIDMap(t *testing.T) {
 	nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.1.0.0/24"))
 	require.NoError(t, err)
 	newPath := func(id uint32, withdraw bool) *Path {
-		p := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri, ID: id}, withdraw, attrs, time.Now(), false)
+		p := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: nlri, ID: id}, withdraw, attrs, time.Now())
 		require.NotNil(t, p)
 		return p
 	}

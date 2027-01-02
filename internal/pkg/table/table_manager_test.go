@@ -159,7 +159,7 @@ func TestTableManagerIgnoresUnmatchedWithdrawal(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			newPath := func(peer *PeerInfo, id uint32, withdraw bool) *Path {
-				return NewPath(tc.family, peer, bgp.PathNLRI{NLRI: tc.nlri, ID: id}, withdraw, attrs, time.Now(), false)
+				return NewPath(tc.family, peer, bgp.PathNLRI{NLRI: tc.nlri, ID: id}, withdraw, attrs, time.Now())
 			}
 
 			announced := newPath(source, 7, false)
@@ -2415,7 +2415,7 @@ func makeVpn4Path(t *testing.T, peerInfo *PeerInfo, address string, nh string, r
 	rd, _ := bgp.ParseRouteDistinguisher(rdStr)
 	labels := bgp.NewMPLSLabelStack(100, 200)
 	prefix, _ := bgp.NewLabeledVPNIPAddrPrefix(netip.MustParsePrefix(address+"/24"), *labels, rd)
-	return NewPath(bgp.RF_IPv4_VPN, peerInfo, bgp.PathNLRI{NLRI: prefix}, false, attrs, time.Now(), false)
+	return NewPath(bgp.RF_IPv4_VPN, peerInfo, bgp.PathNLRI{NLRI: prefix}, false, attrs, time.Now())
 }
 
 func makeRtcPath(t *testing.T, peerInfo *PeerInfo, rtStr string, withdraw bool) *Path {
@@ -2432,7 +2432,7 @@ func makeRtcPath(t *testing.T, peerInfo *PeerInfo, rtStr string, withdraw bool) 
 
 	prefix := bgp.NewRouteTargetMembershipNLRI(peerInfo.AS, rt)
 
-	return NewPath(bgp.RF_RTC_UC, peerInfo, bgp.PathNLRI{NLRI: prefix}, withdraw, attrs, time.Now(), false)
+	return NewPath(bgp.RF_RTC_UC, peerInfo, bgp.PathNLRI{NLRI: prefix}, withdraw, attrs, time.Now())
 }
 
 func addVrf(t *testing.T, tm *TableManager, peerInfo *PeerInfo, vrfName, rdStr string, importRtsStr []string, exportRtsStr []string, id uint32) *Vrf {
@@ -2496,7 +2496,7 @@ func TestCanImportToVrfIgnoresTransitivity(t *testing.T) {
 			bgp.NewPathAttributeOrigin(0),
 			bgp.NewPathAttributeExtendedCommunities([]bgp.ExtendedCommunityInterface{rt}),
 		}
-		return NewPath(bgp.RF_IPv4_VPN, peerInfo, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+		return NewPath(bgp.RF_IPv4_VPN, peerInfo, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 	}
 
 	assert.True(t, CanImportToVrf(newVrf(transitive), newPath(transitive)))
@@ -2573,7 +2573,7 @@ func TestTableVPNRTIndex(t *testing.T) {
 			bgp.NewPathAttributeLocalPref(localPref),
 			bgp.NewPathAttributeExtendedCommunities(rts),
 		}
-		return NewPath(rf, &PeerInfo{Address: a, ID: a}, bgp.PathNLRI{NLRI: nlri, ID: pathID}, false, attrs, time.Now(), false)
+		return NewPath(rf, &PeerInfo{Address: a, ID: a}, bgp.PathNLRI{NLRI: nlri, ID: pathID}, false, attrs, time.Now())
 	}
 
 	t.Run("one destination", func(t *testing.T) {
@@ -2882,7 +2882,7 @@ func TestHandleMacMobilityKeepsStickyLocalPath(t *testing.T) {
 			mp,
 			bgp.NewPathAttributeExtendedCommunities([]bgp.ExtendedCommunityInterface{rt, bgp.NewMacMobilityExtended(seq, sticky)}),
 		}
-		return NewPath(bgp.RF_EVPN, source, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+		return NewPath(bgp.RF_EVPN, source, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 	}
 	remote := &PeerInfo{AS: 65000, LocalAS: 65000, ID: netip.MustParseAddr("10.0.0.2"), Address: netip.MustParseAddr("10.0.0.2")}
 
@@ -2930,7 +2930,7 @@ func TestGetPathListByDestination(t *testing.T) {
 			bgp.NewPathAttributeOrigin(0),
 			bgp.NewPathAttributeMultiExitDisc(med),
 		}
-		return NewPath(bgp.RF_IPv4_UC, src, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+		return NewPath(bgp.RF_IPv4_UC, src, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 	}
 
 	// 10.0.0.0/24 has two paths. The path with the lower MED is the best.

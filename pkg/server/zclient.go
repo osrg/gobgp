@@ -346,7 +346,7 @@ func newPathFromIPRouteMessage(logger *slog.Logger, m *zebra.Message, version ui
 	med := bgp.NewPathAttributeMultiExitDisc(body.Metric)
 	pattr = append(pattr, med)
 
-	path := table.NewPath(family, nil, bgp.PathNLRI{NLRI: nlri}, isWithdraw, pattr, time.Now(), false)
+	path := table.NewPath(family, nil, bgp.PathNLRI{NLRI: nlri}, isWithdraw, pattr, time.Now())
 	path.SetIsFromExternal(true)
 	return path
 }

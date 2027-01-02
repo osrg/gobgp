@@ -194,8 +194,7 @@ func TestToPathApi(t *testing.T) {
 					bgp.PathNLRI{NLRI: n},
 					false,
 					[]bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0)},
-					time.Time{},
-					false),
+					time.Time{}),
 			},
 			want: &api.Path{
 				Nlri:   nlri(n),
@@ -1233,7 +1232,7 @@ func TestGRPCWatchEventTableTimestampIsQueueTime(t *testing.T) {
 		nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix(prefix))
 		require.NoError(t, err)
 		return []*table.Path{table.NewPath(bgp.RF_IPv4_UC, peer, bgp.PathNLRI{NLRI: nlri}, false,
-			[]bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0), nh}, old, false)}
+			[]bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0), nh}, old)}
 	}
 
 	queuedAfter := time.Now()

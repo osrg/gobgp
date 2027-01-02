@@ -18,7 +18,7 @@ import (
 // default membership can make InterestedIn return true.
 func rtcInterestPath(exts ...bgp.ExtendedCommunityInterface) *Path {
 	return NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{}, false,
-		[]bgp.PathAttributeInterface{bgp.NewPathAttributeExtendedCommunities(exts)}, time.Time{}, false)
+		[]bgp.PathAttributeInterface{bgp.NewPathAttributeExtendedCommunities(exts)}, time.Time{})
 }
 
 // referenceRTCInterestedIn scans membership buckets directly, independently of
@@ -78,7 +78,7 @@ func TestInterestedInMembershipPrefixes(t *testing.T) {
 		}
 		for _, group := range groups {
 			path := NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{}, false,
-				[]bgp.PathAttributeInterface{bgp.NewPathAttributeExtendedCommunities(group)}, time.Time{}, false)
+				[]bgp.PathAttributeInterface{bgp.NewPathAttributeExtendedCommunities(group)}, time.Time{})
 			want := referenceRTCInterestedIn(rtc, path)
 			assert.Equal(t, want, rtc.InterestedIn(path), "communities: %v", group)
 		}
@@ -140,21 +140,21 @@ func TestRTMSetAddSubHas(t *testing.T) {
 	assert.False(t, s.has(defRT))
 
 	// Non-RTC paths are ignored.
-	v4 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: &bgp.IPAddrPrefix{}}, false, attrs, time.Now(), false)
+	v4 := NewPath(bgp.RF_IPv4_UC, pi, bgp.PathNLRI{NLRI: &bgp.IPAddrPrefix{}}, false, attrs, time.Now())
 	s.add(v4)
 	s.sub(v4)
 	assert.False(t, s.has(rtHash))
 
 	// Single path: add then withdraw clears the bucket.
-	p := NewPath(bgp.RF_RTC_UC, pi, bgp.PathNLRI{NLRI: nlri, ID: 7}, false, attrs, time.Now(), false)
+	p := NewPath(bgp.RF_RTC_UC, pi, bgp.PathNLRI{NLRI: nlri, ID: 7}, false, attrs, time.Now())
 	s.add(p)
 	assert.True(t, s.has(rtHash))
 	s.sub(p.Clone(true))
 	assert.False(t, s.has(rtHash))
 
 	// ADD-PATH: two path IDs for the same (AS, RT); withdrawing one leaves the other.
-	p1 := NewPath(bgp.RF_RTC_UC, pi, bgp.PathNLRI{NLRI: nlri, ID: 1}, false, attrs, time.Now(), false)
-	p2 := NewPath(bgp.RF_RTC_UC, pi, bgp.PathNLRI{NLRI: nlri, ID: 2}, false, attrs, time.Now(), false)
+	p1 := NewPath(bgp.RF_RTC_UC, pi, bgp.PathNLRI{NLRI: nlri, ID: 1}, false, attrs, time.Now())
+	p2 := NewPath(bgp.RF_RTC_UC, pi, bgp.PathNLRI{NLRI: nlri, ID: 2}, false, attrs, time.Now())
 	s.add(p1)
 	s.add(p2)
 	assert.True(t, s.has(rtHash))
@@ -165,8 +165,8 @@ func TestRTMSetAddSubHas(t *testing.T) {
 
 	// Same RT, different originating AS: independent keys.
 	nlriOtherAS := bgp.NewRouteTargetMembershipNLRI(65001, rt)
-	pA := NewPath(bgp.RF_RTC_UC, pi, bgp.PathNLRI{NLRI: nlri, ID: 1}, false, attrs, time.Now(), false)
-	pB := NewPath(bgp.RF_RTC_UC, pi, bgp.PathNLRI{NLRI: nlriOtherAS, ID: 1}, false, attrs, time.Now(), false)
+	pA := NewPath(bgp.RF_RTC_UC, pi, bgp.PathNLRI{NLRI: nlri, ID: 1}, false, attrs, time.Now())
+	pB := NewPath(bgp.RF_RTC_UC, pi, bgp.PathNLRI{NLRI: nlriOtherAS, ID: 1}, false, attrs, time.Now())
 	s.add(pA)
 	s.add(pB)
 	assert.True(t, s.has(rtHash))
@@ -177,7 +177,7 @@ func TestRTMSetAddSubHas(t *testing.T) {
 
 	// Default (wildcard) RT uses the zero-length prefix.
 	nlriDef := bgp.NewRouteTargetMembershipNLRI(0, nil)
-	pDef := NewPath(bgp.RF_RTC_UC, pi, bgp.PathNLRI{NLRI: nlriDef, ID: 1}, false, attrs, time.Now(), false)
+	pDef := NewPath(bgp.RF_RTC_UC, pi, bgp.PathNLRI{NLRI: nlriDef, ID: 1}, false, attrs, time.Now())
 	s.add(pDef)
 	assert.True(t, s.has(defRT))
 	assert.Equal(t, map[uint8]int{0: 1}, s.count)
@@ -203,7 +203,7 @@ func TestRTMSetConcurrent(t *testing.T) {
 	const iters = 500
 	handler := &RouteTargetMembershipHandler{s: s}
 	vpnPath := NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{}, false,
-		[]bgp.PathAttributeInterface{bgp.NewPathAttributeExtendedCommunities([]bgp.ExtendedCommunityInterface{rt})}, time.Time{}, false)
+		[]bgp.PathAttributeInterface{bgp.NewPathAttributeExtendedCommunities([]bgp.ExtendedCommunityInterface{rt})}, time.Time{})
 
 	var wg sync.WaitGroup
 
@@ -212,7 +212,7 @@ func TestRTMSetConcurrent(t *testing.T) {
 		wg.Add(1)
 		go func(id uint32) {
 			defer wg.Done()
-			path := NewPath(bgp.RF_RTC_UC, pi, bgp.PathNLRI{NLRI: nlri, ID: id}, false, attrs, time.Now(), false)
+			path := NewPath(bgp.RF_RTC_UC, pi, bgp.PathNLRI{NLRI: nlri, ID: id}, false, attrs, time.Now())
 			withdraw := path.Clone(true)
 			for range iters {
 				s.add(path)
@@ -243,16 +243,16 @@ func TestRouteTargetMembershipHandlerDefaultAndRTs(t *testing.T) {
 	_, err := bgp.ExtCommRouteTargetKey(rt1)
 	assert.NoError(t, err)
 	nlri1 := bgp.NewRouteTargetMembershipNLRI(65000, rt1)
-	p1 := NewPath(bgp.RF_RTC_UC, pi, bgp.PathNLRI{NLRI: nlri1}, false, attrs, time.Now(), false)
+	p1 := NewPath(bgp.RF_RTC_UC, pi, bgp.PathNLRI{NLRI: nlri1}, false, attrs, time.Now())
 	p1.remoteID = 1
 
 	rt2, _ := bgp.ParseRouteTarget("65520:1000001")
 	nlri2 := bgp.NewRouteTargetMembershipNLRI(65000, rt2)
-	p2 := NewPath(bgp.RF_RTC_UC, pi, bgp.PathNLRI{NLRI: nlri2}, false, attrs, time.Now(), false)
+	p2 := NewPath(bgp.RF_RTC_UC, pi, bgp.PathNLRI{NLRI: nlri2}, false, attrs, time.Now())
 	p2.remoteID = 2
 
 	nlri3 := bgp.NewRouteTargetMembershipNLRI(0, nil)
-	p3 := NewPath(bgp.RF_RTC_UC, pi, bgp.PathNLRI{NLRI: nlri3}, false, attrs, time.Now(), false)
+	p3 := NewPath(bgp.RF_RTC_UC, pi, bgp.PathNLRI{NLRI: nlri3}, false, attrs, time.Now())
 	p3.remoteID = 3
 
 	rtc := NewRouteTargetMembershipHandler()
@@ -295,7 +295,7 @@ func rtcPathFromWire(t *testing.T, l uint8, as uint32, rt []byte, id uint32) *Pa
 		t.Fatalf("NLRIFromSlice: %v", err)
 	}
 	attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0)}
-	return NewPath(bgp.RF_RTC_UC, &PeerInfo{}, bgp.PathNLRI{NLRI: nlri, ID: id}, false, attrs, time.Now(), false)
+	return NewPath(bgp.RF_RTC_UC, &PeerInfo{}, bgp.PathNLRI{NLRI: nlri, ID: id}, false, attrs, time.Now())
 }
 
 // An RT membership is a prefix of the Route Target. It contains every Route
@@ -604,10 +604,10 @@ func TestRouteTargetMembershipHandlerSameRTAddPath(t *testing.T) {
 	nlri1b := bgp.NewRouteTargetMembershipNLRI(65001, rt1) // same RT, different AS
 
 	// Two ADD-PATH paths for the same (AS=65000, RT=rt1) NLRI, different path IDs.
-	p1 := NewPath(bgp.RF_RTC_UC, pi, bgp.PathNLRI{NLRI: nlri1a, ID: 1}, false, attrs, time.Now(), false)
-	p2 := NewPath(bgp.RF_RTC_UC, pi, bgp.PathNLRI{NLRI: nlri1a, ID: 2}, false, attrs, time.Now(), false)
+	p1 := NewPath(bgp.RF_RTC_UC, pi, bgp.PathNLRI{NLRI: nlri1a, ID: 1}, false, attrs, time.Now())
+	p2 := NewPath(bgp.RF_RTC_UC, pi, bgp.PathNLRI{NLRI: nlri1a, ID: 2}, false, attrs, time.Now())
 	// Different AS, same RT.
-	p3 := NewPath(bgp.RF_RTC_UC, pi, bgp.PathNLRI{NLRI: nlri1b, ID: 1}, false, attrs, time.Now(), false)
+	p3 := NewPath(bgp.RF_RTC_UC, pi, bgp.PathNLRI{NLRI: nlri1b, ID: 1}, false, attrs, time.Now())
 
 	rtc := NewRouteTargetMembershipHandler()
 	rtc.SyncAfterImport(p1)
@@ -624,7 +624,7 @@ func TestRouteTargetMembershipHandlerSameRTAddPath(t *testing.T) {
 	assert.True(t, rtc.InterestedIn(rtcInterestPath(rt1)), "still has rt1 via p2")
 
 	// Spurious withdraw: same NLRI as p2 but unknown pathID -- must be a no-op.
-	pSpurious := NewPath(bgp.RF_RTC_UC, pi, bgp.PathNLRI{NLRI: nlri1a, ID: 99}, true, attrs, time.Now(), false)
+	pSpurious := NewPath(bgp.RF_RTC_UC, pi, bgp.PathNLRI{NLRI: nlri1a, ID: 99}, true, attrs, time.Now())
 	rtc.SyncAfterImport(pSpurious)
 	assert.True(t, rtc.InterestedIn(rtcInterestPath(rt1)), "spurious withdraw must not remove rt1 interest")
 
@@ -653,13 +653,13 @@ func makeVPNPath(t *testing.T, pi *PeerInfo, rts []bgp.ExtendedCommunityInterfac
 		bgp.NewPathAttributeOrigin(0),
 		bgp.NewPathAttributeExtendedCommunities(rts),
 	}
-	return NewPath(bgp.RF_IPv4_VPN, pi, makeVPNNLRI(t, prefix, 65000, 1), false, attrs, time.Now(), false)
+	return NewPath(bgp.RF_IPv4_VPN, pi, makeVPNNLRI(t, prefix, 65000, 1), false, attrs, time.Now())
 }
 
 // vpnWithdrawal returns a withdrawal of path as it is received from a peer:
 // it has no attributes, so it has no Route Targets.
 func vpnWithdrawal(path *Path) *Path {
-	return NewPath(path.GetFamily(), path.GetSource(), bgp.PathNLRI{NLRI: path.GetNlri()}, true, nil, time.Now(), false)
+	return NewPath(path.GetFamily(), path.GetSource(), bgp.PathNLRI{NLRI: path.GetNlri()}, true, nil, time.Now())
 }
 
 func TestVPNRTIndexUpdate(t *testing.T) {

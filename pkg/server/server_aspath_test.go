@@ -65,7 +65,7 @@ func asPathTestPath(t *testing.T, p *peer, prefix string, id uint32, asns ...uin
 		require.NoError(t, err)
 		attrs = append(attrs, mp)
 	}
-	return table.NewPath(family, p.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri, ID: id}, false, attrs, time.Now(), false)
+	return table.NewPath(family, p.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri, ID: id}, false, attrs, time.Now())
 }
 
 func asPathTestUpdate(t *testing.T, path *table.Path) *bgp.BGPMessage {
@@ -165,7 +165,7 @@ func TestSoftResetInPreservesLoopChecksAndImportPolicy(t *testing.T) {
 		asPathTestPath(t, p, "10.0.3.0/24", 0, 65001),
 	}
 	for _, i := range []int{2, 3} {
-		paths[i] = table.NewPath(paths[i].GetFamily(), p.peerInfo.Load(), bgp.PathNLRI{NLRI: paths[i].GetNlri()}, false, append(paths[i].GetFullPathAttrs(), originator), time.Now(), false)
+		paths[i] = table.NewPath(paths[i].GetFamily(), p.peerInfo.Load(), bgp.PathNLRI{NLRI: paths[i].GetNlri()}, false, append(paths[i].GetFullPathAttrs(), originator), time.Now())
 	}
 	require.NoError(t, s.mgmtOperation(func() error {
 		for _, path := range paths {

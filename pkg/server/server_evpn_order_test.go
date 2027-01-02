@@ -55,7 +55,7 @@ func newEVPNMacPath(t testing.TB, source *table.PeerInfo, rdAdmin uint16, esi bg
 			bgp.NewMacMobilityExtended(seq, false),
 		}),
 	}
-	return table.NewPath(bgp.RF_EVPN, source, bgp.PathNLRI{NLRI: nlri}, isWithdraw, attrs, time.Now(), false)
+	return table.NewPath(bgp.RF_EVPN, source, bgp.PathNLRI{NLRI: nlri}, isWithdraw, attrs, time.Now())
 }
 
 func startEVPNTestServer(t *testing.T) *BgpServer {
@@ -229,7 +229,7 @@ func TestPropagateBucketEVPNMacIP(t *testing.T) {
 		}
 		nlri, err := bgp.NewEVPNMacIPAdvertisementRoute(bgp.NewRouteDistinguisherTwoOctetAS(rdAdmin, 1), esi, etag, mac, addr, []uint32{100})
 		require.NoError(t, err)
-		return table.NewPath(bgp.RF_EVPN, nil, bgp.PathNLRI{NLRI: nlri}, isWithdraw, []bgp.PathAttributeInterface{}, time.Now(), false)
+		return table.NewPath(bgp.RF_EVPN, nil, bgp.PathNLRI{NLRI: nlri}, isWithdraw, []bgp.PathAttributeInterface{}, time.Now())
 	}
 
 	want := d.propagateBucket(macPath(evpnMac, 1, evpnESI1, 0, "", false))
@@ -256,14 +256,14 @@ func TestPropagateBucketEVPNMacIP(t *testing.T) {
 	// A prefix of another family keeps the bucket of its destination.
 	nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.10.0/24"))
 	require.NoError(t, err)
-	v4 := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, []bgp.PathAttributeInterface{}, time.Now(), false)
+	v4 := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, []bgp.PathAttributeInterface{}, time.Now())
 	key := v4.GetDestLocalKey()
 	idx := farm.Hash64([]byte(key.Family.String()+key.Prefix)) % uint64(len(d.propagateBuckets))
 	require.Same(t, &d.propagateBuckets[idx], d.propagateBucket(v4))
 
 	// So does an EVPN route that carries no MAC address.
 	ead := bgp.NewEVPNEthernetAutoDiscoveryRoute(bgp.NewRouteDistinguisherTwoOctetAS(1, 1), evpnESI1, 0, 100)
-	p := table.NewPath(bgp.RF_EVPN, nil, bgp.PathNLRI{NLRI: ead}, false, []bgp.PathAttributeInterface{}, time.Now(), false)
+	p := table.NewPath(bgp.RF_EVPN, nil, bgp.PathNLRI{NLRI: ead}, false, []bgp.PathAttributeInterface{}, time.Now())
 	key = p.GetDestLocalKey()
 	idx = farm.Hash64([]byte(key.Family.String()+key.Prefix)) % uint64(len(d.propagateBuckets))
 	require.Same(t, &d.propagateBuckets[idx], d.propagateBucket(p))
@@ -278,7 +278,7 @@ func TestPropagateBucketVPNIgnoresRD(t *testing.T) {
 	vpnPath := func(f bgp.Family, prefix string, rdAdmin uint16, label uint32, isWithdraw bool) *table.Path {
 		nlri, err := bgp.NewLabeledVPNIPAddrPrefix(netip.MustParsePrefix(prefix), *bgp.NewMPLSLabelStack(label), bgp.NewRouteDistinguisherTwoOctetAS(rdAdmin, 1))
 		require.NoError(t, err)
-		return table.NewPath(f, nil, bgp.PathNLRI{NLRI: nlri}, isWithdraw, []bgp.PathAttributeInterface{}, time.Now(), false)
+		return table.NewPath(f, nil, bgp.PathNLRI{NLRI: nlri}, isWithdraw, []bgp.PathAttributeInterface{}, time.Now())
 	}
 	flowSpecPath := func(f bgp.Family, prefix string, rdAdmin uint16, isWithdraw bool) *table.Path {
 		dst, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix(prefix))
@@ -289,7 +289,7 @@ func TestPropagateBucketVPNIgnoresRD(t *testing.T) {
 		}
 		nlri, err := bgp.NewFlowSpecVPN(f, bgp.NewRouteDistinguisherTwoOctetAS(rdAdmin, 1), []bgp.FlowSpecComponentInterface{comp})
 		require.NoError(t, err)
-		return table.NewPath(f, nil, bgp.PathNLRI{NLRI: nlri}, isWithdraw, []bgp.PathAttributeInterface{}, time.Now(), false)
+		return table.NewPath(f, nil, bgp.PathNLRI{NLRI: nlri}, isWithdraw, []bgp.PathAttributeInterface{}, time.Now())
 	}
 
 	tests := []struct {
@@ -350,7 +350,7 @@ func TestPropagateBucketVPNIgnoresRD(t *testing.T) {
 	// destination.
 	nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix("192.0.2.0/24"))
 	require.NoError(t, err)
-	v4 := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, []bgp.PathAttributeInterface{}, time.Now(), false)
+	v4 := table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, []bgp.PathAttributeInterface{}, time.Now())
 	key := v4.GetDestLocalKey()
 	idx := farm.Hash64([]byte(key.Family.String()+key.Prefix)) % uint64(len(d.propagateBuckets))
 	require.Same(t, &d.propagateBuckets[idx], d.propagateBucket(v4))

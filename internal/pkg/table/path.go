@@ -100,10 +100,9 @@ type originInfo struct {
 	// another goroutine. AdjRib.StaleAll writes it through Path.root() while
 	// the watcher goroutines read it with IsStale(), and no lock covers both
 	// sides, so it has to be atomic.
-	stale              atomic.Bool
-	noImplicitWithdraw bool
-	isFromExternal     bool
-	eor                bool
+	stale          atomic.Bool
+	isFromExternal bool
+	eor            bool
 	// uuid is set only for a path added by AddPath. It is a pointer so that
 	// the other paths need no more memory.
 	uuid *uuid.UUID
@@ -192,7 +191,7 @@ func NewPathDestLocalKey(f bgp.Family, destPrefix string) *PathDestLocalKey {
 
 var localSource = &PeerInfo{}
 
-func NewPath(family bgp.Family, source *PeerInfo, pathnlri bgp.PathNLRI, isWithdraw bool, pattrs []bgp.PathAttributeInterface, timestamp time.Time, noImplicitWithdraw bool) *Path {
+func NewPath(family bgp.Family, source *PeerInfo, pathnlri bgp.PathNLRI, isWithdraw bool, pattrs []bgp.PathAttributeInterface, timestamp time.Time) *Path {
 	if source == nil {
 		source = localSource
 	}
@@ -206,11 +205,10 @@ func NewPath(family bgp.Family, source *PeerInfo, pathnlri bgp.PathNLRI, isWithd
 	pattrs, nh := extractNexthops(pattrs)
 	return &Path{
 		info: &originInfo{
-			nlri:               pathnlri.NLRI,
-			nlriString:         nlriString,
-			source:             source,
-			timestamp:          timestamp.Unix(),
-			noImplicitWithdraw: noImplicitWithdraw,
+			nlri:       pathnlri.NLRI,
+			nlriString: nlriString,
+			source:     source,
+			timestamp:  timestamp.Unix(),
 		},
 		family:     family,
 		IsWithdraw: isWithdraw,
@@ -557,10 +555,6 @@ func (path *Path) root() *Path {
 
 func (path *Path) OriginInfo() *originInfo {
 	return path.root().info
-}
-
-func (path *Path) NoImplicitWithdraw() bool {
-	return path.OriginInfo().noImplicitWithdraw
 }
 
 func (path *Path) IsFromExternal() bool {
@@ -1665,7 +1659,7 @@ func (p *Path) ToGlobal(vrf *Vrf) *Path {
 	default:
 		return p
 	}
-	path := NewPath(newFamily, p.OriginInfo().source, bgp.PathNLRI{NLRI: nlri}, p.IsWithdraw, p.GetPathAttrs(), p.GetTimestamp(), false)
+	path := NewPath(newFamily, p.OriginInfo().source, bgp.PathNLRI{NLRI: nlri}, p.IsWithdraw, p.GetPathAttrs(), p.GetTimestamp())
 	path.stripRouteTargets()
 	path.SetExtCommunities(vrf.ExportRt, false)
 	path.localID = p.localID
@@ -1699,7 +1693,7 @@ func (p *Path) ToLocal() *Path {
 	default:
 		return p
 	}
-	path := NewPath(newFamily, p.OriginInfo().source, bgp.PathNLRI{NLRI: nlri}, p.IsWithdraw, p.GetPathAttrs(), p.GetTimestamp(), false)
+	path := NewPath(newFamily, p.OriginInfo().source, bgp.PathNLRI{NLRI: nlri}, p.IsWithdraw, p.GetPathAttrs(), p.GetTimestamp())
 	switch f {
 	case bgp.RF_IPv4_VPN, bgp.RF_IPv6_VPN:
 		path.delPathAttr(bgp.BGP_ATTR_TYPE_EXTENDED_COMMUNITIES)

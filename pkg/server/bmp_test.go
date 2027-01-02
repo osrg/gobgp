@@ -45,7 +45,6 @@ func makeIPv4Path(t *testing.T, prefix, nexthop, src string, srcAS uint32, remot
 		false,
 		attrs,
 		time.Unix(100, 0),
-		false,
 	)
 }
 
@@ -209,7 +208,6 @@ func TestBMPLocRIBRouteMonitoringDecodesWithTheAdvertisedCapability(t *testing.T
 		false,
 		attrs,
 		time.Unix(100, 0),
-		false,
 	)
 
 	msgs := bmpLocRIBRouteMonitoring(&watchEventBestPath{}, &table.PeerInfo{}, bmpTestLogger())

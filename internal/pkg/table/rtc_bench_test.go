@@ -77,7 +77,7 @@ func BenchmarkInterestedIn(b *testing.B) {
 					exts[i] = bgp.NewTwoOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, 65000, uint32(i), true)
 				}
 				path := NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{}, false,
-					[]bgp.PathAttributeInterface{bgp.NewPathAttributeExtendedCommunities(exts)}, time.Time{}, false)
+					[]bgp.PathAttributeInterface{bgp.NewPathAttributeExtendedCommunities(exts)}, time.Time{})
 				handler := NewRouteTargetMembershipHandler()
 				index := 0
 				if match == "last" {
@@ -90,7 +90,7 @@ func BenchmarkInterestedIn(b *testing.B) {
 					}
 					nlri := bgp.NewRouteTargetMembershipNLRI(65001, rt)
 					handler.SyncAfterImport(NewPath(bgp.RF_RTC_UC, nil, bgp.PathNLRI{NLRI: nlri}, false,
-						[]bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0)}, time.Time{}, false))
+						[]bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0)}, time.Time{}))
 				}
 				b.ReportAllocs()
 				b.ResetTimer()
@@ -119,7 +119,7 @@ func BenchmarkVPNUpdate(b *testing.B) {
 			bgp.NewPathAttributeMultiExitDisc(med),
 			bgp.NewPathAttributeExtendedCommunities(rts),
 		}
-		return NewPath(bgp.RF_IPv4_VPN, &PeerInfo{Address: a, ID: a}, bgp.PathNLRI{NLRI: nlri, ID: id}, false, attrs, time.Now(), false)
+		return NewPath(bgp.RF_IPv4_VPN, &PeerInfo{Address: a, ID: a}, bgp.PathNLRI{NLRI: nlri, ID: id}, false, attrs, time.Now())
 	}
 	for _, nrt := range []int{1, 8, 32} {
 		rts := make([]bgp.ExtendedCommunityInterface, nrt)

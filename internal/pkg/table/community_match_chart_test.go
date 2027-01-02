@@ -37,7 +37,7 @@ func createPathWithCommunities(communities []uint32) *Path {
 		nexthop,
 		commAttr,
 	}
-	return NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+	return NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 }
 
 func createPathWithExtCommunities(ecs []bgp.ExtendedCommunityInterface) *Path {
@@ -49,7 +49,7 @@ func createPathWithExtCommunities(ecs []bgp.ExtendedCommunityInterface) *Path {
 		nexthop,
 		bgp.NewPathAttributeExtendedCommunities(ecs),
 	}
-	return NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+	return NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 }
 
 type communityChartCase struct {
@@ -231,7 +231,7 @@ func extCommunityChartCases() []extCommunityChartCase {
 			[]bgp.PathAttributeInterface{
 				bgp.NewPathAttributeOrigin(0), nh,
 				bgp.NewPathAttributeExtendedCommunities(ecs),
-			}, time.Now(), false)
+			}, time.Now())
 	}
 
 	pols1 := []string{

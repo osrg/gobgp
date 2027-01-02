@@ -44,7 +44,7 @@ func addPathEVPNMacPath(t *testing.T, source *table.PeerInfo, rdAdmin uint16, es
 			bgp.NewMacMobilityExtended(seq, false),
 		}),
 	}
-	return table.NewPath(bgp.RF_EVPN, source, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+	return table.NewPath(bgp.RF_EVPN, source, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 }
 
 // drainOutgoing returns the paths queued for the peer until the queue stays

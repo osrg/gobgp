@@ -290,7 +290,7 @@ func TestHasOwnNexthop(t *testing.T) {
 		require.NoError(t, err)
 		return table.NewPath(bgp.RF_IPv4_UC, p.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false,
 			[]bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP), nh},
-			time.Now(), false)
+			time.Now())
 	}
 
 	for _, tc := range []struct {

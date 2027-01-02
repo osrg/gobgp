@@ -119,7 +119,7 @@ func TestPostPolicyWatchSkipsUnchangedPath(t *testing.T) {
 			nextHop,
 			bgp.NewPathAttributeMultiExitDisc(med),
 		}
-		return table.NewPath(bgp.RF_IPv4_UC, peer.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, isWithdraw, attrs, time.Now(), false)
+		return table.NewPath(bgp.RF_IPv4_UC, peer.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, isWithdraw, attrs, time.Now())
 	}
 
 	expectEvent := func(what string) {
@@ -588,7 +588,7 @@ func TestWatchUpdateCurrentDeliversInitBeforeLiveEvents(t *testing.T) {
 		PostPolicy:  false,
 		Init:        false,
 		PathList: []*table.Path{
-			table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, true, nil, time.Now(), false),
+			table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, true, nil, time.Now()),
 		},
 	}
 	liveDone := make(chan struct{})
@@ -1696,7 +1696,7 @@ func TestMonitor(test *testing.T) {
 	// Withdraws the previous route.
 	// NOTE: Withdraw should not require any path attribute.
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.0.0.0/24"))
-	if err := t.addPathList("", []*table.Path{table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, true, nil, time.Now(), false)}); err != nil {
+	if err := t.addPathList("", []*table.Path{table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, true, nil, time.Now())}); err != nil {
 		test.Error(err)
 	}
 	ev = <-w.Event()
@@ -1712,7 +1712,7 @@ func TestMonitor(test *testing.T) {
 
 	nlri, _ = bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.1.0.0/24"))
 	// Prepares an initial route to test WatchUpdate with "current" flag.
-	if err := t.addPathList("", []*table.Path{table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)}); err != nil {
+	if err := t.addPathList("", []*table.Path{table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())}); err != nil {
 		test.Error(err)
 	}
 	for {
@@ -1743,7 +1743,7 @@ func TestMonitor(test *testing.T) {
 
 	nlri, _ = bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.2.0.0/24"))
 	// Advertises an additional route.
-	if err := t.addPathList("", []*table.Path{table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)}); err != nil {
+	if err := t.addPathList("", []*table.Path{table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())}); err != nil {
 		test.Error(err)
 	}
 	ev = <-w.Event()
@@ -1755,7 +1755,7 @@ func TestMonitor(test *testing.T) {
 	nlri, _ = bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.2.0.0/24"))
 	// Withdraws the previous route.
 	// NOTE: Withdraw should not require any path attribute.
-	if err := t.addPathList("", []*table.Path{table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, true, nil, time.Now(), false)}); err != nil {
+	if err := t.addPathList("", []*table.Path{table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, true, nil, time.Now())}); err != nil {
 		test.Error(err)
 	}
 	ev = <-w.Event()
@@ -1775,7 +1775,7 @@ func TestMonitor(test *testing.T) {
 	}
 
 	nlri, _ = bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.0.0.0/24"))
-	if err := s.addPathList("vrf1", []*table.Path{table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)}); err != nil {
+	if err := s.addPathList("vrf1", []*table.Path{table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())}); err != nil {
 		test.Error(err)
 	}
 	ev = <-w.Event()
@@ -1789,7 +1789,7 @@ func TestMonitor(test *testing.T) {
 
 	nlri, _ = bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.0.0.0/24"))
 	// Withdraw the route
-	if err := s.addPathList("vrf1", []*table.Path{table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, true, attrs, time.Now(), false)}); err != nil {
+	if err := s.addPathList("vrf1", []*table.Path{table.NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, true, attrs, time.Now())}); err != nil {
 		test.Error(err)
 	}
 	ev = <-w.Event()
@@ -1902,8 +1902,8 @@ func TestFilterpathWitheBGP(t *testing.T) {
 	pa1 := []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{p1As})}), bgp.NewPathAttributeLocalPref(200)}
 	pa2 := []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{p2As})})}
 
-	path1 := table.NewPath(bgp.RF_IPv4_UC, p1.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false, pa1, time.Now(), false)
-	path2 := table.NewPath(bgp.RF_IPv4_UC, p2.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false, pa2, time.Now(), false)
+	path1 := table.NewPath(bgp.RF_IPv4_UC, p1.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false, pa1, time.Now())
+	path2 := table.NewPath(bgp.RF_IPv4_UC, p2.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false, pa2, time.Now())
 	rib.Update(path2)
 	d := rib.Update(path1)
 	new, _, _ := d[0].GetChanges(table.GLOBAL_RIB_NAME, 0, false, rib.UseMultiplePathsEnabled())
@@ -1959,7 +1959,7 @@ func TestFilterpathWitheBGPSameRouterID(t *testing.T) {
 
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.10.0/24"))
 	pa1 := []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{p1As})})}
-	path1 := table.NewPath(bgp.RF_IPv4_UC, p1.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false, pa1, time.Now(), false)
+	path1 := table.NewPath(bgp.RF_IPv4_UC, p1.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false, pa1, time.Now())
 
 	new, _ := process(rib, []*table.Path{path1})
 	assert.Equal(t, new, path1)
@@ -1990,7 +1990,7 @@ func TestFilterpathWithiBGP(t *testing.T) {
 	pa1 := []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{as})}), bgp.NewPathAttributeLocalPref(200)}
 	// pa2 := []bgp.PathAttributeInterface{bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{as})})}
 
-	path1 := table.NewPath(bgp.RF_IPv4_UC, p1.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false, pa1, time.Now(), false)
+	path1 := table.NewPath(bgp.RF_IPv4_UC, p1.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false, pa1, time.Now())
 	// path2 := table.NewPath(bgp.RF_IPv4_UC, pi2, bgp.PathNLRI{NLRI: nlri}, false, pa2, time.Now(), false)
 
 	new, _ := process(rib, []*table.Path{path1})
@@ -2039,7 +2039,7 @@ func TestFilterpathWithWellKnownCommunities(t *testing.T) {
 		if len(comms) > 0 {
 			attrs = append(attrs, bgp.NewPathAttributeCommunities(comms))
 		}
-		return table.NewPath(bgp.RF_IPv4_UC, info, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+		return table.NewPath(bgp.RF_IPv4_UC, info, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 	}
 	newPath := func(comms ...uint32) *table.Path {
 		return newPathFrom(source.peerInfo.Load(), comms...)
@@ -2219,7 +2219,7 @@ func TestFilterpathWithRejectPolicy(t *testing.T) {
 		if addCommunity {
 			pa1 = append(pa1, bgp.NewPathAttributeCommunities([]uint32{100<<16 | 100}))
 		}
-		path1 := table.NewPath(bgp.RF_IPv4_UC, p1.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false, pa1, time.Now(), false)
+		path1 := table.NewPath(bgp.RF_IPv4_UC, p1.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false, pa1, time.Now())
 		new, _ := process(rib2, []*table.Path{path1})
 		assert.Equal(t, new, path1)
 		path2 := sendForTest(srv, p2, new)
@@ -3224,12 +3224,12 @@ func TestInterestedInMatchesOnlyRouteTargets(t *testing.T) {
 			bgp.NewPathAttributeOrigin(0),
 			bgp.NewPathAttributeExtendedCommunities([]bgp.ExtendedCommunityInterface{ec}),
 		}
-		return table.NewPath(bgp.RF_IPv4_VPN, &table.PeerInfo{}, bgp.PathNLRI{NLRI: prefix}, false, attrs, time.Now(), false)
+		return table.NewPath(bgp.RF_IPv4_VPN, &table.PeerInfo{}, bgp.PathNLRI{NLRI: prefix}, false, attrs, time.Now())
 	}
 	rtcPath := func(ec bgp.ExtendedCommunityInterface) *table.Path {
 		attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0)}
 		nlri := bgp.NewRouteTargetMembershipNLRI(65001, ec)
-		return table.NewPath(bgp.RF_RTC_UC, &table.PeerInfo{}, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+		return table.NewPath(bgp.RF_RTC_UC, &table.PeerInfo{}, bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 	}
 
 	p := &peer{rtmHandler: table.NewRouteTargetMembershipHandler()}
@@ -3317,7 +3317,7 @@ func TestDoNotReactToDuplicateRTCMemberships(t *testing.T) {
 	}, bgp.PathNLRI{NLRI: rtcNLRI}, false, []bgp.PathAttributeInterface{
 		bgp.NewPathAttributeOrigin(0),
 		panh2,
-	}, time.Now(), false)
+	}, time.Now())
 
 	s1Peer := s2.neighborMap[netip.MustParseAddr("127.0.0.1")]
 	s2.propagateUpdate(s1Peer, []*table.Path{rtcPath})
@@ -3406,7 +3406,6 @@ func TestUnmatchedRTCWithdrawalDoesNotPropagate(t *testing.T) {
 		false,
 		attrs,
 		time.Now(),
-		false,
 	)
 	s.globalRib.Update(installed)
 
@@ -3417,7 +3416,6 @@ func TestUnmatchedRTCWithdrawalDoesNotPropagate(t *testing.T) {
 		true,
 		attrs,
 		time.Now(),
-		false,
 	)
 
 	s.propagateUpdate(peerSource, []*table.Path{phantomWithdraw})
@@ -5997,7 +5995,7 @@ func newPolicyTestPath(t *testing.T, source *table.PeerInfo) *table.Path {
 		[]bgp.PathAttributeInterface{
 			bgp.NewPathAttributeOrigin(0), nh,
 			bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(2, []uint32{65100})}),
-		}, time.Now(), false)
+		}, time.Now())
 }
 
 func TestPeerPolicyAssignmentIDs(t *testing.T) {
@@ -7415,7 +7413,7 @@ func TestPostFilterpathExtendedNexthop(t *testing.T) {
 			newPath := func(nexthop string) *table.Path {
 				reach, err := bgp.NewPathAttributeMpReachNLRI(tc.family, []bgp.PathNLRI{{NLRI: tc.nlri}}, netip.MustParseAddr(nexthop))
 				require.NoError(t, err)
-				return table.NewPath(tc.family, info, bgp.PathNLRI{NLRI: tc.nlri}, false, []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0), reach}, time.Now(), false)
+				return table.NewPath(tc.family, info, bgp.PathNLRI{NLRI: tc.nlri}, false, []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0), reach}, time.Now())
 			}
 			v4 := newPath("192.0.2.1")
 			// An IPv4-mapped IPv6 address is sent as a 16 octet next hop,
@@ -7578,7 +7576,7 @@ func TestFilterpathConfederationLocalPref(t *testing.T) {
 			bgp.NewPathAttributeOrigin(bgp.BGP_ORIGIN_ATTR_TYPE_IGP),
 			bgp.NewPathAttributeAsPath([]*bgp.AsPathParam{bgp.NewAsPathParam(bgp.BGP_ASPATH_ATTR_TYPE_SEQ, []uint32{srcAs})}),
 			bgp.NewPathAttributeLocalPref(lp),
-		}, time.Now(), false)
+		}, time.Now())
 	}
 
 	s := NewBgpServer()
@@ -7651,7 +7649,7 @@ func TestFilterpathNonTransitiveExtCommunities(t *testing.T) {
 		if exts6 != nil {
 			attrs = append(attrs, bgp.NewPathAttributeIP6ExtendedCommunities(exts6))
 		}
-		return table.NewPath(bgp.RF_IPv4_UC, source.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now(), false)
+		return table.NewPath(bgp.RF_IPv4_UC, source.peerInfo.Load(), bgp.PathNLRI{NLRI: nlri}, false, attrs, time.Now())
 	}
 
 	exts := []bgp.ExtendedCommunityInterface{rt, lb, rate, ov, unknown}
