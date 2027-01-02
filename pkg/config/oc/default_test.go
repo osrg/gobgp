@@ -691,17 +691,16 @@ func TestValidateNeighborAndPeerGroup(t *testing.T) {
 	}
 }
 
-// The default of restart-time is the hold time. It must fit in the capability
-// when the hold time is large.
+// The default of restart-time does not depend on the hold time.
 func TestSetDefaultNeighborConfigValuesRestartTime(t *testing.T) {
-	for holdTime, want := range map[float64]uint16{90: 90, 5000: 4095} {
+	for _, holdTime := range []float64{0, 3, 90, 5000} {
 		n := &Neighbor{
 			Config:          NeighborConfig{PeerAs: new(uint32(65001)), NeighborAddress: netip.MustParseAddr("192.0.2.1")},
 			Timers:          Timers{Config: TimersConfig{HoldTime: new(holdTime)}},
 			GracefulRestart: GracefulRestart{Config: GracefulRestartConfig{Enabled: new(true)}},
 		}
 		require.NoError(t, SetDefaultNeighborConfigValues(n, nil, &Global{Config: GlobalConfig{As: new(uint32(65000))}}))
-		assert.Equal(t, want, n.GracefulRestart.Config.GetRestartTime())
+		assert.Equal(t, new(uint16(120)), n.GracefulRestart.Config.RestartTime)
 	}
 }
 

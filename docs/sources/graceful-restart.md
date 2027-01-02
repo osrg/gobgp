@@ -50,7 +50,7 @@ BGP neighbor is 10.0.255.1, remote AS 65001
         RF_IPv4_UC:     advertised and received
     BGP_CAP_ROUTE_REFRESH:      advertised and received
     BGP_CAP_GRACEFUL_RESTART:   advertised and received
-        Remote: restart time 90 sec
+        Remote: restart time 120 sec
             RF_IPv4_UC
     BGP_CAP_FOUR_OCTET_AS_NUMBER:       advertised and received
   Message statistics:
@@ -120,9 +120,9 @@ BGP neighbor is 10.0.255.1, remote AS 65001
         RF_IPv4_UC:     advertised and received
     BGP_CAP_ROUTE_REFRESH:      advertised and received
     BGP_CAP_GRACEFUL_RESTART:   advertised and received
-        Local: restart time 90 sec, restart flag set
+        Local: restart time 120 sec, restart flag set
             RF_IPv4_UC, forward flag set
-        Remote: restart time 90 sec
+        Remote: restart time 120 sec
             RF_IPv4_UC
     BGP_CAP_FOUR_OCTET_AS_NUMBER:       advertised and received
   Message statistics:
@@ -147,7 +147,7 @@ immediately withdraw all routes which were advertised from `gobgpd`.
 
 Also, when `gobgpd` doesn't recovered within `restart-time`, the peers will
 withdraw all routes.
-Default value of `restart-time` is equal to `hold-time`.
+The default value of `restart-time` is 120 seconds.
 
 ### Route advertisement after the restart
 

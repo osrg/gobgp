@@ -20,6 +20,7 @@ const (
 	DEFAULT_HOLDTIME                  = 90
 	DEFAULT_IDLE_HOLDTIME_AFTER_RESET = 30
 	DEFAULT_CONNECT_RETRY             = 120
+	DEFAULT_RESTART_TIME              = 120
 )
 
 // maxLongLivedStaleTime is the largest Long-Lived Stale Time that fits in the
@@ -265,10 +266,12 @@ func SetDefaultNeighborConfigValues(n *Neighbor, pg *PeerGroup, g *Global) error
 
 	if n.GracefulRestart.Config.GetEnabled() {
 		if n.GracefulRestart.Config.RestartTime == nil {
-			// RFC 4724 4. Operation
-			// A suggested default for the Restart Time is a value less than or
-			// equal to the HOLDTIME carried in the OPEN.
-			n.GracefulRestart.Config.RestartTime = new(uint16(min(n.Timers.Config.GetHoldTime(), maxRestartTime)))
+			// RFC 4724 Section 4: "A suggested default for the Restart Time
+			// is a value less than or equal to the HOLDTIME carried in the
+			// OPEN." This is only a suggestion. The hold time can be 0 or
+			// only a few seconds, so use a fixed value, like other
+			// implementations.
+			n.GracefulRestart.Config.RestartTime = new(uint16(DEFAULT_RESTART_TIME))
 		}
 		if n.GracefulRestart.Config.DeferralTime == nil {
 			// RFC 4724 4.1. Procedures for the Restarting Speaker
