@@ -6347,8 +6347,8 @@ func NewLsAttributeTLVs(lsAttr *LsAttribute) []LsTLVInterface {
 	if lsAttr.Link.Srlgs != nil {
 		tlvs = append(tlvs, NewLsTLVSrlg(lsAttr.Link.Srlgs))
 	}
-	if lsAttr.Link.SrAdjacencySID != nil {
-		tlvs = append(tlvs, NewLsTLVAdjacencySID(lsAttr.Link.SrAdjacencySID))
+	for i := range lsAttr.Link.SrAdjacencySIDs {
+		tlvs = append(tlvs, NewLsTLVAdjacencySID(&lsAttr.Link.SrAdjacencySIDs[i]))
 	}
 	if lsAttr.Link.Srv6EndXSID != nil && len(lsAttr.Link.Srv6EndXSID.SIDs) > 0 {
 		tlvs = append(tlvs, NewLsTLVSrv6EndXSID(lsAttr.Link.Srv6EndXSID))
@@ -9496,6 +9496,9 @@ func (l *LsTLVSrv6Locator) MarshalJSON() ([]byte, error) {
 	})
 }
 
+// lsMaxLabel is the largest value of a 20-bit MPLS label.
+const lsMaxLabel = 0xfffff
+
 type LsTLVAdjacencySID struct {
 	LsTLV
 	Flags  uint8
@@ -9503,16 +9506,39 @@ type LsTLVAdjacencySID struct {
 	SID    uint32
 }
 
-func NewLsTLVAdjacencySID(l *uint32) *LsTLVAdjacencySID {
-	var flags uint8
+// lsAdjacencySIDLabelFlag is set when an Adjacency SID is a label. It is the
+// V-Flag of IS-IS (RFC 8667 Section 2.2.1) and the L-Flag of OSPF (RFC 8665
+// Section 6.1, RFC 8666 Section 7.1). RFC 8667 Section 2.1.1.1:
+//
+//	The V-Flag and L-Flag are set to 0:  The SID/Index/Label field is
+//	   a 4-octet index defining the offset in the SID/Label space
+//	   advertised by this router using the encodings defined in
+//	   Section 3.1.
+//
+//	The V-Flag and L-Flag are set to 1:  The SID/Index/Label field is
+//	   a 3-octet local label where the 20 rightmost bits are used for
+//	   encoding the label value.
+//
+//	All other combinations of V-Flag and L-Flag are invalid
+//
+// RFC 8665 Section 5 and RFC 8666 Section 6 have the same rule for OSPF. The
+// RFCs do not say that one bit is enough for all the protocols. That follows
+// from the two flags always having the same value.
+const lsAdjacencySIDLabelFlag = 0x20
+
+func NewLsTLVAdjacencySID(l *LsAttributeLinkAdjacencySID) *LsTLVAdjacencySID {
+	length := uint16(8)
+	if l.Flags&lsAdjacencySIDLabelFlag != 0 {
+		length = 7
+	}
 	return &LsTLVAdjacencySID{
 		LsTLV: LsTLV{
 			Type:   LS_TLV_ADJACENCY_SID,
-			Length: 7, // TODO: Implementation to judge 7 octets or 8 octets
+			Length: length,
 		},
-		Flags:  flags,
-		Weight: 0,  // TODO: Implementation for IGP
-		SID:    *l, // TODO: Implementation for IGP
+		Flags:  l.Flags,
+		Weight: l.Weight,
+		SID:    l.SID,
 	}
 }
 
@@ -9550,6 +9576,10 @@ func (l *LsTLVAdjacencySID) DecodeFromBytes(data []byte) error {
 }
 
 func (l *LsTLVAdjacencySID) Serialize() ([]byte, error) {
+	if l.Length == 7 && l.SID > lsMaxLabel {
+		return nil, malformedAttrListErr("Adjacency SID label is larger than 20 bits")
+	}
+
 	buf := make([]byte, 0)
 	buf = append(buf, l.Flags)
 	buf = append(buf, l.Weight)
@@ -11576,8 +11606,7 @@ type LsAttributeLink struct {
 	UnreservedBandwidth *[8]float32 `json:"unreserved_bandwidth,omitempty"`
 	Srlgs               *[]uint32   `json:"srlgs,omitempty"`
 
-	// Retained for API compatibility; mirrors the last Adjacency-SID TLV.
-	SrAdjacencySID  *uint32                         `json:"adjacency_sid,omitempty"`
+	// SrAdjacencySIDs retains every Adjacency SID TLV in TLV order.
 	SrAdjacencySIDs []LsAttributeLinkAdjacencySID   `json:"sr_adjacency_sids,omitempty"`
 	Srv6EndXSID     *LsSrv6EndXSID                  `json:"srv6_end_x_sid,omitempty"`
 	Srv6LanEndXSIDs []LsAttributeLinkSrv6LanEndXSID `json:"srv6_lan_end_x_sids,omitempty"`
@@ -11767,7 +11796,6 @@ func (p *PathAttributeLs) Extract() *LsAttribute {
 			l.Link.Name = &v.Name
 
 		case *LsTLVAdjacencySID:
-			l.Link.SrAdjacencySID = &v.SID
 			l.Link.SrAdjacencySIDs = append(l.Link.SrAdjacencySIDs, LsAttributeLinkAdjacencySID{
 				Flags:  v.Flags,
 				Weight: v.Weight,

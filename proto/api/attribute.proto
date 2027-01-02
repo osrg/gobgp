@@ -453,6 +453,9 @@ message LsAttributeFlexAlgoDef {
 }
 
 message LsAttributeLink {
+  reserved 13;
+  reserved "sr_adjacency_sid";
+
   string name = 1;
   string local_router_id = 2;
   string local_router_id_v6 = 3;
@@ -467,7 +470,6 @@ message LsAttributeLink {
   float reservable_bandwidth = 11;
   repeated float unreserved_bandwidth = 12;
 
-  uint32 sr_adjacency_sid = 13;
   repeated uint32 srlgs = 14;
   LsSrv6EndXSID srv6_end_x_sid = 15;
 
@@ -479,6 +481,7 @@ message LsAttributeLink {
   uint32 max_unidirectional_link_delay = 20;
   uint32 unidirectional_delay_variation = 21;
 
+  // Every Adjacency SID TLV (TLV 1099, RFC 9085 Section 2.2.1) in TLV order.
   repeated LsAttributeLinkAdjacencySID sr_adjacency_sids = 22;
 
   // extended_admin_group is the Extended Administrative Group TLV
@@ -494,6 +497,9 @@ message LsAttributeLink {
   repeated LsAttributeLinkSrv6LanEndXSID srv6_lan_end_x_sids = 25;
 }
 
+// flags are copied from the IGP, so their meaning depends on the protocol.
+// The V-Flag and the L-Flag must be both set when sid is a label, and both
+// clear when it is an index. They are 0x30 for IS-IS and 0x60 for OSPF.
 message LsAttributeLinkAdjacencySID {
   uint32 flags = 1;
   uint32 weight = 2;

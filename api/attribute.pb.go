@@ -3727,17 +3727,17 @@ type LsAttributeLink struct {
 	Bandwidth           float32                `protobuf:"fixed32,10,opt,name=bandwidth,proto3" json:"bandwidth,omitempty"`
 	ReservableBandwidth float32                `protobuf:"fixed32,11,opt,name=reservable_bandwidth,json=reservableBandwidth,proto3" json:"reservable_bandwidth,omitempty"`
 	UnreservedBandwidth []float32              `protobuf:"fixed32,12,rep,packed,name=unreserved_bandwidth,json=unreservedBandwidth,proto3" json:"unreserved_bandwidth,omitempty"`
-	SrAdjacencySid      uint32                 `protobuf:"varint,13,opt,name=sr_adjacency_sid,json=srAdjacencySid,proto3" json:"sr_adjacency_sid,omitempty"`
 	Srlgs               []uint32               `protobuf:"varint,14,rep,packed,name=srlgs,proto3" json:"srlgs,omitempty"`
 	Srv6EndXSid         *LsSrv6EndXSID         `protobuf:"bytes,15,opt,name=srv6_end_x_sid,json=srv6EndXSid,proto3" json:"srv6_end_x_sid,omitempty"`
 	// RFC 8571 delay/measurement TLVs.
-	UnidirectionalLinkDelayAnomalous       bool                           `protobuf:"varint,16,opt,name=unidirectional_link_delay_anomalous,json=unidirectionalLinkDelayAnomalous,proto3" json:"unidirectional_link_delay_anomalous,omitempty"`
-	UnidirectionalLinkDelay                uint32                         `protobuf:"varint,17,opt,name=unidirectional_link_delay,json=unidirectionalLinkDelay,proto3" json:"unidirectional_link_delay,omitempty"`
-	MinMaxUnidirectionalLinkDelayAnomalous bool                           `protobuf:"varint,18,opt,name=min_max_unidirectional_link_delay_anomalous,json=minMaxUnidirectionalLinkDelayAnomalous,proto3" json:"min_max_unidirectional_link_delay_anomalous,omitempty"`
-	MinUnidirectionalLinkDelay             uint32                         `protobuf:"varint,19,opt,name=min_unidirectional_link_delay,json=minUnidirectionalLinkDelay,proto3" json:"min_unidirectional_link_delay,omitempty"`
-	MaxUnidirectionalLinkDelay             uint32                         `protobuf:"varint,20,opt,name=max_unidirectional_link_delay,json=maxUnidirectionalLinkDelay,proto3" json:"max_unidirectional_link_delay,omitempty"`
-	UnidirectionalDelayVariation           uint32                         `protobuf:"varint,21,opt,name=unidirectional_delay_variation,json=unidirectionalDelayVariation,proto3" json:"unidirectional_delay_variation,omitempty"`
-	SrAdjacencySids                        []*LsAttributeLinkAdjacencySID `protobuf:"bytes,22,rep,name=sr_adjacency_sids,json=srAdjacencySids,proto3" json:"sr_adjacency_sids,omitempty"`
+	UnidirectionalLinkDelayAnomalous       bool   `protobuf:"varint,16,opt,name=unidirectional_link_delay_anomalous,json=unidirectionalLinkDelayAnomalous,proto3" json:"unidirectional_link_delay_anomalous,omitempty"`
+	UnidirectionalLinkDelay                uint32 `protobuf:"varint,17,opt,name=unidirectional_link_delay,json=unidirectionalLinkDelay,proto3" json:"unidirectional_link_delay,omitempty"`
+	MinMaxUnidirectionalLinkDelayAnomalous bool   `protobuf:"varint,18,opt,name=min_max_unidirectional_link_delay_anomalous,json=minMaxUnidirectionalLinkDelayAnomalous,proto3" json:"min_max_unidirectional_link_delay_anomalous,omitempty"`
+	MinUnidirectionalLinkDelay             uint32 `protobuf:"varint,19,opt,name=min_unidirectional_link_delay,json=minUnidirectionalLinkDelay,proto3" json:"min_unidirectional_link_delay,omitempty"`
+	MaxUnidirectionalLinkDelay             uint32 `protobuf:"varint,20,opt,name=max_unidirectional_link_delay,json=maxUnidirectionalLinkDelay,proto3" json:"max_unidirectional_link_delay,omitempty"`
+	UnidirectionalDelayVariation           uint32 `protobuf:"varint,21,opt,name=unidirectional_delay_variation,json=unidirectionalDelayVariation,proto3" json:"unidirectional_delay_variation,omitempty"`
+	// Every Adjacency SID TLV (TLV 1099, RFC 9085 Section 2.2.1) in TLV order.
+	SrAdjacencySids []*LsAttributeLinkAdjacencySID `protobuf:"bytes,22,rep,name=sr_adjacency_sids,json=srAdjacencySids,proto3" json:"sr_adjacency_sids,omitempty"`
 	// extended_admin_group is the Extended Administrative Group TLV
 	// (TLV 1173, RFC 9104): its 32-bit bitmasks as received, in order.
 	// Empty when the TLV is absent.
@@ -3865,13 +3865,6 @@ func (x *LsAttributeLink) GetUnreservedBandwidth() []float32 {
 	return nil
 }
 
-func (x *LsAttributeLink) GetSrAdjacencySid() uint32 {
-	if x != nil {
-		return x.SrAdjacencySid
-	}
-	return 0
-}
-
 func (x *LsAttributeLink) GetSrlgs() []uint32 {
 	if x != nil {
 		return x.Srlgs
@@ -3956,6 +3949,9 @@ func (x *LsAttributeLink) GetSrv6LanEndXSids() []*LsAttributeLinkSrv6LanEndXSID 
 	return nil
 }
 
+// flags are copied from the IGP, so their meaning depends on the protocol.
+// The V-Flag and the L-Flag must be both set when sid is a label, and both
+// clear when it is an index. They are 0x30 for IS-IS and 0x60 for OSPF.
 type LsAttributeLinkAdjacencySID struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Flags         uint32                 `protobuf:"varint,1,opt,name=flags,proto3" json:"flags,omitempty"`
@@ -8558,7 +8554,7 @@ const file_api_attribute_proto_rawDesc = "" +
 	"\x14include_all_affinity\x18\b \x03(\rR\x12includeAllAffinity\x12)\n" +
 	"\x10definition_flags\x18\t \x01(\fR\x0fdefinitionFlags\x12!\n" +
 	"\fexclude_srlg\x18\n" +
-	" \x03(\rR\vexcludeSrlg\"\xff\t\n" +
+	" \x03(\rR\vexcludeSrlg\"\xed\t\n" +
 	"\x0fLsAttributeLink\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12&\n" +
 	"\x0flocal_router_id\x18\x02 \x01(\tR\rlocalRouterId\x12+\n" +
@@ -8574,8 +8570,7 @@ const file_api_attribute_proto_rawDesc = "" +
 	"\tbandwidth\x18\n" +
 	" \x01(\x02R\tbandwidth\x121\n" +
 	"\x14reservable_bandwidth\x18\v \x01(\x02R\x13reservableBandwidth\x121\n" +
-	"\x14unreserved_bandwidth\x18\f \x03(\x02R\x13unreservedBandwidth\x12(\n" +
-	"\x10sr_adjacency_sid\x18\r \x01(\rR\x0esrAdjacencySid\x12\x14\n" +
+	"\x14unreserved_bandwidth\x18\f \x03(\x02R\x13unreservedBandwidth\x12\x14\n" +
 	"\x05srlgs\x18\x0e \x03(\rR\x05srlgs\x127\n" +
 	"\x0esrv6_end_x_sid\x18\x0f \x01(\v2\x12.api.LsSrv6EndXSIDR\vsrv6EndXSid\x12M\n" +
 	"#unidirectional_link_delay_anomalous\x18\x10 \x01(\bR unidirectionalLinkDelayAnomalous\x12:\n" +
@@ -8587,7 +8582,7 @@ const file_api_attribute_proto_rawDesc = "" +
 	"\x11sr_adjacency_sids\x18\x16 \x03(\v2 .api.LsAttributeLinkAdjacencySIDR\x0fsrAdjacencySids\x120\n" +
 	"\x14extended_admin_group\x18\x17 \x03(\rR\x12extendedAdminGroup\x12#\n" +
 	"\x04msds\x18\x18 \x03(\v2\x0f.api.LsMSDEntryR\x04msds\x12P\n" +
-	"\x13srv6_lan_end_x_sids\x18\x19 \x03(\v2\".api.LsAttributeLinkSrv6LanEndXSIDR\x0fsrv6LanEndXSids\"]\n" +
+	"\x13srv6_lan_end_x_sids\x18\x19 \x03(\v2\".api.LsAttributeLinkSrv6LanEndXSIDR\x0fsrv6LanEndXSidsJ\x04\b\r\x10\x0eR\x10sr_adjacency_sid\"]\n" +
 	"\x1bLsAttributeLinkAdjacencySID\x12\x14\n" +
 	"\x05flags\x18\x01 \x01(\rR\x05flags\x12\x16\n" +
 	"\x06weight\x18\x02 \x01(\rR\x06weight\x12\x10\n" +

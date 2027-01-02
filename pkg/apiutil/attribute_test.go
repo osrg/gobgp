@@ -2526,48 +2526,45 @@ func TestFullCycleFlexAlgoDefAndFAPM(t *testing.T) {
 	assert.Equal(t, uint32(10000), back.Prefix.FadPrefixMetrics[0].Metric)
 }
 
-func TestLsAttributeDualStackAdjacencySIDRoundTrip(t *testing.T) {
-	tlvs := []bgp.LsTLVInterface{
-		&bgp.LsTLVAdjacencySID{
-			LsTLV:  bgp.LsTLV{Type: bgp.LS_TLV_ADJACENCY_SID},
-			Flags:  0x00, // F flag clear: IPv4
-			Weight: 1,
-			SID:    100500,
-		},
-		&bgp.LsTLVAdjacencySID{
-			LsTLV:  bgp.LsTLV{Type: bgp.LS_TLV_ADJACENCY_SID},
-			Flags:  0x80, // F flag set: IPv6
-			Weight: 1,
-			SID:    100501,
-		},
+func TestLsAttributeAdjacencySIDRoundTrip(t *testing.T) {
+	sids := []*api.LsAttributeLinkAdjacencySID{
+		{Flags: 0x30, Weight: 1, Sid: 100500},  // IS-IS, IPv4, label
+		{Flags: 0xb0, Weight: 2, Sid: 100501},  // IS-IS, IPv6, label
+		{Flags: 0x80, Weight: 3, Sid: 1 << 24}, // IS-IS, IPv6, index
 	}
-	pa := &bgp.PathAttributeLs{TLVs: tlvs}
-
-	apiAttr, err := NewLsAttributeFromNative(pa)
+	ls := &api.LsAttribute{Link: &api.LsAttributeLink{SrAdjacencySids: sids}}
+	attrs, err := GetNativePathAttributes(&api.Path{Pattrs: []*api.Attribute{{Attr: &api.Attribute_Ls{Ls: ls}}}})
 	require.NoError(t, err)
-	require.NotNil(t, apiAttr)
-
-	require.Len(t, apiAttr.Link.SrAdjacencySids, 2)
-	assert.Equal(t, uint32(0x00), apiAttr.Link.SrAdjacencySids[0].Flags)
-	assert.Equal(t, uint32(100500), apiAttr.Link.SrAdjacencySids[0].Sid)
-	assert.Equal(t, uint32(0x80), apiAttr.Link.SrAdjacencySids[1].Flags)
-	assert.Equal(t, uint32(100501), apiAttr.Link.SrAdjacencySids[1].Sid)
-	// Singular field retains the last TLV.
-	assert.Equal(t, uint32(100501), apiAttr.Link.SrAdjacencySid)
-
-	enc, err := proto.Marshal(apiAttr)
+	require.Len(t, attrs, 1)
+	wire, err := attrs[0].Serialize()
 	require.NoError(t, err)
-	clone := &api.LsAttribute{}
-	require.NoError(t, proto.Unmarshal(enc, clone))
-	assert.True(t, proto.Equal(apiAttr, clone))
-
-	back, err := UnmarshalLsAttribute(clone)
+	var decoded bgp.PathAttributeLs
+	require.NoError(t, decoded.DecodeFromBytes(wire))
+	got, err := NewLsAttributeFromNative(&decoded)
 	require.NoError(t, err)
-	require.Len(t, back.Link.SrAdjacencySIDs, 2)
-	assert.Equal(t, uint8(0x00), back.Link.SrAdjacencySIDs[0].Flags)
-	assert.Equal(t, uint32(100500), back.Link.SrAdjacencySIDs[0].SID)
-	assert.Equal(t, uint8(0x80), back.Link.SrAdjacencySIDs[1].Flags)
-	assert.Equal(t, uint32(100501), back.Link.SrAdjacencySIDs[1].SID)
+	require.Len(t, got.Link.SrAdjacencySids, len(sids))
+	for i := range sids {
+		assert.True(t, proto.Equal(sids[i], got.Link.SrAdjacencySids[i]), "entry %d: %v", i, got.Link.SrAdjacencySids[i])
+	}
+}
+
+func TestLsAttributeAdjacencySIDValidation(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		sid  *api.LsAttributeLinkAdjacencySID
+		err  string
+	}{
+		{name: "flags", sid: &api.LsAttributeLinkAdjacencySID{Flags: 0x100}, err: "8-bit values"},
+		{name: "weight", sid: &api.LsAttributeLinkAdjacencySID{Weight: 0x100}, err: "8-bit values"},
+		{name: "label", sid: &api.LsAttributeLinkAdjacencySID{Flags: 0x30, Sid: 0x100000}, err: "larger than 20 bits"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := UnmarshalLsAttribute(&api.LsAttribute{Link: &api.LsAttributeLink{
+				SrAdjacencySids: []*api.LsAttributeLinkAdjacencySID{test.sid},
+			}})
+			require.ErrorContains(t, err, test.err)
+		})
+	}
 }
 
 // TestFlexAlgo_FullWirePath drives the full RFC 9351 / RFC 9085

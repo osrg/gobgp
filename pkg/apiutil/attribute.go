@@ -1182,6 +1182,22 @@ func marshalLsMSDs(entries []bgp.LsMSDEntry) []*api.LsMSDEntry {
 	return result
 }
 
+func unmarshalLsAttributeLinkAdjacencySID(sid *api.LsAttributeLinkAdjacencySID) (bgp.LsAttributeLinkAdjacencySID, error) {
+	if sid.Flags > 0xff || sid.Weight > 0xff {
+		return bgp.LsAttributeLinkAdjacencySID{}, fmt.Errorf("adjacency SID flags and weight must be 8-bit values")
+	}
+	native := bgp.LsAttributeLinkAdjacencySID{
+		Flags:  uint8(sid.Flags),
+		Weight: uint8(sid.Weight),
+		SID:    sid.Sid,
+	}
+	// Reject at AddPath what the encoder would reject at send time.
+	if _, err := bgp.NewLsTLVAdjacencySID(&native).Serialize(); err != nil {
+		return bgp.LsAttributeLinkAdjacencySID{}, fmt.Errorf("invalid adjacency SID: %w", err)
+	}
+	return native, nil
+}
+
 // validateLsSrv6SIDFields checks the API fields of a LAN End.X SID against
 // their wire widths: a 16-bit endpoint behavior and 8-bit octets.
 func validateLsSrv6SIDFields(endpointBehavior uint32, octets ...uint32) error {
@@ -1428,17 +1444,13 @@ func UnmarshalLsAttribute(a *api.LsAttribute) (*bgp.LsAttribute, error) {
 		if a.Link.Srlgs != nil {
 			linkSrlgs = &a.Link.Srlgs
 		}
-		var linkSrAdjacencySid *uint32
-		if a.Link.SrAdjacencySid != 0 {
-			linkSrAdjacencySid = &a.Link.SrAdjacencySid
-		}
 		var linkAdjacencySIDs []bgp.LsAttributeLinkAdjacencySID
 		for _, sid := range a.Link.SrAdjacencySids {
-			linkAdjacencySIDs = append(linkAdjacencySIDs, bgp.LsAttributeLinkAdjacencySID{
-				Flags:  uint8(sid.Flags),
-				Weight: uint8(sid.Weight),
-				SID:    sid.Sid,
-			})
+			adjacencySID, err := unmarshalLsAttributeLinkAdjacencySID(sid)
+			if err != nil {
+				return nil, err
+			}
+			linkAdjacencySIDs = append(linkAdjacencySIDs, adjacencySID)
 		}
 		var srv6EndXSID *bgp.LsSrv6EndXSID
 		if endX := a.Link.Srv6EndXSid; endX != nil {
@@ -1501,7 +1513,6 @@ func UnmarshalLsAttribute(a *api.LsAttribute) (*bgp.LsAttribute, error) {
 			ReservableBandwidth:           linkReservableBandwidth,
 			UnreservedBandwidth:           unreservedBandwidth,
 			Srlgs:                         linkSrlgs,
-			SrAdjacencySID:                linkSrAdjacencySid,
 			SrAdjacencySIDs:               linkAdjacencySIDs,
 			Srv6EndXSID:                   srv6EndXSID,
 			Srv6LanEndXSIDs:               srv6LanEndXSIDs,
@@ -3370,7 +3381,6 @@ func NewLsAttributeFromNative(a *bgp.PathAttributeLs) (*api.LsAttribute, error) 
 
 			Bandwidth:           float32OrDefault(attr.Link.Bandwidth),
 			ReservableBandwidth: float32OrDefault(attr.Link.ReservableBandwidth),
-			SrAdjacencySid:      uint32OrDefault(attr.Link.SrAdjacencySID),
 			Srv6EndXSid:         srv6EndXSID,
 			Srv6LanEndXSids:     srv6LanEndXSIDs,
 			ExtendedAdminGroup:  append([]uint32(nil), attr.Link.ExtendedAdminGroup...),
@@ -3479,8 +3489,6 @@ func NewLsAttributeFromNative(a *bgp.PathAttributeLs) (*api.LsAttribute, error) 
 		})
 	}
 
-	// RFC 8667 Section 2.2.1: surface every Adjacency-SID TLV; the
-	// singular sr_adjacency_sid field above retains the last TLV.
 	for _, sid := range attr.Link.SrAdjacencySIDs {
 		apiAttr.Link.SrAdjacencySids = append(apiAttr.Link.SrAdjacencySids, &api.LsAttributeLinkAdjacencySID{
 			Flags:  uint32(sid.Flags),
