@@ -5997,6 +5997,11 @@ func Test_LsTLVConstructorsUseLsTLVTypes(t *testing.T) {
 	prefixSID := uint32(16000)
 	assert.EqualValues(LS_TLV_PREFIX_SID, NewLsTLVPrefixSID(&prefixSID).Type)
 
+	peerSID := &LsBgpPeerSegmentSID{SID: 16000}
+	assert.EqualValues(LS_TLV_PEER_NODE_SID, NewLsTLVPeerNodeSID(peerSID).Type)
+	assert.EqualValues(LS_TLV_PEER_ADJACENCY_SID, NewLsTLVPeerAdjacencySID(peerSID).Type)
+	assert.EqualValues(LS_TLV_PEER_SET_SID, NewLsTLVPeerSetSID(peerSID).Type)
+
 	linkOpaque := []byte{0x02}
 	assert.EqualValues(LS_TLV_OPAQUE_LINK_ATTR, NewLsTLVOpaqueLinkAttr(&linkOpaque).Type)
 
