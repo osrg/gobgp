@@ -226,10 +226,11 @@ const (
 	EC_SUBTYPE_VRF_ROUTE_IMPORT        ExtendedCommunityAttrSubType = 0x0B // EC_TYPE: 0x01
 	EC_SUBTYPE_CISCO_VPN_DISTINGUISHER ExtendedCommunityAttrSubType = 0x10 // EC_TYPE: 0x00, 0x01, 0x02
 
-	EC_SUBTYPE_OSPF_ROUTE_TYPE ExtendedCommunityAttrSubType = 0x06 // EC_TYPE: 0x03
-	EC_SUBTYPE_COLOR           ExtendedCommunityAttrSubType = 0x0B // EC_TYPE: 0x03
-	EC_SUBTYPE_ENCAPSULATION   ExtendedCommunityAttrSubType = 0x0C // EC_TYPE: 0x03
-	EC_SUBTYPE_DEFAULT_GATEWAY ExtendedCommunityAttrSubType = 0x0D // EC_TYPE: 0x03
+	EC_SUBTYPE_OSPF_ROUTE_TYPE   ExtendedCommunityAttrSubType = 0x06 // EC_TYPE: 0x03
+	EC_SUBTYPE_PMSI_TUNNEL_FLAGS ExtendedCommunityAttrSubType = 0x07 // EC_TYPE: 0x03
+	EC_SUBTYPE_COLOR             ExtendedCommunityAttrSubType = 0x0B // EC_TYPE: 0x03
+	EC_SUBTYPE_ENCAPSULATION     ExtendedCommunityAttrSubType = 0x0C // EC_TYPE: 0x03
+	EC_SUBTYPE_DEFAULT_GATEWAY   ExtendedCommunityAttrSubType = 0x0D // EC_TYPE: 0x03
 
 	EC_SUBTYPE_ORIGIN_VALIDATION ExtendedCommunityAttrSubType = 0x00 // EC_TYPE: 0x43
 
@@ -16908,9 +16909,11 @@ func NewIngressReplTunnelID(value netip.Addr) (*IngressReplTunnelID, error) {
 	}, nil
 }
 
-// PMSI_FLAG_LEAF_INFO_REQUIRED is the Leaf Information Required (L) bit of the
-// Flags octet in the PMSI Tunnel attribute (RFC 6514 Section 5).
-const PMSI_FLAG_LEAF_INFO_REQUIRED uint8 = 0x01
+// Bits of the Flags octet in the PMSI Tunnel attribute.
+const (
+	PMSI_FLAG_LEAF_INFO_REQUIRED uint8 = 0x01 // RFC 6514 Section 5
+	PMSI_FLAG_EXTENSION          uint8 = 0x40 // RFC 7902 Section 3
+)
 
 type PathAttributePmsiTunnel struct {
 	PathAttribute

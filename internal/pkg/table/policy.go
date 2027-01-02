@@ -3156,6 +3156,37 @@ func (a *ExtCommunityAction) Type() ActionType {
 	return ACTION_EXT_COMMUNITY
 }
 
+// clearPmsiExtensionFlag clears the Extension flag of the PMSI Tunnel attribute
+// if the path has the Additional PMSI Tunnel Attribute Flags Extended
+// Community. It is called before the replace action removes the community. The
+// remove action cannot match this community, and the replace action cannot add
+// it.
+//
+// RFC 7902 Section 2 says about an UPDATE with a PMSI Tunnel attribute but
+// without the community: "If the "Extension" flag of the "PMSI Tunnel"
+// attribute is set, the UPDATE is considered to be malformed, and the
+// "treat-as-withdraw" procedure of [RFC7606] MUST be applied." The RFC does not
+// say what to do when a policy removes the community. This code reads the
+// sentence to mean that the flag must be cleared too.
+//
+// A path received with the flag but without the community is not changed.
+func clearPmsiExtensionFlag(path *Path) {
+	pmsi, ok := path.getPathAttr(bgp.BGP_ATTR_TYPE_PMSI_TUNNEL).(*bgp.PathAttributePmsiTunnel)
+	if !ok || pmsi.TunnelFlags&bgp.PMSI_FLAG_EXTENSION == 0 {
+		return
+	}
+	if !slices.ContainsFunc(path.GetExtCommunities(), func(ec bgp.ExtendedCommunityInterface) bool {
+		typ, subtype := ec.GetTypes()
+		return typ == bgp.EC_TYPE_TRANSITIVE_OPAQUE && subtype == bgp.EC_SUBTYPE_PMSI_TUNNEL_FLAGS
+	}) {
+		return
+	}
+	// The attribute can be shared with another path, so change a copy.
+	attr := *pmsi
+	attr.TunnelFlags &^= bgp.PMSI_FLAG_EXTENSION
+	path.setPathAttr(&attr)
+}
+
 func (a *ExtCommunityAction) Apply(path *Path, _ *PolicyOptions) (*Path, error) {
 	switch a.action {
 	case oc.BGP_SET_COMMUNITY_OPTION_TYPE_ADD:
@@ -3164,6 +3195,7 @@ func (a *ExtCommunityAction) Apply(path *Path, _ *PolicyOptions) (*Path, error) 
 	case oc.BGP_SET_COMMUNITY_OPTION_TYPE_REMOVE:
 		removeExtCommunities(path, &a.removeMatchers)
 	case oc.BGP_SET_COMMUNITY_OPTION_TYPE_REPLACE:
+		clearPmsiExtensionFlag(path)
 		path.SetExtCommunities(a.list8, true)
 		path.SetIP6ExtCommunities(a.list6, true)
 	}

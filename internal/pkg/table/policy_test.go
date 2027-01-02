@@ -3259,6 +3259,54 @@ func TestExtCommunityActionReplaceKeepsAttributesSeparate(t *testing.T) {
 	assert.Equal(t, "2001:db8::2:200", path.GetIP6ExtCommunities()[0].String())
 }
 
+func TestExtCommunityActionPmsiExtensionFlag(t *testing.T) {
+	rt := bgp.NewTwoOctetAsSpecificExtended(bgp.EC_SUBTYPE_ROUTE_TARGET, 65001, 200, true)
+	pmsiFlags := bgp.NewOpaqueExtended(true, []byte{byte(bgp.EC_SUBTYPE_PMSI_TUNNEL_FLAGS), 0, 0, 0, 0, 0, 1})
+	for _, tc := range []struct {
+		name   string
+		option string
+		list   []string
+		comms  []bgp.ExtendedCommunityInterface
+		flags  uint8
+		want   uint8
+	}{
+		{"replace", "replace", []string{"rt:65002:300"}, []bgp.ExtendedCommunityInterface{rt, pmsiFlags}, 0x47, 0x07},
+		{"replace with an empty list", "replace", nil, []bgp.ExtendedCommunityInterface{rt, pmsiFlags}, 0x47, 0x07},
+		{"replace, flag not set", "replace", []string{"rt:65002:300"}, []bgp.ExtendedCommunityInterface{rt, pmsiFlags}, 0x07, 0x07},
+		{"replace, received without the community", "replace", []string{"rt:65002:300"}, []bgp.ExtendedCommunityInterface{rt}, 0x47, 0x47},
+		{"remove", "remove", []string{"rt:.*", "soo:.*", "encap:.*", "lb:.*"}, []bgp.ExtendedCommunityInterface{rt, pmsiFlags}, 0x47, 0x47},
+		{"add", "add", []string{"rt:65002:300"}, []bgp.ExtendedCommunityInterface{rt, pmsiFlags}, 0x47, 0x47},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			id, err := bgp.NewIngressReplTunnelID(netip.MustParseAddr("10.0.0.1"))
+			require.NoError(t, err)
+			pmsi := bgp.NewPathAttributePmsiTunnel(bgp.PMSI_TUNNEL_TYPE_INGRESS_REPL, tc.flags, 100, id)
+			nlri, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.0/24"))
+			require.NoError(t, err)
+			orig := NewPath(bgp.RF_IPv4_UC, &PeerInfo{AS: 65001}, bgp.PathNLRI{NLRI: nlri}, false, []bgp.PathAttributeInterface{
+				bgp.NewPathAttributeOrigin(0),
+				bgp.NewPathAttributeExtendedCommunities(tc.comms),
+				pmsi,
+			}, time.Now())
+
+			a, err := NewExtCommunityAction(oc.SetExtCommunity{
+				Options:               tc.option,
+				SetExtCommunityMethod: oc.SetExtCommunityMethod{CommunitiesList: tc.list},
+			})
+			require.NoError(t, err)
+			path, err := a.Apply(orig.Clone(false), nil)
+			require.NoError(t, err)
+
+			got := path.getPathAttr(bgp.BGP_ATTR_TYPE_PMSI_TUNNEL).(*bgp.PathAttributePmsiTunnel)
+			assert.Equal(t, tc.want, got.TunnelFlags)
+			assert.Equal(t, pmsi.Label, got.Label)
+			assert.Equal(t, pmsi.TunnelID, got.TunnelID)
+			// The original path is not changed.
+			assert.Equal(t, tc.flags, pmsi.TunnelFlags)
+		})
+	}
+}
+
 func TestExtCommunityActionConfigRoundTrip(t *testing.T) {
 	// Splitting the communities by attribute must not disturb the
 	// configuration view: ToConfig indexes subtypeList by the position in
