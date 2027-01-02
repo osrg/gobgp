@@ -785,6 +785,38 @@ func getASN(m *bgp.BGPOpen) uint32 {
 	return asn
 }
 
+// negotiateHoldTime sets the negotiated HoldTime and KeepaliveInterval of the
+// session from the OPEN message of the peer.
+//
+// RFC 4271 Section 4.2: "Upon receipt of an OPEN message, a BGP speaker MUST
+// calculate the value of the Hold Timer by using the smaller of its
+// configured Hold Time and the Hold Time received in the OPEN message."
+func negotiateHoldTime(conf *oc.Neighbor, open *bgp.BGPOpen) {
+	holdTime := float64(open.HoldTime)
+	myHoldTime := conf.Timers.Config.HoldTime
+	if holdTime > myHoldTime {
+		conf.Timers.State.NegotiatedHoldTime = myHoldTime
+	} else {
+		conf.Timers.State.NegotiatedHoldTime = holdTime
+	}
+
+	keepalive := conf.Timers.Config.KeepaliveInterval
+	if n := conf.Timers.State.NegotiatedHoldTime; n < myHoldTime {
+		keepalive = n / 3
+	}
+	conf.Timers.State.KeepaliveInterval = keepalive
+}
+
+// setNegotiatedHoldTime updates the negotiated timers from the OPEN message
+// of the session that is now used.
+func (fsm *fsm) setNegotiatedHoldTime(open *bgp.BGPOpen) {
+	fsm.lock.Lock()
+	defer fsm.lock.Unlock()
+	conf := fsm.pConf.ReadCopy()
+	negotiateHoldTime(&conf, open)
+	fsm.pConf.Update(&conf)
+}
+
 func (fsm *fsm) stateChange(nextState bgp.FSMState, reason *fsmStateReason) {
 	fsm.lock.Lock()
 	conf := fsm.pConf.ReadCopy()
@@ -799,6 +831,17 @@ func (fsm *fsm) stateChange(nextState bgp.FSMState, reason *fsmStateReason) {
 		slog.Any("reason", debuglog.Lazy(reason)))
 
 	switch nextState {
+	case bgp.BGP_FSM_OPENCONFIRM:
+		// RFC 4271 Section 8.2.2: on entering OpenConfirm the speaker
+		// "sets the HoldTimer according to the negotiated value", and
+		// "If the negotiated hold time value is zero, then the HoldTimer
+		// and KeepaliveTimer are not started."  The timers in OpenConfirm
+		// therefore come from the OPEN of this session.  They must not be
+		// left at the values of the previous session, which negotiated
+		// its timers only when it reached Established.
+		if fsm.recvOpen != nil {
+			negotiateHoldTime(&conf, fsm.recvOpen.Body.(*bgp.BGPOpen))
+		}
 	case bgp.BGP_FSM_ESTABLISHED:
 		remoteTCP := fsm.conn.RemoteAddr().(*net.TCPAddr)
 		remoteAddr, _ := netip.AddrFromSlice(remoteTCP.IP)
@@ -854,24 +897,7 @@ func (fsm *fsm) stateChange(nextState bgp.FSMState, reason *fsmStateReason) {
 		_, peerExt := fsm.capMap[bgp.BGP_CAP_EXTENDED_MESSAGE]
 		fsm.extendedMessage.Store(peerExt)
 
-		// calculate HoldTime
-		// RFC 4271 P.13
-		// a BGP speaker MUST calculate the value of the Hold Timer
-		// by using the smaller of its configured Hold Time and the Hold Time
-		// received in the OPEN message.
-		holdTime := float64(body.HoldTime)
-		myHoldTime := conf.Timers.Config.HoldTime
-		if holdTime > myHoldTime {
-			conf.Timers.State.NegotiatedHoldTime = myHoldTime
-		} else {
-			conf.Timers.State.NegotiatedHoldTime = holdTime
-		}
-
-		keepalive := conf.Timers.Config.KeepaliveInterval
-		if n := conf.Timers.State.NegotiatedHoldTime; n < myHoldTime {
-			keepalive = n / 3
-		}
-		conf.Timers.State.KeepaliveInterval = keepalive
+		negotiateHoldTime(&conf, body)
 
 		// The negotiated graceful restart State below comes from the
 		// OPEN of this session. Clear the values of the previous
@@ -2040,6 +2066,12 @@ func (h *fsmHandler) openconfirm(ctx context.Context) (bgp.FSMState, *fsmStateRe
 
 			wg.Add(1)
 			go h.recvMessage(ctx, fsm.conn, recvChan, reasonCh, wg)
+			// The session now follows the OPEN of the peer on our own
+			// connection. The timers in OpenConfirm come from that OPEN,
+			// not from the one on the incoming connection.
+			fsm.setNegotiatedHoldTime(result.open.Body.(*bgp.BGPOpen))
+			ticker.Stop()
+			ticker = keepaliveTicker(fsm)
 			// The old hold timer is not stopped. Its channel is no longer
 			// read, and the timer for hold time zero cannot be stopped.
 			holdTimer = newHoldTimer()

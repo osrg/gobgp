@@ -3268,3 +3268,123 @@ func TestConnectLoopWaitsInOpenConfirm(t *testing.T) {
 		c.Close()
 	}
 }
+
+// RFC 4271 Section 8.2.2: on entering OpenConfirm the speaker "sets the
+// HoldTimer according to the negotiated value", and "If the negotiated hold
+// time value is zero, then the HoldTimer and KeepaliveTimer are not started."
+// opensent() used to return to OpenConfirm before the timers were negotiated,
+// so the first session had a zero HoldTimer, which never expires, and a
+// reconnecting session reused the timers of the previous one.
+func TestFSMOpenConfirmNegotiatesHoldTime(t *testing.T) {
+	tests := []struct {
+		name                string
+		localHoldTime       float64
+		peerHoldTime        uint16
+		configuredKeepalive float64
+		staleHoldTime       float64
+		staleKeepalive      float64
+		wantHoldTime        float64
+		wantKeepalive       float64
+	}{
+		{"first session, peer hold time is smaller", 90, 3, 30, 0, 0, 3, 1},
+		{"first session, local hold time is smaller", 30, 90, 10, 0, 0, 30, 10},
+		{"first session, peer hold time is zero", 90, 0, 30, 0, 0, 0, 0},
+		{"reconnect, peer hold time is zero", 90, 0, 30, 3, 1, 0, 0},
+		{"reconnect, peer hold time is smaller", 90, 3, 30, 30, 10, 3, 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m := NewMockConnection()
+			p, h := makePeerAndHandler(m)
+			t.Cleanup(func() { cleanPeerAndHandler(p, h) })
+			p.fsm.opensentHoldTime = 10
+			p.fsm.gConf.Config.RouterId = netip.MustParseAddr("10.0.0.1")
+			// No outgoing connection manager is running: only the
+			// incoming connection is used.
+			p.fsm.outgoingConnMgr = &outgoingConnManager{fsm: p.fsm}
+
+			p.fsm.lock.Lock()
+			conf := p.fsm.pConf.ReadCopy()
+			conf.Config.LocalAs = 65000
+			conf.Config.PeerAs = 65002
+			conf.Timers.Config.HoldTime = tt.localHoldTime
+			conf.Timers.Config.KeepaliveInterval = tt.configuredKeepalive
+			conf.Timers.State.NegotiatedHoldTime = tt.staleHoldTime
+			conf.Timers.State.KeepaliveInterval = tt.staleKeepalive
+			p.fsm.pConf.Update(&conf)
+			p.fsm.lock.Unlock()
+
+			open, err := bgp.NewBGPOpenMessage(65002, tt.peerHoldTime, netip.MustParseAddr("10.0.0.2"), nil)
+			require.NoError(t, err)
+			go m.PushBgpMessage(open)
+
+			state, reason := h.opensent(t.Context())
+			require.Equal(t, bgp.BGP_FSM_OPENCONFIRM, state)
+			require.Equal(t, fsmOpenMsgReceived, reason.Type)
+
+			p.fsm.stateChange(bgp.BGP_FSM_OPENCONFIRM, reason)
+
+			got := p.fsm.pConf.ReadOnly()
+			require.Equal(t, tt.wantHoldTime, got.Timers.State.NegotiatedHoldTime)
+			require.Equal(t, tt.wantKeepalive, got.Timers.State.KeepaliveInterval)
+		})
+	}
+}
+
+// In OpenConfirm, a collision can switch the session to the OPEN that arrived
+// on our own connection. The negotiated timers then come from that OPEN, not
+// from the one that was received on the incoming connection.
+func TestFSMHandlerOpenconfirm_CollisionNegotiatesHoldTime(t *testing.T) {
+	incoming := NewMockConnection()
+	outgoing := NewMockConnection()
+	p, h := makePeerAndHandler(incoming)
+	t.Cleanup(func() {
+		cleanPeerAndHandler(p, h)
+		incoming.Close()
+		outgoing.Close()
+	})
+	p.fsm.lock.Lock()
+	conf := p.fsm.pConf.ReadCopy()
+	conf.Config.LocalAs = 65000
+	conf.Config.PeerAs = 65002
+	conf.Timers.Config.HoldTime = 90
+	conf.Timers.Config.KeepaliveInterval = 30
+	// The OPEN on the incoming connection proposed a hold time of zero.
+	conf.Timers.State.NegotiatedHoldTime = 0
+	conf.Timers.State.KeepaliveInterval = 0
+	p.fsm.pConf.Update(&conf)
+	p.fsm.lock.Unlock()
+	p.fsm.gConf.Config.RouterId = netip.MustParseAddr("10.0.0.9")
+
+	open, err := bgp.NewBGPOpenMessage(65002, 3, netip.MustParseAddr("10.0.0.1"), nil)
+	require.NoError(t, err)
+	p.fsm.outgoingConnCh <- outgoingConn{conn: outgoing, open: open}
+
+	type result struct {
+		state  bgp.FSMState
+		reason *fsmStateReason
+	}
+	done := make(chan result, 1)
+	go func() {
+		state, reason := h.openconfirm(t.Context())
+		done <- result{state, reason}
+	}()
+
+	// The local identifier is higher, so our own connection wins.
+	requireCollisionCease(t, sentMessage(t, incoming, 0))
+	msg := sentMessage(t, outgoing, 0)
+	require.Equal(t, uint8(bgp.BGP_MSG_KEEPALIVE), msg.Header.Type)
+
+	require.Eventually(t, func() bool {
+		s := p.fsm.pConf.ReadOnly()
+		return s.Timers.State.NegotiatedHoldTime == 3 && s.Timers.State.KeepaliveInterval == 1
+	}, time.Second, 10*time.Millisecond)
+
+	go outgoing.PushBgpMessage(bgp.NewBGPKeepAliveMessage())
+	select {
+	case r := <-done:
+		require.Equal(t, bgp.BGP_FSM_ESTABLISHED, r.state)
+	case <-time.After(5 * time.Second):
+		t.Fatal("the FSM state function did not return")
+	}
+}
