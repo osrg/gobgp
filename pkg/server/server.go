@@ -1102,7 +1102,7 @@ func (s *BgpServer) setPathVrfIdMap(paths []*table.Path, m map[uint32]bool) {
 
 // Note: the destination would be the same for all the paths passed here
 // The wather (only zapi) needs a unique list of vrf IDs
-func (s *BgpServer) notifyBestWatcher(best []*table.Path, multipath [][]*table.Path, multipathUpdate []*table.Path, multipathWithdraw []*table.Path) {
+func (s *BgpServer) notifyBestWatcher(best []*table.Path, multipath [][]*table.Path, updateList []*table.Path, withdrawList []*table.Path) {
 	if s.globalRib.DisableBestPathSelection() {
 		// Note: If best path selection disabled, no best path to notify.
 		return
@@ -1116,8 +1116,8 @@ func (s *BgpServer) notifyBestWatcher(best []*table.Path, multipath [][]*table.P
 		}
 	}
 	clonedB := clonePathList(best)
-	clonedU := clonePathList(multipathUpdate)
-	clonedW := clonePathList(multipathWithdraw)
+	clonedU := clonePathList(updateList)
+	clonedW := clonePathList(withdrawList)
 	if !s.globalRib.UseMultiplePathsEnabled() {
 		s.setPathVrfIdMap(clonedB, m)
 	}
@@ -1922,8 +1922,8 @@ func dstsToPaths(id string, as uint32, dsts []*table.Update, useMultiplePaths bo
 	bestList := make([]*table.Path, 0, len(dsts))
 	oldList := make([]*table.Path, 0, len(dsts))
 	mpathList := make([][]*table.Path, 0, len(dsts))
-	multipathUpdate := make([]*table.Path, 0, len(dsts))
-	multipathWithdraw := make([]*table.Path, 0, len(dsts))
+	updateList := make([]*table.Path, 0, len(dsts))
+	withdrawList := make([]*table.Path, 0, len(dsts))
 
 	for _, dst := range dsts {
 		best, old, mpath := dst.GetChanges(id, as, false, useMultiplePaths)
@@ -1932,13 +1932,27 @@ func dstsToPaths(id string, as uint32, dsts []*table.Update, useMultiplePaths bo
 		if mpath != nil {
 			mpathList = append(mpathList, mpath)
 		}
-		if id == table.GLOBAL_RIB_NAME && useMultiplePaths {
-			u, w := dst.GetMultiBestPathDiff(id)
-			multipathUpdate = append(multipathUpdate, u...)
-			multipathWithdraw = append(multipathWithdraw, w...)
+		if id == table.GLOBAL_RIB_NAME {
+			if useMultiplePaths {
+				u, w := dst.GetMultiBestPathDiff(id)
+				updateList = append(updateList, u...)
+				withdrawList = append(withdrawList, w...)
+			} else if best != nil {
+				if best.IsWithdraw {
+					withdrawList = append(withdrawList, best)
+				} else {
+					// BMP Loc-RIB reports the single best path with a path ID.
+					// Withdraw the old ID before announcing a replacement that
+					// has a different local ID.
+					if old != nil && old.LocalID() != best.LocalID() {
+						withdrawList = append(withdrawList, old.Clone(true))
+					}
+					updateList = append(updateList, best)
+				}
+			}
 		}
 	}
-	return bestList, oldList, mpathList, multipathUpdate, multipathWithdraw
+	return bestList, oldList, mpathList, updateList, withdrawList
 }
 
 func (s *BgpServer) propagateUpdateToNeighbors(rib *table.TableManager, source *peer, newPath *table.Path, dsts []*table.Update, needOld bool) {
