@@ -143,3 +143,50 @@ $ gobgp neighbor 10.0.255.1 adj-out
    Network            Next Hop        AS_PATH    Attrs
    192.168.2.0/24     10.0.255.254    [64512 65002] [{Origin: 0} {Community: [65001:65002]}]
 ```
+
+## Running GoBGP in a container
+
+Each release publishes an image with `gobgpd` and `gobgp` to
+`ghcr.io/osrg/gobgp`. The tags are the release, such as `v5.0.0`, the major
+version, such as `v5`, and `latest`.
+
+`gobgpd` is the entry point, so its options go after the image name:
+
+```bash
+$ docker run -d --name gobgp -p 179:179 \
+    -v $PWD/gobgpd.conf:/etc/gobgpd.conf:ro \
+    ghcr.io/osrg/gobgp:latest -f /etc/gobgpd.conf
+```
+
+Run the CLI in the same container:
+
+```bash
+$ docker exec gobgp gobgp neighbor
+```
+
+Reload the configuration:
+
+```bash
+$ docker kill --signal HUP gobgp
+```
+
+With `-p`, `gobgpd` may see a translated address instead of the address of the
+peer. Use `--network host` if the peers must connect to `gobgpd` from their own
+addresses.
+
+The gRPC API listens on `127.0.0.1` in the container, so `docker exec` works but
+clients outside the container cannot connect. To let clients on the host
+connect, publish the port on the loopback address with
+`-p 127.0.0.1:50051:50051` and add `--api-hosts :50051`. Other containers on the
+same network can then also call the API.
+
+`gobgpd` runs as root in the container because BGP uses port 179.
+
+The image has no shell and no package manager. To get them, copy the binaries
+to another base image. They are static, so any Linux image works:
+
+```dockerfile
+FROM debian:trixie-slim
+COPY --from=ghcr.io/osrg/gobgp:latest /usr/bin/gobgp /usr/bin/gobgpd /usr/bin/
+ENTRYPOINT ["/usr/bin/gobgpd"]
+```

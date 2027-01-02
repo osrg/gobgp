@@ -14,7 +14,8 @@ modern environment and implemented in a modern programming language,
 
 ## Install
 
-Try [a binary release](https://github.com/osrg/gobgp/releases/latest).
+Try [a binary release](https://github.com/osrg/gobgp/releases/latest)
+or [the container image](docs/sources/getting-started.md#running-gobgp-in-a-container).
 
 ## Documentation
 
