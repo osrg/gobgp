@@ -484,7 +484,11 @@ func setDefaultConfigValuesWithViper(v *viper.Viper, b *BgpConfigSet) error {
 
 		pg, err := b.getPeerGroup(n.Config.PeerGroup)
 		if err != nil {
-			return nil
+			name := n.Config.NeighborInterface
+			if n.Config.NeighborAddress.IsValid() {
+				name = n.Config.NeighborAddress.String()
+			}
+			return fmt.Errorf("neighbor %s: %w", name, err)
 		}
 
 		if pg != nil {

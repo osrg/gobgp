@@ -656,3 +656,32 @@ func TestReadConfigAddPathsPeerGroup(t *testing.T) {
 	require.Len(t, c.Neighbors[1].AfiSafis, 1)
 	assert.Equal(t, AddPaths{}, c.Neighbors[1].AfiSafis[0].AddPaths)
 }
+
+// A neighbor of a peer group that is not in the file is an error. It must not
+// stop the reading of the file without an error.
+func TestReadConfigUnknownPeerGroup(t *testing.T) {
+	tests := []struct {
+		name     string
+		neighbor string
+		want     string
+	}{
+		{"address", `neighbor-address = "192.0.2.1"`, "neighbor 192.0.2.1: no such peer-group: g"},
+		{"interface", `neighbor-interface = "eth0"`, "neighbor eth0: no such peer-group: g"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			config := `
+[global.config]
+  as = 65000
+  router-id = "192.0.2.254"
+
+[[neighbors]]
+  [neighbors.config]
+    ` + tt.neighbor + `
+    peer-group = "g"
+`
+			_, err := ReadConfig(strings.NewReader(config), "toml")
+			require.EqualError(t, err, tt.want)
+		})
+	}
+}
