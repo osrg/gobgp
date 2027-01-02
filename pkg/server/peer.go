@@ -81,6 +81,9 @@ func newDynamicPeer(g *oc.Global, neighborAddress string, pg *oc.PeerGroup, loc 
 		return nil
 	}
 
+	// The server assigns the policy of the group to the peer.
+	conf.ApplyPolicy = oc.ApplyPolicy{}
+
 	// A dynamic neighbor exists only because the remote connected in, and it is
 	// deleted when that session goes down. It must never dial out, so set this
 	// after the peer group is applied. The peer group does not get a say.

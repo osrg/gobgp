@@ -523,8 +523,7 @@ func (s *BgpServer) passConnToPeer(conn net.Conn) {
 			return
 		}
 		conf := peer.fsm.pConf.ReadOnly()
-		policy := conf.ApplyPolicy
-		if err := s.setPeerPolicy(peer, policy); err != nil {
+		if err := s.setPeerPolicy(peer, pg.Conf.ApplyPolicy); err != nil {
 			peer.fsm.logger.Error("Failed to set peer policy for dynamic peer", slog.Any("Error", err))
 			conn.Close()
 			return
@@ -2883,57 +2882,17 @@ func (s *BgpServer) SetPolicies(ctx context.Context, r *api.SetPoliciesRequest) 
 		return err
 	}
 
-	getConfig := func(id string, inheritGlobal bool) (*oc.ApplyPolicy, error) {
-		f := func(id string, dir table.PolicyDirection) (oc.DefaultPolicyType, []string, error) {
-			rt, policies, err := s.policy.GetPolicyAssignment(id, dir)
-			if err != nil {
-				return oc.DEFAULT_POLICY_TYPE_REJECT_ROUTE, nil, err
-			}
-			names := make([]string, 0, len(policies))
-			for _, p := range policies {
-				names = append(names, p.Name)
-			}
-			t := oc.DEFAULT_POLICY_TYPE_ACCEPT_ROUTE
-			if inheritGlobal && rt == table.ROUTE_TYPE_NONE {
-				t = ""
-			}
-			if rt == table.ROUTE_TYPE_REJECT {
-				t = oc.DEFAULT_POLICY_TYPE_REJECT_ROUTE
-			}
-			return t, names, nil
-		}
-
-		c := &oc.ApplyPolicy{}
-		rt, policies, err := f(id, table.POLICY_DIRECTION_IMPORT)
-		if err != nil {
-			return nil, err
-		}
-		c.Config.ImportPolicyList = policies
-		c.Config.DefaultImportPolicy = new(rt)
-		rt, policies, err = f(id, table.POLICY_DIRECTION_EXPORT)
-		if err != nil {
-			return nil, err
-		}
-		c.Config.ExportPolicyList = policies
-		c.Config.DefaultExportPolicy = new(rt)
-		return c, nil
-	}
-
 	return s.mgmtOperation(func() error {
 		ap := make(map[string]oc.ApplyPolicy, len(s.neighborMap)+1)
-		a, err := getConfig(table.GLOBAL_RIB_NAME, false)
-		if err != nil {
-			return err
-		}
-		ap[table.GLOBAL_RIB_NAME] = *a
+		ap[table.GLOBAL_RIB_NAME] = withDefaultAccept(s.policy.GetPeerPolicy(table.GLOBAL_RIB_NAME))
 		for _, peer := range s.neighborMap {
 			peer.fsm.logger.Info("call set policy")
 
-			a, err := getConfig(peer.ID(), !peer.isRouteServerClient())
-			if err != nil {
-				return err
+			a := s.policy.GetPeerPolicy(peer.ID())
+			if peer.isRouteServerClient() {
+				a = withDefaultAccept(a)
 			}
-			ap[peer.ID()] = *a
+			ap[peer.ID()] = a
 		}
 		if err := s.policy.Reset(rp, ap); err != nil {
 			return err
@@ -4214,17 +4173,25 @@ func (s *BgpServer) addPeerGroup(c *oc.PeerGroup) error {
 	return nil
 }
 
+// withDefaultAccept sets the default action to accept in a direction that has no
+// default action.
+func withDefaultAccept(a oc.ApplyPolicy) oc.ApplyPolicy {
+	if a.Config.GetDefaultImportPolicy() == "" {
+		a.Config.DefaultImportPolicy = new(oc.DEFAULT_POLICY_TYPE_ACCEPT_ROUTE)
+	}
+	if a.Config.GetDefaultExportPolicy() == "" {
+		a.Config.DefaultExportPolicy = new(oc.DEFAULT_POLICY_TYPE_ACCEPT_ROUTE)
+	}
+	return a
+}
+
 // setPeerPolicy stores the neighbor's effective assignment after peer-group
-// inheritance. A regular peer with no assignment uses the global policy.
+// inheritance. A regular peer with no assignment uses the global policy. The
+// assignment is the only place that holds the policy of a peer, pConf does not.
 func (s *BgpServer) setPeerPolicy(peer *peer, a oc.ApplyPolicy) error {
 	// Route-server clients use their own assignment even when none is configured.
 	if peer.isRouteServerClient() {
-		if a.Config.GetDefaultImportPolicy() == "" {
-			a.Config.DefaultImportPolicy = new(oc.DEFAULT_POLICY_TYPE_ACCEPT_ROUTE)
-		}
-		if a.Config.GetDefaultExportPolicy() == "" {
-			a.Config.DefaultExportPolicy = new(oc.DEFAULT_POLICY_TYPE_ACCEPT_ROUTE)
-		}
+		a = withDefaultAccept(a)
 	}
 	if err := s.policy.SetPeerPolicy(peer.ID(), a); err != nil {
 		return err
@@ -4298,8 +4265,10 @@ func (s *BgpServer) addNeighbor(c *oc.Neighbor) error {
 	if c.RouteServer.Config.GetRouteServerClient() {
 		rib = s.rsRib
 	}
+	policy := c.ApplyPolicy
+	c.ApplyPolicy = oc.ApplyPolicy{}
 	peer := newPeer(&s.bgpConfig.Global, c, bgp.BGP_FSM_IDLE, rib, s.policy, tcpAoKeyBinding, s.logger)
-	if err := s.setPeerPolicy(peer, c.ApplyPolicy); err != nil {
+	if err := s.setPeerPolicy(peer, policy); err != nil {
 		return fmt.Errorf("failed to set peer policy for %s: %v", addr, err)
 	}
 	if s.bgpConfig.Global.Config.GetPort() > 0 {
@@ -4590,6 +4559,7 @@ func (s *BgpServer) AddPeer(ctx context.Context, r *api.AddPeerRequest) error {
 		if err != nil {
 			return err
 		}
+		readApplyPolicyFromAPIStruct(&c.ApplyPolicy, r.ApplyPolicy)
 		return s.addNeighbor(c)
 	}, true)
 }
@@ -4870,17 +4840,6 @@ func (s *BgpServer) updateNeighbor(c *oc.Neighbor) error {
 	peer.fsm.lock.Lock()
 	original := peer.fsm.pConf.ReadOnly()
 	conf := peer.fsm.pConf.ReadCopy()
-	if !oc.EqualValue(&conf.ApplyPolicy, &c.ApplyPolicy) {
-		peer.fsm.logger.Info("Update ApplyPolicy")
-
-		err := s.setPeerPolicy(peer, c.ApplyPolicy)
-		if err != nil {
-			peer.fsm.lock.Unlock()
-			return fmt.Errorf("failed to set peer policy: %w", err)
-		}
-		conf.ApplyPolicy = c.ApplyPolicy
-	}
-
 	if !oc.EqualValue(&original.AsPathOptions.Config, &c.AsPathOptions.Config) {
 		peer.fsm.logger.Info("Update aspath options")
 
@@ -4915,8 +4874,10 @@ func (s *BgpServer) updateNeighbor(c *oc.Neighbor) error {
 		peer.fsm.pConf.Update(&conf)
 		peer.fsm.lock.Unlock()
 
+		// The delete drops the policy assignment. Add the peer with the same one.
+		c.ApplyPolicy = s.policy.GetPeerPolicy(peer.ID())
 		if err = s.deleteNeighbor(peer, bgp.BGP_ERROR_CEASE, sub, true); err != nil {
-			// rollback to original ApplyPolicy
+			// rollback to the original configuration
 			peer.fsm.pConf.Update(original)
 
 			peer.fsm.logger.Error("failed to delete neighbor", slog.String("Err", err.Error()))
@@ -4924,7 +4885,7 @@ func (s *BgpServer) updateNeighbor(c *oc.Neighbor) error {
 		}
 		err = s.addNeighbor(c)
 		if err != nil {
-			// rollback to original ApplyPolicy
+			// rollback to the original configuration
 			peer.fsm.pConf.Update(original)
 
 			peer.fsm.logger.Error("failed to add neighbor", slog.String("Err", err.Error()))
@@ -4981,7 +4942,7 @@ func (s *BgpServer) updateNeighbor(c *oc.Neighbor) error {
 			}
 		}
 	} else {
-		// rollback to original ApplyPolicy
+		// rollback to the original configuration
 		peer.fsm.pConf.Update(original)
 		peer.fsm.lock.Unlock()
 

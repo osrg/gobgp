@@ -5028,6 +5028,34 @@ func (r *RoutingPolicy) SetPeerPolicy(id string, c oc.ApplyPolicy) error {
 	return nil
 }
 
+// GetPeerPolicy returns the assignment of id as a configuration. All the fields
+// are set. An empty default action means that there is none.
+func (r *RoutingPolicy) GetPeerPolicy(id string) oc.ApplyPolicy {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	get := func(dir PolicyDirection) (*oc.DefaultPolicyType, []string) {
+		policies := r.getPolicy(id, dir)
+		names := make([]string, 0, len(policies))
+		for _, p := range policies {
+			names = append(names, p.Name)
+		}
+		switch r.getDefaultPolicy(id, dir) {
+		case ROUTE_TYPE_ACCEPT:
+			return new(oc.DEFAULT_POLICY_TYPE_ACCEPT_ROUTE), names
+		case ROUTE_TYPE_REJECT:
+			return new(oc.DEFAULT_POLICY_TYPE_REJECT_ROUTE), names
+		default:
+			return new(oc.DefaultPolicyType("")), names
+		}
+	}
+
+	c := oc.ApplyPolicy{}
+	c.Config.DefaultImportPolicy, c.Config.ImportPolicyList = get(POLICY_DIRECTION_IMPORT)
+	c.Config.DefaultExportPolicy, c.Config.ExportPolicyList = get(POLICY_DIRECTION_EXPORT)
+	return c
+}
+
 // DeletePeerPolicy drops the policy assignment of a peer that is gone. Nothing
 // else removes an entry from the assignment map, so without this the map grows
 // every time a dynamic neighbor connects.

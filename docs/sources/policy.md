@@ -1019,11 +1019,16 @@ assignment: it can accept or reject all routes without running the global policy
 If neither a list nor a default is supplied after peer-group inheritance, the
 peer uses the current global assignment. The assignment API can override an
 inherited list with an empty list and an explicit default. An empty list in
-an `AddPeer` or `UpdatePeer` request does not override peer-group inheritance.
+`apply_policy` of `AddPeer` also overrides the list of the peer group.
 
 The global assignment is a fallback for an absent assignment, not for a route
 that the peer policy rejects. An import-only assignment leaves global export in
 effect, and an export-only assignment leaves global import in effect.
+
+In the API, set the policy of a new neighbor with `apply_policy` of `AddPeer`.
+It is used from the first route. To change the policy later, use the policy
+assignment API. `UpdatePeer` does not change the policy, and `ListPeer` does
+not return it. Use `ListPolicyAssignment` to get it.
 
 The existing policy assignment API and CLI also support regular peers:
 

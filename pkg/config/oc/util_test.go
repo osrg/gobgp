@@ -610,11 +610,11 @@ func TestEqualValue(t *testing.T) {
 }
 
 func TestNewApplyPolicyFromConfigStruct(t *testing.T) {
-	p := newApplyPolicyFromConfigStruct(&ApplyPolicy{})
+	p := NewApplyPolicyFromConfigStruct(&ApplyPolicy{})
 	assert.Nil(t, p.ImportPolicy.DefaultAction)
 	assert.Nil(t, p.ImportPolicy.Policies)
 
-	p = newApplyPolicyFromConfigStruct(&ApplyPolicy{Config: ApplyPolicyConfig{
+	p = NewApplyPolicyFromConfigStruct(&ApplyPolicy{Config: ApplyPolicyConfig{
 		DefaultImportPolicy: new(DefaultPolicyType("")),
 		ImportPolicyList:    []string{},
 		DefaultExportPolicy: new(DEFAULT_POLICY_TYPE_REJECT_ROUTE),
@@ -649,7 +649,7 @@ func TestReadConfigEmptyPolicyList(t *testing.T) {
     import-policy-list = []
 `), "toml")
 	require.NoError(t, err)
-	p := NewPeerFromConfigStruct(&c.Neighbors[0]).ApplyPolicy
+	p := NewApplyPolicyFromConfigStruct(&c.Neighbors[0].ApplyPolicy)
 	require.NotNil(t, p.ImportPolicy.Policies)
 	assert.Empty(t, p.ImportPolicy.Policies.Names)
 	assert.Equal(t, []string{"p"}, p.ExportPolicy.Policies.Names)

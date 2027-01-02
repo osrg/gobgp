@@ -357,6 +357,70 @@ func TestUpdateConfigRemovesGlobalDefaultPolicy(t *testing.T) {
 	check(api.RouteAction_ROUTE_ACTION_ACCEPT, api.RouteAction_ROUTE_ACTION_ACCEPT)
 }
 
+// A policy that is removed from the configuration file is removed from the
+// neighbor.
+func TestUpdateConfigRemovesNeighborPolicy(t *testing.T) {
+	configFile := filepath.Join(t.TempDir(), "gobgpd.toml")
+	const addr = "198.51.100.11"
+	readConfig := func(localAs int, policy string) *oc.BgpConfigSet {
+		t.Helper()
+		content := fmt.Sprintf(`
+[global.config]
+  as = 65000
+  router-id = "192.0.2.1"
+  port = -1
+[[policy-definitions]]
+  name = "p1"
+[[neighbors]]
+  [neighbors.config]
+    neighbor-address = "%s"
+    peer-as = 65001
+    local-as = %d
+  [neighbors.apply-policy.config]
+    %s
+`, addr, localAs, policy)
+		require.NoError(t, os.WriteFile(configFile, []byte(content), 0o600))
+		config, err := ReadConfigFile(configFile, "toml")
+		require.NoError(t, err)
+		return config
+	}
+
+	ctx := context.Background()
+	bgpServer := server.NewBgpServer()
+	go bgpServer.Serve()
+	t.Cleanup(func() {
+		require.NoError(t, bgpServer.StopBgp(ctx, &api.StopBgpRequest{}))
+	})
+	check := func(wantNames int, wantAction api.RouteAction) {
+		t.Helper()
+		var got *api.PolicyAssignment
+		require.NoError(t, bgpServer.ListPolicyAssignment(ctx, &api.ListPolicyAssignmentRequest{
+			Name: addr, Direction: api.PolicyDirection_POLICY_DIRECTION_IMPORT,
+		}, func(a *api.PolicyAssignment) { got = a }))
+		require.NotNil(t, got)
+		assert.Len(t, got.Policies, wantNames)
+		assert.Equal(t, wantAction, got.GetDefaultAction())
+	}
+
+	both := "import-policy-list = [\"p1\"]\n    default-import-policy = \"reject-route\""
+	current, err := InitialConfig(ctx, bgpServer, readConfig(65000, both), false)
+	require.NoError(t, err)
+	check(1, api.RouteAction_ROUTE_ACTION_REJECT)
+
+	current, err = UpdateConfig(ctx, bgpServer, current, readConfig(65000, `default-import-policy = "reject-route"`))
+	require.NoError(t, err)
+	check(0, api.RouteAction_ROUTE_ACTION_REJECT)
+
+	current, err = UpdateConfig(ctx, bgpServer, current, readConfig(65000, ""))
+	require.NoError(t, err)
+	check(0, api.RouteAction_ROUTE_ACTION_UNSPECIFIED)
+
+	// The change of local-as adds the peer again. It has the new policy.
+	_, err = UpdateConfig(ctx, bgpServer, current, readConfig(65100, both))
+	require.NoError(t, err)
+	check(1, api.RouteAction_ROUTE_ACTION_REJECT)
+}
+
 func listPeerGroupNames(t *testing.T, bgpServer *server.BgpServer) []string {
 	t.Helper()
 	var names []string

@@ -119,18 +119,24 @@ func UpdatePeerGroupConfig(logger *slog.Logger, curC, newC *BgpConfigSet) ([]Pee
 	return addedPg, deletedPg, updatedPg
 }
 
-func UpdateNeighborConfig(logger *slog.Logger, curC, newC *BgpConfigSet) ([]Neighbor, []Neighbor, []Neighbor) {
-	added := []Neighbor{}
-	deleted := []Neighbor{}
-	updated := []Neighbor{}
-
+// UpdateNeighborConfig returns the added, the deleted and the updated neighbors,
+// and the neighbors with a changed policy. A neighbor is not in updated if only
+// its policy is changed.
+func UpdateNeighborConfig(logger *slog.Logger, curC, newC *BgpConfigSet) (added, deleted, updated, policyUpdated []Neighbor) {
 	for _, n := range newC.Neighbors {
 		if idx := inSlice(n, curC.Neighbors); idx < 0 {
 			added = append(added, n)
 		} else if !n.Equal(&curC.Neighbors[idx]) {
 			debuglog.Log(logger, "Current neighbor config", slog.String("Topic", "Config"), slog.Any("Key", jsonConfig{curC.Neighbors[idx]}))
 			debuglog.Log(logger, "New neighbor config", slog.String("Topic", "Config"), slog.Any("Key", jsonConfig{n}))
-			updated = append(updated, n)
+			cur := curC.Neighbors[idx]
+			if !n.ApplyPolicy.Equal(&cur.ApplyPolicy) {
+				policyUpdated = append(policyUpdated, n)
+				cur.ApplyPolicy = n.ApplyPolicy
+			}
+			if !n.Equal(&cur) {
+				updated = append(updated, n)
+			}
 		}
 	}
 
@@ -139,7 +145,7 @@ func UpdateNeighborConfig(logger *slog.Logger, curC, newC *BgpConfigSet) ([]Neig
 			deleted = append(deleted, n)
 		}
 	}
-	return added, deleted, updated
+	return added, deleted, updated, policyUpdated
 }
 
 func CheckPolicyDifference(logger *slog.Logger, currentPolicy *RoutingPolicy, newPolicy *RoutingPolicy) bool {

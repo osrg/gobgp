@@ -1767,7 +1767,6 @@ func TestOptionalFieldsRoundTrip(t *testing.T) {
 			name: "peer",
 			msg: func() proto.Message {
 				return &api.Peer{
-					ApplyPolicy:     &api.ApplyPolicy{ImportPolicy: &api.PeerPolicy{}, ExportPolicy: &api.PeerPolicy{}},
 					Conf:            &api.PeerConf{},
 					EbgpMultihop:    &api.EbgpMultihop{},
 					Timers:          &api.Timers{Config: &api.TimersConfig{}},

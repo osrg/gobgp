@@ -373,7 +373,7 @@ func newAfiSafiConfigFromConfigStruct(c *AfiSafi) *api.AfiSafiConfig {
 	}
 }
 
-func newApplyPolicyFromConfigStruct(c *ApplyPolicy) *api.ApplyPolicy {
+func NewApplyPolicyFromConfigStruct(c *ApplyPolicy) *api.ApplyPolicy {
 	return &api.ApplyPolicy{
 		ImportPolicy: newPeerPolicy(c.Config.DefaultImportPolicy, c.Config.ImportPolicyList),
 		ExportPolicy: newPeerPolicy(c.Config.DefaultExportPolicy, c.Config.ExportPolicyList),
@@ -463,7 +463,7 @@ func newAfiSafiFromConfigStruct(c *AfiSafi) *api.AfiSafi {
 	return &api.AfiSafi{
 		MpGracefulRestart:        newMpGracefulRestartFromConfigStruct(&c.MpGracefulRestart),
 		Config:                   newAfiSafiConfigFromConfigStruct(c),
-		ApplyPolicy:              newApplyPolicyFromConfigStruct(&c.ApplyPolicy),
+		ApplyPolicy:              NewApplyPolicyFromConfigStruct(&c.ApplyPolicy),
 		PrefixLimits:             newPrefixLimitFromConfigStruct(c),
 		RouteTargetMembership:    newRouteTargetMembershipFromConfigStruct(&c.RouteTargetMembership),
 		LongLivedGracefulRestart: newLongLivedGracefulRestartFromConfigStruct(&c.LongLivedGracefulRestart),
@@ -590,7 +590,6 @@ func NewPeerFromConfigStruct(pconf *Neighbor) *api.Peer {
 	}
 
 	return &api.Peer{
-		ApplyPolicy: newApplyPolicyFromConfigStruct(&pconf.ApplyPolicy),
 		Conf: &api.PeerConf{
 			NeighborAddress:      OptionalAddr(pconf.Config.NeighborAddress),
 			PeerAsn:              CopyOptional(pconf.Config.PeerAs),
@@ -822,7 +821,7 @@ func NewPeerGroupFromConfigStruct(pconf *PeerGroup) *api.PeerGroup {
 	timer := pconf.Timers
 	s := pconf.State
 	return &api.PeerGroup{
-		ApplyPolicy: newApplyPolicyFromConfigStruct(&pconf.ApplyPolicy),
+		ApplyPolicy: NewApplyPolicyFromConfigStruct(&pconf.ApplyPolicy),
 		Conf: &api.PeerGroupConf{
 			PeerAsn:              CopyOptional(pconf.Config.PeerAs),
 			LocalAsn:             CopyOptional(pconf.Config.LocalAs),

@@ -6239,27 +6239,90 @@ func TestAddPeerPolicyInheritance(t *testing.T) {
 	for i, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			addr := fmt.Sprintf("192.0.2.%d", i+1)
-			require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: &api.Peer{
-				Conf:        &api.PeerConf{NeighborAddress: new(addr), PeerGroup: new("g"), AdminDown: new(true)},
+			require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{
+				Peer:        &api.Peer{Conf: &api.PeerConf{NeighborAddress: new(addr), PeerGroup: new("g"), AdminDown: new(true)}},
 				ApplyPolicy: &api.ApplyPolicy{ImportPolicy: tt.policy},
-			}}))
-			var got *api.Peer
-			require.NoError(t, s.ListPeer(ctx, &api.ListPeerRequest{Address: addr}, func(p *api.Peer) { got = p }))
-			in := got.GetApplyPolicy().GetImportPolicy()
-			assert.Equal(t, tt.wantAction, in.GetDefaultAction())
-			assert.Equal(t, tt.wantNames, append([]string(nil), in.GetPolicies().GetNames()...))
-			require.NotNil(t, in.Policies)
-
-			out := got.GetApplyPolicy().GetExportPolicy()
-			assert.Nil(t, out.DefaultAction)
-			assert.Nil(t, out.Policies)
-
-			def, policies, err := s.policy.GetPolicyAssignment(addr, table.POLICY_DIRECTION_IMPORT)
-			require.NoError(t, err)
-			assert.Equal(t, tt.wantAction == accept, def == table.ROUTE_TYPE_ACCEPT)
-			assert.Len(t, policies, len(tt.wantNames))
+			}))
+			check := func(dir api.PolicyDirection, wantAction api.RouteAction, wantNames []string) {
+				t.Helper()
+				var got *api.PolicyAssignment
+				require.NoError(t, s.ListPolicyAssignment(ctx, &api.ListPolicyAssignmentRequest{Name: addr, Direction: dir}, func(a *api.PolicyAssignment) { got = a }))
+				require.NotNil(t, got)
+				var names []string
+				for _, p := range got.Policies {
+					names = append(names, p.Name)
+				}
+				assert.Equal(t, wantAction, got.GetDefaultAction())
+				assert.Equal(t, wantNames, names)
+			}
+			check(api.PolicyDirection_POLICY_DIRECTION_IMPORT, tt.wantAction, tt.wantNames)
+			check(api.PolicyDirection_POLICY_DIRECTION_EXPORT, api.RouteAction_ROUTE_ACTION_UNSPECIFIED, nil)
 		})
 	}
+}
+
+// UpdatePeer does not change the policy. The policy stays when the peer is
+// deleted and added again, and the policy of the peer group is not used.
+func TestUpdatePeerKeepsPolicy(t *testing.T) {
+	s := newPolicyTestServer(t)
+	ctx := context.Background()
+	for _, name := range []string{"group", "own", "assigned"} {
+		require.NoError(t, s.AddPolicy(ctx, &api.AddPolicyRequest{Policy: &api.Policy{Name: name}}))
+	}
+	policy := func(name string) *api.ApplyPolicy {
+		return &api.ApplyPolicy{ImportPolicy: &api.PeerPolicy{Policies: &api.PolicyNames{Names: []string{name}}}}
+	}
+	require.NoError(t, s.AddPeerGroup(ctx, &api.AddPeerGroupRequest{PeerGroup: &api.PeerGroup{
+		Conf:        &api.PeerGroupConf{PeerGroupName: new("g"), PeerAsn: new(uint32(65001))},
+		ApplyPolicy: policy("group"),
+	}}))
+	const addr = "192.0.2.1"
+	peer := &api.Peer{
+		Conf:   &api.PeerConf{NeighborAddress: new(addr), PeerGroup: new("g"), AdminDown: new(true)},
+		Timers: &api.Timers{Config: &api.TimersConfig{}},
+	}
+	require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: peer, ApplyPolicy: policy("own")}))
+	getPeer := func() *peerPolicyState {
+		t.Helper()
+		st := &peerPolicyState{}
+		require.NoError(t, s.mgmtOperation(func() error {
+			st.peer = s.neighborMap[netip.MustParseAddr(addr)]
+			st.importID, st.exportID = st.peer.importPolicyID, st.peer.exportPolicyID
+			return nil
+		}, true))
+		st.policy = s.policy.GetPeerPolicy(addr).Config
+		return st
+	}
+	assert.Equal(t, []string{"own"}, getPeer().policy.ImportPolicyList)
+
+	require.NoError(t, s.SetPolicyAssignment(ctx, &api.SetPolicyAssignmentRequest{Assignment: &api.PolicyAssignment{
+		Name: addr, Direction: api.PolicyDirection_POLICY_DIRECTION_IMPORT,
+		Policies: []*api.Policy{{Name: "assigned"}}, DefaultAction: new(api.RouteAction_ROUTE_ACTION_REJECT),
+	}}))
+	before := getPeer()
+	check := func(recreated bool) {
+		t.Helper()
+		got := getPeer()
+		assert.Equal(t, recreated, got.peer != before.peer)
+		assert.Equal(t, []string{"assigned"}, got.policy.ImportPolicyList)
+		assert.Equal(t, oc.DEFAULT_POLICY_TYPE_REJECT_ROUTE, got.policy.GetDefaultImportPolicy())
+		assert.Empty(t, got.policy.ExportPolicyList)
+		assert.Empty(t, got.policy.GetDefaultExportPolicy())
+		assert.Equal(t, addr, got.importID)
+		assert.Equal(t, table.GLOBAL_RIB_NAME, got.exportID)
+	}
+	peer.Timers.Config.ConnectRetry = new(uint64(7))
+	require.NoError(t, s.UpdatePeer(ctx, &api.UpdatePeerRequest{Peer: peer}))
+	check(false)
+	peer.Conf.LocalAsn = new(uint32(65100))
+	require.NoError(t, s.UpdatePeer(ctx, &api.UpdatePeerRequest{Peer: peer}))
+	check(true)
+}
+
+type peerPolicyState struct {
+	peer               *peer
+	importID, exportID string
+	policy             oc.ApplyPolicyConfig
 }
 
 func TestRegularPeerGroupPolicyInheritance(t *testing.T) {
@@ -6277,13 +6340,13 @@ func TestRegularPeerGroupPolicyInheritance(t *testing.T) {
 	require.NoError(t, s.AddPeerGroup(ctx, &api.AddPeerGroupRequest{PeerGroup: group}))
 	const inherits, overrides = "192.0.2.50", "192.0.2.51"
 	for _, addr := range []string{inherits, overrides} {
-		p := &api.Peer{Conf: &api.PeerConf{NeighborAddress: new(addr), PeerGroup: new("customers"), AdminDown: new(true)}}
+		r := &api.AddPeerRequest{Peer: &api.Peer{Conf: &api.PeerConf{NeighborAddress: new(addr), PeerGroup: new("customers"), AdminDown: new(true)}}}
 		if addr == overrides {
-			p.ApplyPolicy = &api.ApplyPolicy{ImportPolicy: &api.PeerPolicy{
+			r.ApplyPolicy = &api.ApplyPolicy{ImportPolicy: &api.PeerPolicy{
 				Policies: &api.PolicyNames{Names: []string{policy.Name}}, DefaultAction: new(api.RouteAction_ROUTE_ACTION_REJECT),
 			}}
 		}
-		require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: p}))
+		require.NoError(t, s.AddPeer(ctx, r))
 	}
 	assignment := func(addr string, dir api.PolicyDirection) *api.PolicyAssignment {
 		t.Helper()
@@ -6340,20 +6403,21 @@ func TestRegularPeerPolicyReloadMissingPolicy(t *testing.T) {
 			}}}
 			require.NoError(t, s.SetPolicies(ctx, &api.SetPoliciesRequest{Policies: []*api.Policy{old, valid}}))
 			const addr = "192.0.2.56"
-			p := &api.Peer{
-				Conf: &api.PeerConf{NeighborAddress: new(addr), PeerAsn: new(uint32(65100)), AdminDown: new(true)},
+			r := &api.AddPeerRequest{
+				Peer: &api.Peer{Conf: &api.PeerConf{NeighborAddress: new(addr), PeerAsn: new(uint32(65100)), AdminDown: new(true)}},
 				ApplyPolicy: &api.ApplyPolicy{
 					ImportPolicy: &api.PeerPolicy{Policies: &api.PolicyNames{Names: []string{old.Name}}},
 					ExportPolicy: &api.PeerPolicy{Policies: &api.PolicyNames{Names: []string{valid.Name}}},
 				},
 			}
 			other := table.POLICY_DIRECTION_EXPORT
-			failed := p.ApplyPolicy.ImportPolicy
+			apiDir := api.PolicyDirection_POLICY_DIRECTION_IMPORT
 			if dir == table.POLICY_DIRECTION_EXPORT {
-				p.ApplyPolicy.ImportPolicy, p.ApplyPolicy.ExportPolicy = p.ApplyPolicy.ExportPolicy, p.ApplyPolicy.ImportPolicy
+				r.ApplyPolicy.ImportPolicy, r.ApplyPolicy.ExportPolicy = r.ApplyPolicy.ExportPolicy, r.ApplyPolicy.ImportPolicy
 				other = table.POLICY_DIRECTION_IMPORT
+				apiDir = api.PolicyDirection_POLICY_DIRECTION_EXPORT
 			}
-			require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: p}))
+			require.NoError(t, s.AddPeer(ctx, r))
 			path := newPolicyTestPath(t, &table.PeerInfo{})
 			check := func(missing bool, name string) {
 				t.Helper()
@@ -6380,12 +6444,13 @@ func TestRegularPeerPolicyReloadMissingPolicy(t *testing.T) {
 			definitions := &api.SetPoliciesRequest{Policies: []*api.Policy{renamed, valid}}
 			require.NoError(t, s.SetPolicies(ctx, definitions))
 			check(true, "")
-			// Without a neighbor update, a subsequent reload must retain rejection.
+			// Without a new assignment, a subsequent reload must retain rejection.
 			require.NoError(t, s.SetPolicies(ctx, definitions))
 			check(true, "")
-			failed.Policies = &api.PolicyNames{Names: []string{renamed.Name}}
-			err := s.UpdatePeer(ctx, &api.UpdatePeerRequest{Peer: p})
-			require.NoError(t, err)
+			require.NoError(t, s.SetPolicyAssignment(ctx, &api.SetPolicyAssignmentRequest{Assignment: &api.PolicyAssignment{
+				Name: addr, Direction: apiDir, Policies: []*api.Policy{{Name: renamed.Name}},
+				DefaultAction: new(api.RouteAction_ROUTE_ACTION_UNSPECIFIED),
+			}}))
 			check(false, renamed.Name)
 		})
 	}
@@ -6662,11 +6727,10 @@ func TestPerPeerPolicyInUse(t *testing.T) {
 				RouteServer: &api.RouteServer{
 					RouteServerClient: new(rs),
 				},
-				ApplyPolicy: &api.ApplyPolicy{
-					ImportPolicy: &api.PeerPolicy{
-						DefaultAction: new(api.RouteAction_ROUTE_ACTION_ACCEPT),
-						Policies:      &api.PolicyNames{Names: []string{"p1"}},
-					},
+			}, ApplyPolicy: &api.ApplyPolicy{
+				ImportPolicy: &api.PeerPolicy{
+					DefaultAction: new(api.RouteAction_ROUTE_ACTION_ACCEPT),
+					Policies:      &api.PolicyNames{Names: []string{"p1"}},
 				},
 			}})
 			assert.NoError(err)
@@ -6711,11 +6775,10 @@ func TestDeletePeerDropsPolicyAssignment(t *testing.T) {
 			RouteServer: &api.RouteServer{
 				RouteServerClient: new(true),
 			},
-			ApplyPolicy: &api.ApplyPolicy{
-				ImportPolicy: &api.PeerPolicy{
-					DefaultAction: new(api.RouteAction_ROUTE_ACTION_ACCEPT),
-					Policies:      &api.PolicyNames{Names: []string{policyName}},
-				},
+		}, ApplyPolicy: &api.ApplyPolicy{
+			ImportPolicy: &api.PeerPolicy{
+				DefaultAction: new(api.RouteAction_ROUTE_ACTION_ACCEPT),
+				Policies:      &api.PolicyNames{Names: []string{policyName}},
 			},
 		}})
 	}

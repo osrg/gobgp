@@ -191,6 +191,10 @@ message WatchEventResponse {
 
 message AddPeerRequest {
   Peer peer = 1;
+  // The policy of the peer. The server uses the value of the peer group for a
+  // field that is not present. Use SetPolicyAssignment to change the policy
+  // after the peer is added.
+  ApplyPolicy apply_policy = 2;
 }
 
 message AddPeerResponse {}
@@ -736,7 +740,10 @@ message Destination {
 // if the peer group does not set the field either. Zero, false and an empty
 // string are set values.
 message Peer {
-  ApplyPolicy apply_policy = 1;
+  // Field 1 was apply_policy. Use apply_policy of AddPeerRequest and the policy
+  // assignment API.
+  reserved 1;
+  reserved "apply_policy";
   PeerConf conf = 2;
   EbgpMultihop ebgp_multihop = 3;
   RouteReflector route_reflector = 4;

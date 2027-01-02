@@ -48,64 +48,50 @@ func marshalRouteTargets(l []string) ([]*api.RouteTarget, error) {
 	return rtList, nil
 }
 
-func assignGlobalpolicy(ctx context.Context, bgpServer *server.BgpServer, a *oc.ApplyPolicyConfig, stopOnError bool) error {
+// assignPolicy replaces the policy of a neighbor or the global policy.
+func assignPolicy(ctx context.Context, bgpServer *server.BgpServer, name string, a *oc.ApplyPolicyConfig, stopOnError bool) error {
 	toDefaultTable := func(r oc.DefaultPolicyType) table.RouteType {
-		if r == oc.DEFAULT_POLICY_TYPE_REJECT_ROUTE {
+		switch {
+		case r == oc.DEFAULT_POLICY_TYPE_REJECT_ROUTE:
 			return table.ROUTE_TYPE_REJECT
+		case r == oc.DEFAULT_POLICY_TYPE_ACCEPT_ROUTE, name == table.GLOBAL_RIB_NAME:
+			// The global policy accepts routes if the file has no default.
+			return table.ROUTE_TYPE_ACCEPT
 		}
-		// The global policy accepts routes if the file has no default.
-		return table.ROUTE_TYPE_ACCEPT
-	}
-	toPolicies := func(r []string) []*table.Policy {
-		p := make([]*table.Policy, 0, len(r))
-		for _, n := range r {
-			p = append(p, &table.Policy{
-				Name: n,
-			})
-		}
-		return p
+		return table.ROUTE_TYPE_NONE
 	}
 
-	def := toDefaultTable(a.GetDefaultImportPolicy())
-	ps := toPolicies(a.ImportPolicyList)
-	if err := bgpServer.SetPolicyAssignment(ctx, &api.SetPolicyAssignmentRequest{
-		Assignment: table.NewAPIPolicyAssignmentFromTableStruct(&table.PolicyAssignment{
-			Name:     table.GLOBAL_RIB_NAME,
-			Type:     table.POLICY_DIRECTION_IMPORT,
-			Policies: ps,
-			Default:  def,
-		}),
-	}); err != nil {
-		bgpServer.Log().Error("failed to set policy assignment",
-			slog.String("Topic", "config"),
-			slog.String("Direction", table.POLICY_DIRECTION_IMPORT.String()),
-			slog.Any("Error", err),
-		)
-		if stopOnError {
-			return fmt.Errorf("failed to set policy assignment: %w", err)
+	for _, d := range []struct {
+		dir      table.PolicyDirection
+		def      oc.DefaultPolicyType
+		policies []string
+	}{
+		{table.POLICY_DIRECTION_IMPORT, a.GetDefaultImportPolicy(), a.ImportPolicyList},
+		{table.POLICY_DIRECTION_EXPORT, a.GetDefaultExportPolicy(), a.ExportPolicyList},
+	} {
+		policies := make([]*table.Policy, 0, len(d.policies))
+		for _, n := range d.policies {
+			policies = append(policies, &table.Policy{Name: n})
+		}
+		if err := bgpServer.SetPolicyAssignment(ctx, &api.SetPolicyAssignmentRequest{
+			Assignment: table.NewAPIPolicyAssignmentFromTableStruct(&table.PolicyAssignment{
+				Name:     name,
+				Type:     d.dir,
+				Policies: policies,
+				Default:  toDefaultTable(d.def),
+			}),
+		}); err != nil {
+			bgpServer.Log().Error("failed to set policy assignment",
+				slog.String("Topic", "config"),
+				slog.String("Key", name),
+				slog.String("Direction", d.dir.String()),
+				slog.Any("Error", err),
+			)
+			if stopOnError {
+				return fmt.Errorf("failed to set policy assignment: %w", err)
+			}
 		}
 	}
-
-	def = toDefaultTable(a.GetDefaultExportPolicy())
-	ps = toPolicies(a.ExportPolicyList)
-	if err := bgpServer.SetPolicyAssignment(ctx, &api.SetPolicyAssignmentRequest{
-		Assignment: table.NewAPIPolicyAssignmentFromTableStruct(&table.PolicyAssignment{
-			Name:     table.GLOBAL_RIB_NAME,
-			Type:     table.POLICY_DIRECTION_EXPORT,
-			Policies: ps,
-			Default:  def,
-		}),
-	}); err != nil {
-		bgpServer.Log().Error("failed to set policy assignment",
-			slog.String("Topic", "config"),
-			slog.String("Direction", table.POLICY_DIRECTION_EXPORT.String()),
-			slog.Any("Error", err),
-		)
-		if stopOnError {
-			return fmt.Errorf("failed to set policy assignment: %w", err)
-		}
-	}
-
 	return nil
 }
 
@@ -248,7 +234,8 @@ func addNeighbors(ctx context.Context, bgpServer *server.BgpServer, added []oc.N
 			slog.String("Key", p.State.NeighborAddress.String()),
 		)
 		err := bgpServer.AddPeer(ctx, &api.AddPeerRequest{
-			Peer: oc.NewPeerFromConfigStruct(&p),
+			Peer:        oc.NewPeerFromConfigStruct(&p),
+			ApplyPolicy: oc.NewApplyPolicyFromConfigStruct(&p.ApplyPolicy),
 		})
 		if err != nil {
 			bgpServer.Log().Error("failed to add peer",
@@ -280,6 +267,15 @@ func deleteNeighbors(ctx context.Context, bgpServer *server.BgpServer, deleted [
 				slog.Any("Error", err),
 			)
 		}
+	}
+}
+
+func updateNeighborPolicies(ctx context.Context, bgpServer *server.BgpServer, updated []oc.Neighbor) {
+	for _, p := range updated {
+		addr := p.State.NeighborAddress.String()
+		bgpServer.Log().Info("update peer policy",
+			slog.String("Topic", "config"), slog.String("Key", addr))
+		_ = assignPolicy(ctx, bgpServer, addr, &p.ApplyPolicy.Config, continueOnConfigError)
 	}
 }
 
@@ -460,7 +456,7 @@ func InitialConfig(ctx context.Context, bgpServer *server.BgpServer, newConfig *
 		return nil, fmt.Errorf("failed to set policies: %w", err)
 	}
 
-	if err := assignGlobalpolicy(ctx, bgpServer, &newConfig.Global.ApplyPolicy.Config, stopOnConfigError); err != nil {
+	if err := assignPolicy(ctx, bgpServer, table.GLOBAL_RIB_NAME, &newConfig.Global.ApplyPolicy.Config, stopOnConfigError); err != nil {
 		return nil, err
 	}
 
@@ -505,7 +501,7 @@ func InitialConfig(ctx context.Context, bgpServer *server.BgpServer, newConfig *
 // sent. Call SoftResetPeer to apply a policy change to them.
 func UpdateConfig(ctx context.Context, bgpServer *server.BgpServer, c, newConfig *oc.BgpConfigSet) (*oc.BgpConfigSet, error) {
 	addedPg, deletedPg, updatedPg := oc.UpdatePeerGroupConfig(bgpServer.Log(), c, newConfig)
-	added, deleted, updated := oc.UpdateNeighborConfig(bgpServer.Log(), c, newConfig)
+	added, deleted, updated, policyUpdated := oc.UpdateNeighborConfig(bgpServer.Log(), c, newConfig)
 	addedKeychains, deletedKeychains, upsertKeyUpdates, deleteKeyUpdates, err := tcpAoKeychainConfigChanges(c.Keychains, newConfig.Keychains)
 	if err != nil {
 		return c, err
@@ -528,7 +524,7 @@ func UpdateConfig(ctx context.Context, bgpServer *server.BgpServer, c, newConfig
 	}
 	// global policy update
 	if !newConfig.Global.ApplyPolicy.Config.Equal(&c.Global.ApplyPolicy.Config) {
-		_ = assignGlobalpolicy(ctx, bgpServer, &newConfig.Global.ApplyPolicy.Config, continueOnConfigError)
+		_ = assignPolicy(ctx, bgpServer, table.GLOBAL_RIB_NAME, &newConfig.Global.ApplyPolicy.Config, continueOnConfigError)
 	}
 
 	// keychains and new keys must exist before peers can reference them
@@ -547,6 +543,9 @@ func UpdateConfig(ctx context.Context, bgpServer *server.BgpServer, c, newConfig
 	_ = addDynamicNeighbors(ctx, bgpServer, newConfig.DynamicNeighbors, continueOnConfigError)
 	_ = addNeighbors(ctx, bgpServer, added, continueOnConfigError)
 	deleteNeighbors(ctx, bgpServer, deleted)
+	// UpdatePeer can add the peer again, so the peer must have the new policy
+	// before it.
+	updateNeighborPolicies(ctx, bgpServer, policyUpdated)
 	updateNeighbors(ctx, bgpServer, updated)
 
 	// peer groups can only be removed after peers stop referencing them

@@ -1050,7 +1050,6 @@ func newNeighborFromAPIStruct(a *api.Peer) (*oc.Neighbor, error) {
 		pconf.GracefulRestart.Config.LongLivedEnabled = oc.CopyOptional(a.GracefulRestart.LonglivedEnabled)
 		pconf.GracefulRestart.State.LocalRestarting = a.GracefulRestart.LocalRestarting
 	}
-	readApplyPolicyFromAPIStruct(&pconf.ApplyPolicy, a.ApplyPolicy)
 	if a.Transport != nil {
 		pconf.Transport.Config.LocalAddress = r.addr("local_address", a.Transport.LocalAddress)
 		pconf.Transport.Config.PassiveMode = oc.CopyOptional(a.Transport.PassiveMode)

@@ -189,14 +189,6 @@ func main() {
 			NeighborAddress: new("172.17.0.2"),
 			PeerAsn:         new(uint32(65002)),
 		},
-		ApplyPolicy: &api.ApplyPolicy{
-			ImportPolicy: &api.PeerPolicy{
-				DefaultAction: api.RouteAction_ROUTE_ACTION_ACCEPT.Enum(),
-			},
-			ExportPolicy: &api.PeerPolicy{
-				DefaultAction: api.RouteAction_ROUTE_ACTION_REJECT.Enum(),
-			},
-		},
 		AfiSafis: []*api.AfiSafi{
 			{
 				Config: &api.AfiSafiConfig{
@@ -212,6 +204,14 @@ func main() {
 
 	if err := s.AddPeer(context.Background(), &api.AddPeerRequest{
 		Peer: n,
+		ApplyPolicy: &api.ApplyPolicy{
+			ImportPolicy: &api.PeerPolicy{
+				DefaultAction: api.RouteAction_ROUTE_ACTION_ACCEPT.Enum(),
+			},
+			ExportPolicy: &api.PeerPolicy{
+				DefaultAction: api.RouteAction_ROUTE_ACTION_REJECT.Enum(),
+			},
+		},
 	}); err != nil {
 		log.Error("failed to add peer", slog.String("Error", err.Error()))
 	}
