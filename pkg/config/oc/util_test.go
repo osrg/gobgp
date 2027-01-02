@@ -17,6 +17,7 @@ package oc
 
 import (
 	"net/netip"
+	"strings"
 	"testing"
 
 	"github.com/osrg/gobgp/v5/api"
@@ -593,4 +594,50 @@ func TestEqualValue(t *testing.T) {
 	// Equal tells an unset field from zero.
 	assert.False(t, unset().Timers.Config.Equal(&TimersConfig{HoldTime: new(float64(0))}))
 	assert.True(t, unset().Timers.Config.Equal(&TimersConfig{}))
+}
+
+func TestNewApplyPolicyFromConfigStruct(t *testing.T) {
+	p := newApplyPolicyFromConfigStruct(&ApplyPolicy{})
+	assert.Nil(t, p.ImportPolicy.DefaultAction)
+	assert.Nil(t, p.ImportPolicy.Policies)
+
+	p = newApplyPolicyFromConfigStruct(&ApplyPolicy{Config: ApplyPolicyConfig{
+		DefaultImportPolicy: new(DefaultPolicyType("")),
+		ImportPolicyList:    []string{},
+		DefaultExportPolicy: new(DEFAULT_POLICY_TYPE_REJECT_ROUTE),
+		ExportPolicyList:    []string{"p"},
+	}})
+	assert.Equal(t, new(api.RouteAction_ROUTE_ACTION_UNSPECIFIED), p.ImportPolicy.DefaultAction)
+	require.NotNil(t, p.ImportPolicy.Policies)
+	assert.Empty(t, p.ImportPolicy.Policies.Names)
+	assert.Equal(t, new(api.RouteAction_ROUTE_ACTION_REJECT), p.ExportPolicy.DefaultAction)
+	assert.Equal(t, []string{"p"}, p.ExportPolicy.Policies.Names)
+}
+
+// An empty policy list in the file is a set value, so the neighbor does not
+// take the list of the peer group.
+func TestReadConfigEmptyPolicyList(t *testing.T) {
+	c, err := ReadConfig(strings.NewReader(`
+[global.config]
+  as = 65000
+  router-id = "192.0.2.254"
+[[peer-groups]]
+  [peer-groups.config]
+    peer-group-name = "g"
+    peer-as = 65001
+  [peer-groups.apply-policy.config]
+    import-policy-list = ["p"]
+    export-policy-list = ["p"]
+[[neighbors]]
+  [neighbors.config]
+    neighbor-address = "192.0.2.1"
+    peer-group = "g"
+  [neighbors.apply-policy.config]
+    import-policy-list = []
+`), "toml")
+	require.NoError(t, err)
+	p := NewPeerFromConfigStruct(&c.Neighbors[0]).ApplyPolicy
+	require.NotNil(t, p.ImportPolicy.Policies)
+	assert.Empty(t, p.ImportPolicy.Policies.Names)
+	assert.Equal(t, []string{"p"}, p.ExportPolicy.Policies.Names)
 }

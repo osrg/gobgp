@@ -836,28 +836,32 @@ func readApplyPolicyFromAPIStruct(c *oc.ApplyPolicy, a *api.ApplyPolicy) {
 	if c == nil || a == nil {
 		return
 	}
-	f := func(a api.RouteAction) oc.DefaultPolicyType {
-		switch a {
-		case api.RouteAction_ROUTE_ACTION_ACCEPT:
-			return oc.DEFAULT_POLICY_TYPE_ACCEPT_ROUTE
-		case api.RouteAction_ROUTE_ACTION_REJECT:
-			return oc.DEFAULT_POLICY_TYPE_REJECT_ROUTE
-		}
-		return ""
-	}
+	c.Config.DefaultImportPolicy, c.Config.ImportPolicyList = readPeerPolicyFromAPIStruct(a.ImportPolicy)
+	c.Config.DefaultExportPolicy, c.Config.ExportPolicyList = readPeerPolicyFromAPIStruct(a.ExportPolicy)
+}
 
-	if a.ImportPolicy != nil {
-		c.Config.DefaultImportPolicy = new(f(a.ImportPolicy.DefaultAction))
-		for _, p := range a.ImportPolicy.Policies {
-			c.Config.ImportPolicyList = append(c.Config.ImportPolicyList, p.Name)
+// readPeerPolicyFromAPIStruct returns nil for an unset field. An empty policy
+// list that is set is not nil.
+func readPeerPolicyFromAPIStruct(a *api.PeerPolicy) (*oc.DefaultPolicyType, []string) {
+	if a == nil {
+		return nil, nil
+	}
+	var def *oc.DefaultPolicyType
+	if a.DefaultAction != nil {
+		switch *a.DefaultAction {
+		case api.RouteAction_ROUTE_ACTION_ACCEPT:
+			def = new(oc.DEFAULT_POLICY_TYPE_ACCEPT_ROUTE)
+		case api.RouteAction_ROUTE_ACTION_REJECT:
+			def = new(oc.DEFAULT_POLICY_TYPE_REJECT_ROUTE)
+		default:
+			def = new(oc.DefaultPolicyType(""))
 		}
 	}
-	if a.ExportPolicy != nil {
-		c.Config.DefaultExportPolicy = new(f(a.ExportPolicy.DefaultAction))
-		for _, p := range a.ExportPolicy.Policies {
-			c.Config.ExportPolicyList = append(c.Config.ExportPolicyList, p.Name)
-		}
+	var names []string
+	if a.Policies != nil {
+		names = append([]string{}, a.Policies.Names...)
 	}
+	return def, names
 }
 
 func readRouteTargetMembershipFromAPIStruct(r *apiIntReader, c *oc.RouteTargetMembership, a *api.RouteTargetMembership) {

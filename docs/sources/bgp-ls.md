@@ -190,11 +190,11 @@ func main() {
 			PeerAsn:         65002,
 		},
 		ApplyPolicy: &api.ApplyPolicy{
-			ImportPolicy: &api.PolicyAssignment{
-				DefaultAction: api.RouteAction_ROUTE_ACTION_ACCEPT,
+			ImportPolicy: &api.PeerPolicy{
+				DefaultAction: api.RouteAction_ROUTE_ACTION_ACCEPT.Enum(),
 			},
-			ExportPolicy: &api.PolicyAssignment{
-				DefaultAction: api.RouteAction_ROUTE_ACTION_REJECT,
+			ExportPolicy: &api.PeerPolicy{
+				DefaultAction: api.RouteAction_ROUTE_ACTION_REJECT.Enum(),
 			},
 		},
 		AfiSafis: []*api.AfiSafi{

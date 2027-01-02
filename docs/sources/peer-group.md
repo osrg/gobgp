@@ -71,8 +71,13 @@ the peer group.
 A neighbor added through the API therefore cannot turn a peer group
 setting off. If the peer group enables `ttl-security` and the caller asks
 for `false`, the neighbor still gets `true`. The same applies to
-`auth-password`, `graceful-restart`, `route-reflector-client` and the policy
-lists. Put such a neighbor in its own peer group, or configure it without one.
+`auth-password`, `graceful-restart` and `route-reflector-client`. Put such a
+neighbor in its own peer group, or configure it without one.
+
+The policy lists are an exception. If `policies` of a `PeerPolicy` message is
+set and has no names, the neighbor has an empty list and does not take the
+list of the peer group. If `policies` is not set, the neighbor takes the list
+of the peer group.
 
 ### afi-safis
 

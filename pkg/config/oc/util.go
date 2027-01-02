@@ -375,34 +375,29 @@ func newAfiSafiConfigFromConfigStruct(c *AfiSafi) *api.AfiSafiConfig {
 }
 
 func newApplyPolicyFromConfigStruct(c *ApplyPolicy) *api.ApplyPolicy {
-	f := func(t DefaultPolicyType) api.RouteAction {
-		switch t {
+	return &api.ApplyPolicy{
+		ImportPolicy: newPeerPolicy(c.Config.DefaultImportPolicy, c.Config.ImportPolicyList),
+		ExportPolicy: newPeerPolicy(c.Config.DefaultExportPolicy, c.Config.ExportPolicyList),
+	}
+}
+
+// newPeerPolicy leaves a field unset if def or names is nil.
+func newPeerPolicy(def *DefaultPolicyType, names []string) *api.PeerPolicy {
+	p := &api.PeerPolicy{}
+	if def != nil {
+		switch *def {
 		case DEFAULT_POLICY_TYPE_ACCEPT_ROUTE:
-			return api.RouteAction_ROUTE_ACTION_ACCEPT
+			p.DefaultAction = new(api.RouteAction_ROUTE_ACTION_ACCEPT)
 		case DEFAULT_POLICY_TYPE_REJECT_ROUTE:
-			return api.RouteAction_ROUTE_ACTION_REJECT
+			p.DefaultAction = new(api.RouteAction_ROUTE_ACTION_REJECT)
+		default:
+			p.DefaultAction = new(api.RouteAction_ROUTE_ACTION_UNSPECIFIED)
 		}
-		return api.RouteAction_ROUTE_ACTION_UNSPECIFIED
 	}
-	applyPolicy := &api.ApplyPolicy{
-		ImportPolicy: &api.PolicyAssignment{
-			Direction:     api.PolicyDirection_POLICY_DIRECTION_IMPORT,
-			DefaultAction: f(c.Config.GetDefaultImportPolicy()),
-		},
-		ExportPolicy: &api.PolicyAssignment{
-			Direction:     api.PolicyDirection_POLICY_DIRECTION_EXPORT,
-			DefaultAction: f(c.Config.GetDefaultExportPolicy()),
-		},
+	if names != nil {
+		p.Policies = &api.PolicyNames{Names: names}
 	}
-
-	for _, pname := range c.Config.ImportPolicyList {
-		applyPolicy.ImportPolicy.Policies = append(applyPolicy.ImportPolicy.Policies, &api.Policy{Name: pname})
-	}
-	for _, pname := range c.Config.ExportPolicyList {
-		applyPolicy.ExportPolicy.Policies = append(applyPolicy.ExportPolicy.Policies, &api.Policy{Name: pname})
-	}
-
-	return applyPolicy
+	return p
 }
 
 func newPrefixLimitFromConfigStruct(c *AfiSafi) *api.PrefixLimit {

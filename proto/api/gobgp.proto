@@ -769,8 +769,22 @@ message DynamicNeighbor {
 }
 
 message ApplyPolicy {
-  PolicyAssignment export_policy = 1;
-  PolicyAssignment import_policy = 2;
+  PeerPolicy export_policy = 1;
+  PeerPolicy import_policy = 2;
+}
+
+// PeerPolicy is the policy of a peer or a peer group for one direction. If a
+// peer does not set a field, the value of its peer group is used.
+message PeerPolicy {
+  // ROUTE_ACTION_UNSPECIFIED means that there is no default action.
+  optional RouteAction default_action = 1;
+  // If policies is set and has no names, the policy list is set to an empty
+  // list.
+  PolicyNames policies = 2;
+}
+
+message PolicyNames {
+  repeated string names = 1;
 }
 
 message PrefixLimit {

@@ -6143,6 +6143,65 @@ func TestRegularPeerImportAndExportPolicy(t *testing.T) {
 	}, true))
 }
 
+// A peer can set the policy list to an empty list, or set only the default
+// action and use the policy list of the group.
+func TestAddPeerPolicyInheritance(t *testing.T) {
+	ctx := context.Background()
+	s := NewBgpServer()
+	go s.Serve()
+	t.Cleanup(s.Stop)
+	require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{Global: &api.Global{Asn: 65000, RouterId: "192.0.2.254", ListenPort: -1}}))
+	for _, name := range []string{"group", "own"} {
+		require.NoError(t, s.AddPolicy(ctx, &api.AddPolicyRequest{Policy: &api.Policy{Name: name}}))
+	}
+	require.NoError(t, s.AddPeerGroup(ctx, &api.AddPeerGroupRequest{PeerGroup: &api.PeerGroup{
+		Conf: &api.PeerGroupConf{PeerGroupName: "g", PeerAsn: 65001},
+		ApplyPolicy: &api.ApplyPolicy{ImportPolicy: &api.PeerPolicy{
+			DefaultAction: new(api.RouteAction_ROUTE_ACTION_REJECT),
+			Policies:      &api.PolicyNames{Names: []string{"group"}},
+		}},
+	}}))
+
+	reject, accept := api.RouteAction_ROUTE_ACTION_REJECT, api.RouteAction_ROUTE_ACTION_ACCEPT
+	tests := []struct {
+		name       string
+		policy     *api.PeerPolicy
+		wantAction api.RouteAction
+		wantNames  []string
+	}{
+		{"no policy", nil, reject, []string{"group"}},
+		{"unset", &api.PeerPolicy{}, reject, []string{"group"}},
+		{"only default action", &api.PeerPolicy{DefaultAction: &accept}, accept, []string{"group"}},
+		{"only policies", &api.PeerPolicy{Policies: &api.PolicyNames{Names: []string{"own"}}}, reject, []string{"own"}},
+		{"empty policies", &api.PeerPolicy{Policies: &api.PolicyNames{}}, reject, nil},
+		{"both", &api.PeerPolicy{DefaultAction: &accept, Policies: &api.PolicyNames{Names: []string{"own"}}}, accept, []string{"own"}},
+	}
+	for i, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			addr := fmt.Sprintf("192.0.2.%d", i+1)
+			require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: &api.Peer{
+				Conf:        &api.PeerConf{NeighborAddress: addr, PeerGroup: "g", AdminDown: true},
+				ApplyPolicy: &api.ApplyPolicy{ImportPolicy: tt.policy},
+			}}))
+			var got *api.Peer
+			require.NoError(t, s.ListPeer(ctx, &api.ListPeerRequest{Address: addr}, func(p *api.Peer) { got = p }))
+			in := got.GetApplyPolicy().GetImportPolicy()
+			assert.Equal(t, tt.wantAction, in.GetDefaultAction())
+			assert.Equal(t, tt.wantNames, append([]string(nil), in.GetPolicies().GetNames()...))
+			require.NotNil(t, in.Policies)
+
+			out := got.GetApplyPolicy().GetExportPolicy()
+			assert.Nil(t, out.DefaultAction)
+			assert.Nil(t, out.Policies)
+
+			def, policies, err := s.policy.GetPolicyAssignment(addr, table.POLICY_DIRECTION_IMPORT)
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantAction == accept, def == table.ROUTE_TYPE_ACCEPT)
+			assert.Len(t, policies, len(tt.wantNames))
+		})
+	}
+}
+
 func TestRegularPeerGroupPolicyInheritance(t *testing.T) {
 	s := newPolicyTestServer(t)
 	ctx := context.Background()
@@ -6153,15 +6212,15 @@ func TestRegularPeerGroupPolicyInheritance(t *testing.T) {
 	require.NoError(t, s.AddPolicy(ctx, &api.AddPolicyRequest{Policy: policy}))
 	group := &api.PeerGroup{
 		Conf:        &api.PeerGroupConf{PeerGroupName: "customers", PeerAsn: 65100},
-		ApplyPolicy: &api.ApplyPolicy{ImportPolicy: &api.PolicyAssignment{Policies: []*api.Policy{{Name: policy.Name}}}},
+		ApplyPolicy: &api.ApplyPolicy{ImportPolicy: &api.PeerPolicy{Policies: &api.PolicyNames{Names: []string{policy.Name}}}},
 	}
 	require.NoError(t, s.AddPeerGroup(ctx, &api.AddPeerGroupRequest{PeerGroup: group}))
 	const inherits, overrides = "192.0.2.50", "192.0.2.51"
 	for _, addr := range []string{inherits, overrides} {
 		p := &api.Peer{Conf: &api.PeerConf{NeighborAddress: addr, PeerGroup: "customers", AdminDown: true}}
 		if addr == overrides {
-			p.ApplyPolicy = &api.ApplyPolicy{ImportPolicy: &api.PolicyAssignment{
-				Policies: []*api.Policy{{Name: policy.Name}}, DefaultAction: api.RouteAction_ROUTE_ACTION_REJECT,
+			p.ApplyPolicy = &api.ApplyPolicy{ImportPolicy: &api.PeerPolicy{
+				Policies: &api.PolicyNames{Names: []string{policy.Name}}, DefaultAction: new(api.RouteAction_ROUTE_ACTION_REJECT),
 			}}
 		}
 		require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: p}))
@@ -6224,8 +6283,8 @@ func TestRegularPeerPolicyReloadMissingPolicy(t *testing.T) {
 			p := &api.Peer{
 				Conf: &api.PeerConf{NeighborAddress: addr, PeerAsn: 65100, AdminDown: true},
 				ApplyPolicy: &api.ApplyPolicy{
-					ImportPolicy: &api.PolicyAssignment{Policies: []*api.Policy{{Name: old.Name}}},
-					ExportPolicy: &api.PolicyAssignment{Policies: []*api.Policy{{Name: valid.Name}}},
+					ImportPolicy: &api.PeerPolicy{Policies: &api.PolicyNames{Names: []string{old.Name}}},
+					ExportPolicy: &api.PeerPolicy{Policies: &api.PolicyNames{Names: []string{valid.Name}}},
 				},
 			}
 			other := table.POLICY_DIRECTION_EXPORT
@@ -6264,7 +6323,7 @@ func TestRegularPeerPolicyReloadMissingPolicy(t *testing.T) {
 			// Without a neighbor update, a subsequent reload must retain rejection.
 			require.NoError(t, s.SetPolicies(ctx, definitions))
 			check(true, "")
-			failed.Policies = []*api.Policy{{Name: renamed.Name}}
+			failed.Policies = &api.PolicyNames{Names: []string{renamed.Name}}
 			err := s.UpdatePeer(ctx, &api.UpdatePeerRequest{Peer: p})
 			require.NoError(t, err)
 			check(false, renamed.Name)
@@ -6435,7 +6494,7 @@ func TestDynamicRegularPeerInheritsGroupPolicy(t *testing.T) {
 	require.NoError(t, s.AddPeerGroup(ctx, &api.AddPeerGroupRequest{PeerGroup: &api.PeerGroup{
 		// iBGP avoids applying OS-specific eBGP TTL options to the mock socket.
 		Conf:        &api.PeerGroupConf{PeerGroupName: "dynamic", PeerAsn: 65000},
-		ApplyPolicy: &api.ApplyPolicy{ImportPolicy: &api.PolicyAssignment{DefaultAction: api.RouteAction_ROUTE_ACTION_REJECT}},
+		ApplyPolicy: &api.ApplyPolicy{ImportPolicy: &api.PeerPolicy{DefaultAction: new(api.RouteAction_ROUTE_ACTION_REJECT)}},
 	}}))
 	require.NoError(t, s.AddDynamicNeighbor(ctx, &api.AddDynamicNeighborRequest{DynamicNeighbor: &api.DynamicNeighbor{
 		Prefix: "192.0.2.0/24", PeerGroup: "dynamic",
@@ -6495,10 +6554,9 @@ func TestPerPeerPolicyInUse(t *testing.T) {
 					RouteServerClient: rs,
 				},
 				ApplyPolicy: &api.ApplyPolicy{
-					ImportPolicy: &api.PolicyAssignment{
-						Direction:     api.PolicyDirection_POLICY_DIRECTION_IMPORT,
-						DefaultAction: api.RouteAction_ROUTE_ACTION_ACCEPT,
-						Policies:      []*api.Policy{{Name: "p1"}},
+					ImportPolicy: &api.PeerPolicy{
+						DefaultAction: new(api.RouteAction_ROUTE_ACTION_ACCEPT),
+						Policies:      &api.PolicyNames{Names: []string{"p1"}},
 					},
 				},
 			}})
@@ -6545,10 +6603,9 @@ func TestDeletePeerDropsPolicyAssignment(t *testing.T) {
 				RouteServerClient: true,
 			},
 			ApplyPolicy: &api.ApplyPolicy{
-				ImportPolicy: &api.PolicyAssignment{
-					Direction:     api.PolicyDirection_POLICY_DIRECTION_IMPORT,
-					DefaultAction: api.RouteAction_ROUTE_ACTION_ACCEPT,
-					Policies:      []*api.Policy{{Name: policyName}},
+				ImportPolicy: &api.PeerPolicy{
+					DefaultAction: new(api.RouteAction_ROUTE_ACTION_ACCEPT),
+					Policies:      &api.PolicyNames{Names: []string{policyName}},
 				},
 			},
 		}})

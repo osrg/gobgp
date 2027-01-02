@@ -391,8 +391,8 @@ func TestTcpAoAddPeerPolicyFailureCleanup(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			p := tcpAoTestPeer("192.0.2.1", "chain", 1)
 			p.RouteServer = &api.RouteServer{RouteServerClient: true}
-			p.ApplyPolicy = &api.ApplyPolicy{ImportPolicy: &api.PolicyAssignment{
-				Policies: []*api.Policy{{Name: tc.policy}}, DefaultAction: api.RouteAction_ROUTE_ACTION_REJECT,
+			p.ApplyPolicy = &api.ApplyPolicy{ImportPolicy: &api.PeerPolicy{
+				Policies: &api.PolicyNames{Names: []string{tc.policy}}, DefaultAction: new(api.RouteAction_ROUTE_ACTION_REJECT),
 			}}
 			require.ErrorContains(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: p}), tc.wantError)
 			for _, dir := range []table.PolicyDirection{table.POLICY_DIRECTION_IMPORT, table.POLICY_DIRECTION_EXPORT} {

@@ -1177,7 +1177,7 @@ func (x PeerState_SessionState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PeerState_SessionState.Descriptor instead.
 func (PeerState_SessionState) EnumDescriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{123, 0}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{125, 0}
 }
 
 type PeerState_AdminState int32
@@ -1229,7 +1229,7 @@ func (x PeerState_AdminState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PeerState_AdminState.Descriptor instead.
 func (PeerState_AdminState) EnumDescriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{123, 1}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{125, 1}
 }
 
 // State change reason information
@@ -1312,7 +1312,7 @@ func (x PeerState_DisconnectReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PeerState_DisconnectReason.Descriptor instead.
 func (PeerState_DisconnectReason) EnumDescriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{123, 2}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{125, 2}
 }
 
 type MatchSet_Type int32
@@ -1364,7 +1364,7 @@ func (x MatchSet_Type) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use MatchSet_Type.Descriptor instead.
 func (MatchSet_Type) EnumDescriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{151, 0}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{153, 0}
 }
 
 type Conditions_RouteType int32
@@ -1416,7 +1416,7 @@ func (x Conditions_RouteType) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Conditions_RouteType.Descriptor instead.
 func (Conditions_RouteType) EnumDescriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{156, 0}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{158, 0}
 }
 
 type CommunityAction_Type int32
@@ -1468,7 +1468,7 @@ func (x CommunityAction_Type) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CommunityAction_Type.Descriptor instead.
 func (CommunityAction_Type) EnumDescriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{157, 0}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{159, 0}
 }
 
 type MedAction_Type int32
@@ -1517,7 +1517,7 @@ func (x MedAction_Type) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use MedAction_Type.Descriptor instead.
 func (MedAction_Type) EnumDescriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{158, 0}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{160, 0}
 }
 
 type SetLogLevelRequest_Level int32
@@ -1581,7 +1581,7 @@ func (x SetLogLevelRequest_Level) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SetLogLevelRequest_Level.Descriptor instead.
 func (SetLogLevelRequest_Level) EnumDescriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{176, 0}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{178, 0}
 }
 
 type StartBgpRequest struct {
@@ -7308,8 +7308,8 @@ func (x *DynamicNeighbor) GetPeerGroup() string {
 
 type ApplyPolicy struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	ExportPolicy  *PolicyAssignment      `protobuf:"bytes,1,opt,name=export_policy,json=exportPolicy,proto3" json:"export_policy,omitempty"`
-	ImportPolicy  *PolicyAssignment      `protobuf:"bytes,2,opt,name=import_policy,json=importPolicy,proto3" json:"import_policy,omitempty"`
+	ExportPolicy  *PeerPolicy            `protobuf:"bytes,1,opt,name=export_policy,json=exportPolicy,proto3" json:"export_policy,omitempty"`
+	ImportPolicy  *PeerPolicy            `protobuf:"bytes,2,opt,name=import_policy,json=importPolicy,proto3" json:"import_policy,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7344,16 +7344,117 @@ func (*ApplyPolicy) Descriptor() ([]byte, []int) {
 	return file_api_gobgp_proto_rawDescGZIP(), []int{115}
 }
 
-func (x *ApplyPolicy) GetExportPolicy() *PolicyAssignment {
+func (x *ApplyPolicy) GetExportPolicy() *PeerPolicy {
 	if x != nil {
 		return x.ExportPolicy
 	}
 	return nil
 }
 
-func (x *ApplyPolicy) GetImportPolicy() *PolicyAssignment {
+func (x *ApplyPolicy) GetImportPolicy() *PeerPolicy {
 	if x != nil {
 		return x.ImportPolicy
+	}
+	return nil
+}
+
+// PeerPolicy is the policy of a peer or a peer group for one direction. If a
+// peer does not set a field, the value of its peer group is used.
+type PeerPolicy struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// ROUTE_ACTION_UNSPECIFIED means that there is no default action.
+	DefaultAction *RouteAction `protobuf:"varint,1,opt,name=default_action,json=defaultAction,proto3,enum=api.RouteAction,oneof" json:"default_action,omitempty"`
+	// If policies is set and has no names, the policy list is set to an empty
+	// list.
+	Policies      *PolicyNames `protobuf:"bytes,2,opt,name=policies,proto3" json:"policies,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PeerPolicy) Reset() {
+	*x = PeerPolicy{}
+	mi := &file_api_gobgp_proto_msgTypes[116]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PeerPolicy) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PeerPolicy) ProtoMessage() {}
+
+func (x *PeerPolicy) ProtoReflect() protoreflect.Message {
+	mi := &file_api_gobgp_proto_msgTypes[116]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PeerPolicy.ProtoReflect.Descriptor instead.
+func (*PeerPolicy) Descriptor() ([]byte, []int) {
+	return file_api_gobgp_proto_rawDescGZIP(), []int{116}
+}
+
+func (x *PeerPolicy) GetDefaultAction() RouteAction {
+	if x != nil && x.DefaultAction != nil {
+		return *x.DefaultAction
+	}
+	return RouteAction_ROUTE_ACTION_UNSPECIFIED
+}
+
+func (x *PeerPolicy) GetPolicies() *PolicyNames {
+	if x != nil {
+		return x.Policies
+	}
+	return nil
+}
+
+type PolicyNames struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Names         []string               `protobuf:"bytes,1,rep,name=names,proto3" json:"names,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PolicyNames) Reset() {
+	*x = PolicyNames{}
+	mi := &file_api_gobgp_proto_msgTypes[117]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PolicyNames) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PolicyNames) ProtoMessage() {}
+
+func (x *PolicyNames) ProtoReflect() protoreflect.Message {
+	mi := &file_api_gobgp_proto_msgTypes[117]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PolicyNames.ProtoReflect.Descriptor instead.
+func (*PolicyNames) Descriptor() ([]byte, []int) {
+	return file_api_gobgp_proto_rawDescGZIP(), []int{117}
+}
+
+func (x *PolicyNames) GetNames() []string {
+	if x != nil {
+		return x.Names
 	}
 	return nil
 }
@@ -7369,7 +7470,7 @@ type PrefixLimit struct {
 
 func (x *PrefixLimit) Reset() {
 	*x = PrefixLimit{}
-	mi := &file_api_gobgp_proto_msgTypes[116]
+	mi := &file_api_gobgp_proto_msgTypes[118]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7381,7 +7482,7 @@ func (x *PrefixLimit) String() string {
 func (*PrefixLimit) ProtoMessage() {}
 
 func (x *PrefixLimit) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[116]
+	mi := &file_api_gobgp_proto_msgTypes[118]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7394,7 +7495,7 @@ func (x *PrefixLimit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrefixLimit.ProtoReflect.Descriptor instead.
 func (*PrefixLimit) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{116}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{118}
 }
 
 func (x *PrefixLimit) GetFamily() *Family {
@@ -7443,7 +7544,7 @@ type PeerConf struct {
 
 func (x *PeerConf) Reset() {
 	*x = PeerConf{}
-	mi := &file_api_gobgp_proto_msgTypes[117]
+	mi := &file_api_gobgp_proto_msgTypes[119]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7455,7 +7556,7 @@ func (x *PeerConf) String() string {
 func (*PeerConf) ProtoMessage() {}
 
 func (x *PeerConf) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[117]
+	mi := &file_api_gobgp_proto_msgTypes[119]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7468,7 +7569,7 @@ func (x *PeerConf) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PeerConf.ProtoReflect.Descriptor instead.
 func (*PeerConf) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{117}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{119}
 }
 
 func (x *PeerConf) GetAuthPassword() string {
@@ -7611,7 +7712,7 @@ type PeerGroupConf struct {
 
 func (x *PeerGroupConf) Reset() {
 	*x = PeerGroupConf{}
-	mi := &file_api_gobgp_proto_msgTypes[118]
+	mi := &file_api_gobgp_proto_msgTypes[120]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7623,7 +7724,7 @@ func (x *PeerGroupConf) String() string {
 func (*PeerGroupConf) ProtoMessage() {}
 
 func (x *PeerGroupConf) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[118]
+	mi := &file_api_gobgp_proto_msgTypes[120]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7636,7 +7737,7 @@ func (x *PeerGroupConf) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PeerGroupConf.ProtoReflect.Descriptor instead.
 func (*PeerGroupConf) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{118}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{120}
 }
 
 func (x *PeerGroupConf) GetAuthPassword() string {
@@ -7749,7 +7850,7 @@ type PeerGroupState struct {
 
 func (x *PeerGroupState) Reset() {
 	*x = PeerGroupState{}
-	mi := &file_api_gobgp_proto_msgTypes[119]
+	mi := &file_api_gobgp_proto_msgTypes[121]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7761,7 +7862,7 @@ func (x *PeerGroupState) String() string {
 func (*PeerGroupState) ProtoMessage() {}
 
 func (x *PeerGroupState) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[119]
+	mi := &file_api_gobgp_proto_msgTypes[121]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7774,7 +7875,7 @@ func (x *PeerGroupState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PeerGroupState.ProtoReflect.Descriptor instead.
 func (*PeerGroupState) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{119}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{121}
 }
 
 func (x *PeerGroupState) GetAuthPassword() string {
@@ -7864,7 +7965,7 @@ type TtlSecurity struct {
 
 func (x *TtlSecurity) Reset() {
 	*x = TtlSecurity{}
-	mi := &file_api_gobgp_proto_msgTypes[120]
+	mi := &file_api_gobgp_proto_msgTypes[122]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7876,7 +7977,7 @@ func (x *TtlSecurity) String() string {
 func (*TtlSecurity) ProtoMessage() {}
 
 func (x *TtlSecurity) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[120]
+	mi := &file_api_gobgp_proto_msgTypes[122]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7889,7 +7990,7 @@ func (x *TtlSecurity) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TtlSecurity.ProtoReflect.Descriptor instead.
 func (*TtlSecurity) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{120}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{122}
 }
 
 func (x *TtlSecurity) GetEnabled() bool {
@@ -7916,7 +8017,7 @@ type EbgpMultihop struct {
 
 func (x *EbgpMultihop) Reset() {
 	*x = EbgpMultihop{}
-	mi := &file_api_gobgp_proto_msgTypes[121]
+	mi := &file_api_gobgp_proto_msgTypes[123]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7928,7 +8029,7 @@ func (x *EbgpMultihop) String() string {
 func (*EbgpMultihop) ProtoMessage() {}
 
 func (x *EbgpMultihop) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[121]
+	mi := &file_api_gobgp_proto_msgTypes[123]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7941,7 +8042,7 @@ func (x *EbgpMultihop) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EbgpMultihop.ProtoReflect.Descriptor instead.
 func (*EbgpMultihop) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{121}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{123}
 }
 
 func (x *EbgpMultihop) GetEnabled() bool {
@@ -7968,7 +8069,7 @@ type RouteReflector struct {
 
 func (x *RouteReflector) Reset() {
 	*x = RouteReflector{}
-	mi := &file_api_gobgp_proto_msgTypes[122]
+	mi := &file_api_gobgp_proto_msgTypes[124]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7980,7 +8081,7 @@ func (x *RouteReflector) String() string {
 func (*RouteReflector) ProtoMessage() {}
 
 func (x *RouteReflector) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[122]
+	mi := &file_api_gobgp_proto_msgTypes[124]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7993,7 +8094,7 @@ func (x *RouteReflector) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RouteReflector.ProtoReflect.Descriptor instead.
 func (*RouteReflector) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{122}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{124}
 }
 
 func (x *RouteReflector) GetRouteReflectorClient() bool {
@@ -8040,7 +8141,7 @@ type PeerState struct {
 
 func (x *PeerState) Reset() {
 	*x = PeerState{}
-	mi := &file_api_gobgp_proto_msgTypes[123]
+	mi := &file_api_gobgp_proto_msgTypes[125]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8052,7 +8153,7 @@ func (x *PeerState) String() string {
 func (*PeerState) ProtoMessage() {}
 
 func (x *PeerState) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[123]
+	mi := &file_api_gobgp_proto_msgTypes[125]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8065,7 +8166,7 @@ func (x *PeerState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PeerState.ProtoReflect.Descriptor instead.
 func (*PeerState) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{123}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{125}
 }
 
 func (x *PeerState) GetAuthPassword() string {
@@ -8232,7 +8333,7 @@ type Messages struct {
 
 func (x *Messages) Reset() {
 	*x = Messages{}
-	mi := &file_api_gobgp_proto_msgTypes[124]
+	mi := &file_api_gobgp_proto_msgTypes[126]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8244,7 +8345,7 @@ func (x *Messages) String() string {
 func (*Messages) ProtoMessage() {}
 
 func (x *Messages) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[124]
+	mi := &file_api_gobgp_proto_msgTypes[126]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8257,7 +8358,7 @@ func (x *Messages) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Messages.ProtoReflect.Descriptor instead.
 func (*Messages) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{124}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{126}
 }
 
 func (x *Messages) GetReceived() *Message {
@@ -8291,7 +8392,7 @@ type Message struct {
 
 func (x *Message) Reset() {
 	*x = Message{}
-	mi := &file_api_gobgp_proto_msgTypes[125]
+	mi := &file_api_gobgp_proto_msgTypes[127]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8303,7 +8404,7 @@ func (x *Message) String() string {
 func (*Message) ProtoMessage() {}
 
 func (x *Message) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[125]
+	mi := &file_api_gobgp_proto_msgTypes[127]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8316,7 +8417,7 @@ func (x *Message) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Message.ProtoReflect.Descriptor instead.
 func (*Message) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{125}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{127}
 }
 
 func (x *Message) GetNotification() uint64 {
@@ -8392,7 +8493,7 @@ type Queues struct {
 
 func (x *Queues) Reset() {
 	*x = Queues{}
-	mi := &file_api_gobgp_proto_msgTypes[126]
+	mi := &file_api_gobgp_proto_msgTypes[128]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8404,7 +8505,7 @@ func (x *Queues) String() string {
 func (*Queues) ProtoMessage() {}
 
 func (x *Queues) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[126]
+	mi := &file_api_gobgp_proto_msgTypes[128]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8417,7 +8518,7 @@ func (x *Queues) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Queues.ProtoReflect.Descriptor instead.
 func (*Queues) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{126}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{128}
 }
 
 func (x *Queues) GetInput() uint32 {
@@ -8444,7 +8545,7 @@ type Timers struct {
 
 func (x *Timers) Reset() {
 	*x = Timers{}
-	mi := &file_api_gobgp_proto_msgTypes[127]
+	mi := &file_api_gobgp_proto_msgTypes[129]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8456,7 +8557,7 @@ func (x *Timers) String() string {
 func (*Timers) ProtoMessage() {}
 
 func (x *Timers) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[127]
+	mi := &file_api_gobgp_proto_msgTypes[129]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8469,7 +8570,7 @@ func (x *Timers) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Timers.ProtoReflect.Descriptor instead.
 func (*Timers) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{127}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{129}
 }
 
 func (x *Timers) GetConfig() *TimersConfig {
@@ -8499,7 +8600,7 @@ type TimersConfig struct {
 
 func (x *TimersConfig) Reset() {
 	*x = TimersConfig{}
-	mi := &file_api_gobgp_proto_msgTypes[128]
+	mi := &file_api_gobgp_proto_msgTypes[130]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8511,7 +8612,7 @@ func (x *TimersConfig) String() string {
 func (*TimersConfig) ProtoMessage() {}
 
 func (x *TimersConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[128]
+	mi := &file_api_gobgp_proto_msgTypes[130]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8524,7 +8625,7 @@ func (x *TimersConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TimersConfig.ProtoReflect.Descriptor instead.
 func (*TimersConfig) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{128}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{130}
 }
 
 func (x *TimersConfig) GetConnectRetry() uint64 {
@@ -8577,7 +8678,7 @@ type TimersState struct {
 
 func (x *TimersState) Reset() {
 	*x = TimersState{}
-	mi := &file_api_gobgp_proto_msgTypes[129]
+	mi := &file_api_gobgp_proto_msgTypes[131]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8589,7 +8690,7 @@ func (x *TimersState) String() string {
 func (*TimersState) ProtoMessage() {}
 
 func (x *TimersState) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[129]
+	mi := &file_api_gobgp_proto_msgTypes[131]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8602,7 +8703,7 @@ func (x *TimersState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TimersState.ProtoReflect.Descriptor instead.
 func (*TimersState) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{129}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{131}
 }
 
 func (x *TimersState) GetConnectRetry() uint64 {
@@ -8671,7 +8772,7 @@ type Transport struct {
 
 func (x *Transport) Reset() {
 	*x = Transport{}
-	mi := &file_api_gobgp_proto_msgTypes[130]
+	mi := &file_api_gobgp_proto_msgTypes[132]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8683,7 +8784,7 @@ func (x *Transport) String() string {
 func (*Transport) ProtoMessage() {}
 
 func (x *Transport) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[130]
+	mi := &file_api_gobgp_proto_msgTypes[132]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8696,7 +8797,7 @@ func (x *Transport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Transport.ProtoReflect.Descriptor instead.
 func (*Transport) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{130}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{132}
 }
 
 func (x *Transport) GetLocalAddress() string {
@@ -8772,7 +8873,7 @@ type RouteServer struct {
 
 func (x *RouteServer) Reset() {
 	*x = RouteServer{}
-	mi := &file_api_gobgp_proto_msgTypes[131]
+	mi := &file_api_gobgp_proto_msgTypes[133]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8784,7 +8885,7 @@ func (x *RouteServer) String() string {
 func (*RouteServer) ProtoMessage() {}
 
 func (x *RouteServer) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[131]
+	mi := &file_api_gobgp_proto_msgTypes[133]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8797,7 +8898,7 @@ func (x *RouteServer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RouteServer.ProtoReflect.Descriptor instead.
 func (*RouteServer) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{131}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{133}
 }
 
 func (x *RouteServer) GetRouteServerClient() bool {
@@ -8833,7 +8934,7 @@ type GracefulRestart struct {
 
 func (x *GracefulRestart) Reset() {
 	*x = GracefulRestart{}
-	mi := &file_api_gobgp_proto_msgTypes[132]
+	mi := &file_api_gobgp_proto_msgTypes[134]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8845,7 +8946,7 @@ func (x *GracefulRestart) String() string {
 func (*GracefulRestart) ProtoMessage() {}
 
 func (x *GracefulRestart) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[132]
+	mi := &file_api_gobgp_proto_msgTypes[134]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8858,7 +8959,7 @@ func (x *GracefulRestart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GracefulRestart.ProtoReflect.Descriptor instead.
 func (*GracefulRestart) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{132}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{134}
 }
 
 func (x *GracefulRestart) GetEnabled() bool {
@@ -8947,7 +9048,7 @@ type MpGracefulRestartConfig struct {
 
 func (x *MpGracefulRestartConfig) Reset() {
 	*x = MpGracefulRestartConfig{}
-	mi := &file_api_gobgp_proto_msgTypes[133]
+	mi := &file_api_gobgp_proto_msgTypes[135]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8959,7 +9060,7 @@ func (x *MpGracefulRestartConfig) String() string {
 func (*MpGracefulRestartConfig) ProtoMessage() {}
 
 func (x *MpGracefulRestartConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[133]
+	mi := &file_api_gobgp_proto_msgTypes[135]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8972,7 +9073,7 @@ func (x *MpGracefulRestartConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MpGracefulRestartConfig.ProtoReflect.Descriptor instead.
 func (*MpGracefulRestartConfig) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{133}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{135}
 }
 
 func (x *MpGracefulRestartConfig) GetEnabled() bool {
@@ -8996,7 +9097,7 @@ type MpGracefulRestartState struct {
 
 func (x *MpGracefulRestartState) Reset() {
 	*x = MpGracefulRestartState{}
-	mi := &file_api_gobgp_proto_msgTypes[134]
+	mi := &file_api_gobgp_proto_msgTypes[136]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9008,7 +9109,7 @@ func (x *MpGracefulRestartState) String() string {
 func (*MpGracefulRestartState) ProtoMessage() {}
 
 func (x *MpGracefulRestartState) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[134]
+	mi := &file_api_gobgp_proto_msgTypes[136]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9021,7 +9122,7 @@ func (x *MpGracefulRestartState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MpGracefulRestartState.ProtoReflect.Descriptor instead.
 func (*MpGracefulRestartState) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{134}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{136}
 }
 
 func (x *MpGracefulRestartState) GetEnabled() bool {
@@ -9076,7 +9177,7 @@ type MpGracefulRestart struct {
 
 func (x *MpGracefulRestart) Reset() {
 	*x = MpGracefulRestart{}
-	mi := &file_api_gobgp_proto_msgTypes[135]
+	mi := &file_api_gobgp_proto_msgTypes[137]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9088,7 +9189,7 @@ func (x *MpGracefulRestart) String() string {
 func (*MpGracefulRestart) ProtoMessage() {}
 
 func (x *MpGracefulRestart) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[135]
+	mi := &file_api_gobgp_proto_msgTypes[137]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9101,7 +9202,7 @@ func (x *MpGracefulRestart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MpGracefulRestart.ProtoReflect.Descriptor instead.
 func (*MpGracefulRestart) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{135}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{137}
 }
 
 func (x *MpGracefulRestart) GetConfig() *MpGracefulRestartConfig {
@@ -9128,7 +9229,7 @@ type AfiSafiConfig struct {
 
 func (x *AfiSafiConfig) Reset() {
 	*x = AfiSafiConfig{}
-	mi := &file_api_gobgp_proto_msgTypes[136]
+	mi := &file_api_gobgp_proto_msgTypes[138]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9140,7 +9241,7 @@ func (x *AfiSafiConfig) String() string {
 func (*AfiSafiConfig) ProtoMessage() {}
 
 func (x *AfiSafiConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[136]
+	mi := &file_api_gobgp_proto_msgTypes[138]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9153,7 +9254,7 @@ func (x *AfiSafiConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AfiSafiConfig.ProtoReflect.Descriptor instead.
 func (*AfiSafiConfig) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{136}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{138}
 }
 
 func (x *AfiSafiConfig) GetFamily() *Family {
@@ -9183,7 +9284,7 @@ type AfiSafiState struct {
 
 func (x *AfiSafiState) Reset() {
 	*x = AfiSafiState{}
-	mi := &file_api_gobgp_proto_msgTypes[137]
+	mi := &file_api_gobgp_proto_msgTypes[139]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9195,7 +9296,7 @@ func (x *AfiSafiState) String() string {
 func (*AfiSafiState) ProtoMessage() {}
 
 func (x *AfiSafiState) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[137]
+	mi := &file_api_gobgp_proto_msgTypes[139]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9208,7 +9309,7 @@ func (x *AfiSafiState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AfiSafiState.ProtoReflect.Descriptor instead.
 func (*AfiSafiState) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{137}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{139}
 }
 
 func (x *AfiSafiState) GetFamily() *Family {
@@ -9261,7 +9362,7 @@ type RouteSelectionOptionsConfig struct {
 
 func (x *RouteSelectionOptionsConfig) Reset() {
 	*x = RouteSelectionOptionsConfig{}
-	mi := &file_api_gobgp_proto_msgTypes[138]
+	mi := &file_api_gobgp_proto_msgTypes[140]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9273,7 +9374,7 @@ func (x *RouteSelectionOptionsConfig) String() string {
 func (*RouteSelectionOptionsConfig) ProtoMessage() {}
 
 func (x *RouteSelectionOptionsConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[138]
+	mi := &file_api_gobgp_proto_msgTypes[140]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9286,7 +9387,7 @@ func (x *RouteSelectionOptionsConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RouteSelectionOptionsConfig.ProtoReflect.Descriptor instead.
 func (*RouteSelectionOptionsConfig) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{138}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{140}
 }
 
 func (x *RouteSelectionOptionsConfig) GetAlwaysCompareMed() bool {
@@ -9347,7 +9448,7 @@ type RouteTargetMembershipConfig struct {
 
 func (x *RouteTargetMembershipConfig) Reset() {
 	*x = RouteTargetMembershipConfig{}
-	mi := &file_api_gobgp_proto_msgTypes[139]
+	mi := &file_api_gobgp_proto_msgTypes[141]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9359,7 +9460,7 @@ func (x *RouteTargetMembershipConfig) String() string {
 func (*RouteTargetMembershipConfig) ProtoMessage() {}
 
 func (x *RouteTargetMembershipConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[139]
+	mi := &file_api_gobgp_proto_msgTypes[141]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9372,7 +9473,7 @@ func (x *RouteTargetMembershipConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RouteTargetMembershipConfig.ProtoReflect.Descriptor instead.
 func (*RouteTargetMembershipConfig) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{139}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{141}
 }
 
 func (x *RouteTargetMembershipConfig) GetDeferralTime() uint32 {
@@ -9391,7 +9492,7 @@ type RouteTargetMembershipState struct {
 
 func (x *RouteTargetMembershipState) Reset() {
 	*x = RouteTargetMembershipState{}
-	mi := &file_api_gobgp_proto_msgTypes[140]
+	mi := &file_api_gobgp_proto_msgTypes[142]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9403,7 +9504,7 @@ func (x *RouteTargetMembershipState) String() string {
 func (*RouteTargetMembershipState) ProtoMessage() {}
 
 func (x *RouteTargetMembershipState) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[140]
+	mi := &file_api_gobgp_proto_msgTypes[142]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9416,7 +9517,7 @@ func (x *RouteTargetMembershipState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RouteTargetMembershipState.ProtoReflect.Descriptor instead.
 func (*RouteTargetMembershipState) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{140}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{142}
 }
 
 func (x *RouteTargetMembershipState) GetDeferralTime() uint32 {
@@ -9436,7 +9537,7 @@ type RouteTargetMembership struct {
 
 func (x *RouteTargetMembership) Reset() {
 	*x = RouteTargetMembership{}
-	mi := &file_api_gobgp_proto_msgTypes[141]
+	mi := &file_api_gobgp_proto_msgTypes[143]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9448,7 +9549,7 @@ func (x *RouteTargetMembership) String() string {
 func (*RouteTargetMembership) ProtoMessage() {}
 
 func (x *RouteTargetMembership) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[141]
+	mi := &file_api_gobgp_proto_msgTypes[143]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9461,7 +9562,7 @@ func (x *RouteTargetMembership) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RouteTargetMembership.ProtoReflect.Descriptor instead.
 func (*RouteTargetMembership) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{141}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{143}
 }
 
 func (x *RouteTargetMembership) GetConfig() *RouteTargetMembershipConfig {
@@ -9488,7 +9589,7 @@ type LongLivedGracefulRestartConfig struct {
 
 func (x *LongLivedGracefulRestartConfig) Reset() {
 	*x = LongLivedGracefulRestartConfig{}
-	mi := &file_api_gobgp_proto_msgTypes[142]
+	mi := &file_api_gobgp_proto_msgTypes[144]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9500,7 +9601,7 @@ func (x *LongLivedGracefulRestartConfig) String() string {
 func (*LongLivedGracefulRestartConfig) ProtoMessage() {}
 
 func (x *LongLivedGracefulRestartConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[142]
+	mi := &file_api_gobgp_proto_msgTypes[144]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9513,7 +9614,7 @@ func (x *LongLivedGracefulRestartConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LongLivedGracefulRestartConfig.ProtoReflect.Descriptor instead.
 func (*LongLivedGracefulRestartConfig) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{142}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{144}
 }
 
 func (x *LongLivedGracefulRestartConfig) GetEnabled() bool {
@@ -9543,7 +9644,7 @@ type LongLivedGracefulRestartState struct {
 
 func (x *LongLivedGracefulRestartState) Reset() {
 	*x = LongLivedGracefulRestartState{}
-	mi := &file_api_gobgp_proto_msgTypes[143]
+	mi := &file_api_gobgp_proto_msgTypes[145]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9555,7 +9656,7 @@ func (x *LongLivedGracefulRestartState) String() string {
 func (*LongLivedGracefulRestartState) ProtoMessage() {}
 
 func (x *LongLivedGracefulRestartState) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[143]
+	mi := &file_api_gobgp_proto_msgTypes[145]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9568,7 +9669,7 @@ func (x *LongLivedGracefulRestartState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LongLivedGracefulRestartState.ProtoReflect.Descriptor instead.
 func (*LongLivedGracefulRestartState) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{143}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{145}
 }
 
 func (x *LongLivedGracefulRestartState) GetEnabled() bool {
@@ -9616,7 +9717,7 @@ type LongLivedGracefulRestart struct {
 
 func (x *LongLivedGracefulRestart) Reset() {
 	*x = LongLivedGracefulRestart{}
-	mi := &file_api_gobgp_proto_msgTypes[144]
+	mi := &file_api_gobgp_proto_msgTypes[146]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9628,7 +9729,7 @@ func (x *LongLivedGracefulRestart) String() string {
 func (*LongLivedGracefulRestart) ProtoMessage() {}
 
 func (x *LongLivedGracefulRestart) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[144]
+	mi := &file_api_gobgp_proto_msgTypes[146]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9641,7 +9742,7 @@ func (x *LongLivedGracefulRestart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LongLivedGracefulRestart.ProtoReflect.Descriptor instead.
 func (*LongLivedGracefulRestart) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{144}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{146}
 }
 
 func (x *LongLivedGracefulRestart) GetConfig() *LongLivedGracefulRestartConfig {
@@ -9674,7 +9775,7 @@ type AfiSafi struct {
 
 func (x *AfiSafi) Reset() {
 	*x = AfiSafi{}
-	mi := &file_api_gobgp_proto_msgTypes[145]
+	mi := &file_api_gobgp_proto_msgTypes[147]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9686,7 +9787,7 @@ func (x *AfiSafi) String() string {
 func (*AfiSafi) ProtoMessage() {}
 
 func (x *AfiSafi) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[145]
+	mi := &file_api_gobgp_proto_msgTypes[147]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9699,7 +9800,7 @@ func (x *AfiSafi) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AfiSafi.ProtoReflect.Descriptor instead.
 func (*AfiSafi) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{145}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{147}
 }
 
 func (x *AfiSafi) GetMpGracefulRestart() *MpGracefulRestart {
@@ -9768,7 +9869,7 @@ type AddPathsConfig struct {
 
 func (x *AddPathsConfig) Reset() {
 	*x = AddPathsConfig{}
-	mi := &file_api_gobgp_proto_msgTypes[146]
+	mi := &file_api_gobgp_proto_msgTypes[148]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9780,7 +9881,7 @@ func (x *AddPathsConfig) String() string {
 func (*AddPathsConfig) ProtoMessage() {}
 
 func (x *AddPathsConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[146]
+	mi := &file_api_gobgp_proto_msgTypes[148]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9793,7 +9894,7 @@ func (x *AddPathsConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddPathsConfig.ProtoReflect.Descriptor instead.
 func (*AddPathsConfig) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{146}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{148}
 }
 
 func (x *AddPathsConfig) GetReceive() bool {
@@ -9820,7 +9921,7 @@ type AddPathsState struct {
 
 func (x *AddPathsState) Reset() {
 	*x = AddPathsState{}
-	mi := &file_api_gobgp_proto_msgTypes[147]
+	mi := &file_api_gobgp_proto_msgTypes[149]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9832,7 +9933,7 @@ func (x *AddPathsState) String() string {
 func (*AddPathsState) ProtoMessage() {}
 
 func (x *AddPathsState) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[147]
+	mi := &file_api_gobgp_proto_msgTypes[149]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9845,7 +9946,7 @@ func (x *AddPathsState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddPathsState.ProtoReflect.Descriptor instead.
 func (*AddPathsState) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{147}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{149}
 }
 
 func (x *AddPathsState) GetReceive() bool {
@@ -9872,7 +9973,7 @@ type AddPaths struct {
 
 func (x *AddPaths) Reset() {
 	*x = AddPaths{}
-	mi := &file_api_gobgp_proto_msgTypes[148]
+	mi := &file_api_gobgp_proto_msgTypes[150]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9884,7 +9985,7 @@ func (x *AddPaths) String() string {
 func (*AddPaths) ProtoMessage() {}
 
 func (x *AddPaths) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[148]
+	mi := &file_api_gobgp_proto_msgTypes[150]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9897,7 +9998,7 @@ func (x *AddPaths) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddPaths.ProtoReflect.Descriptor instead.
 func (*AddPaths) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{148}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{150}
 }
 
 func (x *AddPaths) GetConfig() *AddPathsConfig {
@@ -9929,7 +10030,7 @@ type Prefix struct {
 
 func (x *Prefix) Reset() {
 	*x = Prefix{}
-	mi := &file_api_gobgp_proto_msgTypes[149]
+	mi := &file_api_gobgp_proto_msgTypes[151]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9941,7 +10042,7 @@ func (x *Prefix) String() string {
 func (*Prefix) ProtoMessage() {}
 
 func (x *Prefix) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[149]
+	mi := &file_api_gobgp_proto_msgTypes[151]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9954,7 +10055,7 @@ func (x *Prefix) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Prefix.ProtoReflect.Descriptor instead.
 func (*Prefix) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{149}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{151}
 }
 
 func (x *Prefix) GetIpPrefix() string {
@@ -9997,7 +10098,7 @@ type DefinedSet struct {
 
 func (x *DefinedSet) Reset() {
 	*x = DefinedSet{}
-	mi := &file_api_gobgp_proto_msgTypes[150]
+	mi := &file_api_gobgp_proto_msgTypes[152]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10009,7 +10110,7 @@ func (x *DefinedSet) String() string {
 func (*DefinedSet) ProtoMessage() {}
 
 func (x *DefinedSet) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[150]
+	mi := &file_api_gobgp_proto_msgTypes[152]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10022,7 +10123,7 @@ func (x *DefinedSet) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DefinedSet.ProtoReflect.Descriptor instead.
 func (*DefinedSet) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{150}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{152}
 }
 
 func (x *DefinedSet) GetDefinedType() DefinedType {
@@ -10063,7 +10164,7 @@ type MatchSet struct {
 
 func (x *MatchSet) Reset() {
 	*x = MatchSet{}
-	mi := &file_api_gobgp_proto_msgTypes[151]
+	mi := &file_api_gobgp_proto_msgTypes[153]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10075,7 +10176,7 @@ func (x *MatchSet) String() string {
 func (*MatchSet) ProtoMessage() {}
 
 func (x *MatchSet) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[151]
+	mi := &file_api_gobgp_proto_msgTypes[153]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10088,7 +10189,7 @@ func (x *MatchSet) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MatchSet.ProtoReflect.Descriptor instead.
 func (*MatchSet) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{151}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{153}
 }
 
 func (x *MatchSet) GetType() MatchSet_Type {
@@ -10115,7 +10216,7 @@ type AsPathLength struct {
 
 func (x *AsPathLength) Reset() {
 	*x = AsPathLength{}
-	mi := &file_api_gobgp_proto_msgTypes[152]
+	mi := &file_api_gobgp_proto_msgTypes[154]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10127,7 +10228,7 @@ func (x *AsPathLength) String() string {
 func (*AsPathLength) ProtoMessage() {}
 
 func (x *AsPathLength) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[152]
+	mi := &file_api_gobgp_proto_msgTypes[154]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10140,7 +10241,7 @@ func (x *AsPathLength) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AsPathLength.ProtoReflect.Descriptor instead.
 func (*AsPathLength) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{152}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{154}
 }
 
 func (x *AsPathLength) GetType() Comparison {
@@ -10167,7 +10268,7 @@ type CommunityCount struct {
 
 func (x *CommunityCount) Reset() {
 	*x = CommunityCount{}
-	mi := &file_api_gobgp_proto_msgTypes[153]
+	mi := &file_api_gobgp_proto_msgTypes[155]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10179,7 +10280,7 @@ func (x *CommunityCount) String() string {
 func (*CommunityCount) ProtoMessage() {}
 
 func (x *CommunityCount) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[153]
+	mi := &file_api_gobgp_proto_msgTypes[155]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10192,7 +10293,7 @@ func (x *CommunityCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommunityCount.ProtoReflect.Descriptor instead.
 func (*CommunityCount) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{153}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{155}
 }
 
 func (x *CommunityCount) GetType() Comparison {
@@ -10218,7 +10319,7 @@ type LocalPrefEq struct {
 
 func (x *LocalPrefEq) Reset() {
 	*x = LocalPrefEq{}
-	mi := &file_api_gobgp_proto_msgTypes[154]
+	mi := &file_api_gobgp_proto_msgTypes[156]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10230,7 +10331,7 @@ func (x *LocalPrefEq) String() string {
 func (*LocalPrefEq) ProtoMessage() {}
 
 func (x *LocalPrefEq) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[154]
+	mi := &file_api_gobgp_proto_msgTypes[156]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10243,7 +10344,7 @@ func (x *LocalPrefEq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LocalPrefEq.ProtoReflect.Descriptor instead.
 func (*LocalPrefEq) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{154}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{156}
 }
 
 func (x *LocalPrefEq) GetValue() uint32 {
@@ -10262,7 +10363,7 @@ type MedEq struct {
 
 func (x *MedEq) Reset() {
 	*x = MedEq{}
-	mi := &file_api_gobgp_proto_msgTypes[155]
+	mi := &file_api_gobgp_proto_msgTypes[157]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10274,7 +10375,7 @@ func (x *MedEq) String() string {
 func (*MedEq) ProtoMessage() {}
 
 func (x *MedEq) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[155]
+	mi := &file_api_gobgp_proto_msgTypes[157]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10287,7 +10388,7 @@ func (x *MedEq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MedEq.ProtoReflect.Descriptor instead.
 func (*MedEq) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{155}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{157}
 }
 
 func (x *MedEq) GetValue() uint32 {
@@ -10320,7 +10421,7 @@ type Conditions struct {
 
 func (x *Conditions) Reset() {
 	*x = Conditions{}
-	mi := &file_api_gobgp_proto_msgTypes[156]
+	mi := &file_api_gobgp_proto_msgTypes[158]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10332,7 +10433,7 @@ func (x *Conditions) String() string {
 func (*Conditions) ProtoMessage() {}
 
 func (x *Conditions) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[156]
+	mi := &file_api_gobgp_proto_msgTypes[158]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10345,7 +10446,7 @@ func (x *Conditions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Conditions.ProtoReflect.Descriptor instead.
 func (*Conditions) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{156}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{158}
 }
 
 func (x *Conditions) GetPrefixSet() *MatchSet {
@@ -10463,7 +10564,7 @@ type CommunityAction struct {
 
 func (x *CommunityAction) Reset() {
 	*x = CommunityAction{}
-	mi := &file_api_gobgp_proto_msgTypes[157]
+	mi := &file_api_gobgp_proto_msgTypes[159]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10475,7 +10576,7 @@ func (x *CommunityAction) String() string {
 func (*CommunityAction) ProtoMessage() {}
 
 func (x *CommunityAction) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[157]
+	mi := &file_api_gobgp_proto_msgTypes[159]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10488,7 +10589,7 @@ func (x *CommunityAction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommunityAction.ProtoReflect.Descriptor instead.
 func (*CommunityAction) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{157}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{159}
 }
 
 func (x *CommunityAction) GetType() CommunityAction_Type {
@@ -10515,7 +10616,7 @@ type MedAction struct {
 
 func (x *MedAction) Reset() {
 	*x = MedAction{}
-	mi := &file_api_gobgp_proto_msgTypes[158]
+	mi := &file_api_gobgp_proto_msgTypes[160]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10527,7 +10628,7 @@ func (x *MedAction) String() string {
 func (*MedAction) ProtoMessage() {}
 
 func (x *MedAction) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[158]
+	mi := &file_api_gobgp_proto_msgTypes[160]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10540,7 +10641,7 @@ func (x *MedAction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MedAction.ProtoReflect.Descriptor instead.
 func (*MedAction) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{158}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{160}
 }
 
 func (x *MedAction) GetType() MedAction_Type {
@@ -10568,7 +10669,7 @@ type AsPrependAction struct {
 
 func (x *AsPrependAction) Reset() {
 	*x = AsPrependAction{}
-	mi := &file_api_gobgp_proto_msgTypes[159]
+	mi := &file_api_gobgp_proto_msgTypes[161]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10580,7 +10681,7 @@ func (x *AsPrependAction) String() string {
 func (*AsPrependAction) ProtoMessage() {}
 
 func (x *AsPrependAction) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[159]
+	mi := &file_api_gobgp_proto_msgTypes[161]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10593,7 +10694,7 @@ func (x *AsPrependAction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AsPrependAction.ProtoReflect.Descriptor instead.
 func (*AsPrependAction) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{159}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{161}
 }
 
 func (x *AsPrependAction) GetAsn() uint32 {
@@ -10629,7 +10730,7 @@ type NexthopAction struct {
 
 func (x *NexthopAction) Reset() {
 	*x = NexthopAction{}
-	mi := &file_api_gobgp_proto_msgTypes[160]
+	mi := &file_api_gobgp_proto_msgTypes[162]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10641,7 +10742,7 @@ func (x *NexthopAction) String() string {
 func (*NexthopAction) ProtoMessage() {}
 
 func (x *NexthopAction) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[160]
+	mi := &file_api_gobgp_proto_msgTypes[162]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10654,7 +10755,7 @@ func (x *NexthopAction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NexthopAction.ProtoReflect.Descriptor instead.
 func (*NexthopAction) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{160}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{162}
 }
 
 func (x *NexthopAction) GetAddress() string {
@@ -10694,7 +10795,7 @@ type LocalPrefAction struct {
 
 func (x *LocalPrefAction) Reset() {
 	*x = LocalPrefAction{}
-	mi := &file_api_gobgp_proto_msgTypes[161]
+	mi := &file_api_gobgp_proto_msgTypes[163]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10706,7 +10807,7 @@ func (x *LocalPrefAction) String() string {
 func (*LocalPrefAction) ProtoMessage() {}
 
 func (x *LocalPrefAction) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[161]
+	mi := &file_api_gobgp_proto_msgTypes[163]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10719,7 +10820,7 @@ func (x *LocalPrefAction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LocalPrefAction.ProtoReflect.Descriptor instead.
 func (*LocalPrefAction) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{161}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{163}
 }
 
 func (x *LocalPrefAction) GetValue() uint32 {
@@ -10738,7 +10839,7 @@ type OriginAction struct {
 
 func (x *OriginAction) Reset() {
 	*x = OriginAction{}
-	mi := &file_api_gobgp_proto_msgTypes[162]
+	mi := &file_api_gobgp_proto_msgTypes[164]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10750,7 +10851,7 @@ func (x *OriginAction) String() string {
 func (*OriginAction) ProtoMessage() {}
 
 func (x *OriginAction) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[162]
+	mi := &file_api_gobgp_proto_msgTypes[164]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10763,7 +10864,7 @@ func (x *OriginAction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OriginAction.ProtoReflect.Descriptor instead.
 func (*OriginAction) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{162}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{164}
 }
 
 func (x *OriginAction) GetOrigin() OriginType {
@@ -10790,7 +10891,7 @@ type Actions struct {
 
 func (x *Actions) Reset() {
 	*x = Actions{}
-	mi := &file_api_gobgp_proto_msgTypes[163]
+	mi := &file_api_gobgp_proto_msgTypes[165]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10802,7 +10903,7 @@ func (x *Actions) String() string {
 func (*Actions) ProtoMessage() {}
 
 func (x *Actions) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[163]
+	mi := &file_api_gobgp_proto_msgTypes[165]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10815,7 +10916,7 @@ func (x *Actions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Actions.ProtoReflect.Descriptor instead.
 func (*Actions) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{163}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{165}
 }
 
 func (x *Actions) GetRouteAction() RouteAction {
@@ -10892,7 +10993,7 @@ type Statement struct {
 
 func (x *Statement) Reset() {
 	*x = Statement{}
-	mi := &file_api_gobgp_proto_msgTypes[164]
+	mi := &file_api_gobgp_proto_msgTypes[166]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10904,7 +11005,7 @@ func (x *Statement) String() string {
 func (*Statement) ProtoMessage() {}
 
 func (x *Statement) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[164]
+	mi := &file_api_gobgp_proto_msgTypes[166]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10917,7 +11018,7 @@ func (x *Statement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Statement.ProtoReflect.Descriptor instead.
 func (*Statement) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{164}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{166}
 }
 
 func (x *Statement) GetName() string {
@@ -10951,7 +11052,7 @@ type Policy struct {
 
 func (x *Policy) Reset() {
 	*x = Policy{}
-	mi := &file_api_gobgp_proto_msgTypes[165]
+	mi := &file_api_gobgp_proto_msgTypes[167]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10963,7 +11064,7 @@ func (x *Policy) String() string {
 func (*Policy) ProtoMessage() {}
 
 func (x *Policy) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[165]
+	mi := &file_api_gobgp_proto_msgTypes[167]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10976,7 +11077,7 @@ func (x *Policy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Policy.ProtoReflect.Descriptor instead.
 func (*Policy) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{165}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{167}
 }
 
 func (x *Policy) GetName() string {
@@ -11005,7 +11106,7 @@ type PolicyAssignment struct {
 
 func (x *PolicyAssignment) Reset() {
 	*x = PolicyAssignment{}
-	mi := &file_api_gobgp_proto_msgTypes[166]
+	mi := &file_api_gobgp_proto_msgTypes[168]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11017,7 +11118,7 @@ func (x *PolicyAssignment) String() string {
 func (*PolicyAssignment) ProtoMessage() {}
 
 func (x *PolicyAssignment) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[166]
+	mi := &file_api_gobgp_proto_msgTypes[168]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11030,7 +11131,7 @@ func (x *PolicyAssignment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PolicyAssignment.ProtoReflect.Descriptor instead.
 func (*PolicyAssignment) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{166}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{168}
 }
 
 func (x *PolicyAssignment) GetName() string {
@@ -11071,7 +11172,7 @@ type RoutingPolicy struct {
 
 func (x *RoutingPolicy) Reset() {
 	*x = RoutingPolicy{}
-	mi := &file_api_gobgp_proto_msgTypes[167]
+	mi := &file_api_gobgp_proto_msgTypes[169]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11083,7 +11184,7 @@ func (x *RoutingPolicy) String() string {
 func (*RoutingPolicy) ProtoMessage() {}
 
 func (x *RoutingPolicy) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[167]
+	mi := &file_api_gobgp_proto_msgTypes[169]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11096,7 +11197,7 @@ func (x *RoutingPolicy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RoutingPolicy.ProtoReflect.Descriptor instead.
 func (*RoutingPolicy) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{167}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{169}
 }
 
 func (x *RoutingPolicy) GetDefinedSets() []*DefinedSet {
@@ -11126,7 +11227,7 @@ type Roa struct {
 
 func (x *Roa) Reset() {
 	*x = Roa{}
-	mi := &file_api_gobgp_proto_msgTypes[168]
+	mi := &file_api_gobgp_proto_msgTypes[170]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11138,7 +11239,7 @@ func (x *Roa) String() string {
 func (*Roa) ProtoMessage() {}
 
 func (x *Roa) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[168]
+	mi := &file_api_gobgp_proto_msgTypes[170]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11151,7 +11252,7 @@ func (x *Roa) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Roa.ProtoReflect.Descriptor instead.
 func (*Roa) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{168}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{170}
 }
 
 func (x *Roa) GetAsn() uint32 {
@@ -11202,7 +11303,7 @@ type Vrf struct {
 
 func (x *Vrf) Reset() {
 	*x = Vrf{}
-	mi := &file_api_gobgp_proto_msgTypes[169]
+	mi := &file_api_gobgp_proto_msgTypes[171]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11214,7 +11315,7 @@ func (x *Vrf) String() string {
 func (*Vrf) ProtoMessage() {}
 
 func (x *Vrf) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[169]
+	mi := &file_api_gobgp_proto_msgTypes[171]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11227,7 +11328,7 @@ func (x *Vrf) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Vrf.ProtoReflect.Descriptor instead.
 func (*Vrf) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{169}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{171}
 }
 
 func (x *Vrf) GetName() string {
@@ -11275,7 +11376,7 @@ type DefaultRouteDistance struct {
 
 func (x *DefaultRouteDistance) Reset() {
 	*x = DefaultRouteDistance{}
-	mi := &file_api_gobgp_proto_msgTypes[170]
+	mi := &file_api_gobgp_proto_msgTypes[172]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11287,7 +11388,7 @@ func (x *DefaultRouteDistance) String() string {
 func (*DefaultRouteDistance) ProtoMessage() {}
 
 func (x *DefaultRouteDistance) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[170]
+	mi := &file_api_gobgp_proto_msgTypes[172]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11300,7 +11401,7 @@ func (x *DefaultRouteDistance) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DefaultRouteDistance.ProtoReflect.Descriptor instead.
 func (*DefaultRouteDistance) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{170}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{172}
 }
 
 func (x *DefaultRouteDistance) GetExternalRouteDistance() uint32 {
@@ -11335,7 +11436,7 @@ type Global struct {
 
 func (x *Global) Reset() {
 	*x = Global{}
-	mi := &file_api_gobgp_proto_msgTypes[171]
+	mi := &file_api_gobgp_proto_msgTypes[173]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11347,7 +11448,7 @@ func (x *Global) String() string {
 func (*Global) ProtoMessage() {}
 
 func (x *Global) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[171]
+	mi := &file_api_gobgp_proto_msgTypes[173]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11360,7 +11461,7 @@ func (x *Global) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Global.ProtoReflect.Descriptor instead.
 func (*Global) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{171}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{173}
 }
 
 func (x *Global) GetAsn() uint32 {
@@ -11444,7 +11545,7 @@ type Confederation struct {
 
 func (x *Confederation) Reset() {
 	*x = Confederation{}
-	mi := &file_api_gobgp_proto_msgTypes[172]
+	mi := &file_api_gobgp_proto_msgTypes[174]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11456,7 +11557,7 @@ func (x *Confederation) String() string {
 func (*Confederation) ProtoMessage() {}
 
 func (x *Confederation) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[172]
+	mi := &file_api_gobgp_proto_msgTypes[174]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11469,7 +11570,7 @@ func (x *Confederation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Confederation.ProtoReflect.Descriptor instead.
 func (*Confederation) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{172}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{174}
 }
 
 func (x *Confederation) GetEnabled() bool {
@@ -11503,7 +11604,7 @@ type RPKIConf struct {
 
 func (x *RPKIConf) Reset() {
 	*x = RPKIConf{}
-	mi := &file_api_gobgp_proto_msgTypes[173]
+	mi := &file_api_gobgp_proto_msgTypes[175]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11515,7 +11616,7 @@ func (x *RPKIConf) String() string {
 func (*RPKIConf) ProtoMessage() {}
 
 func (x *RPKIConf) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[173]
+	mi := &file_api_gobgp_proto_msgTypes[175]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11528,7 +11629,7 @@ func (x *RPKIConf) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RPKIConf.ProtoReflect.Descriptor instead.
 func (*RPKIConf) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{173}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{175}
 }
 
 func (x *RPKIConf) GetAddress() string {
@@ -11570,7 +11671,7 @@ type RPKIState struct {
 
 func (x *RPKIState) Reset() {
 	*x = RPKIState{}
-	mi := &file_api_gobgp_proto_msgTypes[174]
+	mi := &file_api_gobgp_proto_msgTypes[176]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11582,7 +11683,7 @@ func (x *RPKIState) String() string {
 func (*RPKIState) ProtoMessage() {}
 
 func (x *RPKIState) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[174]
+	mi := &file_api_gobgp_proto_msgTypes[176]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11595,7 +11696,7 @@ func (x *RPKIState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RPKIState.ProtoReflect.Descriptor instead.
 func (*RPKIState) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{174}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{176}
 }
 
 func (x *RPKIState) GetUptime() *timestamppb.Timestamp {
@@ -11727,7 +11828,7 @@ type Rpki struct {
 
 func (x *Rpki) Reset() {
 	*x = Rpki{}
-	mi := &file_api_gobgp_proto_msgTypes[175]
+	mi := &file_api_gobgp_proto_msgTypes[177]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11739,7 +11840,7 @@ func (x *Rpki) String() string {
 func (*Rpki) ProtoMessage() {}
 
 func (x *Rpki) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[175]
+	mi := &file_api_gobgp_proto_msgTypes[177]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11752,7 +11853,7 @@ func (x *Rpki) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Rpki.ProtoReflect.Descriptor instead.
 func (*Rpki) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{175}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{177}
 }
 
 func (x *Rpki) GetConf() *RPKIConf {
@@ -11778,7 +11879,7 @@ type SetLogLevelRequest struct {
 
 func (x *SetLogLevelRequest) Reset() {
 	*x = SetLogLevelRequest{}
-	mi := &file_api_gobgp_proto_msgTypes[176]
+	mi := &file_api_gobgp_proto_msgTypes[178]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11790,7 +11891,7 @@ func (x *SetLogLevelRequest) String() string {
 func (*SetLogLevelRequest) ProtoMessage() {}
 
 func (x *SetLogLevelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[176]
+	mi := &file_api_gobgp_proto_msgTypes[178]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11803,7 +11904,7 @@ func (x *SetLogLevelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetLogLevelRequest.ProtoReflect.Descriptor instead.
 func (*SetLogLevelRequest) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{176}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{178}
 }
 
 func (x *SetLogLevelRequest) GetLevel() SetLogLevelRequest_Level {
@@ -11821,7 +11922,7 @@ type SetLogLevelResponse struct {
 
 func (x *SetLogLevelResponse) Reset() {
 	*x = SetLogLevelResponse{}
-	mi := &file_api_gobgp_proto_msgTypes[177]
+	mi := &file_api_gobgp_proto_msgTypes[179]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11833,7 +11934,7 @@ func (x *SetLogLevelResponse) String() string {
 func (*SetLogLevelResponse) ProtoMessage() {}
 
 func (x *SetLogLevelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[177]
+	mi := &file_api_gobgp_proto_msgTypes[179]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11846,7 +11947,7 @@ func (x *SetLogLevelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetLogLevelResponse.ProtoReflect.Descriptor instead.
 func (*SetLogLevelResponse) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{177}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{179}
 }
 
 type BfdAsyncCounters struct {
@@ -11861,7 +11962,7 @@ type BfdAsyncCounters struct {
 
 func (x *BfdAsyncCounters) Reset() {
 	*x = BfdAsyncCounters{}
-	mi := &file_api_gobgp_proto_msgTypes[178]
+	mi := &file_api_gobgp_proto_msgTypes[180]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11873,7 +11974,7 @@ func (x *BfdAsyncCounters) String() string {
 func (*BfdAsyncCounters) ProtoMessage() {}
 
 func (x *BfdAsyncCounters) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[178]
+	mi := &file_api_gobgp_proto_msgTypes[180]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11886,7 +11987,7 @@ func (x *BfdAsyncCounters) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BfdAsyncCounters.ProtoReflect.Descriptor instead.
 func (*BfdAsyncCounters) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{178}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{180}
 }
 
 func (x *BfdAsyncCounters) GetLastPacketTransmitted() uint64 {
@@ -11935,7 +12036,7 @@ type BfdPeerState struct {
 
 func (x *BfdPeerState) Reset() {
 	*x = BfdPeerState{}
-	mi := &file_api_gobgp_proto_msgTypes[179]
+	mi := &file_api_gobgp_proto_msgTypes[181]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11947,7 +12048,7 @@ func (x *BfdPeerState) String() string {
 func (*BfdPeerState) ProtoMessage() {}
 
 func (x *BfdPeerState) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[179]
+	mi := &file_api_gobgp_proto_msgTypes[181]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11960,7 +12061,7 @@ func (x *BfdPeerState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BfdPeerState.ProtoReflect.Descriptor instead.
 func (*BfdPeerState) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{179}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{181}
 }
 
 func (x *BfdPeerState) GetSessionState() BfdSessionState {
@@ -12047,7 +12148,7 @@ type BfdPeerConfig struct {
 
 func (x *BfdPeerConfig) Reset() {
 	*x = BfdPeerConfig{}
-	mi := &file_api_gobgp_proto_msgTypes[180]
+	mi := &file_api_gobgp_proto_msgTypes[182]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12059,7 +12160,7 @@ func (x *BfdPeerConfig) String() string {
 func (*BfdPeerConfig) ProtoMessage() {}
 
 func (x *BfdPeerConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[180]
+	mi := &file_api_gobgp_proto_msgTypes[182]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12072,7 +12173,7 @@ func (x *BfdPeerConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BfdPeerConfig.ProtoReflect.Descriptor instead.
 func (*BfdPeerConfig) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{180}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{182}
 }
 
 func (x *BfdPeerConfig) GetEnabled() bool {
@@ -12130,7 +12231,7 @@ type BfdState struct {
 
 func (x *BfdState) Reset() {
 	*x = BfdState{}
-	mi := &file_api_gobgp_proto_msgTypes[181]
+	mi := &file_api_gobgp_proto_msgTypes[183]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12142,7 +12243,7 @@ func (x *BfdState) String() string {
 func (*BfdState) ProtoMessage() {}
 
 func (x *BfdState) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[181]
+	mi := &file_api_gobgp_proto_msgTypes[183]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12155,7 +12256,7 @@ func (x *BfdState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BfdState.ProtoReflect.Descriptor instead.
 func (*BfdState) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{181}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{183}
 }
 
 func (x *BfdState) GetReceivedPacket() uint64 {
@@ -12206,7 +12307,7 @@ type TcpAoKey struct {
 
 func (x *TcpAoKey) Reset() {
 	*x = TcpAoKey{}
-	mi := &file_api_gobgp_proto_msgTypes[182]
+	mi := &file_api_gobgp_proto_msgTypes[184]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12218,7 +12319,7 @@ func (x *TcpAoKey) String() string {
 func (*TcpAoKey) ProtoMessage() {}
 
 func (x *TcpAoKey) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[182]
+	mi := &file_api_gobgp_proto_msgTypes[184]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12231,7 +12332,7 @@ func (x *TcpAoKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TcpAoKey.ProtoReflect.Descriptor instead.
 func (*TcpAoKey) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{182}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{184}
 }
 
 func (x *TcpAoKey) GetSendId() uint32 {
@@ -12279,7 +12380,7 @@ type TcpAoKeychain struct {
 
 func (x *TcpAoKeychain) Reset() {
 	*x = TcpAoKeychain{}
-	mi := &file_api_gobgp_proto_msgTypes[183]
+	mi := &file_api_gobgp_proto_msgTypes[185]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12291,7 +12392,7 @@ func (x *TcpAoKeychain) String() string {
 func (*TcpAoKeychain) ProtoMessage() {}
 
 func (x *TcpAoKeychain) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[183]
+	mi := &file_api_gobgp_proto_msgTypes[185]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12304,7 +12405,7 @@ func (x *TcpAoKeychain) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TcpAoKeychain.ProtoReflect.Descriptor instead.
 func (*TcpAoKeychain) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{183}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{185}
 }
 
 func (x *TcpAoKeychain) GetName() string {
@@ -12330,7 +12431,7 @@ type AddTcpAoKeychainRequest struct {
 
 func (x *AddTcpAoKeychainRequest) Reset() {
 	*x = AddTcpAoKeychainRequest{}
-	mi := &file_api_gobgp_proto_msgTypes[184]
+	mi := &file_api_gobgp_proto_msgTypes[186]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12342,7 +12443,7 @@ func (x *AddTcpAoKeychainRequest) String() string {
 func (*AddTcpAoKeychainRequest) ProtoMessage() {}
 
 func (x *AddTcpAoKeychainRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[184]
+	mi := &file_api_gobgp_proto_msgTypes[186]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12355,7 +12456,7 @@ func (x *AddTcpAoKeychainRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddTcpAoKeychainRequest.ProtoReflect.Descriptor instead.
 func (*AddTcpAoKeychainRequest) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{184}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{186}
 }
 
 func (x *AddTcpAoKeychainRequest) GetKeychain() *TcpAoKeychain {
@@ -12373,7 +12474,7 @@ type AddTcpAoKeychainResponse struct {
 
 func (x *AddTcpAoKeychainResponse) Reset() {
 	*x = AddTcpAoKeychainResponse{}
-	mi := &file_api_gobgp_proto_msgTypes[185]
+	mi := &file_api_gobgp_proto_msgTypes[187]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12385,7 +12486,7 @@ func (x *AddTcpAoKeychainResponse) String() string {
 func (*AddTcpAoKeychainResponse) ProtoMessage() {}
 
 func (x *AddTcpAoKeychainResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[185]
+	mi := &file_api_gobgp_proto_msgTypes[187]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12398,7 +12499,7 @@ func (x *AddTcpAoKeychainResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddTcpAoKeychainResponse.ProtoReflect.Descriptor instead.
 func (*AddTcpAoKeychainResponse) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{185}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{187}
 }
 
 type UpdateTcpAoKeychainRequest struct {
@@ -12412,7 +12513,7 @@ type UpdateTcpAoKeychainRequest struct {
 
 func (x *UpdateTcpAoKeychainRequest) Reset() {
 	*x = UpdateTcpAoKeychainRequest{}
-	mi := &file_api_gobgp_proto_msgTypes[186]
+	mi := &file_api_gobgp_proto_msgTypes[188]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12424,7 +12525,7 @@ func (x *UpdateTcpAoKeychainRequest) String() string {
 func (*UpdateTcpAoKeychainRequest) ProtoMessage() {}
 
 func (x *UpdateTcpAoKeychainRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[186]
+	mi := &file_api_gobgp_proto_msgTypes[188]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12437,7 +12538,7 @@ func (x *UpdateTcpAoKeychainRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateTcpAoKeychainRequest.ProtoReflect.Descriptor instead.
 func (*UpdateTcpAoKeychainRequest) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{186}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{188}
 }
 
 func (x *UpdateTcpAoKeychainRequest) GetName() string {
@@ -12470,7 +12571,7 @@ type UpdateTcpAoKeychainResponse struct {
 
 func (x *UpdateTcpAoKeychainResponse) Reset() {
 	*x = UpdateTcpAoKeychainResponse{}
-	mi := &file_api_gobgp_proto_msgTypes[187]
+	mi := &file_api_gobgp_proto_msgTypes[189]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12482,7 +12583,7 @@ func (x *UpdateTcpAoKeychainResponse) String() string {
 func (*UpdateTcpAoKeychainResponse) ProtoMessage() {}
 
 func (x *UpdateTcpAoKeychainResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[187]
+	mi := &file_api_gobgp_proto_msgTypes[189]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12495,7 +12596,7 @@ func (x *UpdateTcpAoKeychainResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateTcpAoKeychainResponse.ProtoReflect.Descriptor instead.
 func (*UpdateTcpAoKeychainResponse) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{187}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{189}
 }
 
 func (x *UpdateTcpAoKeychainResponse) GetKeychain() *TcpAoKeychain {
@@ -12514,7 +12615,7 @@ type DeleteTcpAoKeychainRequest struct {
 
 func (x *DeleteTcpAoKeychainRequest) Reset() {
 	*x = DeleteTcpAoKeychainRequest{}
-	mi := &file_api_gobgp_proto_msgTypes[188]
+	mi := &file_api_gobgp_proto_msgTypes[190]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12526,7 +12627,7 @@ func (x *DeleteTcpAoKeychainRequest) String() string {
 func (*DeleteTcpAoKeychainRequest) ProtoMessage() {}
 
 func (x *DeleteTcpAoKeychainRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[188]
+	mi := &file_api_gobgp_proto_msgTypes[190]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12539,7 +12640,7 @@ func (x *DeleteTcpAoKeychainRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteTcpAoKeychainRequest.ProtoReflect.Descriptor instead.
 func (*DeleteTcpAoKeychainRequest) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{188}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{190}
 }
 
 func (x *DeleteTcpAoKeychainRequest) GetName() string {
@@ -12557,7 +12658,7 @@ type DeleteTcpAoKeychainResponse struct {
 
 func (x *DeleteTcpAoKeychainResponse) Reset() {
 	*x = DeleteTcpAoKeychainResponse{}
-	mi := &file_api_gobgp_proto_msgTypes[189]
+	mi := &file_api_gobgp_proto_msgTypes[191]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12569,7 +12670,7 @@ func (x *DeleteTcpAoKeychainResponse) String() string {
 func (*DeleteTcpAoKeychainResponse) ProtoMessage() {}
 
 func (x *DeleteTcpAoKeychainResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[189]
+	mi := &file_api_gobgp_proto_msgTypes[191]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12582,7 +12683,7 @@ func (x *DeleteTcpAoKeychainResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteTcpAoKeychainResponse.ProtoReflect.Descriptor instead.
 func (*DeleteTcpAoKeychainResponse) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{189}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{191}
 }
 
 type ListTcpAoKeychainRequest struct {
@@ -12594,7 +12695,7 @@ type ListTcpAoKeychainRequest struct {
 
 func (x *ListTcpAoKeychainRequest) Reset() {
 	*x = ListTcpAoKeychainRequest{}
-	mi := &file_api_gobgp_proto_msgTypes[190]
+	mi := &file_api_gobgp_proto_msgTypes[192]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12606,7 +12707,7 @@ func (x *ListTcpAoKeychainRequest) String() string {
 func (*ListTcpAoKeychainRequest) ProtoMessage() {}
 
 func (x *ListTcpAoKeychainRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[190]
+	mi := &file_api_gobgp_proto_msgTypes[192]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12619,7 +12720,7 @@ func (x *ListTcpAoKeychainRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTcpAoKeychainRequest.ProtoReflect.Descriptor instead.
 func (*ListTcpAoKeychainRequest) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{190}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{192}
 }
 
 func (x *ListTcpAoKeychainRequest) GetName() string {
@@ -12638,7 +12739,7 @@ type ListTcpAoKeychainResponse struct {
 
 func (x *ListTcpAoKeychainResponse) Reset() {
 	*x = ListTcpAoKeychainResponse{}
-	mi := &file_api_gobgp_proto_msgTypes[191]
+	mi := &file_api_gobgp_proto_msgTypes[193]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12650,7 +12751,7 @@ func (x *ListTcpAoKeychainResponse) String() string {
 func (*ListTcpAoKeychainResponse) ProtoMessage() {}
 
 func (x *ListTcpAoKeychainResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[191]
+	mi := &file_api_gobgp_proto_msgTypes[193]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12663,7 +12764,7 @@ func (x *ListTcpAoKeychainResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTcpAoKeychainResponse.ProtoReflect.Descriptor instead.
 func (*ListTcpAoKeychainResponse) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{191}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{193}
 }
 
 func (x *ListTcpAoKeychainResponse) GetKeychain() *TcpAoKeychain {
@@ -12683,7 +12784,7 @@ type TcpAoPeerConfig struct {
 
 func (x *TcpAoPeerConfig) Reset() {
 	*x = TcpAoPeerConfig{}
-	mi := &file_api_gobgp_proto_msgTypes[192]
+	mi := &file_api_gobgp_proto_msgTypes[194]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12695,7 +12796,7 @@ func (x *TcpAoPeerConfig) String() string {
 func (*TcpAoPeerConfig) ProtoMessage() {}
 
 func (x *TcpAoPeerConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[192]
+	mi := &file_api_gobgp_proto_msgTypes[194]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12708,7 +12809,7 @@ func (x *TcpAoPeerConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TcpAoPeerConfig.ProtoReflect.Descriptor instead.
 func (*TcpAoPeerConfig) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{192}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{194}
 }
 
 func (x *TcpAoPeerConfig) GetKeychain() string {
@@ -12737,7 +12838,7 @@ type TcpAoPeerState struct {
 
 func (x *TcpAoPeerState) Reset() {
 	*x = TcpAoPeerState{}
-	mi := &file_api_gobgp_proto_msgTypes[193]
+	mi := &file_api_gobgp_proto_msgTypes[195]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12749,7 +12850,7 @@ func (x *TcpAoPeerState) String() string {
 func (*TcpAoPeerState) ProtoMessage() {}
 
 func (x *TcpAoPeerState) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[193]
+	mi := &file_api_gobgp_proto_msgTypes[195]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12762,7 +12863,7 @@ func (x *TcpAoPeerState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TcpAoPeerState.ProtoReflect.Descriptor instead.
 func (*TcpAoPeerState) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{193}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{195}
 }
 
 func (x *TcpAoPeerState) GetKeys() []*TcpAoKeyState {
@@ -12807,7 +12908,7 @@ type TcpAoKeyState struct {
 
 func (x *TcpAoKeyState) Reset() {
 	*x = TcpAoKeyState{}
-	mi := &file_api_gobgp_proto_msgTypes[194]
+	mi := &file_api_gobgp_proto_msgTypes[196]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12819,7 +12920,7 @@ func (x *TcpAoKeyState) String() string {
 func (*TcpAoKeyState) ProtoMessage() {}
 
 func (x *TcpAoKeyState) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[194]
+	mi := &file_api_gobgp_proto_msgTypes[196]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12832,7 +12933,7 @@ func (x *TcpAoKeyState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TcpAoKeyState.ProtoReflect.Descriptor instead.
 func (*TcpAoKeyState) Descriptor() ([]byte, []int) {
-	return file_api_gobgp_proto_rawDescGZIP(), []int{194}
+	return file_api_gobgp_proto_rawDescGZIP(), []int{196}
 }
 
 func (x *TcpAoKeyState) GetSendId() uint32 {
@@ -12885,7 +12986,7 @@ type WatchEventRequest_Peer struct {
 
 func (x *WatchEventRequest_Peer) Reset() {
 	*x = WatchEventRequest_Peer{}
-	mi := &file_api_gobgp_proto_msgTypes[195]
+	mi := &file_api_gobgp_proto_msgTypes[197]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12897,7 +12998,7 @@ func (x *WatchEventRequest_Peer) String() string {
 func (*WatchEventRequest_Peer) ProtoMessage() {}
 
 func (x *WatchEventRequest_Peer) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[195]
+	mi := &file_api_gobgp_proto_msgTypes[197]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12922,7 +13023,7 @@ type WatchEventRequest_Table struct {
 
 func (x *WatchEventRequest_Table) Reset() {
 	*x = WatchEventRequest_Table{}
-	mi := &file_api_gobgp_proto_msgTypes[196]
+	mi := &file_api_gobgp_proto_msgTypes[198]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12934,7 +13035,7 @@ func (x *WatchEventRequest_Table) String() string {
 func (*WatchEventRequest_Table) ProtoMessage() {}
 
 func (x *WatchEventRequest_Table) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[196]
+	mi := &file_api_gobgp_proto_msgTypes[198]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12969,7 +13070,7 @@ type WatchEventRequest_Table_Filter struct {
 
 func (x *WatchEventRequest_Table_Filter) Reset() {
 	*x = WatchEventRequest_Table_Filter{}
-	mi := &file_api_gobgp_proto_msgTypes[197]
+	mi := &file_api_gobgp_proto_msgTypes[199]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12981,7 +13082,7 @@ func (x *WatchEventRequest_Table_Filter) String() string {
 func (*WatchEventRequest_Table_Filter) ProtoMessage() {}
 
 func (x *WatchEventRequest_Table_Filter) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[197]
+	mi := &file_api_gobgp_proto_msgTypes[199]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13035,7 +13136,7 @@ type WatchEventResponse_PeerEvent struct {
 
 func (x *WatchEventResponse_PeerEvent) Reset() {
 	*x = WatchEventResponse_PeerEvent{}
-	mi := &file_api_gobgp_proto_msgTypes[198]
+	mi := &file_api_gobgp_proto_msgTypes[200]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13047,7 +13148,7 @@ func (x *WatchEventResponse_PeerEvent) String() string {
 func (*WatchEventResponse_PeerEvent) ProtoMessage() {}
 
 func (x *WatchEventResponse_PeerEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[198]
+	mi := &file_api_gobgp_proto_msgTypes[200]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13089,7 +13190,7 @@ type WatchEventResponse_TableEvent struct {
 
 func (x *WatchEventResponse_TableEvent) Reset() {
 	*x = WatchEventResponse_TableEvent{}
-	mi := &file_api_gobgp_proto_msgTypes[199]
+	mi := &file_api_gobgp_proto_msgTypes[201]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13101,7 +13202,7 @@ func (x *WatchEventResponse_TableEvent) String() string {
 func (*WatchEventResponse_TableEvent) ProtoMessage() {}
 
 func (x *WatchEventResponse_TableEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[199]
+	mi := &file_api_gobgp_proto_msgTypes[201]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13141,7 +13242,7 @@ type HardResetPeerRequest_AdministrativeReset struct {
 
 func (x *HardResetPeerRequest_AdministrativeReset) Reset() {
 	*x = HardResetPeerRequest_AdministrativeReset{}
-	mi := &file_api_gobgp_proto_msgTypes[200]
+	mi := &file_api_gobgp_proto_msgTypes[202]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13153,7 +13254,7 @@ func (x *HardResetPeerRequest_AdministrativeReset) String() string {
 func (*HardResetPeerRequest_AdministrativeReset) ProtoMessage() {}
 
 func (x *HardResetPeerRequest_AdministrativeReset) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[200]
+	mi := &file_api_gobgp_proto_msgTypes[202]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13187,7 +13288,7 @@ type HardResetPeerRequest_BfdDown struct {
 
 func (x *HardResetPeerRequest_BfdDown) Reset() {
 	*x = HardResetPeerRequest_BfdDown{}
-	mi := &file_api_gobgp_proto_msgTypes[201]
+	mi := &file_api_gobgp_proto_msgTypes[203]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13199,7 +13300,7 @@ func (x *HardResetPeerRequest_BfdDown) String() string {
 func (*HardResetPeerRequest_BfdDown) ProtoMessage() {}
 
 func (x *HardResetPeerRequest_BfdDown) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[201]
+	mi := &file_api_gobgp_proto_msgTypes[203]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13225,7 +13326,7 @@ type ListBmpResponse_BmpStation struct {
 
 func (x *ListBmpResponse_BmpStation) Reset() {
 	*x = ListBmpResponse_BmpStation{}
-	mi := &file_api_gobgp_proto_msgTypes[202]
+	mi := &file_api_gobgp_proto_msgTypes[204]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13237,7 +13338,7 @@ func (x *ListBmpResponse_BmpStation) String() string {
 func (*ListBmpResponse_BmpStation) ProtoMessage() {}
 
 func (x *ListBmpResponse_BmpStation) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[202]
+	mi := &file_api_gobgp_proto_msgTypes[204]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13277,7 +13378,7 @@ type ListBmpResponse_BmpStation_Conf struct {
 
 func (x *ListBmpResponse_BmpStation_Conf) Reset() {
 	*x = ListBmpResponse_BmpStation_Conf{}
-	mi := &file_api_gobgp_proto_msgTypes[203]
+	mi := &file_api_gobgp_proto_msgTypes[205]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13289,7 +13390,7 @@ func (x *ListBmpResponse_BmpStation_Conf) String() string {
 func (*ListBmpResponse_BmpStation_Conf) ProtoMessage() {}
 
 func (x *ListBmpResponse_BmpStation_Conf) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[203]
+	mi := &file_api_gobgp_proto_msgTypes[205]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13329,7 +13430,7 @@ type ListBmpResponse_BmpStation_State struct {
 
 func (x *ListBmpResponse_BmpStation_State) Reset() {
 	*x = ListBmpResponse_BmpStation_State{}
-	mi := &file_api_gobgp_proto_msgTypes[204]
+	mi := &file_api_gobgp_proto_msgTypes[206]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13341,7 +13442,7 @@ func (x *ListBmpResponse_BmpStation_State) String() string {
 func (*ListBmpResponse_BmpStation_State) ProtoMessage() {}
 
 func (x *ListBmpResponse_BmpStation_State) ProtoReflect() protoreflect.Message {
-	mi := &file_api_gobgp_proto_msgTypes[204]
+	mi := &file_api_gobgp_proto_msgTypes[206]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13791,10 +13892,17 @@ const file_api_gobgp_proto_rawDesc = "" +
 	"\x0fDynamicNeighbor\x12\x16\n" +
 	"\x06prefix\x18\x01 \x01(\tR\x06prefix\x12\x1d\n" +
 	"\n" +
-	"peer_group\x18\x02 \x01(\tR\tpeerGroup\"\x85\x01\n" +
-	"\vApplyPolicy\x12:\n" +
-	"\rexport_policy\x18\x01 \x01(\v2\x15.api.PolicyAssignmentR\fexportPolicy\x12:\n" +
-	"\rimport_policy\x18\x02 \x01(\v2\x15.api.PolicyAssignmentR\fimportPolicy\"\x8b\x01\n" +
+	"peer_group\x18\x02 \x01(\tR\tpeerGroup\"y\n" +
+	"\vApplyPolicy\x124\n" +
+	"\rexport_policy\x18\x01 \x01(\v2\x0f.api.PeerPolicyR\fexportPolicy\x124\n" +
+	"\rimport_policy\x18\x02 \x01(\v2\x0f.api.PeerPolicyR\fimportPolicy\"\x8b\x01\n" +
+	"\n" +
+	"PeerPolicy\x12<\n" +
+	"\x0edefault_action\x18\x01 \x01(\x0e2\x10.api.RouteActionH\x00R\rdefaultAction\x88\x01\x01\x12,\n" +
+	"\bpolicies\x18\x02 \x01(\v2\x10.api.PolicyNamesR\bpoliciesB\x11\n" +
+	"\x0f_default_action\"#\n" +
+	"\vPolicyNames\x12\x14\n" +
+	"\x05names\x18\x01 \x03(\tR\x05names\"\x8b\x01\n" +
 	"\vPrefixLimit\x12#\n" +
 	"\x06family\x18\x01 \x01(\v2\v.api.FamilyR\x06family\x12!\n" +
 	"\fmax_prefixes\x18\x02 \x01(\rR\vmaxPrefixes\x124\n" +
@@ -14481,7 +14589,7 @@ func file_api_gobgp_proto_rawDescGZIP() []byte {
 }
 
 var file_api_gobgp_proto_enumTypes = make([]protoimpl.EnumInfo, 28)
-var file_api_gobgp_proto_msgTypes = make([]protoimpl.MessageInfo, 205)
+var file_api_gobgp_proto_msgTypes = make([]protoimpl.MessageInfo, 207)
 var file_api_gobgp_proto_goTypes = []any{
 	(TableType)(0),                                   // 0: api.TableType
 	(ValidationState)(0),                             // 1: api.ValidationState
@@ -14627,440 +14735,444 @@ var file_api_gobgp_proto_goTypes = []any{
 	(*PeerGroup)(nil),                                // 141: api.PeerGroup
 	(*DynamicNeighbor)(nil),                          // 142: api.DynamicNeighbor
 	(*ApplyPolicy)(nil),                              // 143: api.ApplyPolicy
-	(*PrefixLimit)(nil),                              // 144: api.PrefixLimit
-	(*PeerConf)(nil),                                 // 145: api.PeerConf
-	(*PeerGroupConf)(nil),                            // 146: api.PeerGroupConf
-	(*PeerGroupState)(nil),                           // 147: api.PeerGroupState
-	(*TtlSecurity)(nil),                              // 148: api.TtlSecurity
-	(*EbgpMultihop)(nil),                             // 149: api.EbgpMultihop
-	(*RouteReflector)(nil),                           // 150: api.RouteReflector
-	(*PeerState)(nil),                                // 151: api.PeerState
-	(*Messages)(nil),                                 // 152: api.Messages
-	(*Message)(nil),                                  // 153: api.Message
-	(*Queues)(nil),                                   // 154: api.Queues
-	(*Timers)(nil),                                   // 155: api.Timers
-	(*TimersConfig)(nil),                             // 156: api.TimersConfig
-	(*TimersState)(nil),                              // 157: api.TimersState
-	(*Transport)(nil),                                // 158: api.Transport
-	(*RouteServer)(nil),                              // 159: api.RouteServer
-	(*GracefulRestart)(nil),                          // 160: api.GracefulRestart
-	(*MpGracefulRestartConfig)(nil),                  // 161: api.MpGracefulRestartConfig
-	(*MpGracefulRestartState)(nil),                   // 162: api.MpGracefulRestartState
-	(*MpGracefulRestart)(nil),                        // 163: api.MpGracefulRestart
-	(*AfiSafiConfig)(nil),                            // 164: api.AfiSafiConfig
-	(*AfiSafiState)(nil),                             // 165: api.AfiSafiState
-	(*RouteSelectionOptionsConfig)(nil),              // 166: api.RouteSelectionOptionsConfig
-	(*RouteTargetMembershipConfig)(nil),              // 167: api.RouteTargetMembershipConfig
-	(*RouteTargetMembershipState)(nil),               // 168: api.RouteTargetMembershipState
-	(*RouteTargetMembership)(nil),                    // 169: api.RouteTargetMembership
-	(*LongLivedGracefulRestartConfig)(nil),           // 170: api.LongLivedGracefulRestartConfig
-	(*LongLivedGracefulRestartState)(nil),            // 171: api.LongLivedGracefulRestartState
-	(*LongLivedGracefulRestart)(nil),                 // 172: api.LongLivedGracefulRestart
-	(*AfiSafi)(nil),                                  // 173: api.AfiSafi
-	(*AddPathsConfig)(nil),                           // 174: api.AddPathsConfig
-	(*AddPathsState)(nil),                            // 175: api.AddPathsState
-	(*AddPaths)(nil),                                 // 176: api.AddPaths
-	(*Prefix)(nil),                                   // 177: api.Prefix
-	(*DefinedSet)(nil),                               // 178: api.DefinedSet
-	(*MatchSet)(nil),                                 // 179: api.MatchSet
-	(*AsPathLength)(nil),                             // 180: api.AsPathLength
-	(*CommunityCount)(nil),                           // 181: api.CommunityCount
-	(*LocalPrefEq)(nil),                              // 182: api.LocalPrefEq
-	(*MedEq)(nil),                                    // 183: api.MedEq
-	(*Conditions)(nil),                               // 184: api.Conditions
-	(*CommunityAction)(nil),                          // 185: api.CommunityAction
-	(*MedAction)(nil),                                // 186: api.MedAction
-	(*AsPrependAction)(nil),                          // 187: api.AsPrependAction
-	(*NexthopAction)(nil),                            // 188: api.NexthopAction
-	(*LocalPrefAction)(nil),                          // 189: api.LocalPrefAction
-	(*OriginAction)(nil),                             // 190: api.OriginAction
-	(*Actions)(nil),                                  // 191: api.Actions
-	(*Statement)(nil),                                // 192: api.Statement
-	(*Policy)(nil),                                   // 193: api.Policy
-	(*PolicyAssignment)(nil),                         // 194: api.PolicyAssignment
-	(*RoutingPolicy)(nil),                            // 195: api.RoutingPolicy
-	(*Roa)(nil),                                      // 196: api.Roa
-	(*Vrf)(nil),                                      // 197: api.Vrf
-	(*DefaultRouteDistance)(nil),                     // 198: api.DefaultRouteDistance
-	(*Global)(nil),                                   // 199: api.Global
-	(*Confederation)(nil),                            // 200: api.Confederation
-	(*RPKIConf)(nil),                                 // 201: api.RPKIConf
-	(*RPKIState)(nil),                                // 202: api.RPKIState
-	(*Rpki)(nil),                                     // 203: api.Rpki
-	(*SetLogLevelRequest)(nil),                       // 204: api.SetLogLevelRequest
-	(*SetLogLevelResponse)(nil),                      // 205: api.SetLogLevelResponse
-	(*BfdAsyncCounters)(nil),                         // 206: api.BfdAsyncCounters
-	(*BfdPeerState)(nil),                             // 207: api.BfdPeerState
-	(*BfdPeerConfig)(nil),                            // 208: api.BfdPeerConfig
-	(*BfdState)(nil),                                 // 209: api.BfdState
-	(*TcpAoKey)(nil),                                 // 210: api.TcpAoKey
-	(*TcpAoKeychain)(nil),                            // 211: api.TcpAoKeychain
-	(*AddTcpAoKeychainRequest)(nil),                  // 212: api.AddTcpAoKeychainRequest
-	(*AddTcpAoKeychainResponse)(nil),                 // 213: api.AddTcpAoKeychainResponse
-	(*UpdateTcpAoKeychainRequest)(nil),               // 214: api.UpdateTcpAoKeychainRequest
-	(*UpdateTcpAoKeychainResponse)(nil),              // 215: api.UpdateTcpAoKeychainResponse
-	(*DeleteTcpAoKeychainRequest)(nil),               // 216: api.DeleteTcpAoKeychainRequest
-	(*DeleteTcpAoKeychainResponse)(nil),              // 217: api.DeleteTcpAoKeychainResponse
-	(*ListTcpAoKeychainRequest)(nil),                 // 218: api.ListTcpAoKeychainRequest
-	(*ListTcpAoKeychainResponse)(nil),                // 219: api.ListTcpAoKeychainResponse
-	(*TcpAoPeerConfig)(nil),                          // 220: api.TcpAoPeerConfig
-	(*TcpAoPeerState)(nil),                           // 221: api.TcpAoPeerState
-	(*TcpAoKeyState)(nil),                            // 222: api.TcpAoKeyState
-	(*WatchEventRequest_Peer)(nil),                   // 223: api.WatchEventRequest.Peer
-	(*WatchEventRequest_Table)(nil),                  // 224: api.WatchEventRequest.Table
-	(*WatchEventRequest_Table_Filter)(nil),           // 225: api.WatchEventRequest.Table.Filter
-	(*WatchEventResponse_PeerEvent)(nil),             // 226: api.WatchEventResponse.PeerEvent
-	(*WatchEventResponse_TableEvent)(nil),            // 227: api.WatchEventResponse.TableEvent
-	(*HardResetPeerRequest_AdministrativeReset)(nil), // 228: api.HardResetPeerRequest.AdministrativeReset
-	(*HardResetPeerRequest_BfdDown)(nil),             // 229: api.HardResetPeerRequest.BfdDown
-	(*ListBmpResponse_BmpStation)(nil),               // 230: api.ListBmpResponse.BmpStation
-	(*ListBmpResponse_BmpStation_Conf)(nil),          // 231: api.ListBmpResponse.BmpStation.Conf
-	(*ListBmpResponse_BmpStation_State)(nil),         // 232: api.ListBmpResponse.BmpStation.State
-	(*Family)(nil),                                   // 233: api.Family
-	(*NLRI)(nil),                                     // 234: api.NLRI
-	(*Attribute)(nil),                                // 235: api.Attribute
-	(*timestamppb.Timestamp)(nil),                    // 236: google.protobuf.Timestamp
-	(*Capability)(nil),                               // 237: api.Capability
-	(*RouteDistinguisher)(nil),                       // 238: api.RouteDistinguisher
-	(*RouteTarget)(nil),                              // 239: api.RouteTarget
+	(*PeerPolicy)(nil),                               // 144: api.PeerPolicy
+	(*PolicyNames)(nil),                              // 145: api.PolicyNames
+	(*PrefixLimit)(nil),                              // 146: api.PrefixLimit
+	(*PeerConf)(nil),                                 // 147: api.PeerConf
+	(*PeerGroupConf)(nil),                            // 148: api.PeerGroupConf
+	(*PeerGroupState)(nil),                           // 149: api.PeerGroupState
+	(*TtlSecurity)(nil),                              // 150: api.TtlSecurity
+	(*EbgpMultihop)(nil),                             // 151: api.EbgpMultihop
+	(*RouteReflector)(nil),                           // 152: api.RouteReflector
+	(*PeerState)(nil),                                // 153: api.PeerState
+	(*Messages)(nil),                                 // 154: api.Messages
+	(*Message)(nil),                                  // 155: api.Message
+	(*Queues)(nil),                                   // 156: api.Queues
+	(*Timers)(nil),                                   // 157: api.Timers
+	(*TimersConfig)(nil),                             // 158: api.TimersConfig
+	(*TimersState)(nil),                              // 159: api.TimersState
+	(*Transport)(nil),                                // 160: api.Transport
+	(*RouteServer)(nil),                              // 161: api.RouteServer
+	(*GracefulRestart)(nil),                          // 162: api.GracefulRestart
+	(*MpGracefulRestartConfig)(nil),                  // 163: api.MpGracefulRestartConfig
+	(*MpGracefulRestartState)(nil),                   // 164: api.MpGracefulRestartState
+	(*MpGracefulRestart)(nil),                        // 165: api.MpGracefulRestart
+	(*AfiSafiConfig)(nil),                            // 166: api.AfiSafiConfig
+	(*AfiSafiState)(nil),                             // 167: api.AfiSafiState
+	(*RouteSelectionOptionsConfig)(nil),              // 168: api.RouteSelectionOptionsConfig
+	(*RouteTargetMembershipConfig)(nil),              // 169: api.RouteTargetMembershipConfig
+	(*RouteTargetMembershipState)(nil),               // 170: api.RouteTargetMembershipState
+	(*RouteTargetMembership)(nil),                    // 171: api.RouteTargetMembership
+	(*LongLivedGracefulRestartConfig)(nil),           // 172: api.LongLivedGracefulRestartConfig
+	(*LongLivedGracefulRestartState)(nil),            // 173: api.LongLivedGracefulRestartState
+	(*LongLivedGracefulRestart)(nil),                 // 174: api.LongLivedGracefulRestart
+	(*AfiSafi)(nil),                                  // 175: api.AfiSafi
+	(*AddPathsConfig)(nil),                           // 176: api.AddPathsConfig
+	(*AddPathsState)(nil),                            // 177: api.AddPathsState
+	(*AddPaths)(nil),                                 // 178: api.AddPaths
+	(*Prefix)(nil),                                   // 179: api.Prefix
+	(*DefinedSet)(nil),                               // 180: api.DefinedSet
+	(*MatchSet)(nil),                                 // 181: api.MatchSet
+	(*AsPathLength)(nil),                             // 182: api.AsPathLength
+	(*CommunityCount)(nil),                           // 183: api.CommunityCount
+	(*LocalPrefEq)(nil),                              // 184: api.LocalPrefEq
+	(*MedEq)(nil),                                    // 185: api.MedEq
+	(*Conditions)(nil),                               // 186: api.Conditions
+	(*CommunityAction)(nil),                          // 187: api.CommunityAction
+	(*MedAction)(nil),                                // 188: api.MedAction
+	(*AsPrependAction)(nil),                          // 189: api.AsPrependAction
+	(*NexthopAction)(nil),                            // 190: api.NexthopAction
+	(*LocalPrefAction)(nil),                          // 191: api.LocalPrefAction
+	(*OriginAction)(nil),                             // 192: api.OriginAction
+	(*Actions)(nil),                                  // 193: api.Actions
+	(*Statement)(nil),                                // 194: api.Statement
+	(*Policy)(nil),                                   // 195: api.Policy
+	(*PolicyAssignment)(nil),                         // 196: api.PolicyAssignment
+	(*RoutingPolicy)(nil),                            // 197: api.RoutingPolicy
+	(*Roa)(nil),                                      // 198: api.Roa
+	(*Vrf)(nil),                                      // 199: api.Vrf
+	(*DefaultRouteDistance)(nil),                     // 200: api.DefaultRouteDistance
+	(*Global)(nil),                                   // 201: api.Global
+	(*Confederation)(nil),                            // 202: api.Confederation
+	(*RPKIConf)(nil),                                 // 203: api.RPKIConf
+	(*RPKIState)(nil),                                // 204: api.RPKIState
+	(*Rpki)(nil),                                     // 205: api.Rpki
+	(*SetLogLevelRequest)(nil),                       // 206: api.SetLogLevelRequest
+	(*SetLogLevelResponse)(nil),                      // 207: api.SetLogLevelResponse
+	(*BfdAsyncCounters)(nil),                         // 208: api.BfdAsyncCounters
+	(*BfdPeerState)(nil),                             // 209: api.BfdPeerState
+	(*BfdPeerConfig)(nil),                            // 210: api.BfdPeerConfig
+	(*BfdState)(nil),                                 // 211: api.BfdState
+	(*TcpAoKey)(nil),                                 // 212: api.TcpAoKey
+	(*TcpAoKeychain)(nil),                            // 213: api.TcpAoKeychain
+	(*AddTcpAoKeychainRequest)(nil),                  // 214: api.AddTcpAoKeychainRequest
+	(*AddTcpAoKeychainResponse)(nil),                 // 215: api.AddTcpAoKeychainResponse
+	(*UpdateTcpAoKeychainRequest)(nil),               // 216: api.UpdateTcpAoKeychainRequest
+	(*UpdateTcpAoKeychainResponse)(nil),              // 217: api.UpdateTcpAoKeychainResponse
+	(*DeleteTcpAoKeychainRequest)(nil),               // 218: api.DeleteTcpAoKeychainRequest
+	(*DeleteTcpAoKeychainResponse)(nil),              // 219: api.DeleteTcpAoKeychainResponse
+	(*ListTcpAoKeychainRequest)(nil),                 // 220: api.ListTcpAoKeychainRequest
+	(*ListTcpAoKeychainResponse)(nil),                // 221: api.ListTcpAoKeychainResponse
+	(*TcpAoPeerConfig)(nil),                          // 222: api.TcpAoPeerConfig
+	(*TcpAoPeerState)(nil),                           // 223: api.TcpAoPeerState
+	(*TcpAoKeyState)(nil),                            // 224: api.TcpAoKeyState
+	(*WatchEventRequest_Peer)(nil),                   // 225: api.WatchEventRequest.Peer
+	(*WatchEventRequest_Table)(nil),                  // 226: api.WatchEventRequest.Table
+	(*WatchEventRequest_Table_Filter)(nil),           // 227: api.WatchEventRequest.Table.Filter
+	(*WatchEventResponse_PeerEvent)(nil),             // 228: api.WatchEventResponse.PeerEvent
+	(*WatchEventResponse_TableEvent)(nil),            // 229: api.WatchEventResponse.TableEvent
+	(*HardResetPeerRequest_AdministrativeReset)(nil), // 230: api.HardResetPeerRequest.AdministrativeReset
+	(*HardResetPeerRequest_BfdDown)(nil),             // 231: api.HardResetPeerRequest.BfdDown
+	(*ListBmpResponse_BmpStation)(nil),               // 232: api.ListBmpResponse.BmpStation
+	(*ListBmpResponse_BmpStation_Conf)(nil),          // 233: api.ListBmpResponse.BmpStation.Conf
+	(*ListBmpResponse_BmpStation_State)(nil),         // 234: api.ListBmpResponse.BmpStation.State
+	(*Family)(nil),                                   // 235: api.Family
+	(*NLRI)(nil),                                     // 236: api.NLRI
+	(*Attribute)(nil),                                // 237: api.Attribute
+	(*timestamppb.Timestamp)(nil),                    // 238: google.protobuf.Timestamp
+	(*Capability)(nil),                               // 239: api.Capability
+	(*RouteDistinguisher)(nil),                       // 240: api.RouteDistinguisher
+	(*RouteTarget)(nil),                              // 241: api.RouteTarget
 }
 var file_api_gobgp_proto_depIdxs = []int32{
-	199, // 0: api.StartBgpRequest.global:type_name -> api.Global
-	199, // 1: api.GetBgpResponse.global:type_name -> api.Global
-	223, // 2: api.WatchEventRequest.peer:type_name -> api.WatchEventRequest.Peer
-	224, // 3: api.WatchEventRequest.table:type_name -> api.WatchEventRequest.Table
-	226, // 4: api.WatchEventResponse.peer:type_name -> api.WatchEventResponse.PeerEvent
-	227, // 5: api.WatchEventResponse.table:type_name -> api.WatchEventResponse.TableEvent
+	201, // 0: api.StartBgpRequest.global:type_name -> api.Global
+	201, // 1: api.GetBgpResponse.global:type_name -> api.Global
+	225, // 2: api.WatchEventRequest.peer:type_name -> api.WatchEventRequest.Peer
+	226, // 3: api.WatchEventRequest.table:type_name -> api.WatchEventRequest.Table
+	228, // 4: api.WatchEventResponse.peer:type_name -> api.WatchEventResponse.PeerEvent
+	229, // 5: api.WatchEventResponse.table:type_name -> api.WatchEventResponse.TableEvent
 	140, // 6: api.AddPeerRequest.peer:type_name -> api.Peer
 	140, // 7: api.ListPeerResponse.peer:type_name -> api.Peer
 	140, // 8: api.UpdatePeerRequest.peer:type_name -> api.Peer
-	228, // 9: api.HardResetPeerRequest.administrative_reset:type_name -> api.HardResetPeerRequest.AdministrativeReset
-	229, // 10: api.HardResetPeerRequest.bfd_down:type_name -> api.HardResetPeerRequest.BfdDown
+	230, // 9: api.HardResetPeerRequest.administrative_reset:type_name -> api.HardResetPeerRequest.AdministrativeReset
+	231, // 10: api.HardResetPeerRequest.bfd_down:type_name -> api.HardResetPeerRequest.BfdDown
 	14,  // 11: api.SoftResetPeerRequest.direction:type_name -> api.SoftResetPeerRequest.Direction
-	233, // 12: api.SoftResetPeerRequest.family:type_name -> api.Family
+	235, // 12: api.SoftResetPeerRequest.family:type_name -> api.Family
 	141, // 13: api.AddPeerGroupRequest.peer_group:type_name -> api.PeerGroup
 	141, // 14: api.UpdatePeerGroupRequest.peer_group:type_name -> api.PeerGroup
 	141, // 15: api.ListPeerGroupResponse.peer_group:type_name -> api.PeerGroup
 	142, // 16: api.AddDynamicNeighborRequest.dynamic_neighbor:type_name -> api.DynamicNeighbor
 	142, // 17: api.ListDynamicNeighborResponse.dynamic_neighbor:type_name -> api.DynamicNeighbor
 	138, // 18: api.AddPathRequest.path:type_name -> api.Path
-	233, // 19: api.DeletePathRequest.family:type_name -> api.Family
+	235, // 19: api.DeletePathRequest.family:type_name -> api.Family
 	138, // 20: api.DeletePathRequest.path:type_name -> api.Path
 	15,  // 21: api.TableLookupPrefix.type:type_name -> api.TableLookupPrefix.Type
 	0,   // 22: api.ListPathRequest.table_type:type_name -> api.TableType
-	233, // 23: api.ListPathRequest.family:type_name -> api.Family
+	235, // 23: api.ListPathRequest.family:type_name -> api.Family
 	70,  // 24: api.ListPathRequest.prefixes:type_name -> api.TableLookupPrefix
 	16,  // 25: api.ListPathRequest.sort_type:type_name -> api.ListPathRequest.SortType
 	139, // 26: api.ListPathResponse.destination:type_name -> api.Destination
 	138, // 27: api.AddPathStreamRequest.paths:type_name -> api.Path
 	0,   // 28: api.GetTableRequest.table_type:type_name -> api.TableType
-	233, // 29: api.GetTableRequest.family:type_name -> api.Family
-	197, // 30: api.AddVrfRequest.vrf:type_name -> api.Vrf
-	197, // 31: api.ListVrfResponse.vrf:type_name -> api.Vrf
-	193, // 32: api.AddPolicyRequest.policy:type_name -> api.Policy
-	193, // 33: api.DeletePolicyRequest.policy:type_name -> api.Policy
-	193, // 34: api.ListPolicyResponse.policy:type_name -> api.Policy
-	178, // 35: api.SetPoliciesRequest.defined_sets:type_name -> api.DefinedSet
-	193, // 36: api.SetPoliciesRequest.policies:type_name -> api.Policy
-	194, // 37: api.SetPoliciesRequest.assignments:type_name -> api.PolicyAssignment
-	178, // 38: api.AddDefinedSetRequest.defined_set:type_name -> api.DefinedSet
-	178, // 39: api.DeleteDefinedSetRequest.defined_set:type_name -> api.DefinedSet
+	235, // 29: api.GetTableRequest.family:type_name -> api.Family
+	199, // 30: api.AddVrfRequest.vrf:type_name -> api.Vrf
+	199, // 31: api.ListVrfResponse.vrf:type_name -> api.Vrf
+	195, // 32: api.AddPolicyRequest.policy:type_name -> api.Policy
+	195, // 33: api.DeletePolicyRequest.policy:type_name -> api.Policy
+	195, // 34: api.ListPolicyResponse.policy:type_name -> api.Policy
+	180, // 35: api.SetPoliciesRequest.defined_sets:type_name -> api.DefinedSet
+	195, // 36: api.SetPoliciesRequest.policies:type_name -> api.Policy
+	196, // 37: api.SetPoliciesRequest.assignments:type_name -> api.PolicyAssignment
+	180, // 38: api.AddDefinedSetRequest.defined_set:type_name -> api.DefinedSet
+	180, // 39: api.DeleteDefinedSetRequest.defined_set:type_name -> api.DefinedSet
 	4,   // 40: api.ListDefinedSetRequest.defined_type:type_name -> api.DefinedType
-	178, // 41: api.ListDefinedSetResponse.defined_set:type_name -> api.DefinedSet
-	192, // 42: api.AddStatementRequest.statement:type_name -> api.Statement
-	192, // 43: api.DeleteStatementRequest.statement:type_name -> api.Statement
-	192, // 44: api.ListStatementResponse.statement:type_name -> api.Statement
-	194, // 45: api.AddPolicyAssignmentRequest.assignment:type_name -> api.PolicyAssignment
-	194, // 46: api.DeletePolicyAssignmentRequest.assignment:type_name -> api.PolicyAssignment
+	180, // 41: api.ListDefinedSetResponse.defined_set:type_name -> api.DefinedSet
+	194, // 42: api.AddStatementRequest.statement:type_name -> api.Statement
+	194, // 43: api.DeleteStatementRequest.statement:type_name -> api.Statement
+	194, // 44: api.ListStatementResponse.statement:type_name -> api.Statement
+	196, // 45: api.AddPolicyAssignmentRequest.assignment:type_name -> api.PolicyAssignment
+	196, // 46: api.DeletePolicyAssignmentRequest.assignment:type_name -> api.PolicyAssignment
 	8,   // 47: api.ListPolicyAssignmentRequest.direction:type_name -> api.PolicyDirection
-	194, // 48: api.ListPolicyAssignmentResponse.assignment:type_name -> api.PolicyAssignment
-	194, // 49: api.SetPolicyAssignmentRequest.assignment:type_name -> api.PolicyAssignment
-	233, // 50: api.ListRpkiRequest.family:type_name -> api.Family
-	203, // 51: api.ListRpkiResponse.server:type_name -> api.Rpki
-	233, // 52: api.ListRpkiTableRequest.family:type_name -> api.Family
-	196, // 53: api.ListRpkiTableResponse.roa:type_name -> api.Roa
+	196, // 48: api.ListPolicyAssignmentResponse.assignment:type_name -> api.PolicyAssignment
+	196, // 49: api.SetPolicyAssignmentRequest.assignment:type_name -> api.PolicyAssignment
+	235, // 50: api.ListRpkiRequest.family:type_name -> api.Family
+	205, // 51: api.ListRpkiResponse.server:type_name -> api.Rpki
+	235, // 52: api.ListRpkiTableRequest.family:type_name -> api.Family
+	198, // 53: api.ListRpkiTableResponse.roa:type_name -> api.Roa
 	17,  // 54: api.EnableMrtRequest.dump_type:type_name -> api.EnableMrtRequest.DumpType
 	18,  // 55: api.AddBmpRequest.policy:type_name -> api.AddBmpRequest.MonitoringPolicy
-	230, // 56: api.ListBmpResponse.station:type_name -> api.ListBmpResponse.BmpStation
+	232, // 56: api.ListBmpResponse.station:type_name -> api.ListBmpResponse.BmpStation
 	1,   // 57: api.Validation.state:type_name -> api.ValidationState
 	19,  // 58: api.Validation.reason:type_name -> api.Validation.Reason
-	196, // 59: api.Validation.matched:type_name -> api.Roa
-	196, // 60: api.Validation.unmatched_asn:type_name -> api.Roa
-	196, // 61: api.Validation.unmatched_length:type_name -> api.Roa
-	234, // 62: api.Path.nlri:type_name -> api.NLRI
-	235, // 63: api.Path.pattrs:type_name -> api.Attribute
-	236, // 64: api.Path.age:type_name -> google.protobuf.Timestamp
+	198, // 59: api.Validation.matched:type_name -> api.Roa
+	198, // 60: api.Validation.unmatched_asn:type_name -> api.Roa
+	198, // 61: api.Validation.unmatched_length:type_name -> api.Roa
+	236, // 62: api.Path.nlri:type_name -> api.NLRI
+	237, // 63: api.Path.pattrs:type_name -> api.Attribute
+	238, // 64: api.Path.age:type_name -> google.protobuf.Timestamp
 	137, // 65: api.Path.validation:type_name -> api.Validation
-	233, // 66: api.Path.family:type_name -> api.Family
+	235, // 66: api.Path.family:type_name -> api.Family
 	138, // 67: api.Destination.paths:type_name -> api.Path
 	143, // 68: api.Peer.apply_policy:type_name -> api.ApplyPolicy
-	145, // 69: api.Peer.conf:type_name -> api.PeerConf
-	149, // 70: api.Peer.ebgp_multihop:type_name -> api.EbgpMultihop
-	150, // 71: api.Peer.route_reflector:type_name -> api.RouteReflector
-	151, // 72: api.Peer.state:type_name -> api.PeerState
-	155, // 73: api.Peer.timers:type_name -> api.Timers
-	158, // 74: api.Peer.transport:type_name -> api.Transport
-	159, // 75: api.Peer.route_server:type_name -> api.RouteServer
-	160, // 76: api.Peer.graceful_restart:type_name -> api.GracefulRestart
-	173, // 77: api.Peer.afi_safis:type_name -> api.AfiSafi
-	148, // 78: api.Peer.ttl_security:type_name -> api.TtlSecurity
-	208, // 79: api.Peer.bfd:type_name -> api.BfdPeerConfig
-	220, // 80: api.Peer.tcp_ao:type_name -> api.TcpAoPeerConfig
+	147, // 69: api.Peer.conf:type_name -> api.PeerConf
+	151, // 70: api.Peer.ebgp_multihop:type_name -> api.EbgpMultihop
+	152, // 71: api.Peer.route_reflector:type_name -> api.RouteReflector
+	153, // 72: api.Peer.state:type_name -> api.PeerState
+	157, // 73: api.Peer.timers:type_name -> api.Timers
+	160, // 74: api.Peer.transport:type_name -> api.Transport
+	161, // 75: api.Peer.route_server:type_name -> api.RouteServer
+	162, // 76: api.Peer.graceful_restart:type_name -> api.GracefulRestart
+	175, // 77: api.Peer.afi_safis:type_name -> api.AfiSafi
+	150, // 78: api.Peer.ttl_security:type_name -> api.TtlSecurity
+	210, // 79: api.Peer.bfd:type_name -> api.BfdPeerConfig
+	222, // 80: api.Peer.tcp_ao:type_name -> api.TcpAoPeerConfig
 	143, // 81: api.PeerGroup.apply_policy:type_name -> api.ApplyPolicy
-	146, // 82: api.PeerGroup.conf:type_name -> api.PeerGroupConf
-	149, // 83: api.PeerGroup.ebgp_multihop:type_name -> api.EbgpMultihop
-	150, // 84: api.PeerGroup.route_reflector:type_name -> api.RouteReflector
-	147, // 85: api.PeerGroup.info:type_name -> api.PeerGroupState
-	155, // 86: api.PeerGroup.timers:type_name -> api.Timers
-	158, // 87: api.PeerGroup.transport:type_name -> api.Transport
-	159, // 88: api.PeerGroup.route_server:type_name -> api.RouteServer
-	160, // 89: api.PeerGroup.graceful_restart:type_name -> api.GracefulRestart
-	173, // 90: api.PeerGroup.afi_safis:type_name -> api.AfiSafi
-	148, // 91: api.PeerGroup.ttl_security:type_name -> api.TtlSecurity
-	208, // 92: api.PeerGroup.bfd:type_name -> api.BfdPeerConfig
-	220, // 93: api.PeerGroup.tcp_ao:type_name -> api.TcpAoPeerConfig
-	194, // 94: api.ApplyPolicy.export_policy:type_name -> api.PolicyAssignment
-	194, // 95: api.ApplyPolicy.import_policy:type_name -> api.PolicyAssignment
-	233, // 96: api.PrefixLimit.family:type_name -> api.Family
-	2,   // 97: api.PeerConf.type:type_name -> api.PeerType
-	3,   // 98: api.PeerConf.remove_private:type_name -> api.RemovePrivate
-	2,   // 99: api.PeerGroupConf.type:type_name -> api.PeerType
-	3,   // 100: api.PeerGroupConf.remove_private:type_name -> api.RemovePrivate
-	2,   // 101: api.PeerGroupState.type:type_name -> api.PeerType
-	3,   // 102: api.PeerGroupState.remove_private:type_name -> api.RemovePrivate
-	152, // 103: api.PeerState.messages:type_name -> api.Messages
-	2,   // 104: api.PeerState.type:type_name -> api.PeerType
-	154, // 105: api.PeerState.queues:type_name -> api.Queues
-	3,   // 106: api.PeerState.remove_private:type_name -> api.RemovePrivate
-	20,  // 107: api.PeerState.session_state:type_name -> api.PeerState.SessionState
-	21,  // 108: api.PeerState.admin_state:type_name -> api.PeerState.AdminState
-	237, // 109: api.PeerState.remote_cap:type_name -> api.Capability
-	237, // 110: api.PeerState.local_cap:type_name -> api.Capability
-	22,  // 111: api.PeerState.disconnect_reason:type_name -> api.PeerState.DisconnectReason
-	207, // 112: api.PeerState.bfd_state:type_name -> api.BfdPeerState
-	221, // 113: api.PeerState.tcp_ao_state:type_name -> api.TcpAoPeerState
-	153, // 114: api.Messages.received:type_name -> api.Message
-	153, // 115: api.Messages.sent:type_name -> api.Message
-	156, // 116: api.Timers.config:type_name -> api.TimersConfig
-	157, // 117: api.Timers.state:type_name -> api.TimersState
-	236, // 118: api.TimersState.uptime:type_name -> google.protobuf.Timestamp
-	236, // 119: api.TimersState.downtime:type_name -> google.protobuf.Timestamp
-	161, // 120: api.MpGracefulRestart.config:type_name -> api.MpGracefulRestartConfig
-	162, // 121: api.MpGracefulRestart.state:type_name -> api.MpGracefulRestartState
-	233, // 122: api.AfiSafiConfig.family:type_name -> api.Family
-	233, // 123: api.AfiSafiState.family:type_name -> api.Family
-	167, // 124: api.RouteTargetMembership.config:type_name -> api.RouteTargetMembershipConfig
-	168, // 125: api.RouteTargetMembership.state:type_name -> api.RouteTargetMembershipState
-	170, // 126: api.LongLivedGracefulRestart.config:type_name -> api.LongLivedGracefulRestartConfig
-	171, // 127: api.LongLivedGracefulRestart.state:type_name -> api.LongLivedGracefulRestartState
-	163, // 128: api.AfiSafi.mp_graceful_restart:type_name -> api.MpGracefulRestart
-	164, // 129: api.AfiSafi.config:type_name -> api.AfiSafiConfig
-	165, // 130: api.AfiSafi.state:type_name -> api.AfiSafiState
-	143, // 131: api.AfiSafi.apply_policy:type_name -> api.ApplyPolicy
-	144, // 132: api.AfiSafi.prefix_limits:type_name -> api.PrefixLimit
-	169, // 133: api.AfiSafi.route_target_membership:type_name -> api.RouteTargetMembership
-	172, // 134: api.AfiSafi.long_lived_graceful_restart:type_name -> api.LongLivedGracefulRestart
-	176, // 135: api.AfiSafi.add_paths:type_name -> api.AddPaths
-	174, // 136: api.AddPaths.config:type_name -> api.AddPathsConfig
-	175, // 137: api.AddPaths.state:type_name -> api.AddPathsState
-	4,   // 138: api.DefinedSet.defined_type:type_name -> api.DefinedType
-	177, // 139: api.DefinedSet.prefixes:type_name -> api.Prefix
-	23,  // 140: api.MatchSet.type:type_name -> api.MatchSet.Type
-	5,   // 141: api.AsPathLength.type:type_name -> api.Comparison
-	5,   // 142: api.CommunityCount.type:type_name -> api.Comparison
-	179, // 143: api.Conditions.prefix_set:type_name -> api.MatchSet
-	179, // 144: api.Conditions.neighbor_set:type_name -> api.MatchSet
-	180, // 145: api.Conditions.as_path_length:type_name -> api.AsPathLength
-	179, // 146: api.Conditions.as_path_set:type_name -> api.MatchSet
-	179, // 147: api.Conditions.community_set:type_name -> api.MatchSet
-	179, // 148: api.Conditions.ext_community_set:type_name -> api.MatchSet
-	1,   // 149: api.Conditions.rpki_result:type_name -> api.ValidationState
-	24,  // 150: api.Conditions.route_type:type_name -> api.Conditions.RouteType
-	179, // 151: api.Conditions.large_community_set:type_name -> api.MatchSet
-	233, // 152: api.Conditions.afi_safi_in:type_name -> api.Family
-	181, // 153: api.Conditions.community_count:type_name -> api.CommunityCount
-	6,   // 154: api.Conditions.origin:type_name -> api.OriginType
-	182, // 155: api.Conditions.local_pref_eq:type_name -> api.LocalPrefEq
-	183, // 156: api.Conditions.med_eq:type_name -> api.MedEq
-	25,  // 157: api.CommunityAction.type:type_name -> api.CommunityAction.Type
-	26,  // 158: api.MedAction.type:type_name -> api.MedAction.Type
-	6,   // 159: api.OriginAction.origin:type_name -> api.OriginType
-	7,   // 160: api.Actions.route_action:type_name -> api.RouteAction
-	185, // 161: api.Actions.community:type_name -> api.CommunityAction
-	186, // 162: api.Actions.med:type_name -> api.MedAction
-	187, // 163: api.Actions.as_prepend:type_name -> api.AsPrependAction
-	185, // 164: api.Actions.ext_community:type_name -> api.CommunityAction
-	188, // 165: api.Actions.nexthop:type_name -> api.NexthopAction
-	189, // 166: api.Actions.local_pref:type_name -> api.LocalPrefAction
-	185, // 167: api.Actions.large_community:type_name -> api.CommunityAction
-	190, // 168: api.Actions.origin_action:type_name -> api.OriginAction
-	184, // 169: api.Statement.conditions:type_name -> api.Conditions
-	191, // 170: api.Statement.actions:type_name -> api.Actions
-	192, // 171: api.Policy.statements:type_name -> api.Statement
-	8,   // 172: api.PolicyAssignment.direction:type_name -> api.PolicyDirection
-	193, // 173: api.PolicyAssignment.policies:type_name -> api.Policy
-	7,   // 174: api.PolicyAssignment.default_action:type_name -> api.RouteAction
-	178, // 175: api.RoutingPolicy.defined_sets:type_name -> api.DefinedSet
-	193, // 176: api.RoutingPolicy.policies:type_name -> api.Policy
-	201, // 177: api.Roa.conf:type_name -> api.RPKIConf
-	238, // 178: api.Vrf.rd:type_name -> api.RouteDistinguisher
-	239, // 179: api.Vrf.import_rt:type_name -> api.RouteTarget
-	239, // 180: api.Vrf.export_rt:type_name -> api.RouteTarget
-	166, // 181: api.Global.route_selection_options:type_name -> api.RouteSelectionOptionsConfig
-	198, // 182: api.Global.default_route_distance:type_name -> api.DefaultRouteDistance
-	200, // 183: api.Global.confederation:type_name -> api.Confederation
-	160, // 184: api.Global.graceful_restart:type_name -> api.GracefulRestart
-	236, // 185: api.RPKIState.uptime:type_name -> google.protobuf.Timestamp
-	236, // 186: api.RPKIState.downtime:type_name -> google.protobuf.Timestamp
-	201, // 187: api.Rpki.conf:type_name -> api.RPKIConf
-	202, // 188: api.Rpki.state:type_name -> api.RPKIState
-	27,  // 189: api.SetLogLevelRequest.level:type_name -> api.SetLogLevelRequest.Level
-	9,   // 190: api.BfdPeerState.session_state:type_name -> api.BfdSessionState
-	9,   // 191: api.BfdPeerState.remote_session_state:type_name -> api.BfdSessionState
-	10,  // 192: api.BfdPeerState.local_diagnostic_code:type_name -> api.BfdDiagnosticCode
-	10,  // 193: api.BfdPeerState.remote_diagnostic_code:type_name -> api.BfdDiagnosticCode
-	206, // 194: api.BfdPeerState.bfd_async:type_name -> api.BfdAsyncCounters
-	11,  // 195: api.TcpAoKey.algorithm:type_name -> api.TcpAoAlgorithm
-	210, // 196: api.TcpAoKeychain.keys:type_name -> api.TcpAoKey
-	211, // 197: api.AddTcpAoKeychainRequest.keychain:type_name -> api.TcpAoKeychain
-	210, // 198: api.UpdateTcpAoKeychainRequest.add_keys:type_name -> api.TcpAoKey
-	210, // 199: api.UpdateTcpAoKeychainRequest.delete_keys:type_name -> api.TcpAoKey
-	211, // 200: api.UpdateTcpAoKeychainResponse.keychain:type_name -> api.TcpAoKeychain
-	211, // 201: api.ListTcpAoKeychainResponse.keychain:type_name -> api.TcpAoKeychain
-	222, // 202: api.TcpAoPeerState.keys:type_name -> api.TcpAoKeyState
-	225, // 203: api.WatchEventRequest.Table.filters:type_name -> api.WatchEventRequest.Table.Filter
-	12,  // 204: api.WatchEventRequest.Table.Filter.type:type_name -> api.WatchEventRequest.Table.Filter.Type
-	13,  // 205: api.WatchEventResponse.PeerEvent.type:type_name -> api.WatchEventResponse.PeerEvent.Type
-	140, // 206: api.WatchEventResponse.PeerEvent.peer:type_name -> api.Peer
-	138, // 207: api.WatchEventResponse.TableEvent.paths:type_name -> api.Path
-	236, // 208: api.WatchEventResponse.TableEvent.timestamp:type_name -> google.protobuf.Timestamp
-	231, // 209: api.ListBmpResponse.BmpStation.conf:type_name -> api.ListBmpResponse.BmpStation.Conf
-	232, // 210: api.ListBmpResponse.BmpStation.state:type_name -> api.ListBmpResponse.BmpStation.State
-	236, // 211: api.ListBmpResponse.BmpStation.State.uptime:type_name -> google.protobuf.Timestamp
-	236, // 212: api.ListBmpResponse.BmpStation.State.downtime:type_name -> google.protobuf.Timestamp
-	28,  // 213: api.GoBgpService.StartBgp:input_type -> api.StartBgpRequest
-	30,  // 214: api.GoBgpService.StopBgp:input_type -> api.StopBgpRequest
-	32,  // 215: api.GoBgpService.GetBgp:input_type -> api.GetBgpRequest
-	34,  // 216: api.GoBgpService.WatchEvent:input_type -> api.WatchEventRequest
-	36,  // 217: api.GoBgpService.AddPeer:input_type -> api.AddPeerRequest
-	38,  // 218: api.GoBgpService.DeletePeer:input_type -> api.DeletePeerRequest
-	40,  // 219: api.GoBgpService.ListPeer:input_type -> api.ListPeerRequest
-	42,  // 220: api.GoBgpService.UpdatePeer:input_type -> api.UpdatePeerRequest
-	44,  // 221: api.GoBgpService.HardResetPeer:input_type -> api.HardResetPeerRequest
-	46,  // 222: api.GoBgpService.SoftResetPeer:input_type -> api.SoftResetPeerRequest
-	48,  // 223: api.GoBgpService.EnablePeer:input_type -> api.EnablePeerRequest
-	50,  // 224: api.GoBgpService.DisablePeer:input_type -> api.DisablePeerRequest
-	52,  // 225: api.GoBgpService.AddPeerGroup:input_type -> api.AddPeerGroupRequest
-	54,  // 226: api.GoBgpService.DeletePeerGroup:input_type -> api.DeletePeerGroupRequest
-	58,  // 227: api.GoBgpService.ListPeerGroup:input_type -> api.ListPeerGroupRequest
-	56,  // 228: api.GoBgpService.UpdatePeerGroup:input_type -> api.UpdatePeerGroupRequest
-	60,  // 229: api.GoBgpService.AddDynamicNeighbor:input_type -> api.AddDynamicNeighborRequest
-	64,  // 230: api.GoBgpService.ListDynamicNeighbor:input_type -> api.ListDynamicNeighborRequest
-	62,  // 231: api.GoBgpService.DeleteDynamicNeighbor:input_type -> api.DeleteDynamicNeighborRequest
-	66,  // 232: api.GoBgpService.AddPath:input_type -> api.AddPathRequest
-	68,  // 233: api.GoBgpService.DeletePath:input_type -> api.DeletePathRequest
-	71,  // 234: api.GoBgpService.ListPath:input_type -> api.ListPathRequest
-	73,  // 235: api.GoBgpService.AddPathStream:input_type -> api.AddPathStreamRequest
-	75,  // 236: api.GoBgpService.GetTable:input_type -> api.GetTableRequest
-	77,  // 237: api.GoBgpService.AddVrf:input_type -> api.AddVrfRequest
-	79,  // 238: api.GoBgpService.DeleteVrf:input_type -> api.DeleteVrfRequest
-	81,  // 239: api.GoBgpService.ListVrf:input_type -> api.ListVrfRequest
-	83,  // 240: api.GoBgpService.AddPolicy:input_type -> api.AddPolicyRequest
-	85,  // 241: api.GoBgpService.DeletePolicy:input_type -> api.DeletePolicyRequest
-	87,  // 242: api.GoBgpService.ListPolicy:input_type -> api.ListPolicyRequest
-	89,  // 243: api.GoBgpService.SetPolicies:input_type -> api.SetPoliciesRequest
-	91,  // 244: api.GoBgpService.AddDefinedSet:input_type -> api.AddDefinedSetRequest
-	93,  // 245: api.GoBgpService.DeleteDefinedSet:input_type -> api.DeleteDefinedSetRequest
-	95,  // 246: api.GoBgpService.ListDefinedSet:input_type -> api.ListDefinedSetRequest
-	97,  // 247: api.GoBgpService.AddStatement:input_type -> api.AddStatementRequest
-	99,  // 248: api.GoBgpService.DeleteStatement:input_type -> api.DeleteStatementRequest
-	101, // 249: api.GoBgpService.ListStatement:input_type -> api.ListStatementRequest
-	103, // 250: api.GoBgpService.AddPolicyAssignment:input_type -> api.AddPolicyAssignmentRequest
-	105, // 251: api.GoBgpService.DeletePolicyAssignment:input_type -> api.DeletePolicyAssignmentRequest
-	107, // 252: api.GoBgpService.ListPolicyAssignment:input_type -> api.ListPolicyAssignmentRequest
-	109, // 253: api.GoBgpService.SetPolicyAssignment:input_type -> api.SetPolicyAssignmentRequest
-	111, // 254: api.GoBgpService.AddRpki:input_type -> api.AddRpkiRequest
-	113, // 255: api.GoBgpService.DeleteRpki:input_type -> api.DeleteRpkiRequest
-	115, // 256: api.GoBgpService.ListRpki:input_type -> api.ListRpkiRequest
-	117, // 257: api.GoBgpService.EnableRpki:input_type -> api.EnableRpkiRequest
-	119, // 258: api.GoBgpService.DisableRpki:input_type -> api.DisableRpkiRequest
-	121, // 259: api.GoBgpService.ResetRpki:input_type -> api.ResetRpkiRequest
-	123, // 260: api.GoBgpService.ListRpkiTable:input_type -> api.ListRpkiTableRequest
-	125, // 261: api.GoBgpService.EnableZebra:input_type -> api.EnableZebraRequest
-	127, // 262: api.GoBgpService.EnableMrt:input_type -> api.EnableMrtRequest
-	129, // 263: api.GoBgpService.DisableMrt:input_type -> api.DisableMrtRequest
-	131, // 264: api.GoBgpService.AddBmp:input_type -> api.AddBmpRequest
-	133, // 265: api.GoBgpService.DeleteBmp:input_type -> api.DeleteBmpRequest
-	135, // 266: api.GoBgpService.ListBmp:input_type -> api.ListBmpRequest
-	204, // 267: api.GoBgpService.SetLogLevel:input_type -> api.SetLogLevelRequest
-	212, // 268: api.GoBgpService.AddTcpAoKeychain:input_type -> api.AddTcpAoKeychainRequest
-	214, // 269: api.GoBgpService.UpdateTcpAoKeychain:input_type -> api.UpdateTcpAoKeychainRequest
-	216, // 270: api.GoBgpService.DeleteTcpAoKeychain:input_type -> api.DeleteTcpAoKeychainRequest
-	218, // 271: api.GoBgpService.ListTcpAoKeychain:input_type -> api.ListTcpAoKeychainRequest
-	29,  // 272: api.GoBgpService.StartBgp:output_type -> api.StartBgpResponse
-	31,  // 273: api.GoBgpService.StopBgp:output_type -> api.StopBgpResponse
-	33,  // 274: api.GoBgpService.GetBgp:output_type -> api.GetBgpResponse
-	35,  // 275: api.GoBgpService.WatchEvent:output_type -> api.WatchEventResponse
-	37,  // 276: api.GoBgpService.AddPeer:output_type -> api.AddPeerResponse
-	39,  // 277: api.GoBgpService.DeletePeer:output_type -> api.DeletePeerResponse
-	41,  // 278: api.GoBgpService.ListPeer:output_type -> api.ListPeerResponse
-	43,  // 279: api.GoBgpService.UpdatePeer:output_type -> api.UpdatePeerResponse
-	45,  // 280: api.GoBgpService.HardResetPeer:output_type -> api.HardResetPeerResponse
-	47,  // 281: api.GoBgpService.SoftResetPeer:output_type -> api.SoftResetPeerResponse
-	49,  // 282: api.GoBgpService.EnablePeer:output_type -> api.EnablePeerResponse
-	51,  // 283: api.GoBgpService.DisablePeer:output_type -> api.DisablePeerResponse
-	53,  // 284: api.GoBgpService.AddPeerGroup:output_type -> api.AddPeerGroupResponse
-	55,  // 285: api.GoBgpService.DeletePeerGroup:output_type -> api.DeletePeerGroupResponse
-	59,  // 286: api.GoBgpService.ListPeerGroup:output_type -> api.ListPeerGroupResponse
-	57,  // 287: api.GoBgpService.UpdatePeerGroup:output_type -> api.UpdatePeerGroupResponse
-	61,  // 288: api.GoBgpService.AddDynamicNeighbor:output_type -> api.AddDynamicNeighborResponse
-	65,  // 289: api.GoBgpService.ListDynamicNeighbor:output_type -> api.ListDynamicNeighborResponse
-	63,  // 290: api.GoBgpService.DeleteDynamicNeighbor:output_type -> api.DeleteDynamicNeighborResponse
-	67,  // 291: api.GoBgpService.AddPath:output_type -> api.AddPathResponse
-	69,  // 292: api.GoBgpService.DeletePath:output_type -> api.DeletePathResponse
-	72,  // 293: api.GoBgpService.ListPath:output_type -> api.ListPathResponse
-	74,  // 294: api.GoBgpService.AddPathStream:output_type -> api.AddPathStreamResponse
-	76,  // 295: api.GoBgpService.GetTable:output_type -> api.GetTableResponse
-	78,  // 296: api.GoBgpService.AddVrf:output_type -> api.AddVrfResponse
-	80,  // 297: api.GoBgpService.DeleteVrf:output_type -> api.DeleteVrfResponse
-	82,  // 298: api.GoBgpService.ListVrf:output_type -> api.ListVrfResponse
-	84,  // 299: api.GoBgpService.AddPolicy:output_type -> api.AddPolicyResponse
-	86,  // 300: api.GoBgpService.DeletePolicy:output_type -> api.DeletePolicyResponse
-	88,  // 301: api.GoBgpService.ListPolicy:output_type -> api.ListPolicyResponse
-	90,  // 302: api.GoBgpService.SetPolicies:output_type -> api.SetPoliciesResponse
-	92,  // 303: api.GoBgpService.AddDefinedSet:output_type -> api.AddDefinedSetResponse
-	94,  // 304: api.GoBgpService.DeleteDefinedSet:output_type -> api.DeleteDefinedSetResponse
-	96,  // 305: api.GoBgpService.ListDefinedSet:output_type -> api.ListDefinedSetResponse
-	98,  // 306: api.GoBgpService.AddStatement:output_type -> api.AddStatementResponse
-	100, // 307: api.GoBgpService.DeleteStatement:output_type -> api.DeleteStatementResponse
-	102, // 308: api.GoBgpService.ListStatement:output_type -> api.ListStatementResponse
-	104, // 309: api.GoBgpService.AddPolicyAssignment:output_type -> api.AddPolicyAssignmentResponse
-	106, // 310: api.GoBgpService.DeletePolicyAssignment:output_type -> api.DeletePolicyAssignmentResponse
-	108, // 311: api.GoBgpService.ListPolicyAssignment:output_type -> api.ListPolicyAssignmentResponse
-	110, // 312: api.GoBgpService.SetPolicyAssignment:output_type -> api.SetPolicyAssignmentResponse
-	112, // 313: api.GoBgpService.AddRpki:output_type -> api.AddRpkiResponse
-	114, // 314: api.GoBgpService.DeleteRpki:output_type -> api.DeleteRpkiResponse
-	116, // 315: api.GoBgpService.ListRpki:output_type -> api.ListRpkiResponse
-	118, // 316: api.GoBgpService.EnableRpki:output_type -> api.EnableRpkiResponse
-	120, // 317: api.GoBgpService.DisableRpki:output_type -> api.DisableRpkiResponse
-	122, // 318: api.GoBgpService.ResetRpki:output_type -> api.ResetRpkiResponse
-	124, // 319: api.GoBgpService.ListRpkiTable:output_type -> api.ListRpkiTableResponse
-	126, // 320: api.GoBgpService.EnableZebra:output_type -> api.EnableZebraResponse
-	128, // 321: api.GoBgpService.EnableMrt:output_type -> api.EnableMrtResponse
-	130, // 322: api.GoBgpService.DisableMrt:output_type -> api.DisableMrtResponse
-	132, // 323: api.GoBgpService.AddBmp:output_type -> api.AddBmpResponse
-	134, // 324: api.GoBgpService.DeleteBmp:output_type -> api.DeleteBmpResponse
-	136, // 325: api.GoBgpService.ListBmp:output_type -> api.ListBmpResponse
-	205, // 326: api.GoBgpService.SetLogLevel:output_type -> api.SetLogLevelResponse
-	213, // 327: api.GoBgpService.AddTcpAoKeychain:output_type -> api.AddTcpAoKeychainResponse
-	215, // 328: api.GoBgpService.UpdateTcpAoKeychain:output_type -> api.UpdateTcpAoKeychainResponse
-	217, // 329: api.GoBgpService.DeleteTcpAoKeychain:output_type -> api.DeleteTcpAoKeychainResponse
-	219, // 330: api.GoBgpService.ListTcpAoKeychain:output_type -> api.ListTcpAoKeychainResponse
-	272, // [272:331] is the sub-list for method output_type
-	213, // [213:272] is the sub-list for method input_type
-	213, // [213:213] is the sub-list for extension type_name
-	213, // [213:213] is the sub-list for extension extendee
-	0,   // [0:213] is the sub-list for field type_name
+	148, // 82: api.PeerGroup.conf:type_name -> api.PeerGroupConf
+	151, // 83: api.PeerGroup.ebgp_multihop:type_name -> api.EbgpMultihop
+	152, // 84: api.PeerGroup.route_reflector:type_name -> api.RouteReflector
+	149, // 85: api.PeerGroup.info:type_name -> api.PeerGroupState
+	157, // 86: api.PeerGroup.timers:type_name -> api.Timers
+	160, // 87: api.PeerGroup.transport:type_name -> api.Transport
+	161, // 88: api.PeerGroup.route_server:type_name -> api.RouteServer
+	162, // 89: api.PeerGroup.graceful_restart:type_name -> api.GracefulRestart
+	175, // 90: api.PeerGroup.afi_safis:type_name -> api.AfiSafi
+	150, // 91: api.PeerGroup.ttl_security:type_name -> api.TtlSecurity
+	210, // 92: api.PeerGroup.bfd:type_name -> api.BfdPeerConfig
+	222, // 93: api.PeerGroup.tcp_ao:type_name -> api.TcpAoPeerConfig
+	144, // 94: api.ApplyPolicy.export_policy:type_name -> api.PeerPolicy
+	144, // 95: api.ApplyPolicy.import_policy:type_name -> api.PeerPolicy
+	7,   // 96: api.PeerPolicy.default_action:type_name -> api.RouteAction
+	145, // 97: api.PeerPolicy.policies:type_name -> api.PolicyNames
+	235, // 98: api.PrefixLimit.family:type_name -> api.Family
+	2,   // 99: api.PeerConf.type:type_name -> api.PeerType
+	3,   // 100: api.PeerConf.remove_private:type_name -> api.RemovePrivate
+	2,   // 101: api.PeerGroupConf.type:type_name -> api.PeerType
+	3,   // 102: api.PeerGroupConf.remove_private:type_name -> api.RemovePrivate
+	2,   // 103: api.PeerGroupState.type:type_name -> api.PeerType
+	3,   // 104: api.PeerGroupState.remove_private:type_name -> api.RemovePrivate
+	154, // 105: api.PeerState.messages:type_name -> api.Messages
+	2,   // 106: api.PeerState.type:type_name -> api.PeerType
+	156, // 107: api.PeerState.queues:type_name -> api.Queues
+	3,   // 108: api.PeerState.remove_private:type_name -> api.RemovePrivate
+	20,  // 109: api.PeerState.session_state:type_name -> api.PeerState.SessionState
+	21,  // 110: api.PeerState.admin_state:type_name -> api.PeerState.AdminState
+	239, // 111: api.PeerState.remote_cap:type_name -> api.Capability
+	239, // 112: api.PeerState.local_cap:type_name -> api.Capability
+	22,  // 113: api.PeerState.disconnect_reason:type_name -> api.PeerState.DisconnectReason
+	209, // 114: api.PeerState.bfd_state:type_name -> api.BfdPeerState
+	223, // 115: api.PeerState.tcp_ao_state:type_name -> api.TcpAoPeerState
+	155, // 116: api.Messages.received:type_name -> api.Message
+	155, // 117: api.Messages.sent:type_name -> api.Message
+	158, // 118: api.Timers.config:type_name -> api.TimersConfig
+	159, // 119: api.Timers.state:type_name -> api.TimersState
+	238, // 120: api.TimersState.uptime:type_name -> google.protobuf.Timestamp
+	238, // 121: api.TimersState.downtime:type_name -> google.protobuf.Timestamp
+	163, // 122: api.MpGracefulRestart.config:type_name -> api.MpGracefulRestartConfig
+	164, // 123: api.MpGracefulRestart.state:type_name -> api.MpGracefulRestartState
+	235, // 124: api.AfiSafiConfig.family:type_name -> api.Family
+	235, // 125: api.AfiSafiState.family:type_name -> api.Family
+	169, // 126: api.RouteTargetMembership.config:type_name -> api.RouteTargetMembershipConfig
+	170, // 127: api.RouteTargetMembership.state:type_name -> api.RouteTargetMembershipState
+	172, // 128: api.LongLivedGracefulRestart.config:type_name -> api.LongLivedGracefulRestartConfig
+	173, // 129: api.LongLivedGracefulRestart.state:type_name -> api.LongLivedGracefulRestartState
+	165, // 130: api.AfiSafi.mp_graceful_restart:type_name -> api.MpGracefulRestart
+	166, // 131: api.AfiSafi.config:type_name -> api.AfiSafiConfig
+	167, // 132: api.AfiSafi.state:type_name -> api.AfiSafiState
+	143, // 133: api.AfiSafi.apply_policy:type_name -> api.ApplyPolicy
+	146, // 134: api.AfiSafi.prefix_limits:type_name -> api.PrefixLimit
+	171, // 135: api.AfiSafi.route_target_membership:type_name -> api.RouteTargetMembership
+	174, // 136: api.AfiSafi.long_lived_graceful_restart:type_name -> api.LongLivedGracefulRestart
+	178, // 137: api.AfiSafi.add_paths:type_name -> api.AddPaths
+	176, // 138: api.AddPaths.config:type_name -> api.AddPathsConfig
+	177, // 139: api.AddPaths.state:type_name -> api.AddPathsState
+	4,   // 140: api.DefinedSet.defined_type:type_name -> api.DefinedType
+	179, // 141: api.DefinedSet.prefixes:type_name -> api.Prefix
+	23,  // 142: api.MatchSet.type:type_name -> api.MatchSet.Type
+	5,   // 143: api.AsPathLength.type:type_name -> api.Comparison
+	5,   // 144: api.CommunityCount.type:type_name -> api.Comparison
+	181, // 145: api.Conditions.prefix_set:type_name -> api.MatchSet
+	181, // 146: api.Conditions.neighbor_set:type_name -> api.MatchSet
+	182, // 147: api.Conditions.as_path_length:type_name -> api.AsPathLength
+	181, // 148: api.Conditions.as_path_set:type_name -> api.MatchSet
+	181, // 149: api.Conditions.community_set:type_name -> api.MatchSet
+	181, // 150: api.Conditions.ext_community_set:type_name -> api.MatchSet
+	1,   // 151: api.Conditions.rpki_result:type_name -> api.ValidationState
+	24,  // 152: api.Conditions.route_type:type_name -> api.Conditions.RouteType
+	181, // 153: api.Conditions.large_community_set:type_name -> api.MatchSet
+	235, // 154: api.Conditions.afi_safi_in:type_name -> api.Family
+	183, // 155: api.Conditions.community_count:type_name -> api.CommunityCount
+	6,   // 156: api.Conditions.origin:type_name -> api.OriginType
+	184, // 157: api.Conditions.local_pref_eq:type_name -> api.LocalPrefEq
+	185, // 158: api.Conditions.med_eq:type_name -> api.MedEq
+	25,  // 159: api.CommunityAction.type:type_name -> api.CommunityAction.Type
+	26,  // 160: api.MedAction.type:type_name -> api.MedAction.Type
+	6,   // 161: api.OriginAction.origin:type_name -> api.OriginType
+	7,   // 162: api.Actions.route_action:type_name -> api.RouteAction
+	187, // 163: api.Actions.community:type_name -> api.CommunityAction
+	188, // 164: api.Actions.med:type_name -> api.MedAction
+	189, // 165: api.Actions.as_prepend:type_name -> api.AsPrependAction
+	187, // 166: api.Actions.ext_community:type_name -> api.CommunityAction
+	190, // 167: api.Actions.nexthop:type_name -> api.NexthopAction
+	191, // 168: api.Actions.local_pref:type_name -> api.LocalPrefAction
+	187, // 169: api.Actions.large_community:type_name -> api.CommunityAction
+	192, // 170: api.Actions.origin_action:type_name -> api.OriginAction
+	186, // 171: api.Statement.conditions:type_name -> api.Conditions
+	193, // 172: api.Statement.actions:type_name -> api.Actions
+	194, // 173: api.Policy.statements:type_name -> api.Statement
+	8,   // 174: api.PolicyAssignment.direction:type_name -> api.PolicyDirection
+	195, // 175: api.PolicyAssignment.policies:type_name -> api.Policy
+	7,   // 176: api.PolicyAssignment.default_action:type_name -> api.RouteAction
+	180, // 177: api.RoutingPolicy.defined_sets:type_name -> api.DefinedSet
+	195, // 178: api.RoutingPolicy.policies:type_name -> api.Policy
+	203, // 179: api.Roa.conf:type_name -> api.RPKIConf
+	240, // 180: api.Vrf.rd:type_name -> api.RouteDistinguisher
+	241, // 181: api.Vrf.import_rt:type_name -> api.RouteTarget
+	241, // 182: api.Vrf.export_rt:type_name -> api.RouteTarget
+	168, // 183: api.Global.route_selection_options:type_name -> api.RouteSelectionOptionsConfig
+	200, // 184: api.Global.default_route_distance:type_name -> api.DefaultRouteDistance
+	202, // 185: api.Global.confederation:type_name -> api.Confederation
+	162, // 186: api.Global.graceful_restart:type_name -> api.GracefulRestart
+	238, // 187: api.RPKIState.uptime:type_name -> google.protobuf.Timestamp
+	238, // 188: api.RPKIState.downtime:type_name -> google.protobuf.Timestamp
+	203, // 189: api.Rpki.conf:type_name -> api.RPKIConf
+	204, // 190: api.Rpki.state:type_name -> api.RPKIState
+	27,  // 191: api.SetLogLevelRequest.level:type_name -> api.SetLogLevelRequest.Level
+	9,   // 192: api.BfdPeerState.session_state:type_name -> api.BfdSessionState
+	9,   // 193: api.BfdPeerState.remote_session_state:type_name -> api.BfdSessionState
+	10,  // 194: api.BfdPeerState.local_diagnostic_code:type_name -> api.BfdDiagnosticCode
+	10,  // 195: api.BfdPeerState.remote_diagnostic_code:type_name -> api.BfdDiagnosticCode
+	208, // 196: api.BfdPeerState.bfd_async:type_name -> api.BfdAsyncCounters
+	11,  // 197: api.TcpAoKey.algorithm:type_name -> api.TcpAoAlgorithm
+	212, // 198: api.TcpAoKeychain.keys:type_name -> api.TcpAoKey
+	213, // 199: api.AddTcpAoKeychainRequest.keychain:type_name -> api.TcpAoKeychain
+	212, // 200: api.UpdateTcpAoKeychainRequest.add_keys:type_name -> api.TcpAoKey
+	212, // 201: api.UpdateTcpAoKeychainRequest.delete_keys:type_name -> api.TcpAoKey
+	213, // 202: api.UpdateTcpAoKeychainResponse.keychain:type_name -> api.TcpAoKeychain
+	213, // 203: api.ListTcpAoKeychainResponse.keychain:type_name -> api.TcpAoKeychain
+	224, // 204: api.TcpAoPeerState.keys:type_name -> api.TcpAoKeyState
+	227, // 205: api.WatchEventRequest.Table.filters:type_name -> api.WatchEventRequest.Table.Filter
+	12,  // 206: api.WatchEventRequest.Table.Filter.type:type_name -> api.WatchEventRequest.Table.Filter.Type
+	13,  // 207: api.WatchEventResponse.PeerEvent.type:type_name -> api.WatchEventResponse.PeerEvent.Type
+	140, // 208: api.WatchEventResponse.PeerEvent.peer:type_name -> api.Peer
+	138, // 209: api.WatchEventResponse.TableEvent.paths:type_name -> api.Path
+	238, // 210: api.WatchEventResponse.TableEvent.timestamp:type_name -> google.protobuf.Timestamp
+	233, // 211: api.ListBmpResponse.BmpStation.conf:type_name -> api.ListBmpResponse.BmpStation.Conf
+	234, // 212: api.ListBmpResponse.BmpStation.state:type_name -> api.ListBmpResponse.BmpStation.State
+	238, // 213: api.ListBmpResponse.BmpStation.State.uptime:type_name -> google.protobuf.Timestamp
+	238, // 214: api.ListBmpResponse.BmpStation.State.downtime:type_name -> google.protobuf.Timestamp
+	28,  // 215: api.GoBgpService.StartBgp:input_type -> api.StartBgpRequest
+	30,  // 216: api.GoBgpService.StopBgp:input_type -> api.StopBgpRequest
+	32,  // 217: api.GoBgpService.GetBgp:input_type -> api.GetBgpRequest
+	34,  // 218: api.GoBgpService.WatchEvent:input_type -> api.WatchEventRequest
+	36,  // 219: api.GoBgpService.AddPeer:input_type -> api.AddPeerRequest
+	38,  // 220: api.GoBgpService.DeletePeer:input_type -> api.DeletePeerRequest
+	40,  // 221: api.GoBgpService.ListPeer:input_type -> api.ListPeerRequest
+	42,  // 222: api.GoBgpService.UpdatePeer:input_type -> api.UpdatePeerRequest
+	44,  // 223: api.GoBgpService.HardResetPeer:input_type -> api.HardResetPeerRequest
+	46,  // 224: api.GoBgpService.SoftResetPeer:input_type -> api.SoftResetPeerRequest
+	48,  // 225: api.GoBgpService.EnablePeer:input_type -> api.EnablePeerRequest
+	50,  // 226: api.GoBgpService.DisablePeer:input_type -> api.DisablePeerRequest
+	52,  // 227: api.GoBgpService.AddPeerGroup:input_type -> api.AddPeerGroupRequest
+	54,  // 228: api.GoBgpService.DeletePeerGroup:input_type -> api.DeletePeerGroupRequest
+	58,  // 229: api.GoBgpService.ListPeerGroup:input_type -> api.ListPeerGroupRequest
+	56,  // 230: api.GoBgpService.UpdatePeerGroup:input_type -> api.UpdatePeerGroupRequest
+	60,  // 231: api.GoBgpService.AddDynamicNeighbor:input_type -> api.AddDynamicNeighborRequest
+	64,  // 232: api.GoBgpService.ListDynamicNeighbor:input_type -> api.ListDynamicNeighborRequest
+	62,  // 233: api.GoBgpService.DeleteDynamicNeighbor:input_type -> api.DeleteDynamicNeighborRequest
+	66,  // 234: api.GoBgpService.AddPath:input_type -> api.AddPathRequest
+	68,  // 235: api.GoBgpService.DeletePath:input_type -> api.DeletePathRequest
+	71,  // 236: api.GoBgpService.ListPath:input_type -> api.ListPathRequest
+	73,  // 237: api.GoBgpService.AddPathStream:input_type -> api.AddPathStreamRequest
+	75,  // 238: api.GoBgpService.GetTable:input_type -> api.GetTableRequest
+	77,  // 239: api.GoBgpService.AddVrf:input_type -> api.AddVrfRequest
+	79,  // 240: api.GoBgpService.DeleteVrf:input_type -> api.DeleteVrfRequest
+	81,  // 241: api.GoBgpService.ListVrf:input_type -> api.ListVrfRequest
+	83,  // 242: api.GoBgpService.AddPolicy:input_type -> api.AddPolicyRequest
+	85,  // 243: api.GoBgpService.DeletePolicy:input_type -> api.DeletePolicyRequest
+	87,  // 244: api.GoBgpService.ListPolicy:input_type -> api.ListPolicyRequest
+	89,  // 245: api.GoBgpService.SetPolicies:input_type -> api.SetPoliciesRequest
+	91,  // 246: api.GoBgpService.AddDefinedSet:input_type -> api.AddDefinedSetRequest
+	93,  // 247: api.GoBgpService.DeleteDefinedSet:input_type -> api.DeleteDefinedSetRequest
+	95,  // 248: api.GoBgpService.ListDefinedSet:input_type -> api.ListDefinedSetRequest
+	97,  // 249: api.GoBgpService.AddStatement:input_type -> api.AddStatementRequest
+	99,  // 250: api.GoBgpService.DeleteStatement:input_type -> api.DeleteStatementRequest
+	101, // 251: api.GoBgpService.ListStatement:input_type -> api.ListStatementRequest
+	103, // 252: api.GoBgpService.AddPolicyAssignment:input_type -> api.AddPolicyAssignmentRequest
+	105, // 253: api.GoBgpService.DeletePolicyAssignment:input_type -> api.DeletePolicyAssignmentRequest
+	107, // 254: api.GoBgpService.ListPolicyAssignment:input_type -> api.ListPolicyAssignmentRequest
+	109, // 255: api.GoBgpService.SetPolicyAssignment:input_type -> api.SetPolicyAssignmentRequest
+	111, // 256: api.GoBgpService.AddRpki:input_type -> api.AddRpkiRequest
+	113, // 257: api.GoBgpService.DeleteRpki:input_type -> api.DeleteRpkiRequest
+	115, // 258: api.GoBgpService.ListRpki:input_type -> api.ListRpkiRequest
+	117, // 259: api.GoBgpService.EnableRpki:input_type -> api.EnableRpkiRequest
+	119, // 260: api.GoBgpService.DisableRpki:input_type -> api.DisableRpkiRequest
+	121, // 261: api.GoBgpService.ResetRpki:input_type -> api.ResetRpkiRequest
+	123, // 262: api.GoBgpService.ListRpkiTable:input_type -> api.ListRpkiTableRequest
+	125, // 263: api.GoBgpService.EnableZebra:input_type -> api.EnableZebraRequest
+	127, // 264: api.GoBgpService.EnableMrt:input_type -> api.EnableMrtRequest
+	129, // 265: api.GoBgpService.DisableMrt:input_type -> api.DisableMrtRequest
+	131, // 266: api.GoBgpService.AddBmp:input_type -> api.AddBmpRequest
+	133, // 267: api.GoBgpService.DeleteBmp:input_type -> api.DeleteBmpRequest
+	135, // 268: api.GoBgpService.ListBmp:input_type -> api.ListBmpRequest
+	206, // 269: api.GoBgpService.SetLogLevel:input_type -> api.SetLogLevelRequest
+	214, // 270: api.GoBgpService.AddTcpAoKeychain:input_type -> api.AddTcpAoKeychainRequest
+	216, // 271: api.GoBgpService.UpdateTcpAoKeychain:input_type -> api.UpdateTcpAoKeychainRequest
+	218, // 272: api.GoBgpService.DeleteTcpAoKeychain:input_type -> api.DeleteTcpAoKeychainRequest
+	220, // 273: api.GoBgpService.ListTcpAoKeychain:input_type -> api.ListTcpAoKeychainRequest
+	29,  // 274: api.GoBgpService.StartBgp:output_type -> api.StartBgpResponse
+	31,  // 275: api.GoBgpService.StopBgp:output_type -> api.StopBgpResponse
+	33,  // 276: api.GoBgpService.GetBgp:output_type -> api.GetBgpResponse
+	35,  // 277: api.GoBgpService.WatchEvent:output_type -> api.WatchEventResponse
+	37,  // 278: api.GoBgpService.AddPeer:output_type -> api.AddPeerResponse
+	39,  // 279: api.GoBgpService.DeletePeer:output_type -> api.DeletePeerResponse
+	41,  // 280: api.GoBgpService.ListPeer:output_type -> api.ListPeerResponse
+	43,  // 281: api.GoBgpService.UpdatePeer:output_type -> api.UpdatePeerResponse
+	45,  // 282: api.GoBgpService.HardResetPeer:output_type -> api.HardResetPeerResponse
+	47,  // 283: api.GoBgpService.SoftResetPeer:output_type -> api.SoftResetPeerResponse
+	49,  // 284: api.GoBgpService.EnablePeer:output_type -> api.EnablePeerResponse
+	51,  // 285: api.GoBgpService.DisablePeer:output_type -> api.DisablePeerResponse
+	53,  // 286: api.GoBgpService.AddPeerGroup:output_type -> api.AddPeerGroupResponse
+	55,  // 287: api.GoBgpService.DeletePeerGroup:output_type -> api.DeletePeerGroupResponse
+	59,  // 288: api.GoBgpService.ListPeerGroup:output_type -> api.ListPeerGroupResponse
+	57,  // 289: api.GoBgpService.UpdatePeerGroup:output_type -> api.UpdatePeerGroupResponse
+	61,  // 290: api.GoBgpService.AddDynamicNeighbor:output_type -> api.AddDynamicNeighborResponse
+	65,  // 291: api.GoBgpService.ListDynamicNeighbor:output_type -> api.ListDynamicNeighborResponse
+	63,  // 292: api.GoBgpService.DeleteDynamicNeighbor:output_type -> api.DeleteDynamicNeighborResponse
+	67,  // 293: api.GoBgpService.AddPath:output_type -> api.AddPathResponse
+	69,  // 294: api.GoBgpService.DeletePath:output_type -> api.DeletePathResponse
+	72,  // 295: api.GoBgpService.ListPath:output_type -> api.ListPathResponse
+	74,  // 296: api.GoBgpService.AddPathStream:output_type -> api.AddPathStreamResponse
+	76,  // 297: api.GoBgpService.GetTable:output_type -> api.GetTableResponse
+	78,  // 298: api.GoBgpService.AddVrf:output_type -> api.AddVrfResponse
+	80,  // 299: api.GoBgpService.DeleteVrf:output_type -> api.DeleteVrfResponse
+	82,  // 300: api.GoBgpService.ListVrf:output_type -> api.ListVrfResponse
+	84,  // 301: api.GoBgpService.AddPolicy:output_type -> api.AddPolicyResponse
+	86,  // 302: api.GoBgpService.DeletePolicy:output_type -> api.DeletePolicyResponse
+	88,  // 303: api.GoBgpService.ListPolicy:output_type -> api.ListPolicyResponse
+	90,  // 304: api.GoBgpService.SetPolicies:output_type -> api.SetPoliciesResponse
+	92,  // 305: api.GoBgpService.AddDefinedSet:output_type -> api.AddDefinedSetResponse
+	94,  // 306: api.GoBgpService.DeleteDefinedSet:output_type -> api.DeleteDefinedSetResponse
+	96,  // 307: api.GoBgpService.ListDefinedSet:output_type -> api.ListDefinedSetResponse
+	98,  // 308: api.GoBgpService.AddStatement:output_type -> api.AddStatementResponse
+	100, // 309: api.GoBgpService.DeleteStatement:output_type -> api.DeleteStatementResponse
+	102, // 310: api.GoBgpService.ListStatement:output_type -> api.ListStatementResponse
+	104, // 311: api.GoBgpService.AddPolicyAssignment:output_type -> api.AddPolicyAssignmentResponse
+	106, // 312: api.GoBgpService.DeletePolicyAssignment:output_type -> api.DeletePolicyAssignmentResponse
+	108, // 313: api.GoBgpService.ListPolicyAssignment:output_type -> api.ListPolicyAssignmentResponse
+	110, // 314: api.GoBgpService.SetPolicyAssignment:output_type -> api.SetPolicyAssignmentResponse
+	112, // 315: api.GoBgpService.AddRpki:output_type -> api.AddRpkiResponse
+	114, // 316: api.GoBgpService.DeleteRpki:output_type -> api.DeleteRpkiResponse
+	116, // 317: api.GoBgpService.ListRpki:output_type -> api.ListRpkiResponse
+	118, // 318: api.GoBgpService.EnableRpki:output_type -> api.EnableRpkiResponse
+	120, // 319: api.GoBgpService.DisableRpki:output_type -> api.DisableRpkiResponse
+	122, // 320: api.GoBgpService.ResetRpki:output_type -> api.ResetRpkiResponse
+	124, // 321: api.GoBgpService.ListRpkiTable:output_type -> api.ListRpkiTableResponse
+	126, // 322: api.GoBgpService.EnableZebra:output_type -> api.EnableZebraResponse
+	128, // 323: api.GoBgpService.EnableMrt:output_type -> api.EnableMrtResponse
+	130, // 324: api.GoBgpService.DisableMrt:output_type -> api.DisableMrtResponse
+	132, // 325: api.GoBgpService.AddBmp:output_type -> api.AddBmpResponse
+	134, // 326: api.GoBgpService.DeleteBmp:output_type -> api.DeleteBmpResponse
+	136, // 327: api.GoBgpService.ListBmp:output_type -> api.ListBmpResponse
+	207, // 328: api.GoBgpService.SetLogLevel:output_type -> api.SetLogLevelResponse
+	215, // 329: api.GoBgpService.AddTcpAoKeychain:output_type -> api.AddTcpAoKeychainResponse
+	217, // 330: api.GoBgpService.UpdateTcpAoKeychain:output_type -> api.UpdateTcpAoKeychainResponse
+	219, // 331: api.GoBgpService.DeleteTcpAoKeychain:output_type -> api.DeleteTcpAoKeychainResponse
+	221, // 332: api.GoBgpService.ListTcpAoKeychain:output_type -> api.ListTcpAoKeychainResponse
+	274, // [274:333] is the sub-list for method output_type
+	215, // [215:274] is the sub-list for method input_type
+	215, // [215:215] is the sub-list for extension type_name
+	215, // [215:215] is the sub-list for extension extendee
+	0,   // [0:215] is the sub-list for field type_name
 }
 
 func init() { file_api_gobgp_proto_init() }
@@ -15081,14 +15193,15 @@ func file_api_gobgp_proto_init() {
 		(*HardResetPeerRequest_AdministrativeReset_)(nil),
 		(*HardResetPeerRequest_BfdDown_)(nil),
 	}
-	file_api_gobgp_proto_msgTypes[149].OneofWrappers = []any{}
+	file_api_gobgp_proto_msgTypes[116].OneofWrappers = []any{}
+	file_api_gobgp_proto_msgTypes[151].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_gobgp_proto_rawDesc), len(file_api_gobgp_proto_rawDesc)),
 			NumEnums:      28,
-			NumMessages:   205,
+			NumMessages:   207,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
