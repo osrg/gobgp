@@ -82,6 +82,18 @@ that can call the API can add peers, add and delete routes, and stop the
 daemon. If you allow remote access, restricting access to the API is your
 responsibility.
 
+With `--tls`, `gobgpd` serves the API over TLS. `--tls-client-ca-file` also
+makes it accept only the clients that have a certificate signed by that CA.
+`gobgpd` and `gobgp` exit with an error if another TLS option is set without
+`--tls`.
+
+```bash
+$ gobgpd -f gobgpd.conf --api-hosts :50051 --tls --tls-cert-file server.pem \
+    --tls-key-file server.key --tls-client-ca-file ca.pem
+$ gobgp -u gobgpd.example.com --tls --tls-ca-file ca.pem \
+    --tls-client-cert-file client.pem --tls-client-key-file client.key neighbor
+```
+
 Let's show the information of all the peers.
 
 ```bash
