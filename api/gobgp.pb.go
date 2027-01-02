@@ -11101,11 +11101,14 @@ func (x *Policy) GetStatements() []*Statement {
 }
 
 type PolicyAssignment struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Direction     PolicyDirection        `protobuf:"varint,2,opt,name=direction,proto3,enum=api.PolicyDirection" json:"direction,omitempty"`
-	Policies      []*Policy              `protobuf:"bytes,4,rep,name=policies,proto3" json:"policies,omitempty"`
-	DefaultAction RouteAction            `protobuf:"varint,5,opt,name=default_action,json=defaultAction,proto3,enum=api.RouteAction" json:"default_action,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Name      string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Direction PolicyDirection        `protobuf:"varint,2,opt,name=direction,proto3,enum=api.PolicyDirection" json:"direction,omitempty"`
+	Policies  []*Policy              `protobuf:"bytes,4,rep,name=policies,proto3" json:"policies,omitempty"`
+	// AddPolicyAssignment and SetPolicyAssignment do not change the default
+	// action if it is not present. ROUTE_ACTION_UNSPECIFIED removes the default
+	// action.
+	DefaultAction *RouteAction `protobuf:"varint,5,opt,name=default_action,json=defaultAction,proto3,enum=api.RouteAction,oneof" json:"default_action,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -11162,8 +11165,8 @@ func (x *PolicyAssignment) GetPolicies() []*Policy {
 }
 
 func (x *PolicyAssignment) GetDefaultAction() RouteAction {
-	if x != nil {
-		return x.DefaultAction
+	if x != nil && x.DefaultAction != nil {
+		return *x.DefaultAction
 	}
 	return RouteAction_ROUTE_ACTION_UNSPECIFIED
 }
@@ -14365,12 +14368,13 @@ const file_api_gobgp_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12.\n" +
 	"\n" +
 	"statements\x18\x02 \x03(\v2\x0e.api.StatementR\n" +
-	"statements\"\xbc\x01\n" +
+	"statements\"\xd4\x01\n" +
 	"\x10PolicyAssignment\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x122\n" +
 	"\tdirection\x18\x02 \x01(\x0e2\x14.api.PolicyDirectionR\tdirection\x12'\n" +
-	"\bpolicies\x18\x04 \x03(\v2\v.api.PolicyR\bpolicies\x127\n" +
-	"\x0edefault_action\x18\x05 \x01(\x0e2\x10.api.RouteActionR\rdefaultAction\"l\n" +
+	"\bpolicies\x18\x04 \x03(\v2\v.api.PolicyR\bpolicies\x12<\n" +
+	"\x0edefault_action\x18\x05 \x01(\x0e2\x10.api.RouteActionH\x00R\rdefaultAction\x88\x01\x01B\x11\n" +
+	"\x0f_default_action\"l\n" +
 	"\rRoutingPolicy\x122\n" +
 	"\fdefined_sets\x18\x01 \x03(\v2\x0f.api.DefinedSetR\vdefinedSets\x12'\n" +
 	"\bpolicies\x18\x02 \x03(\v2\v.api.PolicyR\bpolicies\"\x88\x01\n" +
@@ -15328,6 +15332,7 @@ func file_api_gobgp_proto_init() {
 	file_api_gobgp_proto_msgTypes[144].OneofWrappers = []any{}
 	file_api_gobgp_proto_msgTypes[148].OneofWrappers = []any{}
 	file_api_gobgp_proto_msgTypes[151].OneofWrappers = []any{}
+	file_api_gobgp_proto_msgTypes[168].OneofWrappers = []any{}
 	file_api_gobgp_proto_msgTypes[172].OneofWrappers = []any{}
 	file_api_gobgp_proto_msgTypes[173].OneofWrappers = []any{}
 	file_api_gobgp_proto_msgTypes[174].OneofWrappers = []any{}

@@ -2138,14 +2138,19 @@ func (s *server) ListPolicyAssignment(r *api.ListPolicyAssignmentRequest, stream
 	return err
 }
 
-func defaultRouteType(d api.RouteAction) table.RouteType {
-	switch d {
+// defaultRouteType returns the default action to set, or nil to keep the current
+// one.
+func defaultRouteType(d *api.RouteAction) *table.RouteType {
+	if d == nil {
+		return nil
+	}
+	switch *d {
 	case api.RouteAction_ROUTE_ACTION_ACCEPT:
-		return table.ROUTE_TYPE_ACCEPT
+		return new(table.ROUTE_TYPE_ACCEPT)
 	case api.RouteAction_ROUTE_ACTION_REJECT:
-		return table.ROUTE_TYPE_REJECT
+		return new(table.ROUTE_TYPE_REJECT)
 	default:
-		return table.ROUTE_TYPE_NONE
+		return new(table.ROUTE_TYPE_NONE)
 	}
 }
 

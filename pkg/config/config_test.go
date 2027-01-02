@@ -310,6 +310,53 @@ func TestUpdateConfigAppliesPeerGroupChangeToNeighbors(t *testing.T) {
 	assert.Equal(t, map[string]uint64{inherits: 30, overrides: 180}, holdTimes())
 }
 
+// The default action of the global policy is accept again after it is removed
+// from the configuration file.
+func TestUpdateConfigRemovesGlobalDefaultPolicy(t *testing.T) {
+	configFile := filepath.Join(t.TempDir(), "gobgpd.toml")
+	readConfig := func(policy string) *oc.BgpConfigSet {
+		t.Helper()
+		content := fmt.Sprintf(`
+[global.config]
+  as = 65000
+  router-id = "192.0.2.1"
+  port = -1
+[global.apply-policy.config]
+  %s
+`, policy)
+		require.NoError(t, os.WriteFile(configFile, []byte(content), 0o600))
+		config, err := ReadConfigFile(configFile, "toml")
+		require.NoError(t, err)
+		return config
+	}
+
+	ctx := context.Background()
+	bgpServer := server.NewBgpServer()
+	go bgpServer.Serve()
+	t.Cleanup(func() {
+		require.NoError(t, bgpServer.StopBgp(ctx, &api.StopBgpRequest{}))
+	})
+	check := func(wantImport, wantExport api.RouteAction) {
+		t.Helper()
+		got := make(map[api.PolicyDirection]api.RouteAction)
+		require.NoError(t, bgpServer.ListPolicyAssignment(ctx, &api.ListPolicyAssignmentRequest{Name: "global"}, func(a *api.PolicyAssignment) {
+			got[a.Direction] = a.GetDefaultAction()
+		}))
+		assert.Equal(t, map[api.PolicyDirection]api.RouteAction{
+			api.PolicyDirection_POLICY_DIRECTION_IMPORT: wantImport,
+			api.PolicyDirection_POLICY_DIRECTION_EXPORT: wantExport,
+		}, got)
+	}
+
+	current, err := InitialConfig(ctx, bgpServer, readConfig(`default-import-policy = "reject-route"`), false)
+	require.NoError(t, err)
+	check(api.RouteAction_ROUTE_ACTION_REJECT, api.RouteAction_ROUTE_ACTION_ACCEPT)
+
+	_, err = UpdateConfig(ctx, bgpServer, current, readConfig(""))
+	require.NoError(t, err)
+	check(api.RouteAction_ROUTE_ACTION_ACCEPT, api.RouteAction_ROUTE_ACTION_ACCEPT)
+}
+
 func listPeerGroupNames(t *testing.T, bgpServer *server.BgpServer) []string {
 	t.Helper()
 	var names []string

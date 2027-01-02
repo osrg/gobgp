@@ -671,7 +671,7 @@ func TestModPolicyAssign(t *testing.T) {
 
 	r := f([]*oc.PolicyDefinition{{Name: new("p1")}, {Name: new("p2")}, {Name: new("p3")}})
 	r.Direction = api.PolicyDirection_POLICY_DIRECTION_IMPORT
-	r.DefaultAction = api.RouteAction_ROUTE_ACTION_ACCEPT
+	r.DefaultAction = new(api.RouteAction_ROUTE_ACTION_ACCEPT)
 	r.Name = table.GLOBAL_RIB_NAME
 	err = s.AddPolicyAssignment(context.Background(), &api.AddPolicyAssignmentRequest{Assignment: r})
 	assert.NoError(err)
@@ -690,7 +690,7 @@ func TestModPolicyAssign(t *testing.T) {
 
 	r = f([]*oc.PolicyDefinition{{Name: new("p1")}})
 	r.Direction = api.PolicyDirection_POLICY_DIRECTION_IMPORT
-	r.DefaultAction = api.RouteAction_ROUTE_ACTION_ACCEPT
+	r.DefaultAction = new(api.RouteAction_ROUTE_ACTION_ACCEPT)
 	r.Name = table.GLOBAL_RIB_NAME
 	err = s.DeletePolicyAssignment(context.Background(), &api.DeletePolicyAssignmentRequest{Assignment: r})
 	assert.NoError(err)
@@ -795,7 +795,7 @@ func TestListPolicyAssignment(t *testing.T) {
 
 		pa := &api.PolicyAssignment{
 			Direction:     api.PolicyDirection_POLICY_DIRECTION_IMPORT,
-			DefaultAction: api.RouteAction_ROUTE_ACTION_ACCEPT,
+			DefaultAction: new(api.RouteAction_ROUTE_ACTION_ACCEPT),
 			Name:          addr,
 			Policies:      []*api.Policy{{Name: fmt.Sprintf("p%d", i)}},
 		}
@@ -1025,7 +1025,7 @@ func TestListPathEnableFiltered(test *testing.T) {
 			Name:          table.GLOBAL_RIB_NAME,
 			Direction:     api.PolicyDirection_POLICY_DIRECTION_IMPORT,
 			Policies:      []*api.Policy{p1},
-			DefaultAction: api.RouteAction_ROUTE_ACTION_ACCEPT,
+			DefaultAction: new(api.RouteAction_ROUTE_ACTION_ACCEPT),
 		},
 	})
 	assert.NoError(err)
@@ -1067,7 +1067,7 @@ func TestListPathEnableFiltered(test *testing.T) {
 			Name: new("policy1"),
 		},
 	}
-	err = server2.policy.AddPolicyAssignment(table.GLOBAL_RIB_NAME, table.POLICY_DIRECTION_EXPORT, policies, table.ROUTE_TYPE_REJECT)
+	err = server2.policy.AddPolicyAssignment(table.GLOBAL_RIB_NAME, table.POLICY_DIRECTION_EXPORT, policies, new(table.ROUTE_TYPE_REJECT))
 	assert.NoError(err)
 
 	// Add IMPORT policy at server1 for accepting all routes and replacing communities.
@@ -1100,7 +1100,7 @@ func TestListPathEnableFiltered(test *testing.T) {
 			Name: new("policy1"),
 		},
 	}
-	err = server1.policy.AddPolicyAssignment(table.GLOBAL_RIB_NAME, table.POLICY_DIRECTION_IMPORT, policies, table.ROUTE_TYPE_REJECT)
+	err = server1.policy.AddPolicyAssignment(table.GLOBAL_RIB_NAME, table.POLICY_DIRECTION_IMPORT, policies, new(table.ROUTE_TYPE_REJECT))
 	assert.NoError(err)
 
 	// Add paths
@@ -1335,7 +1335,7 @@ func TestListPathEnableFiltered(test *testing.T) {
 			Name:          table.GLOBAL_RIB_NAME,
 			Direction:     api.PolicyDirection_POLICY_DIRECTION_EXPORT,
 			Policies:      []*api.Policy{p2},
-			DefaultAction: api.RouteAction_ROUTE_ACTION_ACCEPT,
+			DefaultAction: new(api.RouteAction_ROUTE_ACTION_ACCEPT),
 		},
 	})
 	assert.NoError(err)
@@ -2209,7 +2209,7 @@ func TestFilterpathWithRejectPolicy(t *testing.T) {
 			Name: new("policy1"),
 		},
 	}
-	err = p2.policy.AddPolicyAssignment(p2.TableID(), table.POLICY_DIRECTION_EXPORT, policies, table.ROUTE_TYPE_ACCEPT)
+	err = p2.policy.AddPolicyAssignment(p2.TableID(), table.POLICY_DIRECTION_EXPORT, policies, new(table.ROUTE_TYPE_ACCEPT))
 	assert.NoError(t, err)
 
 	srv := NewBgpServer()
@@ -4143,7 +4143,7 @@ func TestSoftResetInReturningPathGetsNewLocalID(t *testing.T) {
 			return err
 		}
 		return s.policy.AddPolicyAssignment(table.GLOBAL_RIB_NAME, table.POLICY_DIRECTION_IMPORT,
-			[]*oc.PolicyDefinition{{Name: new("reject-a")}}, table.ROUTE_TYPE_ACCEPT)
+			[]*oc.PolicyDefinition{{Name: new("reject-a")}}, new(table.ROUTE_TYPE_ACCEPT))
 	}, true))
 	softResetIn()
 	ids = localIDs()
@@ -4635,7 +4635,7 @@ func TestWatchEvent(test *testing.T) {
 			Name:          table.GLOBAL_RIB_NAME,
 			Direction:     api.PolicyDirection_POLICY_DIRECTION_IMPORT,
 			Policies:      []*api.Policy{p1},
-			DefaultAction: api.RouteAction_ROUTE_ACTION_ACCEPT,
+			DefaultAction: new(api.RouteAction_ROUTE_ACTION_ACCEPT),
 		},
 	})
 	assert.NoError(err)
@@ -5747,7 +5747,7 @@ func TestRTCImplicitWithdrawForAcceptedPathWillWithdrawVPNPaths(t *testing.T) {
 			Name:          table.GLOBAL_RIB_NAME,
 			Direction:     api.PolicyDirection_POLICY_DIRECTION_IMPORT,
 			Policies:      []*api.Policy{policy},
-			DefaultAction: api.RouteAction_ROUTE_ACTION_ACCEPT,
+			DefaultAction: new(api.RouteAction_ROUTE_ACTION_ACCEPT),
 		},
 	}))
 
@@ -5840,7 +5840,7 @@ func TestRTCShouldNotAdvertiseVPNRouteWhenRTCIsNotPassImportPolicies(t *testing.
 			Name:          table.GLOBAL_RIB_NAME,
 			Direction:     api.PolicyDirection_POLICY_DIRECTION_IMPORT,
 			Policies:      []*api.Policy{policy},
-			DefaultAction: api.RouteAction_ROUTE_ACTION_ACCEPT,
+			DefaultAction: new(api.RouteAction_ROUTE_ACTION_ACCEPT),
 		},
 	}))
 
@@ -6021,25 +6021,25 @@ func TestPeerPolicyAssignmentIDs(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := tc.dir
-			global := &api.PolicyAssignment{Name: "global", Direction: dir, DefaultAction: api.RouteAction_ROUTE_ACTION_REJECT}
+			global := &api.PolicyAssignment{Name: "global", Direction: dir, DefaultAction: new(api.RouteAction_ROUTE_ACTION_REJECT)}
 			require.NoError(t, s.SetPolicyAssignment(ctx, &api.SetPolicyAssignmentRequest{Assignment: global}))
 			check(t, dir, table.GLOBAL_RIB_NAME, false)
 			require.Error(t, s.AddPolicyAssignment(ctx, &api.AddPolicyAssignmentRequest{Assignment: &api.PolicyAssignment{
-				Name: addr, Direction: dir, Policies: []*api.Policy{{Name: "missing"}}, DefaultAction: api.RouteAction_ROUTE_ACTION_ACCEPT,
+				Name: addr, Direction: dir, Policies: []*api.Policy{{Name: "missing"}}, DefaultAction: new(api.RouteAction_ROUTE_ACTION_ACCEPT),
 			}}))
 			check(t, dir, table.GLOBAL_RIB_NAME, false)
-			a := &api.PolicyAssignment{Name: addr, Direction: dir, DefaultAction: api.RouteAction_ROUTE_ACTION_ACCEPT}
+			a := &api.PolicyAssignment{Name: addr, Direction: dir, DefaultAction: new(api.RouteAction_ROUTE_ACTION_ACCEPT)}
 			require.NoError(t, s.SetPolicyAssignment(ctx, &api.SetPolicyAssignmentRequest{Assignment: a}))
 			check(t, dir, addr, true)
 			require.NoError(t, s.SetPolicies(ctx, &api.SetPoliciesRequest{}))
 			check(t, dir, addr, true)
-			global.DefaultAction = api.RouteAction_ROUTE_ACTION_ACCEPT
+			global.DefaultAction = new(api.RouteAction_ROUTE_ACTION_ACCEPT)
 			require.NoError(t, s.SetPolicyAssignment(ctx, &api.SetPolicyAssignmentRequest{Assignment: global}))
-			a.DefaultAction = api.RouteAction_ROUTE_ACTION_REJECT
+			a.DefaultAction = new(api.RouteAction_ROUTE_ACTION_REJECT)
 			require.NoError(t, s.SetPolicyAssignment(ctx, &api.SetPolicyAssignmentRequest{Assignment: a}))
 			check(t, dir, addr, false)
 			// A failed assignment update must not change the cached IDs.
-			a.DefaultAction = api.RouteAction_ROUTE_ACTION_ACCEPT
+			a.DefaultAction = new(api.RouteAction_ROUTE_ACTION_ACCEPT)
 			a.Policies = []*api.Policy{{Name: "missing"}}
 			require.Error(t, s.SetPolicyAssignment(ctx, &api.SetPolicyAssignmentRequest{Assignment: a}))
 			check(t, dir, addr, false)
@@ -6058,7 +6058,7 @@ func TestRegularPeerImportAndExportPolicy(t *testing.T) {
 	ctx := context.Background()
 	for _, dir := range []api.PolicyDirection{api.PolicyDirection_POLICY_DIRECTION_IMPORT, api.PolicyDirection_POLICY_DIRECTION_EXPORT} {
 		require.NoError(t, s.SetPolicyAssignment(ctx, &api.SetPolicyAssignmentRequest{Assignment: &api.PolicyAssignment{
-			Name: "global", Direction: dir, DefaultAction: api.RouteAction_ROUTE_ACTION_REJECT,
+			Name: "global", Direction: dir, DefaultAction: new(api.RouteAction_ROUTE_ACTION_REJECT),
 		}}))
 	}
 	const sourceAddr, targetAddr = "192.0.2.40", "192.0.2.41"
@@ -6082,11 +6082,11 @@ func TestRegularPeerImportAndExportPolicy(t *testing.T) {
 	for _, assignment := range []*api.PolicyAssignment{
 		{
 			Name: sourceAddr, Direction: api.PolicyDirection_POLICY_DIRECTION_IMPORT,
-			Policies: []*api.Policy{{Name: "regular-import"}}, DefaultAction: api.RouteAction_ROUTE_ACTION_REJECT,
+			Policies: []*api.Policy{{Name: "regular-import"}}, DefaultAction: new(api.RouteAction_ROUTE_ACTION_REJECT),
 		},
 		{
 			Name: targetAddr, Direction: api.PolicyDirection_POLICY_DIRECTION_EXPORT,
-			Policies: []*api.Policy{{Name: "regular-export"}}, DefaultAction: api.RouteAction_ROUTE_ACTION_REJECT,
+			Policies: []*api.Policy{{Name: "regular-export"}}, DefaultAction: new(api.RouteAction_ROUTE_ACTION_REJECT),
 		},
 	} {
 		require.NoError(t, s.SetPolicyAssignment(ctx, &api.SetPolicyAssignmentRequest{Assignment: assignment}))
@@ -6297,7 +6297,7 @@ func TestRegularPeerGroupPolicyInheritance(t *testing.T) {
 				id = p.exportPolicyID
 			}
 			expected := table.GLOBAL_RIB_NAME
-			if len(a.Policies) != 0 || a.DefaultAction != api.RouteAction_ROUTE_ACTION_UNSPECIFIED {
+			if len(a.Policies) != 0 || a.GetDefaultAction() != api.RouteAction_ROUTE_ACTION_UNSPECIFIED {
 				expected = addr
 			}
 			assert.Equal(t, expected, id, "cached ID follows the group's effective assignment")
@@ -6306,14 +6306,14 @@ func TestRegularPeerGroupPolicyInheritance(t *testing.T) {
 		return a
 	}
 	require.Equal(t, policy.Name, assignment(inherits, api.PolicyDirection_POLICY_DIRECTION_IMPORT).Policies[0].Name)
-	require.Equal(t, api.RouteAction_ROUTE_ACTION_UNSPECIFIED, assignment(inherits, api.PolicyDirection_POLICY_DIRECTION_EXPORT).DefaultAction)
+	require.Equal(t, api.RouteAction_ROUTE_ACTION_UNSPECIFIED, assignment(inherits, api.PolicyDirection_POLICY_DIRECTION_EXPORT).GetDefaultAction())
 	// SetPolicies rebuilds definitions while preserving assignments made via
 	// either peer configuration or the assignment API, including unset directions.
 	require.NoError(t, s.SetPolicies(ctx, &api.SetPoliciesRequest{Policies: []*api.Policy{policy}}))
 	require.Equal(t, policy.Name, assignment(inherits, api.PolicyDirection_POLICY_DIRECTION_IMPORT).Policies[0].Name)
-	require.Equal(t, api.RouteAction_ROUTE_ACTION_UNSPECIFIED, assignment(inherits, api.PolicyDirection_POLICY_DIRECTION_EXPORT).DefaultAction)
+	require.Equal(t, api.RouteAction_ROUTE_ACTION_UNSPECIFIED, assignment(inherits, api.PolicyDirection_POLICY_DIRECTION_EXPORT).GetDefaultAction())
 	require.Equal(t, policy.Name, assignment(overrides, api.PolicyDirection_POLICY_DIRECTION_IMPORT).Policies[0].Name)
-	require.Equal(t, api.RouteAction_ROUTE_ACTION_REJECT, assignment(overrides, api.PolicyDirection_POLICY_DIRECTION_IMPORT).DefaultAction)
+	require.Equal(t, api.RouteAction_ROUTE_ACTION_REJECT, assignment(overrides, api.PolicyDirection_POLICY_DIRECTION_IMPORT).GetDefaultAction())
 	// A group update does not change the assignment of an existing peer.
 	group.ApplyPolicy = nil
 	require.NoError(t, s.UpdatePeerGroup(ctx, &api.UpdatePeerGroupRequest{PeerGroup: group}))
@@ -6399,7 +6399,7 @@ func TestRegularPeerPolicyAPIDefaultAndReload(t *testing.T) {
 	}}}
 	require.NoError(t, s.AddPolicy(ctx, &api.AddPolicyRequest{Policy: policy}))
 	require.NoError(t, s.SetPolicyAssignment(ctx, &api.SetPolicyAssignmentRequest{Assignment: &api.PolicyAssignment{
-		Name: "global", Direction: api.PolicyDirection_POLICY_DIRECTION_EXPORT, DefaultAction: api.RouteAction_ROUTE_ACTION_REJECT,
+		Name: "global", Direction: api.PolicyDirection_POLICY_DIRECTION_EXPORT, DefaultAction: new(api.RouteAction_ROUTE_ACTION_REJECT),
 	}}))
 	const addr = "192.0.2.55"
 	require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: &api.Peer{Conf: &api.PeerConf{
@@ -6443,7 +6443,7 @@ func TestRegularPeerPolicyAPIDefaultAndReload(t *testing.T) {
 					Name: addr, Direction: a.Direction,
 				}, func(p *api.PolicyAssignment) { assignment = p }))
 				require.NotNil(t, assignment)
-				require.Equal(t, api.RouteAction_ROUTE_ACTION_UNSPECIFIED, assignment.DefaultAction)
+				require.Equal(t, api.RouteAction_ROUTE_ACTION_UNSPECIFIED, assignment.GetDefaultAction())
 			}
 			checkDefault()
 			require.NoError(t, s.SetPolicies(ctx, &api.SetPoliciesRequest{Policies: []*api.Policy{policy}}))
@@ -6458,7 +6458,7 @@ func TestRegularPeerPolicyAPIDefaultAndReload(t *testing.T) {
 				return nil
 			}, true))
 			// An explicit accept remains after the last policy is removed.
-			a.DefaultAction = api.RouteAction_ROUTE_ACTION_ACCEPT
+			a.DefaultAction = new(api.RouteAction_ROUTE_ACTION_ACCEPT)
 			require.NoError(t, tc.assign(a))
 			require.NoError(t, s.DeletePolicyAssignment(ctx, &api.DeletePolicyAssignmentRequest{Assignment: a}))
 			require.NoError(t, s.mgmtOperation(func() error {
@@ -6467,10 +6467,10 @@ func TestRegularPeerPolicyAPIDefaultAndReload(t *testing.T) {
 				assert.NotNil(t, p.policy.ApplyPolicy(p.exportPolicyID, table.POLICY_DIRECTION_EXPORT, newPolicyTestPath(t, &table.PeerInfo{}), nil))
 				return nil
 			}, true))
-			a.DefaultAction = api.RouteAction_ROUTE_ACTION_UNSPECIFIED
-			// An unspecified API default must not replace an existing explicit one.
+			a.DefaultAction = nil
+			// An unset API default must not replace an existing explicit one.
 			require.NoError(t, s.SetPolicyAssignment(ctx, &api.SetPolicyAssignmentRequest{Assignment: &api.PolicyAssignment{
-				Name: addr, Direction: a.Direction, DefaultAction: api.RouteAction_ROUTE_ACTION_REJECT,
+				Name: addr, Direction: a.Direction, DefaultAction: new(api.RouteAction_ROUTE_ACTION_REJECT),
 			}}))
 			require.NoError(t, tc.assign(a))
 			require.NoError(t, s.mgmtOperation(func() error {
@@ -6483,11 +6483,60 @@ func TestRegularPeerPolicyAPIDefaultAndReload(t *testing.T) {
 	}
 }
 
+// An unset default action keeps the current one, and ROUTE_ACTION_UNSPECIFIED
+// removes it.
+func TestPolicyAssignmentDefaultAction(t *testing.T) {
+	ctx := context.Background()
+	s := newPolicyTestServer(t)
+	require.NoError(t, s.AddPolicy(ctx, &api.AddPolicyRequest{Policy: &api.Policy{Name: "p1"}}))
+	const addr = "192.0.2.1"
+	require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: &api.Peer{
+		Conf: &api.PeerConf{NeighborAddress: new(addr), PeerAsn: new(uint32(65001)), AdminDown: new(true)},
+	}}))
+	policies := []*api.Policy{{Name: "p1"}}
+	set := func(a *api.PolicyAssignment) error {
+		return s.SetPolicyAssignment(ctx, &api.SetPolicyAssignmentRequest{Assignment: a})
+	}
+	// AddPolicyAssignment needs an assignment without p1.
+	add := func(a *api.PolicyAssignment) error {
+		if err := s.DeletePolicyAssignment(ctx, &api.DeletePolicyAssignmentRequest{Assignment: &api.PolicyAssignment{
+			Name: a.Name, Direction: a.Direction, Policies: policies,
+		}}); err != nil {
+			return err
+		}
+		return s.AddPolicyAssignment(ctx, &api.AddPolicyAssignmentRequest{Assignment: a})
+	}
+	unspecified, accept, reject := api.RouteAction_ROUTE_ACTION_UNSPECIFIED, api.RouteAction_ROUTE_ACTION_ACCEPT, api.RouteAction_ROUTE_ACTION_REJECT
+	for _, name := range []string{table.GLOBAL_RIB_NAME, addr} {
+		for _, dir := range []api.PolicyDirection{api.PolicyDirection_POLICY_DIRECTION_IMPORT, api.PolicyDirection_POLICY_DIRECTION_EXPORT} {
+			for op, assign := range map[string]func(*api.PolicyAssignment) error{"set": set, "add": add} {
+				t.Run(fmt.Sprintf("%s/%s/%s", name, dir, op), func(t *testing.T) {
+					check := func(action *api.RouteAction, want api.RouteAction) {
+						t.Helper()
+						require.NoError(t, assign(&api.PolicyAssignment{Name: name, Direction: dir, Policies: policies, DefaultAction: action}))
+						var got *api.PolicyAssignment
+						require.NoError(t, s.ListPolicyAssignment(ctx, &api.ListPolicyAssignmentRequest{Name: name, Direction: dir}, func(a *api.PolicyAssignment) { got = a }))
+						require.NotNil(t, got)
+						assert.Equal(t, &want, got.DefaultAction)
+						assert.Len(t, got.Policies, 1)
+					}
+					check(&reject, reject)
+					check(nil, reject)
+					check(&accept, accept)
+					check(nil, accept)
+					check(&unspecified, unspecified)
+					check(nil, unspecified)
+				})
+			}
+		}
+	}
+}
+
 func TestRouteServerPolicyDoesNotInheritGlobal(t *testing.T) {
 	s := newPolicyTestServer(t)
 	ctx := context.Background()
 	require.NoError(t, s.SetPolicyAssignment(ctx, &api.SetPolicyAssignmentRequest{Assignment: &api.PolicyAssignment{
-		Name: "global", Direction: api.PolicyDirection_POLICY_DIRECTION_EXPORT, DefaultAction: api.RouteAction_ROUTE_ACTION_REJECT,
+		Name: "global", Direction: api.PolicyDirection_POLICY_DIRECTION_EXPORT, DefaultAction: new(api.RouteAction_ROUTE_ACTION_REJECT),
 	}}))
 	const addr = "192.0.2.60"
 	require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: &api.Peer{Conf: &api.PeerConf{

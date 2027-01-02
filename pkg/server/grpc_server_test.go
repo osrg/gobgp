@@ -481,7 +481,7 @@ func TestGRPCWatchEvent(t *testing.T) {
 			Name:          table.GLOBAL_RIB_NAME,
 			Direction:     api.PolicyDirection_POLICY_DIRECTION_IMPORT,
 			Policies:      []*api.Policy{p1},
-			DefaultAction: api.RouteAction_ROUTE_ACTION_ACCEPT,
+			DefaultAction: new(api.RouteAction_ROUTE_ACTION_ACCEPT),
 		},
 	})
 	assert.NoError(err)

@@ -4841,7 +4841,9 @@ func (r *RoutingPolicy) GetPolicyAssignment(id string, dir PolicyDirection) (Rou
 	return rt, l, nil
 }
 
-func (r *RoutingPolicy) AddPolicyAssignment(id string, dir PolicyDirection, policies []*oc.PolicyDefinition, def RouteType) (err error) {
+// AddPolicyAssignment adds the policies to the assignment. A nil def keeps the
+// default action.
+func (r *RoutingPolicy) AddPolicyAssignment(id string, dir PolicyDirection, policies []*oc.PolicyDefinition, def *RouteType) (err error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -4875,8 +4877,8 @@ func (r *RoutingPolicy) AddPolicyAssignment(id string, dir PolicyDirection, poli
 		}
 		r.setPolicy(id, dir, ps)
 	}
-	if err == nil && def != ROUTE_TYPE_NONE {
-		r.setDefaultPolicy(id, dir, def)
+	if err == nil && def != nil {
+		r.setDefaultPolicy(id, dir, *def)
 	}
 	return err
 }
@@ -4929,7 +4931,9 @@ func (r *RoutingPolicy) DeletePolicyAssignment(id string, dir PolicyDirection, p
 	return err
 }
 
-func (r *RoutingPolicy) SetPolicyAssignment(id string, dir PolicyDirection, policies []*oc.PolicyDefinition, def RouteType) (err error) {
+// SetPolicyAssignment replaces the policies of the assignment. A nil def keeps
+// the default action.
+func (r *RoutingPolicy) SetPolicyAssignment(id string, dir PolicyDirection, policies []*oc.PolicyDefinition, def *RouteType) (err error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -4950,8 +4954,8 @@ func (r *RoutingPolicy) SetPolicyAssignment(id string, dir PolicyDirection, poli
 	}
 	r.getPolicy(id, dir)
 	r.setPolicy(id, dir, ps)
-	if def != ROUTE_TYPE_NONE {
-		r.setDefaultPolicy(id, dir, def)
+	if def != nil {
+		r.setDefaultPolicy(id, dir, *def)
 	}
 	return err
 }
@@ -5382,14 +5386,14 @@ func NewAPIPolicyAssignmentFromTableStruct(t *PolicyAssignment) *api.PolicyAssig
 			}
 			return api.PolicyDirection_POLICY_DIRECTION_UNSPECIFIED
 		}(),
-		DefaultAction: func() api.RouteAction {
+		DefaultAction: func() *api.RouteAction {
 			switch t.Default {
 			case ROUTE_TYPE_ACCEPT:
-				return api.RouteAction_ROUTE_ACTION_ACCEPT
+				return new(api.RouteAction_ROUTE_ACTION_ACCEPT)
 			case ROUTE_TYPE_REJECT:
-				return api.RouteAction_ROUTE_ACTION_REJECT
+				return new(api.RouteAction_ROUTE_ACTION_REJECT)
 			}
-			return api.RouteAction_ROUTE_ACTION_UNSPECIFIED
+			return new(api.RouteAction_ROUTE_ACTION_UNSPECIFIED)
 		}(),
 		Name: t.Name,
 		Policies: func() []*api.Policy {

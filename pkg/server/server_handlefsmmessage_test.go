@@ -251,7 +251,7 @@ func TestSoftResetOutRefreshesExportPolicyFilteredRoutes(t *testing.T) {
 			Assignment: &api.PolicyAssignment{
 				Name:          table.GLOBAL_RIB_NAME,
 				Direction:     api.PolicyDirection_POLICY_DIRECTION_EXPORT,
-				DefaultAction: action,
+				DefaultAction: new(action),
 			},
 		})
 		require.NoError(t, err)
@@ -516,7 +516,7 @@ func TestSoftResetOutSecondaryRouteWithdrawsAdvertisedFallback(t *testing.T) {
 			source.TableID(),
 			table.POLICY_DIRECTION_IMPORT,
 			nil,
-			table.ROUTE_TYPE_ACCEPT,
+			new(table.ROUTE_TYPE_ACCEPT),
 		))
 	}
 
@@ -563,7 +563,7 @@ func TestSoftResetOutSecondaryRouteWithdrawsAdvertisedFallback(t *testing.T) {
 			Name:          target.TableID(),
 			Direction:     api.PolicyDirection_POLICY_DIRECTION_EXPORT,
 			Policies:      []*api.Policy{rejectPrimary},
-			DefaultAction: api.RouteAction_ROUTE_ACTION_ACCEPT,
+			DefaultAction: new(api.RouteAction_ROUTE_ACTION_ACCEPT),
 		},
 	}))
 
@@ -641,7 +641,7 @@ func TestSoftResetOutSecondaryRouteWithdrawsAdvertisedFallback(t *testing.T) {
 		Assignment: &api.PolicyAssignment{
 			Name:          target.TableID(),
 			Direction:     api.PolicyDirection_POLICY_DIRECTION_EXPORT,
-			DefaultAction: api.RouteAction_ROUTE_ACTION_REJECT,
+			DefaultAction: new(api.RouteAction_ROUTE_ACTION_REJECT),
 		},
 	}))
 	require.NoError(t, s.softResetOut(peerAddr.String(), bgp.RF_IPv4_UC, false))
@@ -703,7 +703,7 @@ func TestSoftResetOutVRFWithdrawsExportPolicyFilteredRoutes(t *testing.T) {
 			Assignment: &api.PolicyAssignment{
 				Name:          table.GLOBAL_RIB_NAME,
 				Direction:     api.PolicyDirection_POLICY_DIRECTION_EXPORT,
-				DefaultAction: action,
+				DefaultAction: new(action),
 			},
 		})
 		require.NoError(t, err)
@@ -880,7 +880,7 @@ func TestSoftResetOutAddPathWithdrawsOnlyAdvertisedFilteredRoutes(t *testing.T) 
 			Assignment: &api.PolicyAssignment{
 				Name:          table.GLOBAL_RIB_NAME,
 				Direction:     api.PolicyDirection_POLICY_DIRECTION_EXPORT,
-				DefaultAction: action,
+				DefaultAction: new(action),
 			},
 		})
 		require.NoError(t, err)
@@ -1203,7 +1203,7 @@ func TestRTCMembershipDefaultWithdraw(t *testing.T) {
 			Assignment: &api.PolicyAssignment{
 				Name:          table.GLOBAL_RIB_NAME,
 				Direction:     api.PolicyDirection_POLICY_DIRECTION_EXPORT,
-				DefaultAction: api.RouteAction_ROUTE_ACTION_REJECT,
+				DefaultAction: new(api.RouteAction_ROUTE_ACTION_REJECT),
 			},
 		})
 		require.NoError(t, err)
@@ -3163,8 +3163,8 @@ func TestGetBestFromLocalSecondaryRouteBeforeEstablished(t *testing.T) {
 			target.fsm.state.Store(bgp.BGP_FSM_OPENCONFIRM)
 			source := newClient(sourceAddr.String(), 65003, false)
 			source.fsm.state.Store(bgp.BGP_FSM_ESTABLISHED)
-			require.NoError(t, s.policy.SetPolicyAssignment(source.TableID(), table.POLICY_DIRECTION_IMPORT, nil, table.ROUTE_TYPE_ACCEPT))
-			require.NoError(t, s.policy.SetPolicyAssignment(target.TableID(), table.POLICY_DIRECTION_EXPORT, nil, table.ROUTE_TYPE_ACCEPT))
+			require.NoError(t, s.policy.SetPolicyAssignment(source.TableID(), table.POLICY_DIRECTION_IMPORT, nil, new(table.ROUTE_TYPE_ACCEPT)))
+			require.NoError(t, s.policy.SetPolicyAssignment(target.TableID(), table.POLICY_DIRECTION_EXPORT, nil, new(table.ROUTE_TYPE_ACCEPT)))
 			require.NoError(t, s.mgmtOperation(func() error {
 				s.neighborMap[targetAddr] = target
 				s.neighborMap[sourceAddr] = source
@@ -3669,7 +3669,7 @@ func TestHandleFSMMessage_InitialUpdateBeforeFSMStore(t *testing.T) {
 			// peer's UPDATE processing is allowed to run at this exact boundary.
 			require.NoError(t, s.mgmtOperation(func() error {
 				if tc.policyChange {
-					if err := target.policy.SetPolicyAssignment(target.exportPolicyID, table.POLICY_DIRECTION_EXPORT, nil, table.ROUTE_TYPE_REJECT); err != nil {
+					if err := target.policy.SetPolicyAssignment(target.exportPolicyID, table.POLICY_DIRECTION_EXPORT, nil, new(table.ROUTE_TYPE_REJECT)); err != nil {
 						return err
 					}
 					s.softResetOutPeer(target, bgp.RF_IPv4_UC, false)
@@ -3810,7 +3810,7 @@ func TestVRFPeerWithdrawsOldPath(t *testing.T) {
 						Name:          table.GLOBAL_RIB_NAME,
 						Direction:     api.PolicyDirection_POLICY_DIRECTION_EXPORT,
 						Policies:      []*api.Policy{reject},
-						DefaultAction: api.RouteAction_ROUTE_ACTION_ACCEPT,
+						DefaultAction: new(api.RouteAction_ROUTE_ACTION_ACCEPT),
 					},
 				}))
 			}
@@ -4075,7 +4075,7 @@ func setGlobalExportPolicy(t *testing.T, s *BgpServer, rejectCommunity bool, def
 			Name:          table.GLOBAL_RIB_NAME,
 			Direction:     api.PolicyDirection_POLICY_DIRECTION_EXPORT,
 			Policies:      policies,
-			DefaultAction: defaultAction,
+			DefaultAction: new(defaultAction),
 		},
 	}))
 }
@@ -4322,7 +4322,7 @@ func newSecondaryRouteTestSetup(t *testing.T) (*BgpServer, *peer, *peer, *peer) 
 	a := makeClient("10.0.0.2", 65003, false)
 	b := makeClient("10.0.0.3", 65004, false)
 	for _, source := range []*peer{a, b} {
-		require.NoError(t, s.policy.SetPolicyAssignment(source.TableID(), table.POLICY_DIRECTION_IMPORT, nil, table.ROUTE_TYPE_ACCEPT))
+		require.NoError(t, s.policy.SetPolicyAssignment(source.TableID(), table.POLICY_DIRECTION_IMPORT, nil, new(table.ROUTE_TYPE_ACCEPT)))
 	}
 	addr := netip.MustParseAddr("10.0.0.1")
 	require.NoError(t, s.mgmtOperation(func() error {
@@ -4367,7 +4367,7 @@ func setTargetExportPolicy(t *testing.T, s *BgpServer, target *peer, rejectCommu
 			Name:          target.TableID(),
 			Direction:     api.PolicyDirection_POLICY_DIRECTION_EXPORT,
 			Policies:      policies,
-			DefaultAction: defaultAction,
+			DefaultAction: new(defaultAction),
 		},
 	}))
 }

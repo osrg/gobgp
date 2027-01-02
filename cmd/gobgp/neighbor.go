@@ -1219,7 +1219,7 @@ func showNeighborPolicy(remoteIP, policyType string, indent int) error {
 	}
 
 	fmt.Printf("%s policy:\n", cases.Title(language.English).String(policyType))
-	fmt.Printf("%sDefault: %s\n", strings.Repeat(" ", indent), assignment.DefaultAction.String())
+	fmt.Printf("%sDefault: %s\n", strings.Repeat(" ", indent), assignment.GetDefaultAction().String())
 	for _, p := range assignment.Policies {
 		fmt.Printf("%sName %s:\n", strings.Repeat(" ", indent), p.Name)
 		printPolicy(indent+4, p)
@@ -1227,24 +1227,25 @@ func showNeighborPolicy(remoteIP, policyType string, indent int) error {
 	return nil
 }
 
-func extractDefaultAction(args []string) ([]string, api.RouteAction, error) {
+// extractDefaultAction returns nil if args has no default action.
+func extractDefaultAction(args []string) ([]string, *api.RouteAction, error) {
 	for idx, arg := range args {
 		if arg == "default" {
 			if len(args) < idx+2 {
-				return nil, api.RouteAction_ROUTE_ACTION_UNSPECIFIED, fmt.Errorf("specify default action [accept|reject]")
+				return nil, nil, fmt.Errorf("specify default action [accept|reject]")
 			}
 			typ := args[idx+1]
 			switch strings.ToLower(typ) {
 			case "accept":
-				return append(args[:idx], args[idx+2:]...), api.RouteAction_ROUTE_ACTION_ACCEPT, nil
+				return append(args[:idx], args[idx+2:]...), new(api.RouteAction_ROUTE_ACTION_ACCEPT), nil
 			case "reject":
-				return append(args[:idx], args[idx+2:]...), api.RouteAction_ROUTE_ACTION_REJECT, nil
+				return append(args[:idx], args[idx+2:]...), new(api.RouteAction_ROUTE_ACTION_REJECT), nil
 			default:
-				return nil, api.RouteAction_ROUTE_ACTION_UNSPECIFIED, fmt.Errorf("invalid default action")
+				return nil, nil, fmt.Errorf("invalid default action")
 			}
 		}
 	}
-	return args, api.RouteAction_ROUTE_ACTION_UNSPECIFIED, nil
+	return args, nil, nil
 }
 
 func modNeighborPolicy(remoteIP, policyType, cmdType string, args []string) error {
@@ -1271,7 +1272,7 @@ func modNeighborPolicy(remoteIP, policyType, cmdType string, args []string) erro
 			return fmt.Errorf("%s <policy name>... [default {%s|%s}]", usage, "accept", "reject")
 		}
 		var err error
-		var def api.RouteAction
+		var def *api.RouteAction
 		args, def, err = extractDefaultAction(args)
 		if err != nil {
 			return fmt.Errorf("%s\n%s <policy name>... [default {%s|%s}]", err, usage, "accept", "reject")

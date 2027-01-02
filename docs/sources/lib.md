@@ -46,7 +46,7 @@ func main() {
 	s.SetPolicyAssignment(context.Background(), &api.SetPolicyAssignmentRequest{
 		Assignment: &api.PolicyAssignment{
 			Direction:     api.PolicyDirection_POLICY_DIRECTION_IMPORT,
-			DefaultAction: api.RouteAction_ROUTE_ACTION_REJECT,
+			DefaultAction: new(api.RouteAction_ROUTE_ACTION_REJECT),
 		},
 	})
 

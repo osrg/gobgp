@@ -61,7 +61,7 @@ func TestAdjRibOutReadEvaluatesRequestedFamilyOnly(t *testing.T) {
 		Statements: []*table.Statement{{Name: "count", RouteAction: action}},
 	}, false))
 	require.NoError(t, s.policy.AddPolicyAssignment(table.GLOBAL_RIB_NAME, table.POLICY_DIRECTION_EXPORT,
-		[]*oc.PolicyDefinition{{Name: new("count")}}, table.ROUTE_TYPE_ACCEPT))
+		[]*oc.PolicyDefinition{{Name: new("count")}}, new(table.ROUTE_TYPE_ACCEPT)))
 
 	addr := netip.MustParseAddr("10.0.0.1")
 	p := newPeerandInfo(t, 65001, 65002, addr.String(), s.globalRib)

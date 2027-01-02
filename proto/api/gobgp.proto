@@ -1306,7 +1306,10 @@ message PolicyAssignment {
   string name = 1;
   PolicyDirection direction = 2;
   repeated Policy policies = 4;
-  RouteAction default_action = 5;
+  // AddPolicyAssignment and SetPolicyAssignment do not change the default
+  // action if it is not present. ROUTE_ACTION_UNSPECIFIED removes the default
+  // action.
+  optional RouteAction default_action = 5;
 }
 
 message RoutingPolicy {

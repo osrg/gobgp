@@ -177,7 +177,7 @@ func TestSoftResetInPreservesLoopChecksAndImportPolicy(t *testing.T) {
 	setImport := func(action api.RouteAction) {
 		t.Helper()
 		require.NoError(t, s.SetPolicyAssignment(context.Background(), &api.SetPolicyAssignmentRequest{
-			Assignment: &api.PolicyAssignment{Name: table.GLOBAL_RIB_NAME, Direction: api.PolicyDirection_POLICY_DIRECTION_IMPORT, DefaultAction: action},
+			Assignment: &api.PolicyAssignment{Name: table.GLOBAL_RIB_NAME, Direction: api.PolicyDirection_POLICY_DIRECTION_IMPORT, DefaultAction: new(action)},
 		}))
 	}
 	setImport(api.RouteAction_ROUTE_ACTION_REJECT)

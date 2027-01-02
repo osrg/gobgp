@@ -136,7 +136,7 @@ func TestUUIDOfPathRejectedByImportPolicy(t *testing.T) {
 		Assignment: &api.PolicyAssignment{
 			Name:          table.GLOBAL_RIB_NAME,
 			Direction:     api.PolicyDirection_POLICY_DIRECTION_IMPORT,
-			DefaultAction: api.RouteAction_ROUTE_ACTION_REJECT,
+			DefaultAction: new(api.RouteAction_ROUTE_ACTION_REJECT),
 		},
 	}))
 	rejected := addForUUID(t, s, "", uuidTestPath(t, bgp.RF_IPv4_UC, 2))

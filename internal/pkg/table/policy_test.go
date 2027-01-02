@@ -355,7 +355,7 @@ func TestDeletePeerPolicy(t *testing.T) {
 	require.NoError(t, err)
 
 	id := "10.0.0.1"
-	err = r.AddPolicyAssignment(id, POLICY_DIRECTION_IMPORT, []*oc.PolicyDefinition{{Name: new("p1")}}, ROUTE_TYPE_ACCEPT)
+	err = r.AddPolicyAssignment(id, POLICY_DIRECTION_IMPORT, []*oc.PolicyDefinition{{Name: new("p1")}}, new(ROUTE_TYPE_ACCEPT))
 	require.NoError(t, err)
 
 	_, ps, err := r.GetPolicyAssignment(id, POLICY_DIRECTION_IMPORT)
@@ -369,7 +369,7 @@ func TestDeletePeerPolicy(t *testing.T) {
 	assert.Len(t, ps, 0, "the assignment must be gone")
 
 	// The global assignment is not touched.
-	err = r.AddPolicyAssignment(GLOBAL_RIB_NAME, POLICY_DIRECTION_IMPORT, []*oc.PolicyDefinition{{Name: new("p1")}}, ROUTE_TYPE_ACCEPT)
+	err = r.AddPolicyAssignment(GLOBAL_RIB_NAME, POLICY_DIRECTION_IMPORT, []*oc.PolicyDefinition{{Name: new("p1")}}, new(ROUTE_TYPE_ACCEPT))
 	require.NoError(t, err)
 	r.DeletePeerPolicy(id)
 	_, ps, err = r.GetPolicyAssignment(GLOBAL_RIB_NAME, POLICY_DIRECTION_IMPORT)
@@ -398,7 +398,7 @@ func TestDeletePolicyInUse(t *testing.T) {
 			t.Run(id+"/"+dir.String(), func(t *testing.T) {
 				r := newPolicy(t)
 
-				err := r.AddPolicyAssignment(id, dir, []*oc.PolicyDefinition{{Name: new("p1")}}, ROUTE_TYPE_ACCEPT)
+				err := r.AddPolicyAssignment(id, dir, []*oc.PolicyDefinition{{Name: new("p1")}}, new(ROUTE_TYPE_ACCEPT))
 				require.NoError(t, err)
 
 				err = r.DeletePolicy(&Policy{Name: "p1"}, true, true)
@@ -5451,7 +5451,7 @@ func TestApplyPolicyRpkiConditionUnvalidatedFamily(t *testing.T) {
 	require.NoError(t, r.reload(createRoutingPolicy(oc.DefinedSets{},
 		createPolicyDefinition("policy1", statement))))
 	require.NoError(t, r.AddPolicyAssignment(GLOBAL_RIB_NAME, POLICY_DIRECTION_IMPORT,
-		[]*oc.PolicyDefinition{{Name: new("policy1")}}, ROUTE_TYPE_ACCEPT))
+		[]*oc.PolicyDefinition{{Name: new("policy1")}}, new(ROUTE_TYPE_ACCEPT)))
 
 	rd, err := bgp.ParseRouteDistinguisher("100:100")
 	require.NoError(t, err)
@@ -5657,7 +5657,7 @@ func TestReplaceDefinedSetUpdatesPolicy(t *testing.T) {
 			require.NoError(t, r.AddStatement(st))
 			require.NoError(t, r.AddPolicy(&Policy{Name: "p1", Statements: []*Statement{{Name: "st1"}}}, true))
 			require.NoError(t, r.AddPolicyAssignment(GLOBAL_RIB_NAME, POLICY_DIRECTION_IMPORT,
-				[]*oc.PolicyDefinition{{Name: new("p1")}}, ROUTE_TYPE_REJECT))
+				[]*oc.PolicyDefinition{{Name: new("p1")}}, new(ROUTE_TYPE_REJECT)))
 
 			accepted := func(v int) bool {
 				return r.ApplyPolicy(GLOBAL_RIB_NAME, POLICY_DIRECTION_IMPORT, tt.path(v), nil) != nil

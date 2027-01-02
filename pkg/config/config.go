@@ -50,14 +50,11 @@ func marshalRouteTargets(l []string) ([]*api.RouteTarget, error) {
 
 func assignGlobalpolicy(ctx context.Context, bgpServer *server.BgpServer, a *oc.ApplyPolicyConfig, stopOnError bool) error {
 	toDefaultTable := func(r oc.DefaultPolicyType) table.RouteType {
-		var def table.RouteType
-		switch r {
-		case oc.DEFAULT_POLICY_TYPE_ACCEPT_ROUTE:
-			def = table.ROUTE_TYPE_ACCEPT
-		case oc.DEFAULT_POLICY_TYPE_REJECT_ROUTE:
-			def = table.ROUTE_TYPE_REJECT
+		if r == oc.DEFAULT_POLICY_TYPE_REJECT_ROUTE {
+			return table.ROUTE_TYPE_REJECT
 		}
-		return def
+		// The global policy accepts routes if the file has no default.
+		return table.ROUTE_TYPE_ACCEPT
 	}
 	toPolicies := func(r []string) []*table.Policy {
 		p := make([]*table.Policy, 0, len(r))
