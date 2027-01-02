@@ -206,6 +206,10 @@ var FragmentSortedFlags = []FragmentFlag{
 }
 
 func (f FragmentFlag) String() string {
+	// The value of not-a-fragment is 0, so no bit is set.
+	if f == FRAG_FLAG_NOT {
+		return FragmentFlagNameMap[FRAG_FLAG_NOT]
+	}
 	flags := make([]string, 0, len(FragmentSortedFlags))
 	for _, v := range FragmentSortedFlags {
 		if f&v > 0 {

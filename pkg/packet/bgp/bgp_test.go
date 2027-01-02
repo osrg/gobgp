@@ -3752,6 +3752,21 @@ func TestParseMessageWithBadLength(t *testing.T) {
 	}
 }
 
+func TestFlowSpecFragmentString(t *testing.T) {
+	for _, arg := range []string{
+		"=not-a-fragment",
+		"!=not-a-fragment",
+		"=not-a-fragment =is-fragment+last-fragment",
+	} {
+		t.Run(arg, func(t *testing.T) {
+			components, err := ParseFlowSpecComponents(RF_FS_IPv4_UC, "fragment "+arg)
+			require.NoError(t, err)
+			require.Len(t, components, 1)
+			assert.Equal(t, "[fragment: "+arg+"]", components[0].String())
+		})
+	}
+}
+
 func TestNormalizeFlowSpecOpValues(t *testing.T) {
 	tests := []struct {
 		msg  string
