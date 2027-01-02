@@ -6974,6 +6974,10 @@ func (x *Destination) GetPaths() []*Path {
 	return nil
 }
 
+// In the configuration of a peer, an optional field that is not present is
+// unset. The server uses the value of the peer group for it, and the default
+// if the peer group does not set the field either. Zero, false and an empty
+// string are set values.
 type Peer struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	ApplyPolicy     *ApplyPolicy           `protobuf:"bytes,1,opt,name=apply_policy,json=applyPolicy,proto3" json:"apply_policy,omitempty"`

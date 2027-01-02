@@ -50,34 +50,27 @@ Furthermore, an additional configuration is set, the hold timer is 99 secs.
 
 ## Inheritance rules
 
-A neighbor takes every setting it does not have from its peer group. A
-setting written on both belongs to the neighbor: the peer group fills in
-what the neighbor left out, it does not override. How GoBGP decides what
-the neighbor has depends on how the neighbor was added.
+GoBGP chooses the value of each setting in this order:
 
-### Neighbors from a configuration file
+1. The value of the neighbor, if the neighbor sets it.
+2. The value of the peer group, if the peer group sets it.
+3. The default.
 
-A key written in the file belongs to the neighbor, even when its value is
-the zero value of its type. A neighbor that writes `passive-mode = false`
-keeps it false while the peer group says true.
+The rule is the same for a neighbor in a configuration file and for a neighbor
+added through the API.
 
-### Neighbors added through the API
+The zero value of a type, such as `false`, `0`, `""` or an empty list, is also
+a set value. For example, if the peer group has `passive-mode = true` and the
+neighbor has `passive-mode = false`, the neighbor uses `false`. A neighbor can
+use `auth-password = ""` to turn off the password of the peer group, or
+`import-policy-list = []` to remove the policies of the peer group.
 
-The API does not record which fields the caller meant to set, so GoBGP
-treats a field as set when it holds anything but the zero value of its
-type. A field left at `false`, `0`, `""` or an empty list is taken from
-the peer group.
+In the API, the configuration fields are `optional`. A field that is not
+present is not set. For the policies, set `policies` of the `PeerPolicy`
+message and leave `names` empty to set an empty list.
 
-A neighbor added through the API therefore cannot turn a peer group
-setting off. If the peer group enables `ttl-security` and the caller asks
-for `false`, the neighbor still gets `true`. The same applies to
-`auth-password`, `graceful-restart` and `route-reflector-client`. Put such a
-neighbor in its own peer group, or configure it without one.
-
-The policy lists are an exception. If `policies` of a `PeerPolicy` message is
-set and has no names, the neighbor has an empty list and does not take the
-list of the peer group. If `policies` is not set, the neighbor takes the list
-of the peer group.
+`treat-as-withdraw` and `enabled` of `afi-safis` are exceptions. They are
+always true, and `false` is ignored.
 
 ### afi-safis
 
@@ -92,13 +85,8 @@ takes the list of the peer group.
 
 A neighbor with no `peer-as` at all, from the group or from itself, accepts
 any AS number in the received OPEN message. Write `peer-as` on the peer
-group, on the neighbor, or on both.
-
-GoBGP used to copy `peer-as` and `minimum-advertisement-interval` from the
-peer group even when the neighbor spelled them out, and even when the peer
-group did not set them at all. A neighbor under a peer group without a
-`peer-as` lost its own value and started accepting any AS number. Both
-settings now behave like the rest.
+group, on the neighbor, or on both. `peer-as = 0` on the neighbor also accepts
+any AS number, even if the peer group has a `peer-as`.
 
 ## Changing a peer group
 
@@ -122,7 +110,7 @@ BGP neighbor is 172.40.1.3, remote AS 65001
   BGP state = established, up for 00:00:05
   BGP OutQ = 0, Flops = 0
   Hold time is 99, keepalive interval is 33 seconds
-  Configured hold time is 99, keepalive interval is 33 seconds
+  Configured hold time is 99
 
   Neighbor capabilities:
     multiprotocol:

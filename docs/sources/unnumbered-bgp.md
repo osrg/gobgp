@@ -68,7 +68,7 @@ BGP neighbor is fe80::42:acff:fe11:3%eth0, remote AS 65001
   BGP state = BGP_FSM_ESTABLISHED, up for 00:00:07
   BGP OutQ = 0, Flops = 0
   Hold time is 90, keepalive interval is 30 seconds
-  Configured hold time is 90, keepalive interval is 30 seconds
+  Configured hold time is 90
   Neighbor capabilities:
     multi-protocol:
         ipv4-unicast:   advertised and received

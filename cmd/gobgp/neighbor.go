@@ -297,7 +297,11 @@ func showNeighbor(args []string) error {
 	}
 	fmt.Print(formatTcpAoPeerState(p.State.GetTcpAoState()))
 	fmt.Printf("  Hold time is %d, keepalive interval is %d seconds\n", int(p.Timers.State.NegotiatedHoldTime), int(p.Timers.State.KeepaliveInterval))
-	fmt.Printf("  Configured hold time is %d, keepalive interval is %d seconds\n", int(p.Timers.Config.GetHoldTime()), int(p.Timers.Config.GetKeepaliveInterval()))
+	fmt.Printf("  Configured hold time is %d", p.Timers.Config.GetHoldTime())
+	if p.Timers.Config.KeepaliveInterval != nil {
+		fmt.Printf(", keepalive interval is %d seconds", p.Timers.Config.GetKeepaliveInterval())
+	}
+	fmt.Print("\n")
 
 	elems := make([]string, 0, 3)
 	if as := p.Conf.GetAllowOwnAsn(); as > 0 {

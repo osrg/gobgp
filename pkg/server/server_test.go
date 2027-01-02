@@ -2268,18 +2268,6 @@ func TestPeerGroup(test *testing.T) {
 			},
 		},
 	}
-	configured := map[string]any{
-		"config": map[string]any{
-			"neigbor-address": "127.0.0.1",
-			"peer-group":      "g",
-		},
-		"transport": map[string]any{
-			"config": map[string]any{
-				"passive-mode": true,
-			},
-		},
-	}
-	oc.RegisterConfiguredFields("127.0.0.1", configured)
 	err = s.AddPeer(context.Background(), &api.AddPeerRequest{Peer: oc.NewPeerFromConfigStruct(n)})
 	assert.NoError(err)
 
@@ -2349,8 +2337,6 @@ func TestAdminDownKeepsConfigMirrors(t *testing.T) {
 	})
 	assert.NoError(err)
 
-	// Not 127.0.0.1: RegisterConfiguredFields is global, and another test
-	// leaves a record for that address which drops the description here.
 	const addr = "127.0.0.2"
 
 	err = s.AddPeer(context.Background(), &api.AddPeerRequest{
@@ -6143,6 +6129,79 @@ func TestRegularPeerImportAndExportPolicy(t *testing.T) {
 	}, true))
 }
 
+// A peer keeps the fields it sets to zero and takes the unset fields from its
+// peer group. UpdatePeer follows the same rule as AddPeer.
+func TestPeerKeepsZeroUnderPeerGroup(t *testing.T) {
+	ctx := context.Background()
+	s := NewBgpServer()
+	go s.Serve()
+	t.Cleanup(s.Stop)
+	require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{Global: &api.Global{Asn: new(uint32(65000)), RouterId: new("192.0.2.254"), ListenPort: new(int32(-1))}}))
+	require.NoError(t, s.AddPeerGroup(ctx, &api.AddPeerGroupRequest{PeerGroup: &api.PeerGroup{
+		Conf:            &api.PeerGroupConf{PeerGroupName: new("g"), PeerAsn: new(uint32(65001)), AuthPassword: new("group"), RemovePrivate: new(api.RemovePrivate_REMOVE_PRIVATE_ALL)},
+		Timers:          &api.Timers{Config: &api.TimersConfig{HoldTime: new(uint64(30)), IdleHoldTimeAfterReset: new(uint64(10))}},
+		GracefulRestart: &api.GracefulRestart{Enabled: new(true), RestartTime: new(uint32(100)), DeferralTime: new(uint32(200))},
+		TtlSecurity:     &api.TtlSecurity{Enabled: new(true)},
+	}}))
+
+	const addr = "192.0.2.1"
+	get := func() *api.Peer {
+		t.Helper()
+		var got *api.Peer
+		require.NoError(t, s.ListPeer(ctx, &api.ListPeerRequest{Address: addr}, func(p *api.Peer) { got = p }))
+		require.NotNil(t, got)
+		return got
+	}
+	unset := &api.Peer{Conf: &api.PeerConf{NeighborAddress: new(addr), PeerGroup: new("g"), AdminDown: new(true)}}
+	zero := &api.Peer{
+		Conf: &api.PeerConf{
+			NeighborAddress: new(addr), PeerGroup: new("g"), AdminDown: new(true),
+			PeerAsn: new(uint32(0)), AuthPassword: new(""), RemovePrivate: new(api.RemovePrivate_REMOVE_PRIVATE_UNSPECIFIED),
+		},
+		Timers:          &api.Timers{Config: &api.TimersConfig{HoldTime: new(uint64(0)), IdleHoldTimeAfterReset: new(uint64(0))}},
+		GracefulRestart: &api.GracefulRestart{RestartTime: new(uint32(0)), DeferralTime: new(uint32(0))},
+		TtlSecurity:     &api.TtlSecurity{Enabled: new(false)},
+	}
+	checkUnset := func(p *api.Peer) {
+		t.Helper()
+		assert.Equal(t, new(uint32(65001)), p.Conf.PeerAsn)
+		assert.Equal(t, new("group"), p.Conf.AuthPassword)
+		assert.Equal(t, new(api.RemovePrivate_REMOVE_PRIVATE_ALL), p.Conf.RemovePrivate)
+		assert.Equal(t, new(uint64(30)), p.Timers.Config.HoldTime)
+		assert.Equal(t, new(uint64(10)), p.Timers.Config.IdleHoldTimeAfterReset)
+		assert.Equal(t, new(uint32(100)), p.GracefulRestart.RestartTime)
+		assert.Equal(t, new(uint32(200)), p.GracefulRestart.DeferralTime)
+		assert.Equal(t, new(true), p.TtlSecurity.Enabled)
+	}
+	checkZero := func(p *api.Peer) {
+		t.Helper()
+		assert.Equal(t, new(uint32(0)), p.Conf.PeerAsn)
+		assert.Equal(t, new(""), p.Conf.AuthPassword)
+		assert.Equal(t, new(api.RemovePrivate_REMOVE_PRIVATE_UNSPECIFIED), p.Conf.RemovePrivate)
+		assert.Equal(t, new(uint64(0)), p.Timers.Config.HoldTime)
+		assert.Equal(t, new(uint64(0)), p.Timers.Config.IdleHoldTimeAfterReset)
+		assert.Equal(t, new(true), p.GracefulRestart.Enabled)
+		assert.Equal(t, new(uint32(0)), p.GracefulRestart.RestartTime)
+		assert.Equal(t, new(uint32(0)), p.GracefulRestart.DeferralTime)
+		assert.Equal(t, new(false), p.TtlSecurity.Enabled)
+	}
+
+	require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: unset}))
+	checkUnset(get())
+	require.NoError(t, s.UpdatePeer(ctx, &api.UpdatePeerRequest{Peer: zero}))
+	checkZero(get())
+
+	// The result of ListPeer can be sent back.
+	require.NoError(t, s.UpdatePeer(ctx, &api.UpdatePeerRequest{Peer: get()}))
+	checkZero(get())
+
+	require.NoError(t, s.DeletePeer(ctx, &api.DeletePeerRequest{Address: addr}))
+	require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: zero}))
+	checkZero(get())
+	require.NoError(t, s.UpdatePeer(ctx, &api.UpdatePeerRequest{Peer: unset}))
+	checkUnset(get())
+}
+
 // A peer can set the policy list to an empty list, or set only the default
 // action and use the policy list of the group.
 func TestAddPeerPolicyInheritance(t *testing.T) {
@@ -6174,6 +6233,7 @@ func TestAddPeerPolicyInheritance(t *testing.T) {
 		{"only default action", &api.PeerPolicy{DefaultAction: &accept}, accept, []string{"group"}},
 		{"only policies", &api.PeerPolicy{Policies: &api.PolicyNames{Names: []string{"own"}}}, reject, []string{"own"}},
 		{"empty policies", &api.PeerPolicy{Policies: &api.PolicyNames{}}, reject, nil},
+		{"no default action", &api.PeerPolicy{DefaultAction: new(api.RouteAction_ROUTE_ACTION_UNSPECIFIED)}, api.RouteAction_ROUTE_ACTION_UNSPECIFIED, []string{"group"}},
 		{"both", &api.PeerPolicy{DefaultAction: &accept, Policies: &api.PolicyNames{Names: []string{"own"}}}, accept, []string{"own"}},
 	}
 	for i, tt := range tests {
@@ -7078,8 +7138,6 @@ func TestUpdatePeerGroupKeepsExistingPeers(t *testing.T) {
 			Timers: &api.Timers{Config: &api.TimersConfig{HoldTime: new(holdTime)}},
 		}
 	}
-	// Not 127.0.0.1: RegisterConfiguredFields is global and another test
-	// leaves a record for that address.
 	const before, after = "127.0.0.2", "127.0.0.3"
 	addPeer := func(addr string) {
 		t.Helper()

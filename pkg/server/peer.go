@@ -73,13 +73,6 @@ func newDynamicPeer(g *oc.Global, neighborAddress string, pg *oc.PeerGroup, loc 
 			NeighborAddress: netip.MustParseAddr(neighborAddress),
 		},
 	}
-	if err := oc.OverwriteNeighborConfigWithPeerGroup(&conf, pg); err != nil {
-		debuglog.Log(logger, "Can't overwrite neighbor config",
-			slog.String("Topic", "Peer"),
-			slog.String("Key", neighborAddress),
-			slog.String("Error", err.Error()))
-		return nil
-	}
 	if err := oc.SetDefaultNeighborConfigValues(&conf, pg, g); err != nil {
 		debuglog.Log(logger, "Can't set default config",
 			slog.String("Topic", "Peer"),

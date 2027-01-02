@@ -1198,7 +1198,7 @@ func Test_BgpAddDeletePeer(t *testing.T) {
 			},
 		},
 	}
-	gConf := &oc.Global{}
+	gConf := &oc.Global{Config: oc.GlobalConfig{As: new(uint32(1))}}
 
 	err = oc.SetDefaultNeighborConfigValues(nConf1, pgConf, gConf)
 	assert.NoError(err)
@@ -1334,7 +1334,7 @@ func Test_BgpAddDeletePeerWithDisabledBfd(t *testing.T) {
 			},
 		},
 	}
-	gConf := &oc.Global{}
+	gConf := &oc.Global{Config: oc.GlobalConfig{As: new(uint32(1))}}
 
 	err = oc.SetDefaultNeighborConfigValues(nConf1, pgConf1, gConf)
 	assert.NoError(err)

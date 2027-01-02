@@ -742,7 +742,7 @@ BGP neighbor is 10.0.0.2, remote AS 65002
   BGP state = established, up for hh:mm:ss
   BGP OutQ = 0, Flops = 0
   Hold time is 90, keepalive interval is 30 seconds
-  Configured hold time is 90, keepalive interval is 30 seconds
+  Configured hold time is 90
 
   Neighbor capabilities:
     multiprotocol:

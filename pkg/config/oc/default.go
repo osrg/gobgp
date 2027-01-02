@@ -1,18 +1,19 @@
 package oc
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"net"
 	"net/netip"
 	"reflect"
+	"slices"
 
 	"github.com/osrg/gobgp/v5/internal/pkg/version"
 	"github.com/osrg/gobgp/v5/pkg/packet/bgp"
 	"github.com/osrg/gobgp/v5/pkg/packet/bmp"
 	"github.com/osrg/gobgp/v5/pkg/packet/rtr"
 	"github.com/osrg/gobgp/v5/pkg/zebra"
-	"github.com/spf13/viper"
 )
 
 const (
@@ -30,34 +31,6 @@ const maxLongLivedStaleTime = 1<<24 - 1
 // Capability. RFC 4724 Section 3 defines the field as "Restart Time in seconds
 // (12 bits)".
 const maxRestartTime = 1<<12 - 1
-
-var configuredFields map[string]any
-
-func RegisterConfiguredFields(addr string, n any) {
-	if configuredFields == nil {
-		configuredFields = make(map[string]any)
-	}
-	configuredFields[addr] = n
-}
-
-// neighborConfiguredFields returns the fields that the configuration file set
-// for this neighbor. RegisterConfiguredFields stores the record under the
-// neighbor address, or under the interface name when the address is missing,
-// so look it up the same way. An unnumbered neighbor has no address here. Its
-// address is resolved from the interface later.
-func neighborConfiguredFields(c *Neighbor) (any, bool) {
-	if c.Config.NeighborAddress.IsValid() {
-		if val, ok := configuredFields[c.Config.NeighborAddress.String()]; ok {
-			return val, true
-		}
-	}
-	if c.Config.GetNeighborInterface() != "" {
-		if val, ok := configuredFields[c.Config.GetNeighborInterface()]; ok {
-			return val, true
-		}
-	}
-	return nil, false
-}
 
 func defaultAfiSafi(typ AfiSafiType, enable bool) AfiSafi {
 	return AfiSafi{
@@ -87,6 +60,15 @@ func validateAfiSafis(afiSafis []AfiSafi) error {
 	return nil
 }
 
+// validateRange returns an error if the field is set and its value is not
+// from lower to upper.
+func validateRange[T number](name string, v *T, lower, upper T) error {
+	if v != nil && (*v < lower || *v > upper) {
+		return fmt.Errorf("%s is out of range (%v-%v): %v", name, lower, upper, *v)
+	}
+	return nil
+}
+
 // validateTimers returns an error if a timer has an invalid value.
 //
 // RFC 4271 Section 4.2: "The Hold Time MUST be either zero or at least three
@@ -95,51 +77,59 @@ func validateTimers(c *TimersConfig) error {
 	if t := c.GetHoldTime(); t != 0 && (t < 3 || t > math.MaxUint16) {
 		return fmt.Errorf("hold-time must be 0 or 3-%d: %v", math.MaxUint16, t)
 	}
-	if t := c.GetKeepaliveInterval(); t < 0 || t > math.MaxUint16 {
-		return fmt.Errorf("keepalive-interval is out of range (0-%d): %v", math.MaxUint16, t)
-	}
-	return nil
+	return cmp.Or(
+		// To stop KEEPALIVE messages, set hold-time to 0.
+		validateRange("keepalive-interval", c.KeepaliveInterval, 1, math.MaxUint16),
+		validateRange("connect-retry", c.ConnectRetry, 0, math.MaxUint16),
+		validateRange("idle-hold-time-after-reset", c.IdleHoldTimeAfterReset, 0, math.MaxUint16),
+	)
 }
 
 func validateGracefulRestart(c *GracefulRestartConfig) error {
-	if t := c.GetRestartTime(); t > maxRestartTime {
-		return fmt.Errorf("restart-time is out of range (0-%d): %d", maxRestartTime, t)
-	}
-	return nil
+	return validateRange("restart-time", c.RestartTime, 0, maxRestartTime)
+}
+
+func validateBfd(c *BfdConfig) error {
+	return cmp.Or(
+		validateRange("port of bfd", c.Port, 1, math.MaxUint16),
+		validateRange("detection-multiplier", c.DetectionMultiplier, 1, math.MaxUint8),
+		validateRange("desired-minimum-tx-interval", c.DesiredMinimumTxInterval, 1, math.MaxUint32),
+		validateRange("required-minimum-receive", c.RequiredMinimumReceive, 1, math.MaxUint32),
+	)
 }
 
 func validateNeighbor(n *Neighbor) error {
-	if err := validateTimers(&n.Timers.Config); err != nil {
-		return err
-	}
-	if err := validateGracefulRestart(&n.GracefulRestart.Config); err != nil {
-		return err
-	}
-	return validateAfiSafis(n.AfiSafis)
+	return cmp.Or(
+		validateRange("local-as", n.Config.LocalAs, 1, math.MaxUint32),
+		validateTimers(&n.Timers.Config),
+		validateRange("remote-port", n.Transport.Config.RemotePort, 1, math.MaxUint16),
+		validateRange("multihop-ttl", n.EbgpMultihop.Config.MultihopTtl, 1, math.MaxUint8),
+		validateRange("ttl-min", n.TtlSecurity.Config.TtlMin, 1, math.MaxUint8),
+		validateGracefulRestart(&n.GracefulRestart.Config),
+		validateBfd(&n.Bfd.Config),
+		validateAfiSafis(n.AfiSafis),
+	)
 }
 
 // ValidatePeerGroup returns an error if the peer group has an invalid value.
 func ValidatePeerGroup(pg *PeerGroup) error {
-	if err := validateTimers(&pg.Timers.Config); err != nil {
-		return err
-	}
-	if err := validateGracefulRestart(&pg.GracefulRestart.Config); err != nil {
-		return err
-	}
-	return validateAfiSafis(pg.AfiSafis)
+	return cmp.Or(
+		validateRange("local-as", pg.Config.LocalAs, 1, math.MaxUint32),
+		validateTimers(&pg.Timers.Config),
+		validateRange("remote-port", pg.Transport.Config.RemotePort, 1, math.MaxUint16),
+		validateRange("multihop-ttl", pg.EbgpMultihop.Config.MultihopTtl, 1, math.MaxUint8),
+		validateRange("ttl-min", pg.TtlSecurity.Config.TtlMin, 1, math.MaxUint8),
+		validateGracefulRestart(&pg.GracefulRestart.Config),
+		validateBfd(&pg.Bfd.Config),
+		validateAfiSafis(pg.AfiSafis),
+	)
 }
 
+// SetDefaultNeighborConfigValues completes the configuration of the neighbor.
+// The value of a field is the value of the neighbor if it is set, then the
+// value of the peer group if it is set, and then the default. Zero is also a
+// set value.
 func SetDefaultNeighborConfigValues(n *Neighbor, pg *PeerGroup, g *Global) error {
-	// Determines this function is called against the same Neighbor struct,
-	// and if already called, returns immediately.
-	if n.State.LocalAs != 0 {
-		return nil
-	}
-
-	return setDefaultNeighborConfigValuesWithViper(nil, n, g, pg)
-}
-
-func setDefaultNeighborConfigValuesWithViper(v *viper.Viper, n *Neighbor, g *Global, pg *PeerGroup) error {
 	if n == nil {
 		return fmt.Errorf("neighbor config is nil")
 	}
@@ -147,21 +137,21 @@ func setDefaultNeighborConfigValuesWithViper(v *viper.Viper, n *Neighbor, g *Glo
 		return fmt.Errorf("global config is nil")
 	}
 
-	if v == nil {
-		v = viper.New()
+	// Determines this function is called against the same Neighbor struct,
+	// and if already called, returns immediately.
+	if n.State.LocalAs != 0 {
+		return nil
 	}
 
 	if pg != nil {
-		if err := OverwriteNeighborConfigWithPeerGroup(n, pg); err != nil {
-			return err
-		}
+		OverwriteNeighborConfigWithPeerGroup(n, pg)
 	}
 
 	if err := validateNeighbor(n); err != nil {
 		return err
 	}
 
-	if n.Config.GetLocalAs() == 0 {
+	if n.Config.LocalAs == nil {
 		n.Config.LocalAs = new(getLocalAsForPeer(g, n.Config.GetPeerAs()))
 	}
 	n.State.LocalAs = n.Config.GetLocalAs()
@@ -193,20 +183,18 @@ func setDefaultNeighborConfigValuesWithViper(v *viper.Viper, n *Neighbor, g *Glo
 	n.AsPathOptions.State.AllowOwnAs = n.AsPathOptions.Config.GetAllowOwnAs()
 	n.AsPathOptions.State.AllowAsPathLoopLocal = n.AsPathOptions.Config.GetAllowAsPathLoopLocal()
 
-	if !v.IsSet("neighbor.error-handling.config.treat-as-withdraw") {
-		n.ErrorHandling.Config.TreatAsWithdraw = new(true)
-	}
+	// false is ignored.
+	n.ErrorHandling.Config.TreatAsWithdraw = new(true)
 
-	if !v.IsSet("neighbor.timers.config.connect-retry") && n.Timers.Config.GetConnectRetry() == 0 {
+	// keepalive-interval has no default here. If it is not set, the interval
+	// comes from the negotiated hold time.
+	if n.Timers.Config.ConnectRetry == nil {
 		n.Timers.Config.ConnectRetry = new(float64(DEFAULT_CONNECT_RETRY))
 	}
-	if !v.IsSet("neighbor.timers.config.hold-time") && n.Timers.Config.GetHoldTime() == 0 {
+	if n.Timers.Config.HoldTime == nil {
 		n.Timers.Config.HoldTime = new(float64(DEFAULT_HOLDTIME))
 	}
-	if !v.IsSet("neighbor.timers.config.keepalive-interval") && n.Timers.Config.GetKeepaliveInterval() == 0 {
-		n.Timers.Config.KeepaliveInterval = new(n.Timers.Config.GetHoldTime() / 3)
-	}
-	if !v.IsSet("neighbor.timers.config.idle-hold-time-after-reset") && n.Timers.Config.GetIdleHoldTimeAfterReset() == 0 {
+	if n.Timers.Config.IdleHoldTimeAfterReset == nil {
 		n.Timers.Config.IdleHoldTimeAfterReset = new(float64(DEFAULT_IDLE_HOLDTIME_AFTER_RESET))
 	}
 
@@ -256,24 +244,15 @@ func setDefaultNeighborConfigValuesWithViper(v *viper.Viper, n *Neighbor, g *Glo
 			n.AfiSafis = []AfiSafi{defaultAfiSafi(AFI_SAFI_TYPE_IPV6_UNICAST, true)}
 		}
 	} else {
-		afs, err := extractArray(v.Get("neighbor.afi-safis"))
-		if err != nil {
-			return err
-		}
 		for i := range n.AfiSafis {
-			vv := viper.New()
-			if len(afs) > i {
-				vv.Set("afi-safi", afs[i])
-			}
 			rf, err := bgp.GetFamily(string(n.AfiSafis[i].Config.GetAfiSafiName()))
 			if err != nil {
 				return err
 			}
 			n.AfiSafis[i].State.Family = rf
 			n.AfiSafis[i].State.AfiSafiName = n.AfiSafis[i].Config.GetAfiSafiName()
-			if !vv.IsSet("afi-safi.config.enabled") {
-				n.AfiSafis[i].Config.Enabled = new(true)
-			}
+			// false is ignored.
+			n.AfiSafis[i].Config.Enabled = new(true)
 			n.AfiSafis[i].MpGracefulRestart.State.Enabled = n.AfiSafis[i].MpGracefulRestart.Config.GetEnabled()
 			n.AfiSafis[i].AddPaths.State.Receive = n.AfiSafis[i].AddPaths.Config.GetReceive()
 			n.AfiSafis[i].AddPaths.State.SendMax = n.AfiSafis[i].AddPaths.Config.GetSendMax()
@@ -285,13 +264,13 @@ func setDefaultNeighborConfigValuesWithViper(v *viper.Viper, n *Neighbor, g *Glo
 	n.State.AdminDown = n.Config.GetAdminDown()
 
 	if n.GracefulRestart.Config.GetEnabled() {
-		if !v.IsSet("neighbor.graceful-restart.config.restart-time") && n.GracefulRestart.Config.GetRestartTime() == 0 {
+		if n.GracefulRestart.Config.RestartTime == nil {
 			// RFC 4724 4. Operation
 			// A suggested default for the Restart Time is a value less than or
 			// equal to the HOLDTIME carried in the OPEN.
 			n.GracefulRestart.Config.RestartTime = new(uint16(min(n.Timers.Config.GetHoldTime(), maxRestartTime)))
 		}
-		if !v.IsSet("neighbor.graceful-restart.config.deferral-time") && n.GracefulRestart.Config.GetDeferralTime() == 0 {
+		if n.GracefulRestart.Config.DeferralTime == nil {
 			// RFC 4724 4.1. Procedures for the Restarting Speaker
 			// The value of this timer should be large
 			// enough, so as to provide all the peers of the Restarting Speaker with
@@ -304,11 +283,11 @@ func setDefaultNeighborConfigValuesWithViper(v *viper.Viper, n *Neighbor, g *Glo
 		if n.TtlSecurity.Config.GetEnabled() {
 			return fmt.Errorf("ebgp-multihop and ttl-security are mutually exclusive")
 		}
-		if n.EbgpMultihop.Config.GetMultihopTtl() == 0 {
+		if n.EbgpMultihop.Config.MultihopTtl == nil {
 			n.EbgpMultihop.Config.MultihopTtl = new(uint8(255))
 		}
 	} else if n.TtlSecurity.Config.GetEnabled() {
-		if n.TtlSecurity.Config.GetTtlMin() == 0 {
+		if n.TtlSecurity.Config.TtlMin == nil {
 			n.TtlSecurity.Config.TtlMin = new(uint8(255))
 		}
 	}
@@ -320,7 +299,7 @@ func setDefaultNeighborConfigValuesWithViper(v *viper.Viper, n *Neighbor, g *Glo
 		}
 		n.RouteReflector.State.RouteReflectorClusterId = clusterId
 	}
-	if n.Bfd.Config.GetPort() == 0 {
+	if n.Bfd.Config.Port == nil {
 		if n.Bfd.Config.GetMultihop() {
 			// RFC 5883: multihop BFD control packets port
 			n.Bfd.Config.Port = new(uint16(4784))
@@ -329,13 +308,13 @@ func setDefaultNeighborConfigValuesWithViper(v *viper.Viper, n *Neighbor, g *Glo
 			n.Bfd.Config.Port = new(uint16(3784))
 		}
 	}
-	if n.Bfd.Config.GetDetectionMultiplier() == 0 {
+	if n.Bfd.Config.DetectionMultiplier == nil {
 		n.Bfd.Config.DetectionMultiplier = new(uint8(3))
 	}
-	if n.Bfd.Config.GetDesiredMinimumTxInterval() == 0 {
+	if n.Bfd.Config.DesiredMinimumTxInterval == nil {
 		n.Bfd.Config.DesiredMinimumTxInterval = new(uint32(1000000)) // 1s in microseconds
 	}
-	if n.Bfd.Config.GetRequiredMinimumReceive() == 0 {
+	if n.Bfd.Config.RequiredMinimumReceive == nil {
 		n.Bfd.Config.RequiredMinimumReceive = new(uint32(1000000)) // 1s in microseconds
 	}
 	return nil
@@ -367,13 +346,13 @@ func getConfigClusterId(g *Global, configClusterId netip.Addr) (netip.Addr, erro
 
 func SetDefaultGlobalConfigValues(g *Global) error {
 	// -1 means that the server does not listen.
-	if p := g.Config.GetPort(); p < -1 || p > math.MaxUint16 {
+	if p := g.Config.GetPort(); g.Config.Port != nil && (p < -1 || p == 0 || p > math.MaxUint16) {
 		return fmt.Errorf("port must be -1 or 1-%d: %d", math.MaxUint16, p)
 	}
 	if err := validateGracefulRestart(&g.GracefulRestart.Config); err != nil {
 		return err
 	}
-	if g.Config.GetPort() == 0 {
+	if g.Config.Port == nil {
 		g.Config.Port = new(int32(bgp.BGP_PORT))
 	}
 
@@ -421,31 +400,6 @@ func setDefaultVrfConfigValues(v *Vrf) error {
 }
 
 func SetDefaultConfigValues(b *BgpConfigSet) error {
-	return setDefaultConfigValuesWithViper(nil, b)
-}
-
-func setDefaultPolicyConfigValuesWithViper(v *viper.Viper, p *PolicyDefinition) error {
-	stmts, err := extractArray(v.Get("policy.statements"))
-	if err != nil {
-		return err
-	}
-	for i := range p.Statements {
-		vv := viper.New()
-		if len(stmts) > i {
-			vv.Set("statement", stmts[i])
-		}
-		if !vv.IsSet("statement.actions.route-disposition") {
-			p.Statements[i].Actions.RouteDisposition = new(ROUTE_DISPOSITION_NONE)
-		}
-	}
-	return nil
-}
-
-func setDefaultConfigValuesWithViper(v *viper.Viper, b *BgpConfigSet) error {
-	if v == nil {
-		v = viper.New()
-	}
-
 	if err := SetDefaultGlobalConfigValues(&b.Global); err != nil {
 		return err
 	}
@@ -514,7 +468,7 @@ func setDefaultConfigValuesWithViper(v *viper.Viper, b *BgpConfigSet) error {
 		b.Zebra.Config.Version = new(zebra.MaxZapiVer)
 	}
 
-	if !v.IsSet("zebra.config.nexthop-trigger-enable") && !b.Zebra.Config.GetNexthopTriggerEnable() && b.Zebra.Config.GetVersion() > 2 {
+	if b.Zebra.Config.NexthopTriggerEnable == nil && b.Zebra.Config.GetVersion() > 2 {
 		b.Zebra.Config.NexthopTriggerEnable = new(true)
 	}
 	if b.Zebra.Config.GetNexthopTriggerDelay() == 0 {
@@ -528,17 +482,7 @@ func setDefaultConfigValuesWithViper(v *viper.Viper, b *BgpConfigSet) error {
 		}
 	}
 
-	list, err := extractArray(v.Get("neighbors"))
-	if err != nil {
-		return err
-	}
-
 	for idx, n := range b.Neighbors {
-		vv := viper.New()
-		if len(list) > idx {
-			vv.Set("neighbor", list[idx])
-		}
-
 		pg, err := b.getPeerGroup(n.Config.GetPeerGroup())
 		if err != nil {
 			name := n.Config.GetNeighborInterface()
@@ -548,15 +492,7 @@ func setDefaultConfigValuesWithViper(v *viper.Viper, b *BgpConfigSet) error {
 			return fmt.Errorf("neighbor %s: %w", name, err)
 		}
 
-		if pg != nil {
-			identifier := vv.Get("neighbor.config.neighbor-address")
-			if identifier == nil {
-				identifier = vv.Get("neighbor.config.neighbor-interface")
-			}
-			RegisterConfiguredFields(identifier.(string), list[idx])
-		}
-
-		if err := setDefaultNeighborConfigValuesWithViper(vv, &n, &b.Global, pg); err != nil {
+		if err := SetDefaultNeighborConfigValues(&n, pg, &b.Global); err != nil {
 			return err
 		}
 		b.Neighbors[idx] = n
@@ -574,94 +510,52 @@ func setDefaultConfigValuesWithViper(v *viper.Viper, b *BgpConfigSet) error {
 		}
 	}
 
-	list, err = extractArray(v.Get("policy-definitions"))
-	if err != nil {
-		return err
-	}
-
-	for idx, p := range b.PolicyDefinitions {
-		vv := viper.New()
-		if len(list) > idx {
-			vv.Set("policy", list[idx])
-		}
-		if err := setDefaultPolicyConfigValuesWithViper(vv, &p); err != nil {
-			return err
-		}
-		b.PolicyDefinitions[idx] = p
-	}
-
-	return nil
-}
-
-func OverwriteNeighborConfigWithPeerGroup(c *Neighbor, pg *PeerGroup) error {
-	v := viper.New()
-
-	// configuredFields is only filled while reading a configuration file. For a
-	// neighbor added through the gRPC API viper reports every field as unset, so
-	// overwriteConfig treats a non-zero value as explicitly set instead.
-	val, configured := neighborConfiguredFields(c)
-	if configured {
-		v.Set("neighbor", val)
-	} else {
-		v.Set("neighbor.config.peer-group", c.Config.GetPeerGroup())
-	}
-
-	overwriteConfig(&c.Config, &pg.Config, "neighbor.config", v, configured)
-	overwriteConfig(&c.Timers.Config, &pg.Timers.Config, "neighbor.timers.config", v, configured)
-	overwriteConfig(&c.Transport.Config, &pg.Transport.Config, "neighbor.transport.config", v, configured)
-	overwriteConfig(&c.TcpAo.Config, &pg.TcpAo.Config, "neighbor.tcp-ao.config", v, configured)
-	overwriteConfig(&c.ErrorHandling.Config, &pg.ErrorHandling.Config, "neighbor.error-handling.config", v, configured)
-	overwriteConfig(&c.LoggingOptions.Config, &pg.LoggingOptions.Config, "neighbor.logging-options.config", v, configured)
-	overwriteConfig(&c.EbgpMultihop.Config, &pg.EbgpMultihop.Config, "neighbor.ebgp-multihop.config", v, configured)
-	overwriteConfig(&c.RouteReflector.Config, &pg.RouteReflector.Config, "neighbor.route-reflector.config", v, configured)
-	overwriteConfig(&c.AsPathOptions.Config, &pg.AsPathOptions.Config, "neighbor.as-path-options.config", v, configured)
-	overwriteConfig(&c.GracefulRestart.Config, &pg.GracefulRestart.Config, "neighbor.graceful-restart.config", v, configured)
-	overwriteConfig(&c.ApplyPolicy.Config, &pg.ApplyPolicy.Config, "neighbor.apply-policy.config", v, configured)
-	overwriteConfig(&c.UseMultiplePaths.Config, &pg.UseMultiplePaths.Config, "neighbor.use-multiple-paths.config", v, configured)
-	overwriteConfig(&c.RouteServer.Config, &pg.RouteServer.Config, "neighbor.route-server.config", v, configured)
-	overwriteConfig(&c.TtlSecurity.Config, &pg.TtlSecurity.Config, "neighbor.ttl-security.config", v, configured)
-	overwriteConfig(&c.Bfd.Config, &pg.Bfd.Config, "neighbor.bfd.config", v, configured)
-
-	if configured {
-		if !v.IsSet("neighbor.afi-safis") {
-			c.AfiSafis = append([]AfiSafi{}, pg.AfiSafis...)
-		}
-	} else if len(c.AfiSafis) == 0 {
-		c.AfiSafis = append([]AfiSafi{}, pg.AfiSafis...)
-	}
-
-	return nil
-}
-
-func isUnsetOrZero(v reflect.Value) bool {
-	if v.Kind() == reflect.Pointer && !v.IsNil() {
-		v = v.Elem()
-	}
-	return v.IsZero()
-}
-
-// overwriteConfig copies peer-group values into the neighbor config for every
-// field the neighbor did not set itself. configured selects how "set" is
-// decided: viper's view of the config file, or a non-zero value for API peers.
-func overwriteConfig(c, pg any, tagPrefix string, v *viper.Viper, configured bool) {
-	nValue := reflect.Indirect(reflect.ValueOf(c))
-	pgValue := reflect.Indirect(reflect.ValueOf(pg))
-	pgType := reflect.Indirect(pgValue).Type()
-
-	for i := range pgType.NumField() {
-		field := pgType.Field(i).Name
-		tag := tagPrefix + "." + pgType.Field(i).Tag.Get("mapstructure")
-		nField := nValue.FieldByName(field)
-		if !nField.IsValid() {
-			continue
-		}
-		if configured {
-			if v.IsSet(tag) {
-				continue
+	for i := range b.PolicyDefinitions {
+		stmts := b.PolicyDefinitions[i].Statements
+		for j := range stmts {
+			if stmts[j].Actions.RouteDisposition == nil {
+				stmts[j].Actions.RouteDisposition = new(ROUTE_DISPOSITION_NONE)
 			}
-		} else if !isUnsetOrZero(nField) {
-			continue
 		}
-		nField.Set(pgValue.FieldByName(field))
+	}
+
+	return nil
+}
+
+// OverwriteNeighborConfigWithPeerGroup copies the values of the peer group to
+// the fields that the neighbor does not set.
+func OverwriteNeighborConfigWithPeerGroup(c *Neighbor, pg *PeerGroup) {
+	overwriteConfig(&c.Config, &pg.Config)
+	overwriteConfig(&c.Timers.Config, &pg.Timers.Config)
+	overwriteConfig(&c.Transport.Config, &pg.Transport.Config)
+	overwriteConfig(&c.TcpAo.Config, &pg.TcpAo.Config)
+	overwriteConfig(&c.ErrorHandling.Config, &pg.ErrorHandling.Config)
+	overwriteConfig(&c.LoggingOptions.Config, &pg.LoggingOptions.Config)
+	overwriteConfig(&c.EbgpMultihop.Config, &pg.EbgpMultihop.Config)
+	overwriteConfig(&c.RouteReflector.Config, &pg.RouteReflector.Config)
+	overwriteConfig(&c.AsPathOptions.Config, &pg.AsPathOptions.Config)
+	overwriteConfig(&c.GracefulRestart.Config, &pg.GracefulRestart.Config)
+	overwriteConfig(&c.ApplyPolicy.Config, &pg.ApplyPolicy.Config)
+	overwriteConfig(&c.UseMultiplePaths.Config, &pg.UseMultiplePaths.Config)
+	overwriteConfig(&c.RouteServer.Config, &pg.RouteServer.Config)
+	overwriteConfig(&c.TtlSecurity.Config, &pg.TtlSecurity.Config)
+	overwriteConfig(&c.Bfd.Config, &pg.Bfd.Config)
+
+	if c.AfiSafis == nil {
+		c.AfiSafis = slices.Clone(pg.AfiSafis)
+	}
+}
+
+// overwriteConfig copies the fields of pg to the fields of c that are unset. A
+// field is unset if it is nil, or if it is an address without a value.
+func overwriteConfig(c, pg any) {
+	nValue := reflect.ValueOf(c).Elem()
+	pgValue := reflect.ValueOf(pg).Elem()
+
+	for i := range pgValue.NumField() {
+		nField := nValue.FieldByName(pgValue.Type().Field(i).Name)
+		if nField.IsValid() && nField.IsZero() {
+			nField.Set(pgValue.Field(i))
+		}
 	}
 }

@@ -49,29 +49,6 @@ func detectConfigFileType(path, def string) string {
 	}
 }
 
-// yaml is decoded as []interface{}
-// but toml is decoded as []map[string]interface{}.
-// currently, viper can't hide this difference.
-// handle the difference here.
-func extractArray(intf any) ([]any, error) {
-	if intf != nil {
-		list, ok := intf.([]any)
-		if ok {
-			return list, nil
-		}
-		l, ok := intf.([]map[string]any)
-		if !ok {
-			return nil, fmt.Errorf("invalid configuration: neither []interface{} nor []map[string]interface{}")
-		}
-		list = make([]any, 0, len(l))
-		for _, m := range l {
-			list = append(list, m)
-		}
-		return list, nil
-	}
-	return nil, nil
-}
-
 func getIPv6LinkLocalAddress(ifname string) (string, error) {
 	ifi, err := net.InterfaceByName(ifname)
 	if err != nil {

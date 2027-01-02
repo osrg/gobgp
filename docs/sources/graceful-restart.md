@@ -44,7 +44,7 @@ BGP neighbor is 10.0.255.1, remote AS 65001
   BGP state = BGP_FSM_ESTABLISHED, up for 00:00:36
   BGP OutQ = 0, Flops = 0
   Hold time is 0, keepalive interval is 30 seconds
-  Configured hold time is 90, keepalive interval is 30 seconds
+  Configured hold time is 90
   Neighbor capabilities:
     BGP_CAP_MULTIPROTOCOL:
         RF_IPv4_UC:     advertised and received
@@ -114,7 +114,7 @@ BGP neighbor is 10.0.255.1, remote AS 65001
   BGP state = BGP_FSM_ESTABLISHED, up for 00:00:03
   BGP OutQ = 0, Flops = 0
   Hold time is 0, keepalive interval is 30 seconds
-  Configured hold time is 90, keepalive interval is 30 seconds
+  Configured hold time is 90
   Neighbor capabilities:
     BGP_CAP_MULTIPROTOCOL:
         RF_IPv4_UC:     advertised and received

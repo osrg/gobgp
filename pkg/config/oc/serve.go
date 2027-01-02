@@ -71,7 +71,7 @@ func ReadConfig(r io.Reader, format string) (*BgpConfigSet, error) {
 		return nil, err
 	}
 
-	if err = setDefaultConfigValuesWithViper(v, config); err != nil {
+	if err = SetDefaultConfigValues(config); err != nil {
 		return nil, err
 	}
 

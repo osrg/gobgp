@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/netip"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -27,15 +28,6 @@ import (
 )
 
 const testNeighborAddress = "192.0.2.1"
-
-// registerConfiguredFields records the fields that the config file set for one
-// neighbor. configuredFields is package state, so it is restored afterwards.
-func registerConfiguredFields(t *testing.T, addr string, fields map[string]any) {
-	t.Helper()
-	saved := configuredFields
-	t.Cleanup(func() { configuredFields = saved })
-	configuredFields = map[string]any{addr: fields}
-}
 
 func newNeighborForTcpAoInheritanceTest() *Neighbor {
 	return &Neighbor{
@@ -61,36 +53,16 @@ func TestOverwriteNeighborConfigWithPeerGroupTcpAo(t *testing.T) {
 	// A neighbor that says nothing about TCP-AO takes the whole
 	// configuration from its peer group.
 	t.Run("inherited_when_not_configured", func(t *testing.T) {
-		registerConfiguredFields(t, testNeighborAddress, map[string]any{
-			"config": map[string]any{
-				"neighbor-address": testNeighborAddress,
-				"peer-group":       "g",
-			},
-		})
-
 		n := newNeighborForTcpAoInheritanceTest()
-		require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, newPeerGroupForTcpAoInheritanceTest()))
+		OverwriteNeighborConfigWithPeerGroup(n, newPeerGroupForTcpAoInheritanceTest())
 		assert.Equal(t, KeychainRef("group-chain"), n.TcpAo.Config.GetKeychain())
 		assert.Equal(t, uint8(1), n.TcpAo.Config.GetSendId())
 	})
 
 	t.Run("kept_when_configured", func(t *testing.T) {
-		registerConfiguredFields(t, testNeighborAddress, map[string]any{
-			"config": map[string]any{
-				"neighbor-address": testNeighborAddress,
-				"peer-group":       "g",
-			},
-			"tcp-ao": map[string]any{
-				"config": map[string]any{
-					"keychain": "peer-chain",
-					"send-id":  2,
-				},
-			},
-		})
-
 		n := newNeighborForTcpAoInheritanceTest()
 		n.TcpAo.Config = TcpAoConfig{Keychain: new(KeychainRef("peer-chain")), SendId: new(uint8(2))}
-		require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, newPeerGroupForTcpAoInheritanceTest()))
+		OverwriteNeighborConfigWithPeerGroup(n, newPeerGroupForTcpAoInheritanceTest())
 		assert.Equal(t, KeychainRef("peer-chain"), n.TcpAo.Config.GetKeychain())
 		assert.Equal(t, uint8(2), n.TcpAo.Config.GetSendId())
 	})
@@ -98,55 +70,18 @@ func TestOverwriteNeighborConfigWithPeerGroupTcpAo(t *testing.T) {
 	// The peer group is consulted per leaf, so a neighbor that names only a
 	// keychain still takes send-id from the group.
 	t.Run("send_id_inherited_when_only_keychain_is_configured", func(t *testing.T) {
-		registerConfiguredFields(t, testNeighborAddress, map[string]any{
-			"config": map[string]any{
-				"neighbor-address": testNeighborAddress,
-				"peer-group":       "g",
-			},
-			"tcp-ao": map[string]any{
-				"config": map[string]any{
-					"keychain": "peer-chain",
-				},
-			},
-		})
-
 		n := newNeighborForTcpAoInheritanceTest()
 		n.TcpAo.Config = TcpAoConfig{Keychain: new(KeychainRef("peer-chain"))}
-		require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, newPeerGroupForTcpAoInheritanceTest()))
+		OverwriteNeighborConfigWithPeerGroup(n, newPeerGroupForTcpAoInheritanceTest())
 		assert.Equal(t, KeychainRef("peer-chain"), n.TcpAo.Config.GetKeychain())
 		assert.Equal(t, uint8(1), n.TcpAo.Config.GetSendId())
 	})
 }
 
-// An unnumbered neighbor has no address in its config, so the configuration
-// file record is stored under the interface name. The neighbor must still keep
-// what the operator wrote, and inherit only the rest from the peer group.
+// An unnumbered neighbor has no address in its config. It follows the same rule
+// as other neighbors.
 func TestOverwriteNeighborConfigWithPeerGroupUnnumbered(t *testing.T) {
 	const iface = "eth0"
-
-	registerConfiguredFields(t, iface, map[string]any{
-		"config": map[string]any{
-			"neighbor-interface": iface,
-			"peer-group":         "g",
-		},
-		"timers": map[string]any{
-			"config": map[string]any{
-				"hold-time": 180,
-			},
-		},
-		"transport": map[string]any{
-			"config": map[string]any{
-				"passive-mode": false,
-			},
-		},
-		"afi-safis": []any{
-			map[string]any{
-				"config": map[string]any{
-					"afi-safi-name": "l3vpn-ipv4-unicast",
-				},
-			},
-		},
-	})
 
 	pg := &PeerGroup{
 		Config: PeerGroupConfig{
@@ -167,7 +102,7 @@ func TestOverwriteNeighborConfigWithPeerGroupUnnumbered(t *testing.T) {
 		AfiSafis:  []AfiSafi{defaultAfiSafi(AFI_SAFI_TYPE_L3VPN_IPV4_UNICAST, true)},
 	}
 
-	require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, pg))
+	OverwriteNeighborConfigWithPeerGroup(n, pg)
 
 	assert.Equal(t, float64(180), n.Timers.Config.GetHoldTime())
 	// A field configured to its zero value still wins over the peer group.
@@ -178,57 +113,9 @@ func TestOverwriteNeighborConfigWithPeerGroupUnnumbered(t *testing.T) {
 	assert.Equal(t, "group description", n.Config.GetDescription())
 }
 
-// A neighbor that has both an address and an interface is recorded under the
-// address, because RegisterConfiguredFields prefers it.
-func TestOverwriteNeighborConfigWithPeerGroupAddressWins(t *testing.T) {
-	registerConfiguredFields(t, testNeighborAddress, map[string]any{
-		"config": map[string]any{
-			"neighbor-address":   testNeighborAddress,
-			"neighbor-interface": "eth0",
-			"peer-group":         "g",
-		},
-		"timers": map[string]any{
-			"config": map[string]any{
-				"hold-time": 180,
-			},
-		},
-	})
-
-	pg := &PeerGroup{
-		Config: PeerGroupConfig{PeerGroupName: new("g")},
-		Timers: Timers{Config: TimersConfig{HoldTime: new(float64(90))}},
-	}
-	n := &Neighbor{
-		Config: NeighborConfig{
-			NeighborAddress:   netip.MustParseAddr(testNeighborAddress),
-			NeighborInterface: new("eth0"),
-			PeerGroup:         new("g"),
-		},
-		Timers: Timers{Config: TimersConfig{HoldTime: new(float64(180))}},
-	}
-
-	require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, pg))
-
-	assert.Equal(t, float64(180), n.Timers.Config.GetHoldTime())
-}
-
-// clearConfiguredFields drops the config file record, as if the neighbor had
-// been added through the gRPC API. configuredFields is package state, so it is
-// restored afterwards.
-func clearConfiguredFields(t *testing.T) {
-	t.Helper()
-	saved := configuredFields
-	t.Cleanup(func() { configuredFields = saved })
-	configuredFields = nil
-}
-
-// A neighbor added through the gRPC API is not recorded in configuredFields, so
-// viper reports every field as unset. Only the fields the caller left empty may
-// be taken from the peer group.
-func TestOverwriteNeighborConfigWithPeerGroupFromAPI(t *testing.T) {
+// Only the unset fields are taken from the peer group.
+func TestOverwriteNeighborConfigWithPeerGroupUnsetFields(t *testing.T) {
 	t.Run("caller_values_kept_and_empty_ones_inherited", func(t *testing.T) {
-		clearConfiguredFields(t)
-
 		pg := &PeerGroup{
 			Config: PeerGroupConfig{
 				PeerGroupName: new("g"),
@@ -247,7 +134,7 @@ func TestOverwriteNeighborConfigWithPeerGroupFromAPI(t *testing.T) {
 			Timers: Timers{Config: TimersConfig{HoldTime: new(float64(180))}},
 		}
 
-		require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, pg))
+		OverwriteNeighborConfigWithPeerGroup(n, pg)
 
 		assert.Equal(t, "neighbor description", n.Config.GetDescription())
 		assert.Equal(t, float64(180), n.Timers.Config.GetHoldTime())
@@ -256,20 +143,7 @@ func TestOverwriteNeighborConfigWithPeerGroupFromAPI(t *testing.T) {
 		assert.Equal(t, float64(30), n.Timers.Config.GetKeepaliveInterval())
 	})
 
-	// TCP-AO reaches the neighbor config through the API as well.
-	t.Run("tcp_ao_kept", func(t *testing.T) {
-		clearConfiguredFields(t)
-
-		n := newNeighborForTcpAoInheritanceTest()
-		n.TcpAo.Config = TcpAoConfig{Keychain: new(KeychainRef("peer-chain")), SendId: new(uint8(2))}
-		require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, newPeerGroupForTcpAoInheritanceTest()))
-		assert.Equal(t, KeychainRef("peer-chain"), n.TcpAo.Config.GetKeychain())
-		assert.Equal(t, uint8(2), n.TcpAo.Config.GetSendId())
-	})
-
 	t.Run("afi_safis_kept", func(t *testing.T) {
-		clearConfiguredFields(t)
-
 		pg := &PeerGroup{
 			Config:   PeerGroupConfig{PeerGroupName: new("g")},
 			AfiSafis: []AfiSafi{defaultAfiSafi(AFI_SAFI_TYPE_IPV4_UNICAST, true)},
@@ -282,15 +156,13 @@ func TestOverwriteNeighborConfigWithPeerGroupFromAPI(t *testing.T) {
 			AfiSafis: []AfiSafi{defaultAfiSafi(AFI_SAFI_TYPE_IPV6_UNICAST, true)},
 		}
 
-		require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, pg))
+		OverwriteNeighborConfigWithPeerGroup(n, pg)
 
 		require.Len(t, n.AfiSafis, 1)
 		assert.Equal(t, AFI_SAFI_TYPE_IPV6_UNICAST, n.AfiSafis[0].Config.GetAfiSafiName())
 	})
 
 	t.Run("afi_safis_inherited_when_empty", func(t *testing.T) {
-		clearConfiguredFields(t)
-
 		pg := &PeerGroup{
 			Config:   PeerGroupConfig{PeerGroupName: new("g")},
 			AfiSafis: []AfiSafi{defaultAfiSafi(AFI_SAFI_TYPE_IPV4_UNICAST, true)},
@@ -302,7 +174,7 @@ func TestOverwriteNeighborConfigWithPeerGroupFromAPI(t *testing.T) {
 			},
 		}
 
-		require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, pg))
+		OverwriteNeighborConfigWithPeerGroup(n, pg)
 
 		require.Len(t, n.AfiSafis, 1)
 		assert.Equal(t, AFI_SAFI_TYPE_IPV4_UNICAST, n.AfiSafis[0].Config.GetAfiSafiName())
@@ -312,8 +184,6 @@ func TestOverwriteNeighborConfigWithPeerGroupFromAPI(t *testing.T) {
 	// peer group unconditionally. They follow the same rule as every other
 	// field now.
 	t.Run("peer_as_and_min_adv_interval_kept", func(t *testing.T) {
-		clearConfiguredFields(t)
-
 		pg := &PeerGroup{
 			Config: PeerGroupConfig{PeerGroupName: new("g"), PeerAs: new(uint32(65001))},
 			Timers: Timers{Config: TimersConfig{MinimumAdvertisementInterval: new(float64(10))}},
@@ -327,7 +197,7 @@ func TestOverwriteNeighborConfigWithPeerGroupFromAPI(t *testing.T) {
 			Timers: Timers{Config: TimersConfig{MinimumAdvertisementInterval: new(float64(5))}},
 		}
 
-		require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, pg))
+		OverwriteNeighborConfigWithPeerGroup(n, pg)
 
 		assert.Equal(t, uint32(65002), n.Config.GetPeerAs())
 		assert.Equal(t, float64(5), n.Timers.Config.GetMinimumAdvertisementInterval())
@@ -337,8 +207,6 @@ func TestOverwriteNeighborConfigWithPeerGroupFromAPI(t *testing.T) {
 	// asked for. peer-as 0 turns off the AS check in the received OPEN, so
 	// wiping it silently accepted any AS number.
 	t.Run("peer_as_survives_a_group_that_does_not_set_it", func(t *testing.T) {
-		clearConfiguredFields(t)
-
 		pg := &PeerGroup{Config: PeerGroupConfig{PeerGroupName: new("g")}}
 		n := &Neighbor{
 			Config: NeighborConfig{
@@ -349,15 +217,13 @@ func TestOverwriteNeighborConfigWithPeerGroupFromAPI(t *testing.T) {
 			Timers: Timers{Config: TimersConfig{MinimumAdvertisementInterval: new(float64(5))}},
 		}
 
-		require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, pg))
+		OverwriteNeighborConfigWithPeerGroup(n, pg)
 
 		assert.Equal(t, uint32(65002), n.Config.GetPeerAs())
 		assert.Equal(t, float64(5), n.Timers.Config.GetMinimumAdvertisementInterval())
 	})
 
 	t.Run("peer_as_inherited_when_the_caller_left_it_empty", func(t *testing.T) {
-		clearConfiguredFields(t)
-
 		pg := &PeerGroup{Config: PeerGroupConfig{PeerGroupName: new("g"), PeerAs: new(uint32(65001))}}
 		n := &Neighbor{
 			Config: NeighborConfig{
@@ -366,70 +232,184 @@ func TestOverwriteNeighborConfigWithPeerGroupFromAPI(t *testing.T) {
 			},
 		}
 
-		require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, pg))
+		OverwriteNeighborConfigWithPeerGroup(n, pg)
 
 		assert.Equal(t, uint32(65001), n.Config.GetPeerAs())
 	})
 }
 
-// A neighbor read from a configuration file keeps the fields the operator
-// spelled out, even when they hold the zero value of their type.
-func TestOverwriteNeighborConfigWithPeerGroupKeepsConfiguredZeroValues(t *testing.T) {
-	registerConfiguredFields(t, testNeighborAddress, map[string]any{
-		"config": map[string]any{
-			"neighbor-address":   testNeighborAddress,
-			"peer-group":         "g",
-			"description":        "",
-			"route-flap-damping": false,
-		},
-	})
-
-	pg := &PeerGroup{
-		Config: PeerGroupConfig{
-			PeerGroupName:    new("g"),
-			Description:      new("group description"),
-			RouteFlapDamping: new(true),
-			AuthPassword:     new("group password"),
-		},
+// A field of the neighbor set to the zero value of its type is set, so it does
+// not take the value of the peer group.
+func TestOverwriteNeighborConfigWithPeerGroupKeepsZeroValues(t *testing.T) {
+	// Set every pointer and list of the peer group to a value that is not
+	// zero, and every one of the neighbor to zero.
+	var fill func(v reflect.Value, zero bool)
+	fill = func(v reflect.Value, zero bool) {
+		for i := range v.NumField() {
+			f := v.Field(i)
+			if v.Type().Field(i).Name == "State" {
+				continue
+			}
+			switch f.Kind() {
+			case reflect.Struct:
+				if f.Type().PkgPath() == v.Type().PkgPath() {
+					fill(f, zero)
+				}
+			case reflect.Pointer:
+				f.Set(reflect.New(f.Type().Elem()))
+				if zero {
+					continue
+				}
+				switch e := f.Elem(); {
+				case e.Kind() == reflect.Bool:
+					e.SetBool(true)
+				case e.Kind() == reflect.String:
+					e.SetString("group")
+				case e.CanUint():
+					e.SetUint(1)
+				case e.CanInt():
+					e.SetInt(1)
+				case e.CanFloat():
+					e.SetFloat(1)
+				}
+			case reflect.Slice:
+				n := 1
+				if zero {
+					n = 0
+				}
+				f.Set(reflect.MakeSlice(f.Type(), n, n))
+			}
+		}
 	}
-	n := &Neighbor{
-		Config: NeighborConfig{
-			NeighborAddress: netip.MustParseAddr(testNeighborAddress),
-			PeerGroup:       new("g"),
-		},
-	}
+	pg, n, want := &PeerGroup{}, &Neighbor{}, &Neighbor{}
+	fill(reflect.ValueOf(pg).Elem(), false)
+	fill(reflect.ValueOf(n).Elem(), true)
+	fill(reflect.ValueOf(want).Elem(), true)
 
-	require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, pg))
-
-	assert.Equal(t, "", n.Config.GetDescription())
-	assert.False(t, n.Config.GetRouteFlapDamping())
-	assert.Equal(t, "group password", n.Config.GetAuthPassword())
+	OverwriteNeighborConfigWithPeerGroup(n, pg)
+	assert.Equal(t, want, n)
 }
 
-// peer-as 0 means "accept any AS number in the received OPEN". A neighbor
-// that writes it keeps it, even under a peer group that sets peer-as. Only a
-// configuration file can ask for this, because the API cannot tell a zero
-// the caller meant from one it left out.
-func TestOverwriteNeighborConfigWithPeerGroupKeepsConfiguredZeroPeerAs(t *testing.T) {
-	registerConfiguredFields(t, testNeighborAddress, map[string]any{
-		"config": map[string]any{
-			"neighbor-address": testNeighborAddress,
-			"peer-group":       "g",
-			"peer-as":          0,
-		},
-	})
+// A neighbor in the file keeps a field set to zero, and takes only the unset
+// fields from the peer group.
+func TestReadConfigPeerGroupZeroValues(t *testing.T) {
+	const config = `
+[global.config]
+  as = 65000
+  router-id = "192.0.2.254"
+[[peer-groups]]
+  [peer-groups.config]
+    peer-group-name = "g"
+    peer-as = 65001
+    auth-password = "group"
+  [peer-groups.timers.config]
+    hold-time = 30
+    idle-hold-time-after-reset = 10
+  [peer-groups.transport.config]
+    passive-mode = true
+  [peer-groups.graceful-restart.config]
+    enabled = true
+    restart-time = 100
+    deferral-time = 200
+  [peer-groups.ebgp-multihop.config]
+    enabled = true
+[[neighbors]]
+  [neighbors.config]
+    neighbor-address = "192.0.2.1"
+    peer-group = "g"
+    peer-as = 0
+    auth-password = ""
+  [neighbors.timers.config]
+    hold-time = 0
+    idle-hold-time-after-reset = 0
+  [neighbors.transport.config]
+    passive-mode = false
+  [neighbors.graceful-restart.config]
+    restart-time = 0
+    deferral-time = 0
+  [neighbors.ebgp-multihop.config]
+    enabled = false
+[[neighbors]]
+  [neighbors.config]
+    neighbor-address = "192.0.2.2"
+    peer-group = "g"
+`
+	c, err := ReadConfig(strings.NewReader(config), "toml")
+	require.NoError(t, err)
+	require.Len(t, c.Neighbors, 2)
 
-	pg := &PeerGroup{Config: PeerGroupConfig{PeerGroupName: new("g"), PeerAs: new(uint32(65001))}}
-	n := &Neighbor{
-		Config: NeighborConfig{
-			NeighborAddress: netip.MustParseAddr(testNeighborAddress),
-			PeerGroup:       new("g"),
-		},
+	n := &c.Neighbors[0]
+	assert.Equal(t, new(uint32(0)), n.Config.PeerAs)
+	assert.Equal(t, new(""), n.Config.AuthPassword)
+	assert.Equal(t, new(float64(0)), n.Timers.Config.HoldTime)
+	assert.Equal(t, new(float64(0)), n.Timers.Config.IdleHoldTimeAfterReset)
+	assert.Equal(t, new(false), n.Transport.Config.PassiveMode)
+	assert.Equal(t, new(true), n.GracefulRestart.Config.Enabled)
+	assert.Equal(t, new(uint16(0)), n.GracefulRestart.Config.RestartTime)
+	assert.Equal(t, new(uint16(0)), n.GracefulRestart.Config.DeferralTime)
+	assert.Equal(t, new(false), n.EbgpMultihop.Config.Enabled)
+	assert.Nil(t, n.EbgpMultihop.Config.MultihopTtl)
+
+	n = &c.Neighbors[1]
+	assert.Equal(t, new(uint32(65001)), n.Config.PeerAs)
+	assert.Equal(t, new("group"), n.Config.AuthPassword)
+	assert.Equal(t, new(float64(30)), n.Timers.Config.HoldTime)
+	assert.Equal(t, new(float64(10)), n.Timers.Config.IdleHoldTimeAfterReset)
+	assert.Equal(t, new(true), n.Transport.Config.PassiveMode)
+	assert.Equal(t, new(uint16(100)), n.GracefulRestart.Config.RestartTime)
+	assert.Equal(t, new(uint16(200)), n.GracefulRestart.Config.DeferralTime)
+	assert.Equal(t, new(uint8(255)), n.EbgpMultihop.Config.MultihopTtl)
+}
+
+func TestSetDefaultNeighborConfigValuesDefaults(t *testing.T) {
+	n := &Neighbor{Config: NeighborConfig{PeerAs: new(uint32(65001)), NeighborAddress: netip.MustParseAddr(testNeighborAddress)}}
+	require.NoError(t, SetDefaultNeighborConfigValues(n, nil, &Global{Config: GlobalConfig{As: new(uint32(65000))}}))
+	assert.Equal(t, TimersConfig{
+		ConnectRetry:           new(float64(120)),
+		HoldTime:               new(float64(90)),
+		IdleHoldTimeAfterReset: new(float64(30)),
+	}, n.Timers.Config)
+	assert.Equal(t, new(uint32(65000)), n.Config.LocalAs)
+	// These have a default only if the feature is enabled.
+	assert.Nil(t, n.GracefulRestart.Config.RestartTime)
+	assert.Nil(t, n.GracefulRestart.Config.DeferralTime)
+	assert.Nil(t, n.EbgpMultihop.Config.MultihopTtl)
+	assert.Nil(t, n.TtlSecurity.Config.TtlMin)
+}
+
+// Zero is not a valid value of these fields.
+func TestValidateZero(t *testing.T) {
+	type config struct {
+		localAs      *uint32
+		timers       TimersConfig
+		remotePort   *uint16
+		ebgpMultihop EbgpMultihopConfig
+		ttlSecurity  TtlSecurityConfig
+		bfd          BfdConfig
 	}
-
-	require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, pg))
-
-	assert.Equal(t, uint32(0), n.Config.GetPeerAs())
+	for name, c := range map[string]config{
+		"local-as":                    {localAs: new(uint32(0))},
+		"keepalive-interval":          {timers: TimersConfig{KeepaliveInterval: new(float64(0))}},
+		"remote-port":                 {remotePort: new(uint16(0))},
+		"multihop-ttl":                {ebgpMultihop: EbgpMultihopConfig{MultihopTtl: new(uint8(0))}},
+		"ttl-min":                     {ttlSecurity: TtlSecurityConfig{TtlMin: new(uint8(0))}},
+		"port of bfd":                 {bfd: BfdConfig{Port: new(uint16(0))}},
+		"detection-multiplier":        {bfd: BfdConfig{DetectionMultiplier: new(uint8(0))}},
+		"desired-minimum-tx-interval": {bfd: BfdConfig{DesiredMinimumTxInterval: new(uint32(0))}},
+		"required-minimum-receive":    {bfd: BfdConfig{RequiredMinimumReceive: new(uint32(0))}},
+	} {
+		want := name + " is out of range (1-"
+		require.ErrorContains(t, validateNeighbor(&Neighbor{
+			Config: NeighborConfig{LocalAs: c.localAs}, Timers: Timers{Config: c.timers},
+			Transport:    Transport{Config: TransportConfig{RemotePort: c.remotePort}},
+			EbgpMultihop: EbgpMultihop{Config: c.ebgpMultihop}, TtlSecurity: TtlSecurity{Config: c.ttlSecurity}, Bfd: Bfd{Config: c.bfd},
+		}), want)
+		require.ErrorContains(t, ValidatePeerGroup(&PeerGroup{
+			Config: PeerGroupConfig{LocalAs: c.localAs}, Timers: Timers{Config: c.timers},
+			Transport:    Transport{Config: TransportConfig{RemotePort: c.remotePort}},
+			EbgpMultihop: EbgpMultihop{Config: c.ebgpMultihop}, TtlSecurity: TtlSecurity{Config: c.ttlSecurity}, Bfd: Bfd{Config: c.bfd},
+		}), want)
+	}
 }
 
 func TestSetDefaultNeighborConfigValuesBfdPort(t *testing.T) {
@@ -486,37 +466,17 @@ func TestOverwriteNeighborConfigWithPeerGroupGracefulRestart(t *testing.T) {
 	}
 
 	t.Run("inherited_when_not_configured", func(t *testing.T) {
-		registerConfiguredFields(t, testNeighborAddress, map[string]any{
-			"config": map[string]any{
-				"neighbor-address": testNeighborAddress,
-				"peer-group":       "g",
-			},
-		})
-
 		n := newNeighbor()
-		require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, newPeerGroup()))
+		OverwriteNeighborConfigWithPeerGroup(n, newPeerGroup())
 		assert.True(t, n.GracefulRestart.Config.GetEnabled())
 		assert.Equal(t, uint16(120), n.GracefulRestart.Config.GetRestartTime())
 		assert.Equal(t, uint16(300), n.GracefulRestart.Config.GetDeferralTime())
 	})
 
 	t.Run("kept_when_configured", func(t *testing.T) {
-		registerConfiguredFields(t, testNeighborAddress, map[string]any{
-			"config": map[string]any{
-				"neighbor-address": testNeighborAddress,
-				"peer-group":       "g",
-			},
-			"graceful-restart": map[string]any{
-				"config": map[string]any{
-					"enabled":      false,
-					"restart-time": 90,
-				},
-			},
-		})
-
 		n := newNeighbor()
 		n.GracefulRestart.Config = GracefulRestartConfig{Enabled: new(false), RestartTime: new(uint16(90))}
-		require.NoError(t, OverwriteNeighborConfigWithPeerGroup(n, newPeerGroup()))
+		OverwriteNeighborConfigWithPeerGroup(n, newPeerGroup())
 		assert.False(t, n.GracefulRestart.Config.GetEnabled())
 		assert.Equal(t, uint16(90), n.GracefulRestart.Config.GetRestartTime())
 		// Not set by the neighbor, so it comes from the peer group.
@@ -697,17 +657,17 @@ func TestValidateNeighborAndPeerGroup(t *testing.T) {
 		pct       Percentage
 		want      string
 	}{
-		{"unset", 0, 0, 0, 0, ""},
+		{"zero", 0, 1, 0, 0, ""},
 		{"smallest hold-time", 3, 1, 0, 0, ""},
 		{"largest values", 65535, 65535, 4095, 100, ""},
-		{"hold-time 1", 1, 0, 0, 0, "hold-time must be"},
-		{"hold-time 2", 2, 0, 0, 0, "hold-time must be"},
-		{"negative hold-time", -3, 0, 0, 0, "hold-time must be"},
-		{"large hold-time", 65536, 0, 0, 0, "hold-time must be"},
+		{"hold-time 1", 1, 1, 0, 0, "hold-time must be"},
+		{"hold-time 2", 2, 1, 0, 0, "hold-time must be"},
+		{"negative hold-time", -3, 1, 0, 0, "hold-time must be"},
+		{"large hold-time", 65536, 1, 0, 0, "hold-time must be"},
 		{"negative keepalive-interval", 90, -1, 0, 0, "keepalive-interval is out of range"},
 		{"large keepalive-interval", 90, 65536, 0, 0, "keepalive-interval is out of range"},
-		{"large restart-time", 90, 0, 4096, 0, "restart-time is out of range"},
-		{"large shutdown-threshold-pct", 90, 0, 0, 101, "shutdown-threshold-pct of ipv4-unicast is out of range"},
+		{"large restart-time", 90, 1, 4096, 0, "restart-time is out of range"},
+		{"large shutdown-threshold-pct", 90, 1, 0, 101, "shutdown-threshold-pct of ipv4-unicast is out of range"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -746,10 +706,10 @@ func TestSetDefaultNeighborConfigValuesRestartTime(t *testing.T) {
 }
 
 func TestSetDefaultGlobalConfigValuesRange(t *testing.T) {
-	for _, port := range []int32{-1, 0, 1, 65535} {
+	for _, port := range []int32{-1, 1, 65535} {
 		require.NoError(t, SetDefaultGlobalConfigValues(&Global{Config: GlobalConfig{Port: new(port)}}))
 	}
-	for _, port := range []int32{-2, 65536} {
+	for _, port := range []int32{-2, 0, 65536} {
 		require.ErrorContains(t, SetDefaultGlobalConfigValues(&Global{Config: GlobalConfig{Port: new(port)}}), "port must be")
 	}
 }

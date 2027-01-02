@@ -731,6 +731,10 @@ message Destination {
   repeated Path paths = 2;
 }
 
+// In the configuration of a peer, an optional field that is not present is
+// unset. The server uses the value of the peer group for it, and the default
+// if the peer group does not set the field either. Zero, false and an empty
+// string are set values.
 message Peer {
   ApplyPolicy apply_policy = 1;
   PeerConf conf = 2;
