@@ -129,11 +129,10 @@ func UnmarshalAttribute(attr *api.Attribute) (bgp.PathAttributeInterface, error)
 	case *api.Attribute_ExtendedCommunities:
 		return unmarshalExComm(a.ExtendedCommunities)
 	case *api.Attribute_PmsiTunnel:
-		typ := bgp.PmsiTunnelType(a.PmsiTunnel.Type)
-		var isLeafInfoRequired bool
-		if a.PmsiTunnel.Flags&0x01 > 0 {
-			isLeafInfoRequired = true
+		if a.PmsiTunnel.Flags > 0xff {
+			return nil, fmt.Errorf("invalid pmsi tunnel flags: %d", a.PmsiTunnel.Flags)
 		}
+		typ := bgp.PmsiTunnelType(a.PmsiTunnel.Type)
 		var id bgp.PmsiTunnelIDInterface
 		switch typ {
 		case bgp.PMSI_TUNNEL_TYPE_INGRESS_REPL:
@@ -145,7 +144,7 @@ func UnmarshalAttribute(attr *api.Attribute) (bgp.PathAttributeInterface, error)
 		default:
 			id = bgp.NewDefaultPmsiTunnelID(a.PmsiTunnel.Id)
 		}
-		return bgp.NewPathAttributePmsiTunnel(typ, isLeafInfoRequired, a.PmsiTunnel.Label, id), nil
+		return bgp.NewPathAttributePmsiTunnel(typ, uint8(a.PmsiTunnel.Flags), a.PmsiTunnel.Label, id), nil
 	case *api.Attribute_TunnelEncap:
 		tlvs := make([]*bgp.TunnelEncapTLV, 0, len(a.TunnelEncap.Tlvs))
 		for _, tlv := range a.TunnelEncap.Tlvs {
@@ -3010,13 +3009,9 @@ func unmarshalExComm(a *api.ExtendedCommunitiesAttribute) (*bgp.PathAttributeExt
 }
 
 func NewPmsiTunnelAttributeFromNative(a *bgp.PathAttributePmsiTunnel) (*api.PmsiTunnelAttribute, error) {
-	var flags uint32
-	if a.IsLeafInfoRequired {
-		flags |= 0x01
-	}
 	id, _ := a.TunnelID.Serialize()
 	return &api.PmsiTunnelAttribute{
-		Flags: flags,
+		Flags: uint32(a.TunnelFlags),
 		Type:  uint32(a.TunnelType),
 		Label: a.Label,
 		Id:    id,

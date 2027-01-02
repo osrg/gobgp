@@ -1582,7 +1582,7 @@ func Test_PmsiTunnelAttribute(t *testing.T) {
 	assert := assert.New(t)
 
 	input := &api.PmsiTunnelAttribute{
-		Flags: 0x01, // IsLeafInfoRequired = true
+		Flags: 0x47, // more bits than Leaf Information Required
 		Type:  6,    // INGRESS_REPL
 		Label: 100,
 		Id:    netip.MustParseAddr("1.1.1.1").AsSlice(), // IngressReplTunnelID with IPv4
@@ -1594,6 +1594,20 @@ func Test_PmsiTunnelAttribute(t *testing.T) {
 
 	output, _ := NewPmsiTunnelAttributeFromNative(n.(*bgp.PathAttributePmsiTunnel))
 	assert.True(proto.Equal(input, output))
+}
+
+func Test_PmsiTunnelAttributeOutOfRange(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		attr *api.PmsiTunnelAttribute
+	}{
+		{"flags", &api.PmsiTunnelAttribute{Flags: 0x100, Type: 6, Id: []byte{1, 1, 1, 1}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := UnmarshalAttribute(&api.Attribute{Attr: &api.Attribute_PmsiTunnel{PmsiTunnel: tc.attr}})
+			assert.ErrorContains(t, err, "invalid pmsi tunnel "+tc.name)
+		})
+	}
 }
 
 func Test_TunnelEncapAttribute(t *testing.T) {

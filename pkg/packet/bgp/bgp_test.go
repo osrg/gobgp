@@ -9489,6 +9489,38 @@ func Test_PmsiTunnelIngressReplRejectsBadIdentifier(t *testing.T) {
 	}
 }
 
+func Test_PmsiTunnelKeepsFlags(t *testing.T) {
+	for flags := range 256 {
+		// Flags, ingress replication tunnel type, MPLS label and the tunnel identifier.
+		v := []byte{byte(flags), 0x06, 0x00, 0x00, 0x10, 10, 0, 0, 1}
+		data := append([]byte{0xc0, byte(BGP_ATTR_TYPE_PMSI_TUNNEL), byte(len(v))}, v...)
+
+		p := &PathAttributePmsiTunnel{}
+		require.NoError(t, p.DecodeFromBytes(data), "flags %#02x", flags)
+		assert.Equal(t, flags&0x01 != 0, p.IsLeafInfoRequired(), "flags %#02x", flags)
+		b, err := p.Serialize()
+		require.NoError(t, err, "flags %#02x", flags)
+		assert.Equal(t, data, b, "flags %#02x", flags)
+	}
+}
+
+func Test_PmsiTunnelStringFlags(t *testing.T) {
+	id, err := NewIngressReplTunnelID(netip.MustParseAddr("10.0.0.1"))
+	require.NoError(t, err)
+	for _, tc := range []struct {
+		flags uint8
+		want  string
+	}{
+		{0x00, "{Pmsi: type: ingress-repl, label: 100, tunnel-id: 10.0.0.1}"},
+		{0x01, "{Pmsi: type: ingress-repl, leaf-info-required, label: 100, tunnel-id: 10.0.0.1}"},
+		{0x06, "{Pmsi: type: ingress-repl, flags: 0x06, label: 100, tunnel-id: 10.0.0.1}"},
+		{0x07, "{Pmsi: type: ingress-repl, leaf-info-required, flags: 0x07, label: 100, tunnel-id: 10.0.0.1}"},
+	} {
+		p := NewPathAttributePmsiTunnel(PMSI_TUNNEL_TYPE_INGRESS_REPL, tc.flags, 100, id)
+		assert.Equal(t, tc.want, p.String())
+	}
+}
+
 func Test_CommunityAttrsRejectZeroLength(t *testing.T) {
 	// RFC 7606 Sections 7.8, 7.14 and 7.15 and RFC 8092 Section 6
 	// consider these attributes malformed unless their length is a

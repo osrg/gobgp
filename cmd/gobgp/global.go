@@ -3558,7 +3558,7 @@ func extractPmsiTunnel(args []string) ([]string, bgp.PathAttributeInterface, err
 			if err != nil {
 				return nil, nil, err
 			}
-			if pmsi.IsLeafInfoRequired {
+			if pmsi.IsLeafInfoRequired() {
 				return append(args[:idx], args[idx+5:]...), pmsi, nil
 			}
 			return append(args[:idx], args[idx+4:]...), pmsi, nil
