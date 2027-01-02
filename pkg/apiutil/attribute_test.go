@@ -49,11 +49,11 @@ func Test_LsAttributeDelayMetricRoundTrip(t *testing.T) {
 	input := &api.LsAttribute{
 		Link: &api.LsAttributeLink{
 			UnidirectionalLinkDelayAnomalous:       true,
-			UnidirectionalLinkDelay:                8516,
+			UnidirectionalLinkDelay:                proto.Uint32(8516),
 			MinMaxUnidirectionalLinkDelayAnomalous: true,
-			MinUnidirectionalLinkDelay:             8511,
-			MaxUnidirectionalLinkDelay:             8527,
-			UnidirectionalDelayVariation:           51,
+			MinUnidirectionalLinkDelay:             proto.Uint32(8511),
+			MaxUnidirectionalLinkDelay:             proto.Uint32(8527),
+			UnidirectionalDelayVariation:           proto.Uint32(51),
 		},
 	}
 
@@ -82,11 +82,68 @@ func Test_LsAttributeDelayMetricRoundTrip(t *testing.T) {
 	assert.NoError(err)
 	if assert.NotNil(output.Link) {
 		assert.True(output.Link.UnidirectionalLinkDelayAnomalous)
-		assert.Equal(uint32(8516), output.Link.UnidirectionalLinkDelay)
+		assert.Equal(uint32(8516), output.Link.GetUnidirectionalLinkDelay())
 		assert.True(output.Link.MinMaxUnidirectionalLinkDelayAnomalous)
-		assert.Equal(uint32(8511), output.Link.MinUnidirectionalLinkDelay)
-		assert.Equal(uint32(8527), output.Link.MaxUnidirectionalLinkDelay)
-		assert.Equal(uint32(51), output.Link.UnidirectionalDelayVariation)
+		assert.Equal(uint32(8511), output.Link.GetMinUnidirectionalLinkDelay())
+		assert.Equal(uint32(8527), output.Link.GetMaxUnidirectionalLinkDelay())
+		assert.Equal(uint32(51), output.Link.GetUnidirectionalDelayVariation())
+	}
+}
+
+// An unset field must not produce a TLV, and a field set to 0 must.
+func Test_LsAttributeLinkPresence(t *testing.T) {
+	tests := []struct {
+		name string
+		link *api.LsAttributeLink
+		tlvs []bgp.LsTLVType
+	}{
+		{"unset", &api.LsAttributeLink{}, nil},
+		{"admin group", &api.LsAttributeLink{AdminGroup: proto.Uint32(0)}, []bgp.LsTLVType{bgp.LS_TLV_ADMIN_GROUP}},
+		{"TE metric", &api.LsAttributeLink{DefaultTeMetric: proto.Uint32(0)}, []bgp.LsTLVType{bgp.LS_TLV_TE_DEFAULT_METRIC}},
+		{"IGP metric", &api.LsAttributeLink{IgpMetric: proto.Uint32(0)}, []bgp.LsTLVType{bgp.LS_TLV_IGP_METRIC}},
+		{"bandwidth", &api.LsAttributeLink{Bandwidth: proto.Float32(0)}, []bgp.LsTLVType{bgp.LS_TLV_MAX_LINK_BANDWIDTH}},
+		{"reservable bandwidth", &api.LsAttributeLink{ReservableBandwidth: proto.Float32(0)}, []bgp.LsTLVType{bgp.LS_TLV_MAX_RESERVABLE_BANDWIDTH}},
+		{"delay", &api.LsAttributeLink{UnidirectionalLinkDelay: proto.Uint32(0)}, []bgp.LsTLVType{bgp.LS_TLV_UNIDIRECTIONAL_LINK_DELAY}},
+		{"min and max delay", &api.LsAttributeLink{
+			MinUnidirectionalLinkDelay: proto.Uint32(0),
+			MaxUnidirectionalLinkDelay: proto.Uint32(0),
+		}, []bgp.LsTLVType{bgp.LS_TLV_MIN_MAX_UNIDIRECTIONAL_LINK_DELAY}},
+		{"delay variation", &api.LsAttributeLink{UnidirectionalDelayVariation: proto.Uint32(0)}, []bgp.LsTLVType{bgp.LS_TLV_UNIDIRECTIONAL_DELAY_VARIATION}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			native, err := UnmarshalLsAttribute(&api.LsAttribute{Link: tt.link})
+			require.NoError(t, err)
+			tlvs := bgp.NewLsAttributeTLVs(native)
+			var types []bgp.LsTLVType
+			for _, tlv := range tlvs {
+				types = append(types, tlv.GetLsTLV().Type)
+			}
+			assert.Equal(t, tt.tlvs, types)
+
+			out, err := NewLsAttributeFromNative(&bgp.PathAttributeLs{TLVs: tlvs})
+			require.NoError(t, err)
+			assert.True(t, proto.Equal(tt.link, out.Link), "got %v", out.Link)
+		})
+	}
+}
+
+func Test_LsAttributeLinkPartialDelay(t *testing.T) {
+	tests := []struct {
+		name string
+		link *api.LsAttributeLink
+		err  string
+	}{
+		{"min only", &api.LsAttributeLink{MinUnidirectionalLinkDelay: proto.Uint32(100)}, "must be set together"},
+		{"max only", &api.LsAttributeLink{MaxUnidirectionalLinkDelay: proto.Uint32(100)}, "must be set together"},
+		{"anomalous without min and max", &api.LsAttributeLink{MinMaxUnidirectionalLinkDelayAnomalous: true}, "requires min_unidirectional_link_delay"},
+		{"anomalous without delay", &api.LsAttributeLink{UnidirectionalLinkDelayAnomalous: true}, "requires unidirectional_link_delay"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := UnmarshalLsAttribute(&api.LsAttribute{Link: tt.link})
+			assert.ErrorContains(t, err, tt.err)
+		})
 	}
 }
 
@@ -95,7 +152,7 @@ func Test_LsAttributeExtendedAdminGroupRoundTrip(t *testing.T) {
 
 	input := &api.LsAttribute{
 		Link: &api.LsAttributeLink{
-			AdminGroup:         0x20,
+			AdminGroup:         proto.Uint32(0x20),
 			ExtendedAdminGroup: []uint32{0x20, 0, 0, 0x10},
 		},
 	}
@@ -107,7 +164,7 @@ func Test_LsAttributeExtendedAdminGroupRoundTrip(t *testing.T) {
 	output, err := NewLsAttributeFromNative(&bgp.PathAttributeLs{TLVs: bgp.NewLsAttributeTLVs(native)})
 	assert.NoError(err)
 	if assert.NotNil(output.Link) {
-		assert.Equal(uint32(0x20), output.Link.AdminGroup)
+		assert.Equal(uint32(0x20), output.Link.GetAdminGroup())
 		assert.Equal([]uint32{0x20, 0, 0, 0x10}, output.Link.ExtendedAdminGroup)
 	}
 }

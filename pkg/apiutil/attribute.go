@@ -1430,52 +1430,41 @@ func UnmarshalLsAttribute(a *api.LsAttribute) (*bgp.LsAttribute, error) {
 			remoteRouterIDv6, _ := netip.ParseAddr(a.Link.RemoteRouterIdV6)
 			linkRemoteRouterIDv6 = &remoteRouterIDv6
 		}
-		var linkAdminGroup *uint32
-		if a.Link.AdminGroup != 0 {
-			linkAdminGroup = &a.Link.AdminGroup
-		}
-		var linkDefaultTeMetric *uint32
-		if a.Link.DefaultTeMetric != 0 {
-			linkDefaultTeMetric = &a.Link.DefaultTeMetric
+		// A delay TLV carries its delay values and the anomalous flag together,
+		// so a request that sets only a part of it is rejected.
+		if a.Link.UnidirectionalLinkDelayAnomalous && a.Link.UnidirectionalLinkDelay == nil {
+			return nil, errors.New("unidirectional_link_delay_anomalous requires unidirectional_link_delay")
 		}
 		var linkUnidirectionalLinkDelay *bgp.LsUnidirectionalLinkDelay
-		if a.Link.UnidirectionalLinkDelay != 0 || a.Link.UnidirectionalLinkDelayAnomalous {
+		if a.Link.UnidirectionalLinkDelay != nil {
 			linkUnidirectionalLinkDelay = &bgp.LsUnidirectionalLinkDelay{
 				Flags: bgp.LsDelayMetricFlags{
 					Anomalous: a.Link.UnidirectionalLinkDelayAnomalous,
 				},
-				Delay: a.Link.UnidirectionalLinkDelay,
+				Delay: *a.Link.UnidirectionalLinkDelay,
 			}
 		}
+		hasMinDelay := a.Link.MinUnidirectionalLinkDelay != nil
+		hasMaxDelay := a.Link.MaxUnidirectionalLinkDelay != nil
+		if hasMinDelay != hasMaxDelay {
+			return nil, errors.New("min_unidirectional_link_delay and max_unidirectional_link_delay must be set together")
+		}
+		if a.Link.MinMaxUnidirectionalLinkDelayAnomalous && !hasMinDelay {
+			return nil, errors.New("min_max_unidirectional_link_delay_anomalous requires min_unidirectional_link_delay and max_unidirectional_link_delay")
+		}
 		var linkMinMaxUnidirectionalLinkDelay *bgp.LsMinMaxUnidirectionalLinkDelay
-		if a.Link.MinUnidirectionalLinkDelay != 0 || a.Link.MaxUnidirectionalLinkDelay != 0 || a.Link.MinMaxUnidirectionalLinkDelayAnomalous {
+		if hasMinDelay {
 			linkMinMaxUnidirectionalLinkDelay = &bgp.LsMinMaxUnidirectionalLinkDelay{
 				Flags: bgp.LsDelayMetricFlags{
 					Anomalous: a.Link.MinMaxUnidirectionalLinkDelayAnomalous,
 				},
-				MinDelay: a.Link.MinUnidirectionalLinkDelay,
-				MaxDelay: a.Link.MaxUnidirectionalLinkDelay,
+				MinDelay: *a.Link.MinUnidirectionalLinkDelay,
+				MaxDelay: *a.Link.MaxUnidirectionalLinkDelay,
 			}
-		}
-		var linkUnidirectionalDelayVariation *uint32
-		if a.Link.UnidirectionalDelayVariation != 0 {
-			linkUnidirectionalDelayVariation = &a.Link.UnidirectionalDelayVariation
-		}
-		var linkIgpMetric *uint32
-		if a.Link.IgpMetric != 0 {
-			linkIgpMetric = &a.Link.IgpMetric
 		}
 		var linkOpaque *[]byte
 		if len(a.Link.Opaque) != 0 {
 			linkOpaque = &a.Link.Opaque
-		}
-		var linkBandwidth *float32
-		if a.Link.Bandwidth != 0 {
-			linkBandwidth = &a.Link.Bandwidth
-		}
-		var linkReservableBandwidth *float32
-		if a.Link.ReservableBandwidth != 0 {
-			linkReservableBandwidth = &a.Link.ReservableBandwidth
 		}
 		var unreservedBandwidth *[8]float32
 		if len(a.Link.UnreservedBandwidth) > 0 {
@@ -1521,15 +1510,15 @@ func UnmarshalLsAttribute(a *api.LsAttribute) (*bgp.LsAttribute, error) {
 			LocalRouterIDv6:               linkLocalRouterIDv6,
 			RemoteRouterID:                linkRemoteRouterID,
 			RemoteRouterIDv6:              linkRemoteRouterIDv6,
-			AdminGroup:                    linkAdminGroup,
-			DefaultTEMetric:               linkDefaultTeMetric,
+			AdminGroup:                    a.Link.AdminGroup,
+			DefaultTEMetric:               a.Link.DefaultTeMetric,
 			UnidirectionalLinkDelay:       linkUnidirectionalLinkDelay,
 			MinMaxUnidirectionalLinkDelay: linkMinMaxUnidirectionalLinkDelay,
-			UnidirectionalDelayVariation:  linkUnidirectionalDelayVariation,
-			IGPMetric:                     linkIgpMetric,
+			UnidirectionalDelayVariation:  a.Link.UnidirectionalDelayVariation,
+			IGPMetric:                     a.Link.IgpMetric,
 			Opaque:                        linkOpaque,
-			Bandwidth:                     linkBandwidth,
-			ReservableBandwidth:           linkReservableBandwidth,
+			Bandwidth:                     a.Link.Bandwidth,
+			ReservableBandwidth:           a.Link.ReservableBandwidth,
 			UnreservedBandwidth:           unreservedBandwidth,
 			Srlgs:                         linkSrlgs,
 			SrAdjacencySIDs:               linkAdjacencySIDs,
@@ -3266,20 +3255,6 @@ func ipOrDefault(ip *netip.Addr) string {
 	return AddrOrEmpty(*ip)
 }
 
-func uint32OrDefault(i *uint32) uint32 {
-	if i == nil {
-		return 0
-	}
-	return *i
-}
-
-func float32OrDefault(f *float32) float32 {
-	if f == nil {
-		return 0.0
-	}
-	return *f
-}
-
 func NewLsAttributeFromNative(a *bgp.PathAttributeLs) (*api.LsAttribute, error) {
 	attr := a.Extract()
 
@@ -3344,19 +3319,19 @@ func NewLsAttributeFromNative(a *bgp.PathAttributeLs) (*api.LsAttribute, error) 
 	}
 
 	var unidirectionalLinkDelayAnomalous bool
-	var unidirectionalLinkDelay uint32
+	var unidirectionalLinkDelay *uint32
 	if attr.Link.UnidirectionalLinkDelay != nil {
 		unidirectionalLinkDelayAnomalous = attr.Link.UnidirectionalLinkDelay.Flags.Anomalous
-		unidirectionalLinkDelay = attr.Link.UnidirectionalLinkDelay.Delay
+		unidirectionalLinkDelay = &attr.Link.UnidirectionalLinkDelay.Delay
 	}
 
 	var minMaxUnidirectionalLinkDelayAnomalous bool
-	var minUnidirectionalLinkDelay uint32
-	var maxUnidirectionalLinkDelay uint32
+	var minUnidirectionalLinkDelay *uint32
+	var maxUnidirectionalLinkDelay *uint32
 	if attr.Link.MinMaxUnidirectionalLinkDelay != nil {
 		minMaxUnidirectionalLinkDelayAnomalous = attr.Link.MinMaxUnidirectionalLinkDelay.Flags.Anomalous
-		minUnidirectionalLinkDelay = attr.Link.MinMaxUnidirectionalLinkDelay.MinDelay
-		maxUnidirectionalLinkDelay = attr.Link.MinMaxUnidirectionalLinkDelay.MaxDelay
+		minUnidirectionalLinkDelay = &attr.Link.MinMaxUnidirectionalLinkDelay.MinDelay
+		maxUnidirectionalLinkDelay = &attr.Link.MinMaxUnidirectionalLinkDelay.MaxDelay
 	}
 
 	apiAttr := &api.LsAttribute{
@@ -3378,18 +3353,18 @@ func NewLsAttributeFromNative(a *bgp.PathAttributeLs) (*api.LsAttribute, error) 
 			LocalRouterIdV6:                        ipOrDefault(attr.Link.LocalRouterIDv6),
 			RemoteRouterId:                         ipOrDefault(attr.Link.RemoteRouterID),
 			RemoteRouterIdV6:                       ipOrDefault(attr.Link.RemoteRouterIDv6),
-			AdminGroup:                             uint32OrDefault(attr.Link.AdminGroup),
-			DefaultTeMetric:                        uint32OrDefault(attr.Link.DefaultTEMetric),
+			AdminGroup:                             attr.Link.AdminGroup,
+			DefaultTeMetric:                        attr.Link.DefaultTEMetric,
 			UnidirectionalLinkDelayAnomalous:       unidirectionalLinkDelayAnomalous,
 			UnidirectionalLinkDelay:                unidirectionalLinkDelay,
 			MinMaxUnidirectionalLinkDelayAnomalous: minMaxUnidirectionalLinkDelayAnomalous,
 			MinUnidirectionalLinkDelay:             minUnidirectionalLinkDelay,
 			MaxUnidirectionalLinkDelay:             maxUnidirectionalLinkDelay,
-			UnidirectionalDelayVariation:           uint32OrDefault(attr.Link.UnidirectionalDelayVariation),
-			IgpMetric:                              uint32OrDefault(attr.Link.IGPMetric),
+			UnidirectionalDelayVariation:           attr.Link.UnidirectionalDelayVariation,
+			IgpMetric:                              attr.Link.IGPMetric,
 
-			Bandwidth:           float32OrDefault(attr.Link.Bandwidth),
-			ReservableBandwidth: float32OrDefault(attr.Link.ReservableBandwidth),
+			Bandwidth:           attr.Link.Bandwidth,
+			ReservableBandwidth: attr.Link.ReservableBandwidth,
 			Srv6EndXSids:        srv6EndXSIDs,
 			Srv6LanEndXSids:     srv6LanEndXSIDs,
 			ExtendedAdminGroup:  append([]uint32(nil), attr.Link.ExtendedAdminGroup...),

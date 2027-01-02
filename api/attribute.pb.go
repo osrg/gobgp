@@ -3714,27 +3714,30 @@ func (x *LsAttributeFlexAlgoDef) GetExcludeSrlg() []uint32 {
 }
 
 type LsAttributeLink struct {
-	state               protoimpl.MessageState `protogen:"open.v1"`
-	Name                string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	LocalRouterId       string                 `protobuf:"bytes,2,opt,name=local_router_id,json=localRouterId,proto3" json:"local_router_id,omitempty"`
-	LocalRouterIdV6     string                 `protobuf:"bytes,3,opt,name=local_router_id_v6,json=localRouterIdV6,proto3" json:"local_router_id_v6,omitempty"`
-	RemoteRouterId      string                 `protobuf:"bytes,4,opt,name=remote_router_id,json=remoteRouterId,proto3" json:"remote_router_id,omitempty"`
-	RemoteRouterIdV6    string                 `protobuf:"bytes,5,opt,name=remote_router_id_v6,json=remoteRouterIdV6,proto3" json:"remote_router_id_v6,omitempty"`
-	AdminGroup          uint32                 `protobuf:"varint,6,opt,name=admin_group,json=adminGroup,proto3" json:"admin_group,omitempty"`
-	DefaultTeMetric     uint32                 `protobuf:"varint,7,opt,name=default_te_metric,json=defaultTeMetric,proto3" json:"default_te_metric,omitempty"`
-	IgpMetric           uint32                 `protobuf:"varint,8,opt,name=igp_metric,json=igpMetric,proto3" json:"igp_metric,omitempty"`
-	Opaque              []byte                 `protobuf:"bytes,9,opt,name=opaque,proto3" json:"opaque,omitempty"`
-	Bandwidth           float32                `protobuf:"fixed32,10,opt,name=bandwidth,proto3" json:"bandwidth,omitempty"`
-	ReservableBandwidth float32                `protobuf:"fixed32,11,opt,name=reservable_bandwidth,json=reservableBandwidth,proto3" json:"reservable_bandwidth,omitempty"`
-	UnreservedBandwidth []float32              `protobuf:"fixed32,12,rep,packed,name=unreserved_bandwidth,json=unreservedBandwidth,proto3" json:"unreserved_bandwidth,omitempty"`
-	Srlgs               []uint32               `protobuf:"varint,14,rep,packed,name=srlgs,proto3" json:"srlgs,omitempty"`
-	// RFC 8571 delay/measurement TLVs.
-	UnidirectionalLinkDelayAnomalous       bool   `protobuf:"varint,16,opt,name=unidirectional_link_delay_anomalous,json=unidirectionalLinkDelayAnomalous,proto3" json:"unidirectional_link_delay_anomalous,omitempty"`
-	UnidirectionalLinkDelay                uint32 `protobuf:"varint,17,opt,name=unidirectional_link_delay,json=unidirectionalLinkDelay,proto3" json:"unidirectional_link_delay,omitempty"`
-	MinMaxUnidirectionalLinkDelayAnomalous bool   `protobuf:"varint,18,opt,name=min_max_unidirectional_link_delay_anomalous,json=minMaxUnidirectionalLinkDelayAnomalous,proto3" json:"min_max_unidirectional_link_delay_anomalous,omitempty"`
-	MinUnidirectionalLinkDelay             uint32 `protobuf:"varint,19,opt,name=min_unidirectional_link_delay,json=minUnidirectionalLinkDelay,proto3" json:"min_unidirectional_link_delay,omitempty"`
-	MaxUnidirectionalLinkDelay             uint32 `protobuf:"varint,20,opt,name=max_unidirectional_link_delay,json=maxUnidirectionalLinkDelay,proto3" json:"max_unidirectional_link_delay,omitempty"`
-	UnidirectionalDelayVariation           uint32 `protobuf:"varint,21,opt,name=unidirectional_delay_variation,json=unidirectionalDelayVariation,proto3" json:"unidirectional_delay_variation,omitempty"`
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Name             string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	LocalRouterId    string                 `protobuf:"bytes,2,opt,name=local_router_id,json=localRouterId,proto3" json:"local_router_id,omitempty"`
+	LocalRouterIdV6  string                 `protobuf:"bytes,3,opt,name=local_router_id_v6,json=localRouterIdV6,proto3" json:"local_router_id_v6,omitempty"`
+	RemoteRouterId   string                 `protobuf:"bytes,4,opt,name=remote_router_id,json=remoteRouterId,proto3" json:"remote_router_id,omitempty"`
+	RemoteRouterIdV6 string                 `protobuf:"bytes,5,opt,name=remote_router_id_v6,json=remoteRouterIdV6,proto3" json:"remote_router_id_v6,omitempty"`
+	// An optional field is set only when its TLV is present. 0 is a valid value.
+	AdminGroup          *uint32   `protobuf:"varint,6,opt,name=admin_group,json=adminGroup,proto3,oneof" json:"admin_group,omitempty"`
+	DefaultTeMetric     *uint32   `protobuf:"varint,7,opt,name=default_te_metric,json=defaultTeMetric,proto3,oneof" json:"default_te_metric,omitempty"`
+	IgpMetric           *uint32   `protobuf:"varint,8,opt,name=igp_metric,json=igpMetric,proto3,oneof" json:"igp_metric,omitempty"`
+	Opaque              []byte    `protobuf:"bytes,9,opt,name=opaque,proto3" json:"opaque,omitempty"`
+	Bandwidth           *float32  `protobuf:"fixed32,10,opt,name=bandwidth,proto3,oneof" json:"bandwidth,omitempty"`
+	ReservableBandwidth *float32  `protobuf:"fixed32,11,opt,name=reservable_bandwidth,json=reservableBandwidth,proto3,oneof" json:"reservable_bandwidth,omitempty"`
+	UnreservedBandwidth []float32 `protobuf:"fixed32,12,rep,packed,name=unreserved_bandwidth,json=unreservedBandwidth,proto3" json:"unreserved_bandwidth,omitempty"`
+	Srlgs               []uint32  `protobuf:"varint,14,rep,packed,name=srlgs,proto3" json:"srlgs,omitempty"`
+	// RFC 8571 delay/measurement TLVs. An anomalous flag is a part of its TLV,
+	// so setting it without the delay is an error.
+	UnidirectionalLinkDelayAnomalous bool    `protobuf:"varint,16,opt,name=unidirectional_link_delay_anomalous,json=unidirectionalLinkDelayAnomalous,proto3" json:"unidirectional_link_delay_anomalous,omitempty"`
+	UnidirectionalLinkDelay          *uint32 `protobuf:"varint,17,opt,name=unidirectional_link_delay,json=unidirectionalLinkDelay,proto3,oneof" json:"unidirectional_link_delay,omitempty"`
+	// The minimum and maximum delays are in one TLV. Set both or neither.
+	MinMaxUnidirectionalLinkDelayAnomalous bool    `protobuf:"varint,18,opt,name=min_max_unidirectional_link_delay_anomalous,json=minMaxUnidirectionalLinkDelayAnomalous,proto3" json:"min_max_unidirectional_link_delay_anomalous,omitempty"`
+	MinUnidirectionalLinkDelay             *uint32 `protobuf:"varint,19,opt,name=min_unidirectional_link_delay,json=minUnidirectionalLinkDelay,proto3,oneof" json:"min_unidirectional_link_delay,omitempty"`
+	MaxUnidirectionalLinkDelay             *uint32 `protobuf:"varint,20,opt,name=max_unidirectional_link_delay,json=maxUnidirectionalLinkDelay,proto3,oneof" json:"max_unidirectional_link_delay,omitempty"`
+	UnidirectionalDelayVariation           *uint32 `protobuf:"varint,21,opt,name=unidirectional_delay_variation,json=unidirectionalDelayVariation,proto3,oneof" json:"unidirectional_delay_variation,omitempty"`
 	// Every Adjacency SID TLV (TLV 1099, RFC 9085 Section 2.2.1) in TLV order.
 	SrAdjacencySids []*LsAttributeLinkAdjacencySID `protobuf:"bytes,22,rep,name=sr_adjacency_sids,json=srAdjacencySids,proto3" json:"sr_adjacency_sids,omitempty"`
 	// extended_admin_group is the Extended Administrative Group TLV
@@ -3818,22 +3821,22 @@ func (x *LsAttributeLink) GetRemoteRouterIdV6() string {
 }
 
 func (x *LsAttributeLink) GetAdminGroup() uint32 {
-	if x != nil {
-		return x.AdminGroup
+	if x != nil && x.AdminGroup != nil {
+		return *x.AdminGroup
 	}
 	return 0
 }
 
 func (x *LsAttributeLink) GetDefaultTeMetric() uint32 {
-	if x != nil {
-		return x.DefaultTeMetric
+	if x != nil && x.DefaultTeMetric != nil {
+		return *x.DefaultTeMetric
 	}
 	return 0
 }
 
 func (x *LsAttributeLink) GetIgpMetric() uint32 {
-	if x != nil {
-		return x.IgpMetric
+	if x != nil && x.IgpMetric != nil {
+		return *x.IgpMetric
 	}
 	return 0
 }
@@ -3846,15 +3849,15 @@ func (x *LsAttributeLink) GetOpaque() []byte {
 }
 
 func (x *LsAttributeLink) GetBandwidth() float32 {
-	if x != nil {
-		return x.Bandwidth
+	if x != nil && x.Bandwidth != nil {
+		return *x.Bandwidth
 	}
 	return 0
 }
 
 func (x *LsAttributeLink) GetReservableBandwidth() float32 {
-	if x != nil {
-		return x.ReservableBandwidth
+	if x != nil && x.ReservableBandwidth != nil {
+		return *x.ReservableBandwidth
 	}
 	return 0
 }
@@ -3881,8 +3884,8 @@ func (x *LsAttributeLink) GetUnidirectionalLinkDelayAnomalous() bool {
 }
 
 func (x *LsAttributeLink) GetUnidirectionalLinkDelay() uint32 {
-	if x != nil {
-		return x.UnidirectionalLinkDelay
+	if x != nil && x.UnidirectionalLinkDelay != nil {
+		return *x.UnidirectionalLinkDelay
 	}
 	return 0
 }
@@ -3895,22 +3898,22 @@ func (x *LsAttributeLink) GetMinMaxUnidirectionalLinkDelayAnomalous() bool {
 }
 
 func (x *LsAttributeLink) GetMinUnidirectionalLinkDelay() uint32 {
-	if x != nil {
-		return x.MinUnidirectionalLinkDelay
+	if x != nil && x.MinUnidirectionalLinkDelay != nil {
+		return *x.MinUnidirectionalLinkDelay
 	}
 	return 0
 }
 
 func (x *LsAttributeLink) GetMaxUnidirectionalLinkDelay() uint32 {
-	if x != nil {
-		return x.MaxUnidirectionalLinkDelay
+	if x != nil && x.MaxUnidirectionalLinkDelay != nil {
+		return *x.MaxUnidirectionalLinkDelay
 	}
 	return 0
 }
 
 func (x *LsAttributeLink) GetUnidirectionalDelayVariation() uint32 {
-	if x != nil {
-		return x.UnidirectionalDelayVariation
+	if x != nil && x.UnidirectionalDelayVariation != nil {
+		return *x.UnidirectionalDelayVariation
 	}
 	return 0
 }
@@ -8534,36 +8537,45 @@ const file_api_attribute_proto_rawDesc = "" +
 	"\x14include_all_affinity\x18\b \x03(\rR\x12includeAllAffinity\x12)\n" +
 	"\x10definition_flags\x18\t \x01(\fR\x0fdefinitionFlags\x12!\n" +
 	"\fexclude_srlg\x18\n" +
-	" \x03(\rR\vexcludeSrlg\"\x92\n" +
-	"\n" +
+	" \x03(\rR\vexcludeSrlg\"\xa0\f\n" +
 	"\x0fLsAttributeLink\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12&\n" +
 	"\x0flocal_router_id\x18\x02 \x01(\tR\rlocalRouterId\x12+\n" +
 	"\x12local_router_id_v6\x18\x03 \x01(\tR\x0flocalRouterIdV6\x12(\n" +
 	"\x10remote_router_id\x18\x04 \x01(\tR\x0eremoteRouterId\x12-\n" +
-	"\x13remote_router_id_v6\x18\x05 \x01(\tR\x10remoteRouterIdV6\x12\x1f\n" +
-	"\vadmin_group\x18\x06 \x01(\rR\n" +
-	"adminGroup\x12*\n" +
-	"\x11default_te_metric\x18\a \x01(\rR\x0fdefaultTeMetric\x12\x1d\n" +
+	"\x13remote_router_id_v6\x18\x05 \x01(\tR\x10remoteRouterIdV6\x12$\n" +
+	"\vadmin_group\x18\x06 \x01(\rH\x00R\n" +
+	"adminGroup\x88\x01\x01\x12/\n" +
+	"\x11default_te_metric\x18\a \x01(\rH\x01R\x0fdefaultTeMetric\x88\x01\x01\x12\"\n" +
 	"\n" +
-	"igp_metric\x18\b \x01(\rR\tigpMetric\x12\x16\n" +
-	"\x06opaque\x18\t \x01(\fR\x06opaque\x12\x1c\n" +
+	"igp_metric\x18\b \x01(\rH\x02R\tigpMetric\x88\x01\x01\x12\x16\n" +
+	"\x06opaque\x18\t \x01(\fR\x06opaque\x12!\n" +
 	"\tbandwidth\x18\n" +
-	" \x01(\x02R\tbandwidth\x121\n" +
-	"\x14reservable_bandwidth\x18\v \x01(\x02R\x13reservableBandwidth\x121\n" +
+	" \x01(\x02H\x03R\tbandwidth\x88\x01\x01\x126\n" +
+	"\x14reservable_bandwidth\x18\v \x01(\x02H\x04R\x13reservableBandwidth\x88\x01\x01\x121\n" +
 	"\x14unreserved_bandwidth\x18\f \x03(\x02R\x13unreservedBandwidth\x12\x14\n" +
 	"\x05srlgs\x18\x0e \x03(\rR\x05srlgs\x12M\n" +
-	"#unidirectional_link_delay_anomalous\x18\x10 \x01(\bR unidirectionalLinkDelayAnomalous\x12:\n" +
-	"\x19unidirectional_link_delay\x18\x11 \x01(\rR\x17unidirectionalLinkDelay\x12[\n" +
-	"+min_max_unidirectional_link_delay_anomalous\x18\x12 \x01(\bR&minMaxUnidirectionalLinkDelayAnomalous\x12A\n" +
-	"\x1dmin_unidirectional_link_delay\x18\x13 \x01(\rR\x1aminUnidirectionalLinkDelay\x12A\n" +
-	"\x1dmax_unidirectional_link_delay\x18\x14 \x01(\rR\x1amaxUnidirectionalLinkDelay\x12D\n" +
-	"\x1eunidirectional_delay_variation\x18\x15 \x01(\rR\x1cunidirectionalDelayVariation\x12L\n" +
+	"#unidirectional_link_delay_anomalous\x18\x10 \x01(\bR unidirectionalLinkDelayAnomalous\x12?\n" +
+	"\x19unidirectional_link_delay\x18\x11 \x01(\rH\x05R\x17unidirectionalLinkDelay\x88\x01\x01\x12[\n" +
+	"+min_max_unidirectional_link_delay_anomalous\x18\x12 \x01(\bR&minMaxUnidirectionalLinkDelayAnomalous\x12F\n" +
+	"\x1dmin_unidirectional_link_delay\x18\x13 \x01(\rH\x06R\x1aminUnidirectionalLinkDelay\x88\x01\x01\x12F\n" +
+	"\x1dmax_unidirectional_link_delay\x18\x14 \x01(\rH\aR\x1amaxUnidirectionalLinkDelay\x88\x01\x01\x12I\n" +
+	"\x1eunidirectional_delay_variation\x18\x15 \x01(\rH\bR\x1cunidirectionalDelayVariation\x88\x01\x01\x12L\n" +
 	"\x11sr_adjacency_sids\x18\x16 \x03(\v2 .api.LsAttributeLinkAdjacencySIDR\x0fsrAdjacencySids\x120\n" +
 	"\x14extended_admin_group\x18\x17 \x03(\rR\x12extendedAdminGroup\x12#\n" +
 	"\x04msds\x18\x18 \x03(\v2\x0f.api.LsMSDEntryR\x04msds\x12P\n" +
 	"\x13srv6_lan_end_x_sids\x18\x19 \x03(\v2\".api.LsAttributeLinkSrv6LanEndXSIDR\x0fsrv6LanEndXSids\x12F\n" +
-	"\x0fsrv6_end_x_sids\x18\x1a \x03(\v2\x1f.api.LsAttributeLinkSrv6EndXSIDR\fsrv6EndXSidsJ\x04\b\r\x10\x0eJ\x04\b\x0f\x10\x10R\x10sr_adjacency_sidR\x0esrv6_end_x_sid\"]\n" +
+	"\x0fsrv6_end_x_sids\x18\x1a \x03(\v2\x1f.api.LsAttributeLinkSrv6EndXSIDR\fsrv6EndXSidsB\x0e\n" +
+	"\f_admin_groupB\x14\n" +
+	"\x12_default_te_metricB\r\n" +
+	"\v_igp_metricB\f\n" +
+	"\n" +
+	"_bandwidthB\x17\n" +
+	"\x15_reservable_bandwidthB\x1c\n" +
+	"\x1a_unidirectional_link_delayB \n" +
+	"\x1e_min_unidirectional_link_delayB \n" +
+	"\x1e_max_unidirectional_link_delayB!\n" +
+	"\x1f_unidirectional_delay_variationJ\x04\b\r\x10\x0eJ\x04\b\x0f\x10\x10R\x10sr_adjacency_sidR\x0esrv6_end_x_sid\"]\n" +
 	"\x1bLsAttributeLinkAdjacencySID\x12\x14\n" +
 	"\x05flags\x18\x01 \x01(\rR\x05flags\x12\x16\n" +
 	"\x06weight\x18\x02 \x01(\rR\x06weight\x12\x10\n" +
@@ -9263,6 +9275,7 @@ func file_api_attribute_proto_init() {
 		(*TunnelEncapSubTLVSRBindingSID_SrBindingSid)(nil),
 		(*TunnelEncapSubTLVSRBindingSID_Srv6BindingSid)(nil),
 	}
+	file_api_attribute_proto_msgTypes[54].OneofWrappers = []any{}
 	file_api_attribute_proto_msgTypes[56].OneofWrappers = []any{}
 	file_api_attribute_proto_msgTypes[94].OneofWrappers = []any{}
 	file_api_attribute_proto_msgTypes[98].OneofWrappers = []any{

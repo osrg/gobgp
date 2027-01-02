@@ -197,6 +197,25 @@ func Test_ParseLsLinkPathDelayMetricTLVs(t *testing.T) {
 	}
 }
 
+func Test_ParseLsLinkPathZeroMetric(t *testing.T) {
+	args := "link protocol 2 identifier 0 local-asn 65000 local-igp-router-id 0000.0000.0001 remote-asn 65000 remote-igp-router-id 0000.0000.0002 metric 0 te-default-metric 0"
+	path, err := parsePath(bgp.RF_LS, strings.Split(args, " "))
+	require.NoError(t, err)
+	attrs, err := apiutil.GetNativePathAttributes(path)
+	require.NoError(t, err)
+
+	var link *bgp.LsAttributeLink
+	for _, a := range attrs {
+		if v, ok := a.(*bgp.PathAttributeLs); ok {
+			link = &v.Extract().Link
+		}
+	}
+	require.NotNil(t, link)
+	zero := uint32(0)
+	assert.Equal(t, &zero, link.IGPMetric)
+	assert.Equal(t, &zero, link.DefaultTEMetric)
+}
+
 func Test_ParseLsLinkPathDelayMetricTLVsMinGreaterThanMax(t *testing.T) {
 	assert := assert.New(t)
 

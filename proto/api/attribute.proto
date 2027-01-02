@@ -461,24 +461,27 @@ message LsAttributeLink {
   string local_router_id_v6 = 3;
   string remote_router_id = 4;
   string remote_router_id_v6 = 5;
-  uint32 admin_group = 6;
-  uint32 default_te_metric = 7;
-  uint32 igp_metric = 8;
+  // An optional field is set only when its TLV is present. 0 is a valid value.
+  optional uint32 admin_group = 6;
+  optional uint32 default_te_metric = 7;
+  optional uint32 igp_metric = 8;
   bytes opaque = 9;
 
-  float bandwidth = 10;
-  float reservable_bandwidth = 11;
+  optional float bandwidth = 10;
+  optional float reservable_bandwidth = 11;
   repeated float unreserved_bandwidth = 12;
 
   repeated uint32 srlgs = 14;
 
-  // RFC 8571 delay/measurement TLVs.
+  // RFC 8571 delay/measurement TLVs. An anomalous flag is a part of its TLV,
+  // so setting it without the delay is an error.
   bool unidirectional_link_delay_anomalous = 16;
-  uint32 unidirectional_link_delay = 17;
+  optional uint32 unidirectional_link_delay = 17;
+  // The minimum and maximum delays are in one TLV. Set both or neither.
   bool min_max_unidirectional_link_delay_anomalous = 18;
-  uint32 min_unidirectional_link_delay = 19;
-  uint32 max_unidirectional_link_delay = 20;
-  uint32 unidirectional_delay_variation = 21;
+  optional uint32 min_unidirectional_link_delay = 19;
+  optional uint32 max_unidirectional_link_delay = 20;
+  optional uint32 unidirectional_delay_variation = 21;
 
   // Every Adjacency SID TLV (TLV 1099, RFC 9085 Section 2.2.1) in TLV order.
   repeated LsAttributeLinkAdjacencySID sr_adjacency_sids = 22;
