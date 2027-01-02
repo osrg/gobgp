@@ -3355,7 +3355,10 @@ func (s *BgpServer) StartBgp(ctx context.Context, r *api.StartBgpRequest) error 
 			}
 		}
 
-		c := newGlobalFromAPIStruct(g)
+		c, err := newGlobalFromAPIStruct(g)
+		if err != nil {
+			return err
+		}
 		if err := oc.SetDefaultGlobalConfigValues(c); err != nil {
 			return err
 		}
@@ -4198,7 +4201,7 @@ func (s *BgpServer) addPeerGroup(c *oc.PeerGroup) error {
 	if _, y := s.peerGroupMap[name]; y {
 		return fmt.Errorf("can't overwrite the existing peer-group: %s", name)
 	}
-	if err := oc.ValidateAfiSafis(c.AfiSafis); err != nil {
+	if err := oc.ValidatePeerGroup(c); err != nil {
 		return fmt.Errorf("peer-group %s: %w", name, err)
 	}
 
@@ -4810,7 +4813,7 @@ func (s *BgpServer) updatePeerGroup(pg *oc.PeerGroup) error {
 	if !ok {
 		return fmt.Errorf("peer-group %s doesn't exist", name)
 	}
-	if err := oc.ValidateAfiSafis(pg.AfiSafis); err != nil {
+	if err := oc.ValidatePeerGroup(pg); err != nil {
 		return fmt.Errorf("peer-group %s: %w", name, err)
 	}
 	if pg.TcpAo.Config.GetKeychain() != "" && len(group.dynamicNeighbors) != 0 {

@@ -777,6 +777,27 @@ func (s *server) DeleteVrf(ctx context.Context, r *api.DeleteVrfRequest) (*api.D
 	return &api.DeleteVrfResponse{}, s.bgpServer.DeleteVrf(ctx, r)
 }
 
+// apiIntReader converts the integers of an API message to smaller types. err
+// is the first value that does not fit. The caller checks it at the end.
+type apiIntReader struct {
+	err error
+}
+
+func (r *apiIntReader) uint(name string, v, limit uint32) uint32 {
+	if v > limit && r.err == nil {
+		r.err = status.Errorf(codes.InvalidArgument, "%s is out of range (0-%d): %d", name, limit, v)
+	}
+	return v
+}
+
+func (r *apiIntReader) uint8(name string, v uint32) uint8 {
+	return uint8(r.uint(name, v, math.MaxUint8))
+}
+
+func (r *apiIntReader) uint16(name string, v uint32) uint16 {
+	return uint16(r.uint(name, v, math.MaxUint16))
+}
+
 func readMpGracefulRestartFromAPIStruct(c *oc.MpGracefulRestart, a *api.MpGracefulRestart) {
 	if c == nil || a == nil {
 		return
@@ -803,12 +824,12 @@ func readAfiSafiStateFromAPIStruct(s *oc.AfiSafiState, a *api.AfiSafiConfig) {
 	s.Family = bgp.NewFamily(uint16(a.Family.Afi), uint8(a.Family.Safi))
 }
 
-func readPrefixLimitFromAPIStruct(c *oc.PrefixLimit, a *api.PrefixLimit) {
+func readPrefixLimitFromAPIStruct(r *apiIntReader, c *oc.PrefixLimit, a *api.PrefixLimit) {
 	if c == nil || a == nil {
 		return
 	}
 	c.Config.MaxPrefixes = a.MaxPrefixes
-	c.Config.ShutdownThresholdPct = oc.Percentage(a.ShutdownThresholdPct)
+	c.Config.ShutdownThresholdPct = oc.Percentage(r.uint8("shutdown_threshold_pct", a.ShutdownThresholdPct))
 }
 
 func readApplyPolicyFromAPIStruct(c *oc.ApplyPolicy, a *api.ApplyPolicy) {
@@ -839,12 +860,12 @@ func readApplyPolicyFromAPIStruct(c *oc.ApplyPolicy, a *api.ApplyPolicy) {
 	}
 }
 
-func readRouteTargetMembershipFromAPIStruct(c *oc.RouteTargetMembership, a *api.RouteTargetMembership) {
+func readRouteTargetMembershipFromAPIStruct(r *apiIntReader, c *oc.RouteTargetMembership, a *api.RouteTargetMembership) {
 	if c == nil || a == nil {
 		return
 	}
 	if a.Config != nil {
-		c.Config.DeferralTime = uint16(a.Config.DeferralTime)
+		c.Config.DeferralTime = r.uint16("deferral_time of route_target_membership", a.Config.DeferralTime)
 	}
 }
 
@@ -858,13 +879,13 @@ func readLongLivedGracefulRestartFromAPIStruct(c *oc.LongLivedGracefulRestart, a
 	}
 }
 
-func readAddPathsFromAPIStruct(c *oc.AddPaths, a *api.AddPaths) {
+func readAddPathsFromAPIStruct(r *apiIntReader, c *oc.AddPaths, a *api.AddPaths) {
 	if c == nil || a == nil {
 		return
 	}
 	if a.Config != nil {
 		c.Config.Receive = a.Config.Receive
-		c.Config.SendMax = uint8(a.Config.SendMax)
+		c.Config.SendMax = r.uint8("send_max", a.Config.SendMax)
 	}
 }
 
@@ -914,6 +935,7 @@ func tcpAoConfigFromAPI(a *api.TcpAoPeerConfig) (oc.TcpAoConfig, error) {
 }
 
 func newNeighborFromAPIStruct(a *api.Peer) (*oc.Neighbor, error) {
+	r := &apiIntReader{}
 	pconf := &oc.Neighbor{}
 	if a.Conf != nil {
 		var err error
@@ -933,7 +955,7 @@ func newNeighborFromAPIStruct(a *api.Peer) (*oc.Neighbor, error) {
 		pconf.Config.AdminDown = a.Conf.AdminDown
 		pconf.Config.NeighborInterface = a.Conf.NeighborInterface
 		pconf.Config.Vrf = a.Conf.Vrf
-		pconf.AsPathOptions.Config.AllowOwnAs = uint8(a.Conf.AllowOwnAsn)
+		pconf.AsPathOptions.Config.AllowOwnAs = r.uint8("allow_own_asn", a.Conf.AllowOwnAsn)
 		pconf.AsPathOptions.Config.ReplacePeerAs = a.Conf.ReplacePeerAsn
 		pconf.AsPathOptions.Config.AllowAsPathLoopLocal = a.Conf.AllowAspathLoopLocal
 		pconf.Config.SendSoftwareVersion = a.Conf.SendSoftwareVersion
@@ -960,10 +982,10 @@ func newNeighborFromAPIStruct(a *api.Peer) (*oc.Neighbor, error) {
 			readAfiSafiConfigFromAPIStruct(&afiSafi.Config, af.Config)
 			readAfiSafiStateFromAPIStruct(&afiSafi.State, af.Config)
 			readApplyPolicyFromAPIStruct(&afiSafi.ApplyPolicy, af.ApplyPolicy)
-			readPrefixLimitFromAPIStruct(&afiSafi.PrefixLimit, af.PrefixLimits)
-			readRouteTargetMembershipFromAPIStruct(&afiSafi.RouteTargetMembership, af.RouteTargetMembership)
+			readPrefixLimitFromAPIStruct(r, &afiSafi.PrefixLimit, af.PrefixLimits)
+			readRouteTargetMembershipFromAPIStruct(r, &afiSafi.RouteTargetMembership, af.RouteTargetMembership)
 			readLongLivedGracefulRestartFromAPIStruct(&afiSafi.LongLivedGracefulRestart, af.LongLivedGracefulRestart)
-			readAddPathsFromAPIStruct(&afiSafi.AddPaths, af.AddPaths)
+			readAddPathsFromAPIStruct(r, &afiSafi.AddPaths, af.AddPaths)
 			pconf.AfiSafis = append(pconf.AfiSafis, afiSafi)
 		}
 	}
@@ -993,9 +1015,9 @@ func newNeighborFromAPIStruct(a *api.Peer) (*oc.Neighbor, error) {
 	}
 	if a.GracefulRestart != nil {
 		pconf.GracefulRestart.Config.Enabled = a.GracefulRestart.Enabled
-		pconf.GracefulRestart.Config.RestartTime = uint16(a.GracefulRestart.RestartTime)
+		pconf.GracefulRestart.Config.RestartTime = r.uint16("restart_time", a.GracefulRestart.RestartTime)
 		pconf.GracefulRestart.Config.HelperOnly = a.GracefulRestart.HelperOnly
-		pconf.GracefulRestart.Config.DeferralTime = uint16(a.GracefulRestart.DeferralTime)
+		pconf.GracefulRestart.Config.DeferralTime = r.uint16("deferral_time of graceful_restart", a.GracefulRestart.DeferralTime)
 		pconf.GracefulRestart.Config.NotificationEnabled = a.GracefulRestart.NotificationEnabled
 		pconf.GracefulRestart.Config.LongLivedEnabled = a.GracefulRestart.LonglivedEnabled
 		pconf.GracefulRestart.State.LocalRestarting = a.GracefulRestart.LocalRestarting
@@ -1008,11 +1030,11 @@ func newNeighborFromAPIStruct(a *api.Peer) (*oc.Neighbor, error) {
 			}
 		}
 		pconf.Transport.Config.PassiveMode = a.Transport.PassiveMode
-		pconf.Transport.Config.RemotePort = uint16(a.Transport.RemotePort)
-		pconf.Transport.Config.LocalPort = uint16(a.Transport.LocalPort)
+		pconf.Transport.Config.RemotePort = r.uint16("remote_port", a.Transport.RemotePort)
+		pconf.Transport.Config.LocalPort = r.uint16("local_port", a.Transport.LocalPort)
 		pconf.Transport.Config.BindInterface = a.Transport.BindInterface
-		pconf.Transport.Config.TcpMss = uint16(a.Transport.TcpMss)
-		pconf.Transport.Config.IpTos = uint8(a.Transport.IpTos)
+		pconf.Transport.Config.TcpMss = r.uint16("tcp_mss", a.Transport.TcpMss)
+		pconf.Transport.Config.IpTos = r.uint8("ip_tos", a.Transport.IpTos)
 	}
 	if a.TcpAo != nil {
 		tcpAo, err := tcpAoConfigFromAPI(a.TcpAo)
@@ -1023,11 +1045,11 @@ func newNeighborFromAPIStruct(a *api.Peer) (*oc.Neighbor, error) {
 	}
 	if a.EbgpMultihop != nil {
 		pconf.EbgpMultihop.Config.Enabled = a.EbgpMultihop.Enabled
-		pconf.EbgpMultihop.Config.MultihopTtl = uint8(a.EbgpMultihop.MultihopTtl)
+		pconf.EbgpMultihop.Config.MultihopTtl = r.uint8("multihop_ttl", a.EbgpMultihop.MultihopTtl)
 	}
 	if a.TtlSecurity != nil {
 		pconf.TtlSecurity.Config.Enabled = a.TtlSecurity.Enabled
-		pconf.TtlSecurity.Config.TtlMin = uint8(a.TtlSecurity.TtlMin)
+		pconf.TtlSecurity.Config.TtlMin = r.uint8("ttl_min", a.TtlSecurity.TtlMin)
 	}
 	if a.Bfd != nil {
 		bfdConfig, err := newBfdConfigFromAPIStruct(a.Bfd)
@@ -1088,10 +1110,14 @@ func newNeighborFromAPIStruct(a *api.Peer) (*oc.Neighbor, error) {
 			}
 		}
 	}
+	if r.err != nil {
+		return nil, r.err
+	}
 	return pconf, nil
 }
 
 func newPeerGroupFromAPIStruct(a *api.PeerGroup) (*oc.PeerGroup, error) {
+	r := &apiIntReader{}
 	pconf := &oc.PeerGroup{}
 	if a.Conf != nil {
 		pconf.Config.PeerAs = a.Conf.PeerAsn
@@ -1101,10 +1127,7 @@ func newPeerGroupFromAPIStruct(a *api.PeerGroup) (*oc.PeerGroup, error) {
 		pconf.Config.Description = a.Conf.Description
 		pconf.Config.PeerGroupName = a.Conf.PeerGroupName
 		pconf.Config.SendSoftwareVersion = a.Conf.SendSoftwareVersion
-		if a.Conf.AllowOwnAsn > math.MaxUint8 {
-			return nil, fmt.Errorf("allow_own_asn is out of range: %d", a.Conf.AllowOwnAsn)
-		}
-		pconf.AsPathOptions.Config.AllowOwnAs = uint8(a.Conf.AllowOwnAsn)
+		pconf.AsPathOptions.Config.AllowOwnAs = r.uint8("allow_own_asn", a.Conf.AllowOwnAsn)
 		pconf.AsPathOptions.Config.ReplacePeerAs = a.Conf.ReplacePeerAsn
 		pconf.AsPathOptions.Config.AllowAsPathLoopLocal = a.Conf.AllowAspathLoopLocal
 
@@ -1121,10 +1144,10 @@ func newPeerGroupFromAPIStruct(a *api.PeerGroup) (*oc.PeerGroup, error) {
 			readAfiSafiConfigFromAPIStruct(&afiSafi.Config, af.Config)
 			readAfiSafiStateFromAPIStruct(&afiSafi.State, af.Config)
 			readApplyPolicyFromAPIStruct(&afiSafi.ApplyPolicy, af.ApplyPolicy)
-			readPrefixLimitFromAPIStruct(&afiSafi.PrefixLimit, af.PrefixLimits)
-			readRouteTargetMembershipFromAPIStruct(&afiSafi.RouteTargetMembership, af.RouteTargetMembership)
+			readPrefixLimitFromAPIStruct(r, &afiSafi.PrefixLimit, af.PrefixLimits)
+			readRouteTargetMembershipFromAPIStruct(r, &afiSafi.RouteTargetMembership, af.RouteTargetMembership)
 			readLongLivedGracefulRestartFromAPIStruct(&afiSafi.LongLivedGracefulRestart, af.LongLivedGracefulRestart)
-			readAddPathsFromAPIStruct(&afiSafi.AddPaths, af.AddPaths)
+			readAddPathsFromAPIStruct(r, &afiSafi.AddPaths, af.AddPaths)
 			pconf.AfiSafis = append(pconf.AfiSafis, afiSafi)
 		}
 	}
@@ -1154,9 +1177,9 @@ func newPeerGroupFromAPIStruct(a *api.PeerGroup) (*oc.PeerGroup, error) {
 	}
 	if a.GracefulRestart != nil {
 		pconf.GracefulRestart.Config.Enabled = a.GracefulRestart.Enabled
-		pconf.GracefulRestart.Config.RestartTime = uint16(a.GracefulRestart.RestartTime)
+		pconf.GracefulRestart.Config.RestartTime = r.uint16("restart_time", a.GracefulRestart.RestartTime)
 		pconf.GracefulRestart.Config.HelperOnly = a.GracefulRestart.HelperOnly
-		pconf.GracefulRestart.Config.DeferralTime = uint16(a.GracefulRestart.DeferralTime)
+		pconf.GracefulRestart.Config.DeferralTime = r.uint16("deferral_time of graceful_restart", a.GracefulRestart.DeferralTime)
 		pconf.GracefulRestart.Config.NotificationEnabled = a.GracefulRestart.NotificationEnabled
 		pconf.GracefulRestart.Config.LongLivedEnabled = a.GracefulRestart.LonglivedEnabled
 		pconf.GracefulRestart.State.LocalRestarting = a.GracefulRestart.LocalRestarting
@@ -1169,10 +1192,10 @@ func newPeerGroupFromAPIStruct(a *api.PeerGroup) (*oc.PeerGroup, error) {
 			}
 		}
 		pconf.Transport.Config.PassiveMode = a.Transport.PassiveMode
-		pconf.Transport.Config.RemotePort = uint16(a.Transport.RemotePort)
+		pconf.Transport.Config.RemotePort = r.uint16("remote_port", a.Transport.RemotePort)
 		pconf.Transport.Config.BindInterface = a.Transport.BindInterface
-		pconf.Transport.Config.TcpMss = uint16(a.Transport.TcpMss)
-		pconf.Transport.Config.IpTos = uint8(a.Transport.IpTos)
+		pconf.Transport.Config.TcpMss = r.uint16("tcp_mss", a.Transport.TcpMss)
+		pconf.Transport.Config.IpTos = r.uint8("ip_tos", a.Transport.IpTos)
 	}
 	if a.TcpAo != nil {
 		tcpAo, err := tcpAoConfigFromAPI(a.TcpAo)
@@ -1183,11 +1206,11 @@ func newPeerGroupFromAPIStruct(a *api.PeerGroup) (*oc.PeerGroup, error) {
 	}
 	if a.EbgpMultihop != nil {
 		pconf.EbgpMultihop.Config.Enabled = a.EbgpMultihop.Enabled
-		pconf.EbgpMultihop.Config.MultihopTtl = uint8(a.EbgpMultihop.MultihopTtl)
+		pconf.EbgpMultihop.Config.MultihopTtl = r.uint8("multihop_ttl", a.EbgpMultihop.MultihopTtl)
 	}
 	if a.TtlSecurity != nil {
 		pconf.TtlSecurity.Config.Enabled = a.TtlSecurity.Enabled
-		pconf.TtlSecurity.Config.TtlMin = uint8(a.TtlSecurity.TtlMin)
+		pconf.TtlSecurity.Config.TtlMin = r.uint8("ttl_min", a.TtlSecurity.TtlMin)
 	}
 	if a.Bfd != nil {
 		bfdConfig, err := newBfdConfigFromAPIStruct(a.Bfd)
@@ -1205,6 +1228,9 @@ func newPeerGroupFromAPIStruct(a *api.PeerGroup) (*oc.PeerGroup, error) {
 		if err != nil {
 			return nil, err
 		}
+	}
+	if r.err != nil {
+		return nil, r.err
 	}
 	return pconf, nil
 }
@@ -2114,7 +2140,8 @@ func (s *server) GetBgp(ctx context.Context, r *api.GetBgpRequest) (*api.GetBgpR
 	return s.bgpServer.GetBgp(ctx, r)
 }
 
-func newGlobalFromAPIStruct(a *api.Global) *oc.Global {
+func newGlobalFromAPIStruct(a *api.Global) (*oc.Global, error) {
+	r := &apiIntReader{}
 	l := make([]netip.Addr, 0, len(a.ListenAddresses))
 	for _, addr := range a.ListenAddresses {
 		l = append(l, netip.MustParseAddr(addr))
@@ -2150,8 +2177,8 @@ func newGlobalFromAPIStruct(a *api.Global) *oc.Global {
 	if a.DefaultRouteDistance != nil {
 		global.DefaultRouteDistance = oc.DefaultRouteDistance{
 			Config: oc.DefaultRouteDistanceConfig{
-				ExternalRouteDistance: uint8(a.DefaultRouteDistance.ExternalRouteDistance),
-				InternalRouteDistance: uint8(a.DefaultRouteDistance.InternalRouteDistance),
+				ExternalRouteDistance: r.uint8("external_route_distance", a.DefaultRouteDistance.ExternalRouteDistance),
+				InternalRouteDistance: r.uint8("internal_route_distance", a.DefaultRouteDistance.InternalRouteDistance),
 			},
 		}
 	}
@@ -2168,16 +2195,19 @@ func newGlobalFromAPIStruct(a *api.Global) *oc.Global {
 		global.GracefulRestart = oc.GracefulRestart{
 			Config: oc.GracefulRestartConfig{
 				Enabled:             a.GracefulRestart.Enabled,
-				RestartTime:         uint16(a.GracefulRestart.RestartTime),
+				RestartTime:         r.uint16("restart_time", a.GracefulRestart.RestartTime),
 				StaleRoutesTime:     float64(a.GracefulRestart.StaleRoutesTime),
 				HelperOnly:          a.GracefulRestart.HelperOnly,
-				DeferralTime:        uint16(a.GracefulRestart.DeferralTime),
+				DeferralTime:        r.uint16("deferral_time of graceful_restart", a.GracefulRestart.DeferralTime),
 				NotificationEnabled: a.GracefulRestart.NotificationEnabled,
 				LongLivedEnabled:    a.GracefulRestart.LonglivedEnabled,
 			},
 		}
 	}
-	return global
+	if r.err != nil {
+		return nil, r.err
+	}
+	return global, nil
 }
 
 func (s *server) StartBgp(ctx context.Context, r *api.StartBgpRequest) (*api.StartBgpResponse, error) {

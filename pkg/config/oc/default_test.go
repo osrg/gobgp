@@ -685,3 +685,69 @@ func TestReadConfigUnknownPeerGroup(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateNeighborAndPeerGroup(t *testing.T) {
+	tests := []struct {
+		name      string
+		holdTime  float64
+		keepalive float64
+		restart   uint16
+		pct       Percentage
+		want      string
+	}{
+		{"unset", 0, 0, 0, 0, ""},
+		{"smallest hold-time", 3, 1, 0, 0, ""},
+		{"largest values", 65535, 65535, 4095, 100, ""},
+		{"hold-time 1", 1, 0, 0, 0, "hold-time must be"},
+		{"hold-time 2", 2, 0, 0, 0, "hold-time must be"},
+		{"negative hold-time", -3, 0, 0, 0, "hold-time must be"},
+		{"large hold-time", 65536, 0, 0, 0, "hold-time must be"},
+		{"negative keepalive-interval", 90, -1, 0, 0, "keepalive-interval is out of range"},
+		{"large keepalive-interval", 90, 65536, 0, 0, "keepalive-interval is out of range"},
+		{"large restart-time", 90, 0, 4096, 0, "restart-time is out of range"},
+		{"large shutdown-threshold-pct", 90, 0, 0, 101, "shutdown-threshold-pct of ipv4-unicast is out of range"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			timers := Timers{Config: TimersConfig{HoldTime: tt.holdTime, KeepaliveInterval: tt.keepalive}}
+			gr := GracefulRestart{Config: GracefulRestartConfig{RestartTime: tt.restart}}
+			afiSafis := []AfiSafi{{
+				Config:      AfiSafiConfig{AfiSafiName: AFI_SAFI_TYPE_IPV4_UNICAST},
+				PrefixLimit: PrefixLimit{Config: PrefixLimitConfig{ShutdownThresholdPct: tt.pct}},
+			}}
+			for _, err := range []error{
+				validateNeighbor(&Neighbor{Timers: timers, GracefulRestart: gr, AfiSafis: afiSafis}),
+				ValidatePeerGroup(&PeerGroup{Timers: timers, GracefulRestart: gr, AfiSafis: afiSafis}),
+			} {
+				if tt.want == "" {
+					require.NoError(t, err)
+				} else {
+					require.ErrorContains(t, err, tt.want)
+				}
+			}
+		})
+	}
+}
+
+// The default of restart-time is the hold time. It must fit in the capability
+// when the hold time is large.
+func TestSetDefaultNeighborConfigValuesRestartTime(t *testing.T) {
+	for holdTime, want := range map[float64]uint16{90: 90, 5000: 4095} {
+		n := &Neighbor{
+			Config:          NeighborConfig{PeerAs: 65001, NeighborAddress: netip.MustParseAddr("192.0.2.1")},
+			Timers:          Timers{Config: TimersConfig{HoldTime: holdTime}},
+			GracefulRestart: GracefulRestart{Config: GracefulRestartConfig{Enabled: true}},
+		}
+		require.NoError(t, SetDefaultNeighborConfigValues(n, nil, &Global{Config: GlobalConfig{As: 65000}}))
+		assert.Equal(t, want, n.GracefulRestart.Config.GetRestartTime())
+	}
+}
+
+func TestSetDefaultGlobalConfigValuesRange(t *testing.T) {
+	for _, port := range []int32{-1, 0, 1, 65535} {
+		require.NoError(t, SetDefaultGlobalConfigValues(&Global{Config: GlobalConfig{Port: port}}))
+	}
+	for _, port := range []int32{-2, 65536} {
+		require.ErrorContains(t, SetDefaultGlobalConfigValues(&Global{Config: GlobalConfig{Port: port}}), "port must be")
+	}
+}

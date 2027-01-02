@@ -26,6 +26,11 @@ const (
 // field as "Long-Lived Stale Time (24 bits)".
 const maxLongLivedStaleTime = 1<<24 - 1
 
+// maxRestartTime is the largest Restart Time that fits in the Graceful Restart
+// Capability. RFC 4724 Section 3 defines the field as "Restart Time in seconds
+// (12 bits)".
+const maxRestartTime = 1<<12 - 1
+
 var configuredFields map[string]any
 
 func RegisterConfiguredFields(addr string, n any) {
@@ -67,16 +72,61 @@ func defaultAfiSafi(typ AfiSafiType, enable bool) AfiSafi {
 	}
 }
 
-// ValidateAfiSafis returns an error if the configuration of an address family
-// has a value that cannot be sent to the peer.
-func ValidateAfiSafis(afiSafis []AfiSafi) error {
+// validateAfiSafis returns an error if the configuration of an address family
+// has an invalid value.
+func validateAfiSafis(afiSafis []AfiSafi) error {
 	for i := range afiSafis {
 		a := &afiSafis[i]
 		if t := a.LongLivedGracefulRestart.Config.GetLongLivedStaleTime(); t > maxLongLivedStaleTime {
 			return fmt.Errorf("long-lived-stale-time of %s is out of range (0-%d): %d", a.Config.GetAfiSafiName(), maxLongLivedStaleTime, t)
 		}
+		if p := a.PrefixLimit.Config.GetShutdownThresholdPct(); p > 100 {
+			return fmt.Errorf("shutdown-threshold-pct of %s is out of range (0-100): %d", a.Config.GetAfiSafiName(), p)
+		}
 	}
 	return nil
+}
+
+// validateTimers returns an error if a timer has an invalid value.
+//
+// RFC 4271 Section 4.2: "The Hold Time MUST be either zero or at least three
+// seconds."
+func validateTimers(c *TimersConfig) error {
+	if t := c.GetHoldTime(); t != 0 && (t < 3 || t > math.MaxUint16) {
+		return fmt.Errorf("hold-time must be 0 or 3-%d: %v", math.MaxUint16, t)
+	}
+	if t := c.GetKeepaliveInterval(); t < 0 || t > math.MaxUint16 {
+		return fmt.Errorf("keepalive-interval is out of range (0-%d): %v", math.MaxUint16, t)
+	}
+	return nil
+}
+
+func validateGracefulRestart(c *GracefulRestartConfig) error {
+	if t := c.GetRestartTime(); t > maxRestartTime {
+		return fmt.Errorf("restart-time is out of range (0-%d): %d", maxRestartTime, t)
+	}
+	return nil
+}
+
+func validateNeighbor(n *Neighbor) error {
+	if err := validateTimers(&n.Timers.Config); err != nil {
+		return err
+	}
+	if err := validateGracefulRestart(&n.GracefulRestart.Config); err != nil {
+		return err
+	}
+	return validateAfiSafis(n.AfiSafis)
+}
+
+// ValidatePeerGroup returns an error if the peer group has an invalid value.
+func ValidatePeerGroup(pg *PeerGroup) error {
+	if err := validateTimers(&pg.Timers.Config); err != nil {
+		return err
+	}
+	if err := validateGracefulRestart(&pg.GracefulRestart.Config); err != nil {
+		return err
+	}
+	return validateAfiSafis(pg.AfiSafis)
 }
 
 func SetDefaultNeighborConfigValues(n *Neighbor, pg *PeerGroup, g *Global) error {
@@ -107,7 +157,7 @@ func setDefaultNeighborConfigValuesWithViper(v *viper.Viper, n *Neighbor, g *Glo
 		}
 	}
 
-	if err := ValidateAfiSafis(n.AfiSafis); err != nil {
+	if err := validateNeighbor(n); err != nil {
 		return err
 	}
 
@@ -239,7 +289,7 @@ func setDefaultNeighborConfigValuesWithViper(v *viper.Viper, n *Neighbor, g *Glo
 			// RFC 4724 4. Operation
 			// A suggested default for the Restart Time is a value less than or
 			// equal to the HOLDTIME carried in the OPEN.
-			n.GracefulRestart.Config.RestartTime = uint16(n.Timers.Config.GetHoldTime())
+			n.GracefulRestart.Config.RestartTime = uint16(min(n.Timers.Config.GetHoldTime(), maxRestartTime))
 		}
 		if !v.IsSet("neighbor.graceful-restart.config.deferral-time") && n.GracefulRestart.Config.GetDeferralTime() == 0 {
 			// RFC 4724 4.1. Procedures for the Restarting Speaker
@@ -316,6 +366,13 @@ func getConfigClusterId(g *Global, configClusterId netip.Addr) (netip.Addr, erro
 }
 
 func SetDefaultGlobalConfigValues(g *Global) error {
+	// -1 means that the server does not listen.
+	if p := g.Config.GetPort(); p < -1 || p > math.MaxUint16 {
+		return fmt.Errorf("port must be -1 or 1-%d: %d", math.MaxUint16, p)
+	}
+	if err := validateGracefulRestart(&g.GracefulRestart.Config); err != nil {
+		return err
+	}
 	if g.Config.GetPort() == 0 {
 		g.Config.Port = bgp.BGP_PORT
 	}
@@ -466,7 +523,7 @@ func setDefaultConfigValuesWithViper(v *viper.Viper, b *BgpConfigSet) error {
 
 	for i := range b.PeerGroups {
 		pg := &b.PeerGroups[i]
-		if err := ValidateAfiSafis(pg.AfiSafis); err != nil {
+		if err := ValidatePeerGroup(pg); err != nil {
 			return fmt.Errorf("peer-group %s: %w", pg.Config.GetPeerGroupName(), err)
 		}
 	}

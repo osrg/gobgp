@@ -70,14 +70,76 @@ func TestParseHost(t *testing.T) {
 	}
 }
 
-func TestNewPeerGroupFromAPIStructRejectsInvalidAllowOwnAsn(t *testing.T) {
-	_, err := newPeerGroupFromAPIStruct(&api.PeerGroup{
-		Conf: &api.PeerGroupConf{
-			PeerGroupName: "pg",
-			AllowOwnAsn:   256,
-		},
+// A value that does not fit in the type of the configuration is an error. It
+// must not be cut to the lower bits.
+func TestNewConfigFromAPIStructOutOfRange(t *testing.T) {
+	type fields struct {
+		allowOwnAsn uint32
+		gr          *api.GracefulRestart
+		transport   *api.Transport
+		multihop    *api.EbgpMultihop
+		ttlSecurity *api.TtlSecurity
+		afiSafi     *api.AfiSafi
+	}
+	family := &api.AfiSafiConfig{Family: &api.Family{Afi: api.Family_AFI_IP, Safi: api.Family_SAFI_UNICAST}}
+	tests := []struct {
+		name   string
+		fields fields
+	}{
+		{"allow_own_asn", fields{allowOwnAsn: 1 << 8}},
+		{"restart_time", fields{gr: &api.GracefulRestart{RestartTime: 1 << 16}}},
+		{"deferral_time of graceful_restart", fields{gr: &api.GracefulRestart{DeferralTime: 1 << 16}}},
+		{"remote_port", fields{transport: &api.Transport{RemotePort: 1 << 16}}},
+		{"tcp_mss", fields{transport: &api.Transport{TcpMss: 1 << 16}}},
+		{"ip_tos", fields{transport: &api.Transport{IpTos: 1 << 8}}},
+		{"multihop_ttl", fields{multihop: &api.EbgpMultihop{MultihopTtl: 1 << 8}}},
+		{"ttl_min", fields{ttlSecurity: &api.TtlSecurity{TtlMin: 1 << 8}}},
+		{"shutdown_threshold_pct", fields{afiSafi: &api.AfiSafi{Config: family, PrefixLimits: &api.PrefixLimit{ShutdownThresholdPct: 1 << 8}}}},
+		{"deferral_time of route_target_membership", fields{afiSafi: &api.AfiSafi{Config: family, RouteTargetMembership: &api.RouteTargetMembership{
+			Config: &api.RouteTargetMembershipConfig{DeferralTime: 1 << 16},
+		}}}},
+		{"send_max", fields{afiSafi: &api.AfiSafi{Config: family, AddPaths: &api.AddPaths{Config: &api.AddPathsConfig{SendMax: 1 << 8}}}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := tt.fields
+			var afiSafis []*api.AfiSafi
+			if f.afiSafi != nil {
+				afiSafis = []*api.AfiSafi{f.afiSafi}
+			}
+			want := tt.name + " is out of range"
+
+			_, err := newNeighborFromAPIStruct(&api.Peer{
+				Conf:            &api.PeerConf{NeighborAddress: "192.0.2.1", AllowOwnAsn: f.allowOwnAsn},
+				GracefulRestart: f.gr,
+				Transport:       f.transport,
+				EbgpMultihop:    f.multihop,
+				TtlSecurity:     f.ttlSecurity,
+				AfiSafis:        afiSafis,
+			})
+			assert.ErrorContains(t, err, want)
+			assert.Equal(t, codes.InvalidArgument, status.Code(err))
+
+			_, err = newPeerGroupFromAPIStruct(&api.PeerGroup{
+				Conf:            &api.PeerGroupConf{PeerGroupName: "pg", AllowOwnAsn: f.allowOwnAsn},
+				GracefulRestart: f.gr,
+				Transport:       f.transport,
+				EbgpMultihop:    f.multihop,
+				TtlSecurity:     f.ttlSecurity,
+				AfiSafis:        afiSafis,
+			})
+			assert.ErrorContains(t, err, want)
+		})
+	}
+
+	_, err := newNeighborFromAPIStruct(&api.Peer{Transport: &api.Transport{LocalPort: 1 << 16}})
+	assert.ErrorContains(t, err, "local_port is out of range")
+
+	_, err = newGlobalFromAPIStruct(&api.Global{
+		RouterId:             "192.0.2.1",
+		DefaultRouteDistance: &api.DefaultRouteDistance{ExternalRouteDistance: 1 << 8},
 	})
-	assert.ErrorContains(t, err, "allow_own_asn is out of range")
+	assert.ErrorContains(t, err, "external_route_distance is out of range")
 }
 
 func TestNewNeighborFromAPIStructIgnoresStateCapabilities(t *testing.T) {
