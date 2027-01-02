@@ -1206,6 +1206,7 @@ func newPeerGroupFromAPIStruct(a *api.PeerGroup) (*oc.PeerGroup, error) {
 		pconf.Transport.Config.LocalAddress = r.addr("local_address", a.Transport.LocalAddress)
 		pconf.Transport.Config.PassiveMode = oc.CopyOptional(a.Transport.PassiveMode)
 		pconf.Transport.Config.RemotePort = r.uint16("remote_port", a.Transport.RemotePort)
+		pconf.Transport.Config.LocalPort = r.uint16("local_port", a.Transport.LocalPort)
 		pconf.Transport.Config.BindInterface = oc.CopyOptional(a.Transport.BindInterface)
 		pconf.Transport.Config.TcpMss = r.uint16("tcp_mss", a.Transport.TcpMss)
 		pconf.Transport.Config.IpTos = r.uint8("ip_tos", a.Transport.IpTos)

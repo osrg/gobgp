@@ -1789,7 +1789,7 @@ func TestOptionalFieldsRoundTrip(t *testing.T) {
 				return oc.NewPeerFromConfigStruct(c), nil
 			},
 			notReturned: []string{
-				"PeerConf.send_community", "TimersConfig.minimum_advertisement_interval",
+				"PeerConf.send_community",
 				"Transport.mtu_discovery", "Transport.remote_address",
 				"GracefulRestart.stale_routes_time", "GracefulRestart.mode",
 				// This is the cluster ID in use. It is in the state.
@@ -1822,10 +1822,10 @@ func TestOptionalFieldsRoundTrip(t *testing.T) {
 				return oc.NewPeerGroupFromConfigStruct(c), nil
 			},
 			notReturned: []string{
-				"PeerGroupConf.send_community", "TimersConfig.minimum_advertisement_interval",
+				"PeerGroupConf.send_community",
 				"Transport.mtu_discovery", "Transport.remote_address",
 				"GracefulRestart.stale_routes_time", "GracefulRestart.mode",
-				"PeerGroupConf.type", "PeerGroupConf.remove_private", "Transport.local_port",
+				"PeerGroupConf.type",
 			},
 		},
 		{
@@ -1899,4 +1899,28 @@ func TestConfigDoesNotShareAPIFields(t *testing.T) {
 	p := oc.NewPeerFromConfigStruct(c)
 	*p.Conf.PeerAsn = 65003
 	assert.Equal(t, uint32(65001), c.Config.GetPeerAs())
+}
+
+// A dynamic neighbor gets its configuration only from the peer group that the
+// server received through the API.
+func TestDynamicPeerGroupFields(t *testing.T) {
+	pg, err := newPeerGroupFromAPIStruct(oc.NewPeerGroupFromConfigStruct(&oc.PeerGroup{
+		Config: oc.PeerGroupConfig{
+			PeerGroupName:   new("g"),
+			PeerAs:          new(uint32(65001)),
+			RemovePrivateAs: new(oc.REMOVE_PRIVATE_AS_OPTION_ALL),
+		},
+		Timers:    oc.Timers{Config: oc.TimersConfig{MinimumAdvertisementInterval: new(float64(5))}},
+		Transport: oc.Transport{Config: oc.TransportConfig{LocalPort: new(uint16(1179))}},
+	}))
+	require.NoError(t, err)
+
+	g := &oc.Global{Config: oc.GlobalConfig{As: new(uint32(65000)), RouterId: netip.MustParseAddr("192.0.2.254")}}
+	rib := table.NewTableManager(logger, []bgp.Family{bgp.RF_IPv4_UC}, oc.RouteSelectionOptionsConfig{}, oc.UseMultiplePathsConfig{})
+	p := newDynamicPeer(g, "192.0.2.1", pg, rib, table.NewRoutingPolicy(logger), logger)
+	require.NotNil(t, p)
+	conf := p.fsm.pConf.ReadCopy()
+	assert.Equal(t, oc.REMOVE_PRIVATE_AS_OPTION_ALL, conf.State.RemovePrivateAs)
+	assert.Equal(t, float64(5), conf.Timers.Config.GetMinimumAdvertisementInterval())
+	assert.Equal(t, uint16(1179), conf.Transport.Config.GetLocalPort())
 }

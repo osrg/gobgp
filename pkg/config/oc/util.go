@@ -694,10 +694,11 @@ func NewPeerFromConfigStruct(pconf *Neighbor) *api.Peer {
 		},
 		Timers: &api.Timers{
 			Config: &api.TimersConfig{
-				ConnectRetry:           ConvertOptional[uint64](timer.Config.ConnectRetry),
-				HoldTime:               ConvertOptional[uint64](timer.Config.HoldTime),
-				KeepaliveInterval:      ConvertOptional[uint64](timer.Config.KeepaliveInterval),
-				IdleHoldTimeAfterReset: ConvertOptional[uint64](timer.Config.IdleHoldTimeAfterReset),
+				ConnectRetry:                 ConvertOptional[uint64](timer.Config.ConnectRetry),
+				HoldTime:                     ConvertOptional[uint64](timer.Config.HoldTime),
+				KeepaliveInterval:            ConvertOptional[uint64](timer.Config.KeepaliveInterval),
+				IdleHoldTimeAfterReset:       ConvertOptional[uint64](timer.Config.IdleHoldTimeAfterReset),
+				MinimumAdvertisementInterval: ConvertOptional[uint64](timer.Config.MinimumAdvertisementInterval),
 			},
 			State: &api.TimersState{
 				KeepaliveInterval:  uint64(timer.State.KeepaliveInterval),
@@ -854,6 +855,7 @@ func NewPeerGroupFromConfigStruct(pconf *PeerGroup) *api.PeerGroup {
 			Description:          CopyOptional(pconf.Config.Description),
 			PeerGroupName:        CopyOptional(pconf.Config.PeerGroupName),
 			SendSoftwareVersion:  CopyOptional(pconf.Config.SendSoftwareVersion),
+			RemovePrivate:        optionalRemovePrivate(pconf.Config.RemovePrivateAs),
 			AllowOwnAsn:          ConvertOptional[uint32](pconf.AsPathOptions.Config.AllowOwnAs),
 			ReplacePeerAsn:       CopyOptional(pconf.AsPathOptions.Config.ReplacePeerAs),
 			AllowAspathLoopLocal: CopyOptional(pconf.AsPathOptions.Config.AllowAsPathLoopLocal),
@@ -874,10 +876,11 @@ func NewPeerGroupFromConfigStruct(pconf *PeerGroup) *api.PeerGroup {
 		},
 		Timers: &api.Timers{
 			Config: &api.TimersConfig{
-				ConnectRetry:           ConvertOptional[uint64](timer.Config.ConnectRetry),
-				HoldTime:               ConvertOptional[uint64](timer.Config.HoldTime),
-				KeepaliveInterval:      ConvertOptional[uint64](timer.Config.KeepaliveInterval),
-				IdleHoldTimeAfterReset: ConvertOptional[uint64](timer.Config.IdleHoldTimeAfterReset),
+				ConnectRetry:                 ConvertOptional[uint64](timer.Config.ConnectRetry),
+				HoldTime:                     ConvertOptional[uint64](timer.Config.HoldTime),
+				KeepaliveInterval:            ConvertOptional[uint64](timer.Config.KeepaliveInterval),
+				IdleHoldTimeAfterReset:       ConvertOptional[uint64](timer.Config.IdleHoldTimeAfterReset),
+				MinimumAdvertisementInterval: ConvertOptional[uint64](timer.Config.MinimumAdvertisementInterval),
 			},
 			State: &api.TimersState{
 				KeepaliveInterval:  uint64(timer.State.KeepaliveInterval),
@@ -905,6 +908,7 @@ func NewPeerGroupFromConfigStruct(pconf *PeerGroup) *api.PeerGroup {
 		},
 		Transport: &api.Transport{
 			RemotePort:    ConvertOptional[uint32](pconf.Transport.Config.RemotePort),
+			LocalPort:     ConvertOptional[uint32](pconf.Transport.Config.LocalPort),
 			LocalAddress:  OptionalAddr(pconf.Transport.Config.LocalAddress),
 			PassiveMode:   CopyOptional(pconf.Transport.Config.PassiveMode),
 			BindInterface: CopyOptional(pconf.Transport.Config.BindInterface),
