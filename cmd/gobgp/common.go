@@ -242,6 +242,7 @@ func loadKeyPEM(filePath string) (crypto.PrivateKey, error) {
 			// no PEM data found, rest will not have been modified
 			break
 		}
+		content = rest
 		switch block.Type {
 		case "RSA PRIVATE KEY":
 			key, err = x509.ParsePKCS1PrivateKey(block.Bytes)

@@ -16,11 +16,21 @@
 package main
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/pem"
 	"net/netip"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/osrg/gobgp/v5/pkg/packet/bgp"
 )
@@ -71,6 +81,72 @@ func Test_getNextHopFromPathAttributes(t *testing.T) {
 			mpReach, err := bgp.NewPathAttributeMpReachNLRI(bgp.RF_IPv6_UC, []bgp.PathNLRI{{NLRI: nlri}}, tt.nexthops...)
 			assert.NoError(t, err)
 			assert.Equal(t, tt.want, getNextHopFromPathAttributes([]bgp.PathAttributeInterface{mpReach}))
+		})
+	}
+}
+
+// Test_loadKeyPEM checks that loadKeyPEM goes on to the next PEM block when
+// a block is not a private key. "openssl ecparam -genkey" writes an
+// "EC PARAMETERS" block before the "EC PRIVATE KEY" block.
+func Test_loadKeyPEM(t *testing.T) {
+	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	der, err := x509.MarshalECPrivateKey(priv)
+	require.NoError(t, err)
+
+	// The object identifier of prime256v1.
+	params := pem.EncodeToMemory(&pem.Block{
+		Type:  "EC PARAMETERS",
+		Bytes: []byte{0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07},
+	})
+	key := pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: der})
+
+	for _, tt := range []struct {
+		name    string
+		content []byte
+		wantErr bool
+	}{
+		{
+			name:    "key only",
+			content: key,
+		},
+		{
+			name:    "parameters before key",
+			content: slices.Concat(params, key),
+		},
+		{
+			name:    "no key",
+			content: params,
+			wantErr: true,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "key.pem")
+			require.NoError(t, os.WriteFile(path, tt.content, 0o600))
+
+			type result struct {
+				key any
+				err error
+			}
+			done := make(chan result, 1)
+			go func() {
+				k, err := loadKeyPEM(path)
+				done <- result{k, err}
+			}()
+
+			select {
+			case r := <-done:
+				if tt.wantErr {
+					require.Error(t, r.err)
+					return
+				}
+				require.NoError(t, r.err)
+				got, ok := r.key.(*ecdsa.PrivateKey)
+				require.True(t, ok)
+				assert.True(t, priv.Equal(got))
+			case <-time.After(5 * time.Second):
+				t.Fatal("loadKeyPEM did not return")
+			}
 		})
 	}
 }
