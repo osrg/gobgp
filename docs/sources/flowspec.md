@@ -269,11 +269,13 @@ $ gobgp global rib -a ipv6-flowspec
    Network                          Next Hop             AS_PATH              Age        Attrs
 *> [destination: 2001:db8:1::/64/0] fictitious                                00:00:00   [{Origin: ?}]
 
-# With prefix offset
-$ gobgp global rib -a ipv6-flowspec add match destination 2001:db8:1::/64 32 then accept
+# With prefix offset. The offset is the number of leading address bits to
+# skip, so those bits of the prefix have to be zero. This rule matches only
+# the embedded IPv4 address.
+$ gobgp global rib -a ipv6-flowspec add match destination ::c000:200/120 96 then accept
 $ gobgp global rib -a ipv6-flowspec
-   Network                           Next Hop             AS_PATH              Age        Attrs
-*> [destination: 2001:db8:1::/64/32] fictitious                                00:00:00   [{Origin: ?}]
+   Network                          Next Hop             AS_PATH              Age        Attrs
+*> [destination: ::c000:200/120/96] fictitious                                00:00:00   [{Origin: ?}]
 
 # As with IPv4 address, if IPv6 address is specified, it will be treated as /128 prefix
 $ gobgp global rib -a ipv6-flowspec add match destination 2001:db8:1::1 then accept
