@@ -100,6 +100,44 @@ func Test_ParseFlowSpecPath(t *testing.T) {
 	}
 }
 
+func Test_ParseLsLinkPeerSegmentSID(t *testing.T) {
+	want := &bgp.LsBgpPeerSegmentSID{
+		Flags:  bgp.LsAttributeBgpPeerSegmentSIDFlags{Value: true, Local: true},
+		Weight: 1,
+		SID:    100500,
+	}
+	for _, test := range []struct {
+		sidType string
+		want    bgp.LsAttributeBgpPeerSegment
+	}{
+		{sidType: "node", want: bgp.LsAttributeBgpPeerSegment{BgpPeerNodeSid: want}},
+		{sidType: "adj", want: bgp.LsAttributeBgpPeerSegment{BgpPeerAdjacencySid: want}},
+		{sidType: "set", want: bgp.LsAttributeBgpPeerSegment{BgpPeerSetSid: want}},
+	} {
+		t.Run(test.sidType, func(t *testing.T) {
+			args := "link protocol 7 identifier 0 local-asn 65000 local-bgp-router-id 1.1.1.1 remote-asn 65001 remote-bgp-router-id 2.2.2.2 link-local-id 1 link-remote-id 2 sid 100500 v-flag l-flag weight 1 sid-type " + test.sidType
+			path, err := parsePath(bgp.RF_LS, strings.Split(args, " "))
+			require.NoError(t, err)
+			attrs, err := apiutil.GetNativePathAttributes(path)
+			require.NoError(t, err)
+
+			var ls *bgp.LsAttribute
+			for _, attr := range attrs {
+				if a, ok := attr.(*bgp.PathAttributeLs); ok {
+					wire, err := a.Serialize()
+					require.NoError(t, err)
+					var decoded bgp.PathAttributeLs
+					require.NoError(t, decoded.DecodeFromBytes(wire))
+					ls = decoded.Extract()
+				}
+			}
+			require.NotNil(t, ls)
+			require.Equal(t, test.want, ls.BgpPeerSegment)
+			require.Equal(t, bgp.LsAttributeLink{}, ls.Link)
+		})
+	}
+}
+
 func Test_ParseLsLinkPathDelayMetricTLVs(t *testing.T) {
 	assert := assert.New(t)
 

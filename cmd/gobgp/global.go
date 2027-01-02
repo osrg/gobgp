@@ -2173,8 +2173,8 @@ func parseLsLinkNLRIType(args []string) (bgp.NLRI, *bgp.PathAttributeLs, error) 
 				SID:    uint32(lsTLVSid),
 			}
 			tlvs = append(tlvs, lsTLV)
-		case bgp.LS_TLV_ADJACENCY_SID:
-			lsTLV := &bgp.LsTLVAdjacencySID{
+		case bgp.LS_TLV_PEER_ADJACENCY_SID:
+			lsTLV := &bgp.LsTLVPeerAdjacencySID{
 				LsTLV: bgp.LsTLV{
 					Type:   sidtype,
 					Length: uint16(lsTlvLen),
@@ -3322,7 +3322,7 @@ func lsTLVTypeSelect(s string) bgp.LsTLVType {
 	case "node":
 		return bgp.LS_TLV_PEER_NODE_SID
 	case "adj":
-		return bgp.LS_TLV_ADJACENCY_SID
+		return bgp.LS_TLV_PEER_ADJACENCY_SID
 	case "set":
 		return bgp.LS_TLV_PEER_SET_SID
 	}
