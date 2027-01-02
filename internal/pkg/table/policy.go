@@ -383,11 +383,11 @@ func (lhs *PrefixSet) Append(arg DefinedSet) error {
 	}
 
 	for r, v := range rhs.tree.All() {
-		lhs.tree.Modify(r, func(val []*Prefix, ok bool) ([]*Prefix, bool) {
+		lhs.tree.Modify(r, func(val []*Prefix, ok bool) ([]*Prefix, bart.Op) {
 			if ok {
-				return append(val, v...), false
+				return append(val, v...), bart.OpStore
 			}
-			return v, false
+			return v, bart.OpStore
 		})
 	}
 	lhs.family = rhs.family
@@ -479,11 +479,11 @@ func NewPrefixSetFromApiStruct(name string, prefixes []*Prefix) (*PrefixSet, err
 		} else if family != x.AddressFamily {
 			return nil, fmt.Errorf("multiple families")
 		}
-		tree.Modify(x.Prefix, func(val []*Prefix, ok bool) ([]*Prefix, bool) {
+		tree.Modify(x.Prefix, func(val []*Prefix, ok bool) ([]*Prefix, bart.Op) {
 			if ok {
-				return append(val, x), false
+				return append(val, x), bart.OpStore
 			}
-			return []*Prefix{x}, false
+			return []*Prefix{x}, bart.OpStore
 		})
 	}
 	return &PrefixSet{
