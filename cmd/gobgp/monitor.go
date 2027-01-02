@@ -171,14 +171,14 @@ func newMonitorCmd() *cobra.Command {
 				}
 				if p := r.GetPeer(); p != nil && p.Type == api.WatchEventResponse_PeerEvent_TYPE_STATE {
 					s := p.Peer
-					if s.Conf.NeighborAddress == name {
+					if s.Conf.GetNeighborAddress() == name {
 						if globalOpts.Json {
 							j, _ := json.Marshal(s)
 							fmt.Println(string(j))
 						} else {
-							addr := s.Conf.NeighborAddress
-							if s.Conf.NeighborInterface != "" {
-								addr = fmt.Sprintf("%s(%s)", addr, s.Conf.NeighborInterface)
+							addr := s.Conf.GetNeighborAddress()
+							if s.Conf.GetNeighborInterface() != "" {
+								addr = fmt.Sprintf("%s(%s)", addr, s.Conf.GetNeighborInterface())
 							}
 							fmt.Printf("%s [NEIGH] %s fsm: %s admin: %s\n", time.Now().UTC().Format(time.RFC3339), addr, s.State.SessionState, s.State.AdminState)
 						}

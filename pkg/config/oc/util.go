@@ -365,12 +365,34 @@ func extractFamilyFromConfigAfiSafi(c *AfiSafi) uint32 {
 	return 0
 }
 
+// CopyOptional copies the value of an optional field, or returns nil if it is
+// unset. The configuration and an API message must not share a pointer,
+// because the caller of the API can change the message later.
+func CopyOptional[T any](v *T) *T {
+	if v == nil {
+		return nil
+	}
+	return new(*v)
+}
+
+// ConvertOptional is like CopyOptional and also converts the number to type D.
+func ConvertOptional[D, S number](v *S) *D {
+	if v == nil {
+		return nil
+	}
+	return new(D(*v))
+}
+
+type number interface {
+	~uint8 | ~uint16 | ~uint32 | ~uint64 | ~float64
+}
+
 func newAfiSafiConfigFromConfigStruct(c *AfiSafi) *api.AfiSafiConfig {
 	rf := extractFamilyFromConfigAfiSafi(c)
 	family := bgp.Family(rf)
 	return &api.AfiSafiConfig{
 		Family:  &api.Family{Afi: api.Family_Afi(family.Afi()), Safi: api.Family_Safi(family.Safi())},
-		Enabled: c.Config.GetEnabled(),
+		Enabled: CopyOptional(c.Config.Enabled),
 	}
 }
 
@@ -395,26 +417,26 @@ func newPeerPolicy(def *DefaultPolicyType, names []string) *api.PeerPolicy {
 		}
 	}
 	if names != nil {
-		p.Policies = &api.PolicyNames{Names: names}
+		p.Policies = &api.PolicyNames{Names: slices.Clone(names)}
 	}
 	return p
 }
 
 func newPrefixLimitFromConfigStruct(c *AfiSafi) *api.PrefixLimit {
-	if c.PrefixLimit.Config.GetMaxPrefixes() == 0 {
+	if c.PrefixLimit.Config.MaxPrefixes == nil && c.PrefixLimit.Config.ShutdownThresholdPct == nil {
 		return nil
 	}
 	return &api.PrefixLimit{
 		Family:               &api.Family{Afi: api.Family_Afi(c.State.Family.Afi()), Safi: api.Family_Safi(c.State.Family.Safi())},
-		MaxPrefixes:          c.PrefixLimit.Config.GetMaxPrefixes(),
-		ShutdownThresholdPct: uint32(c.PrefixLimit.Config.GetShutdownThresholdPct()),
+		MaxPrefixes:          CopyOptional(c.PrefixLimit.Config.MaxPrefixes),
+		ShutdownThresholdPct: ConvertOptional[uint32](c.PrefixLimit.Config.ShutdownThresholdPct),
 	}
 }
 
 func newRouteTargetMembershipFromConfigStruct(c *RouteTargetMembership) *api.RouteTargetMembership {
 	return &api.RouteTargetMembership{
 		Config: &api.RouteTargetMembershipConfig{
-			DeferralTime: uint32(c.Config.GetDeferralTime()),
+			DeferralTime: ConvertOptional[uint32](c.Config.DeferralTime),
 		},
 	}
 }
@@ -422,8 +444,8 @@ func newRouteTargetMembershipFromConfigStruct(c *RouteTargetMembership) *api.Rou
 func newLongLivedGracefulRestartFromConfigStruct(c *LongLivedGracefulRestart) *api.LongLivedGracefulRestart {
 	return &api.LongLivedGracefulRestart{
 		Config: &api.LongLivedGracefulRestartConfig{
-			Enabled:            c.Config.GetEnabled(),
-			LongLivedStaleTime: c.Config.GetLongLivedStaleTime(),
+			Enabled:            CopyOptional(c.Config.Enabled),
+			LongLivedStaleTime: CopyOptional(c.Config.LongLivedStaleTime),
 		},
 		State: &api.LongLivedGracefulRestartState{
 			Enabled:                c.State.Enabled,
@@ -438,8 +460,8 @@ func newLongLivedGracefulRestartFromConfigStruct(c *LongLivedGracefulRestart) *a
 func newAddPathsFromConfigStruct(c *AddPaths) *api.AddPaths {
 	return &api.AddPaths{
 		Config: &api.AddPathsConfig{
-			Receive: c.Config.GetReceive(),
-			SendMax: uint32(c.Config.GetSendMax()),
+			Receive: CopyOptional(c.Config.Receive),
+			SendMax: ConvertOptional[uint32](c.Config.SendMax),
 		},
 	}
 }
@@ -447,7 +469,7 @@ func newAddPathsFromConfigStruct(c *AddPaths) *api.AddPaths {
 func newMpGracefulRestartFromConfigStruct(c *MpGracefulRestart) *api.MpGracefulRestart {
 	return &api.MpGracefulRestart{
 		Config: &api.MpGracefulRestartConfig{
-			Enabled: c.Config.GetEnabled(),
+			Enabled: CopyOptional(c.Config.Enabled),
 		},
 		State: &api.MpGracefulRestartState{
 			Enabled:          c.State.Enabled,
@@ -477,6 +499,35 @@ func ProtoTimestamp(secs int64) *tspb.Timestamp {
 		return nil
 	}
 	return tspb.New(time.Unix(secs, 0))
+}
+
+func optionalPeerType(t *PeerType) *api.PeerType {
+	if t == nil {
+		return nil
+	}
+	return new(toPeerType(*t))
+}
+
+func optionalRemovePrivate(o *RemovePrivateAsOption) *api.RemovePrivate {
+	if o == nil {
+		return nil
+	}
+	switch *o {
+	case REMOVE_PRIVATE_AS_OPTION_ALL:
+		return new(api.RemovePrivate_REMOVE_PRIVATE_ALL)
+	case REMOVE_PRIVATE_AS_OPTION_REPLACE:
+		return new(api.RemovePrivate_REMOVE_PRIVATE_REPLACE)
+	default:
+		return new(api.RemovePrivate_REMOVE_PRIVATE_UNSPECIFIED)
+	}
+}
+
+// OptionalAddr returns nil if addr is unset.
+func OptionalAddr(addr netip.Addr) *string {
+	if !addr.IsValid() {
+		return nil
+	}
+	return new(addr.String())
 }
 
 func toPeerType(t PeerType) api.PeerType {
@@ -536,13 +587,6 @@ func NewPeerFromConfigStruct(pconf *Neighbor) *api.Peer {
 	if err != nil {
 		return nil
 	}
-	var removePrivate api.RemovePrivate
-	switch pconf.Config.GetRemovePrivateAs() {
-	case REMOVE_PRIVATE_AS_OPTION_ALL:
-		removePrivate = api.RemovePrivate_REMOVE_PRIVATE_ALL
-	case REMOVE_PRIVATE_AS_OPTION_REPLACE:
-		removePrivate = api.RemovePrivate_REMOVE_PRIVATE_REPLACE
-	}
 	var admin_state api.PeerState_AdminState
 	switch s.AdminState {
 	case ADMIN_STATE_UP:
@@ -571,22 +615,22 @@ func NewPeerFromConfigStruct(pconf *Neighbor) *api.Peer {
 	return &api.Peer{
 		ApplyPolicy: newApplyPolicyFromConfigStruct(&pconf.ApplyPolicy),
 		Conf: &api.PeerConf{
-			NeighborAddress:      apiutil.AddrOrEmpty(pconf.Config.NeighborAddress),
-			PeerAsn:              pconf.Config.GetPeerAs(),
-			LocalAsn:             pconf.Config.GetLocalAs(),
-			Type:                 toPeerType(pconf.Config.GetPeerType()),
-			AuthPassword:         pconf.Config.GetAuthPassword(),
-			RouteFlapDamping:     pconf.Config.GetRouteFlapDamping(),
-			Description:          pconf.Config.GetDescription(),
-			PeerGroup:            pconf.Config.GetPeerGroup(),
-			NeighborInterface:    pconf.Config.GetNeighborInterface(),
-			Vrf:                  pconf.Config.GetVrf(),
-			AllowOwnAsn:          uint32(pconf.AsPathOptions.Config.GetAllowOwnAs()),
-			AllowAspathLoopLocal: pconf.AsPathOptions.Config.GetAllowAsPathLoopLocal(),
-			RemovePrivate:        removePrivate,
-			ReplacePeerAsn:       pconf.AsPathOptions.Config.GetReplacePeerAs(),
-			AdminDown:            pconf.Config.GetAdminDown(),
-			SendSoftwareVersion:  pconf.Config.GetSendSoftwareVersion(),
+			NeighborAddress:      OptionalAddr(pconf.Config.NeighborAddress),
+			PeerAsn:              CopyOptional(pconf.Config.PeerAs),
+			LocalAsn:             CopyOptional(pconf.Config.LocalAs),
+			Type:                 optionalPeerType(pconf.Config.PeerType),
+			AuthPassword:         CopyOptional(pconf.Config.AuthPassword),
+			RouteFlapDamping:     CopyOptional(pconf.Config.RouteFlapDamping),
+			Description:          CopyOptional(pconf.Config.Description),
+			PeerGroup:            CopyOptional(pconf.Config.PeerGroup),
+			NeighborInterface:    CopyOptional(pconf.Config.NeighborInterface),
+			Vrf:                  CopyOptional(pconf.Config.Vrf),
+			AllowOwnAsn:          ConvertOptional[uint32](pconf.AsPathOptions.Config.AllowOwnAs),
+			AllowAspathLoopLocal: CopyOptional(pconf.AsPathOptions.Config.AllowAsPathLoopLocal),
+			RemovePrivate:        optionalRemovePrivate(pconf.Config.RemovePrivateAs),
+			ReplacePeerAsn:       CopyOptional(pconf.AsPathOptions.Config.ReplacePeerAs),
+			AdminDown:            CopyOptional(pconf.Config.AdminDown),
+			SendSoftwareVersion:  CopyOptional(pconf.Config.SendSoftwareVersion),
 		},
 		State: &api.PeerState{
 			SessionState: sessionState,
@@ -641,19 +685,19 @@ func NewPeerFromConfigStruct(pconf *Neighbor) *api.Peer {
 			},
 		},
 		EbgpMultihop: &api.EbgpMultihop{
-			Enabled:     pconf.EbgpMultihop.Config.GetEnabled(),
-			MultihopTtl: uint32(pconf.EbgpMultihop.Config.GetMultihopTtl()),
+			Enabled:     CopyOptional(pconf.EbgpMultihop.Config.Enabled),
+			MultihopTtl: ConvertOptional[uint32](pconf.EbgpMultihop.Config.MultihopTtl),
 		},
 		TtlSecurity: &api.TtlSecurity{
-			Enabled: pconf.TtlSecurity.Config.GetEnabled(),
-			TtlMin:  uint32(pconf.TtlSecurity.Config.GetTtlMin()),
+			Enabled: CopyOptional(pconf.TtlSecurity.Config.Enabled),
+			TtlMin:  ConvertOptional[uint32](pconf.TtlSecurity.Config.TtlMin),
 		},
 		Timers: &api.Timers{
 			Config: &api.TimersConfig{
-				ConnectRetry:           uint64(timer.Config.GetConnectRetry()),
-				HoldTime:               uint64(timer.Config.GetHoldTime()),
-				KeepaliveInterval:      uint64(timer.Config.GetKeepaliveInterval()),
-				IdleHoldTimeAfterReset: uint64(timer.Config.GetIdleHoldTimeAfterReset()),
+				ConnectRetry:           ConvertOptional[uint64](timer.Config.ConnectRetry),
+				HoldTime:               ConvertOptional[uint64](timer.Config.HoldTime),
+				KeepaliveInterval:      ConvertOptional[uint64](timer.Config.KeepaliveInterval),
+				IdleHoldTimeAfterReset: ConvertOptional[uint64](timer.Config.IdleHoldTimeAfterReset),
 			},
 			State: &api.TimersState{
 				KeepaliveInterval:  uint64(timer.State.KeepaliveInterval),
@@ -663,42 +707,42 @@ func NewPeerFromConfigStruct(pconf *Neighbor) *api.Peer {
 			},
 		},
 		RouteReflector: &api.RouteReflector{
-			RouteReflectorClient:    pconf.RouteReflector.Config.GetRouteReflectorClient(),
-			RouteReflectorClusterId: apiutil.AddrOrEmpty(pconf.RouteReflector.State.RouteReflectorClusterId),
+			RouteReflectorClient:    CopyOptional(pconf.RouteReflector.Config.RouteReflectorClient),
+			RouteReflectorClusterId: OptionalAddr(pconf.RouteReflector.State.RouteReflectorClusterId),
 		},
 		RouteServer: &api.RouteServer{
-			RouteServerClient: pconf.RouteServer.Config.GetRouteServerClient(),
-			SecondaryRoute:    pconf.RouteServer.Config.GetSecondaryRoute(),
+			RouteServerClient: CopyOptional(pconf.RouteServer.Config.RouteServerClient),
+			SecondaryRoute:    CopyOptional(pconf.RouteServer.Config.SecondaryRoute),
 		},
 		GracefulRestart: &api.GracefulRestart{
-			Enabled:             pconf.GracefulRestart.Config.GetEnabled(),
-			RestartTime:         uint32(pconf.GracefulRestart.Config.GetRestartTime()),
-			HelperOnly:          pconf.GracefulRestart.Config.GetHelperOnly(),
-			DeferralTime:        uint32(pconf.GracefulRestart.Config.GetDeferralTime()),
-			NotificationEnabled: pconf.GracefulRestart.Config.GetNotificationEnabled(),
-			LonglivedEnabled:    pconf.GracefulRestart.Config.GetLongLivedEnabled(),
+			Enabled:             CopyOptional(pconf.GracefulRestart.Config.Enabled),
+			RestartTime:         ConvertOptional[uint32](pconf.GracefulRestart.Config.RestartTime),
+			HelperOnly:          CopyOptional(pconf.GracefulRestart.Config.HelperOnly),
+			DeferralTime:        ConvertOptional[uint32](pconf.GracefulRestart.Config.DeferralTime),
+			NotificationEnabled: CopyOptional(pconf.GracefulRestart.Config.NotificationEnabled),
+			LonglivedEnabled:    CopyOptional(pconf.GracefulRestart.Config.LongLivedEnabled),
 			LocalRestarting:     pconf.GracefulRestart.State.LocalRestarting,
 			PeerRestartTime:     uint32(pconf.GracefulRestart.State.PeerRestartTime),
 			PeerRestarting:      pconf.GracefulRestart.State.PeerRestarting,
 		},
 		Transport: &api.Transport{
-			RemotePort:    uint32(pconf.Transport.Config.GetRemotePort()),
-			LocalPort:     uint32(pconf.Transport.Config.GetLocalPort()),
-			LocalAddress:  apiutil.AddrOrEmpty(localAddress),
-			PassiveMode:   pconf.Transport.Config.GetPassiveMode(),
-			BindInterface: pconf.Transport.Config.GetBindInterface(),
-			TcpMss:        uint32(pconf.Transport.Config.GetTcpMss()),
-			IpTos:         uint32(pconf.Transport.Config.GetIpTos()),
+			RemotePort:    ConvertOptional[uint32](pconf.Transport.Config.RemotePort),
+			LocalPort:     ConvertOptional[uint32](pconf.Transport.Config.LocalPort),
+			LocalAddress:  OptionalAddr(localAddress),
+			PassiveMode:   CopyOptional(pconf.Transport.Config.PassiveMode),
+			BindInterface: CopyOptional(pconf.Transport.Config.BindInterface),
+			TcpMss:        ConvertOptional[uint32](pconf.Transport.Config.TcpMss),
+			IpTos:         ConvertOptional[uint32](pconf.Transport.Config.IpTos),
 		},
 		TcpAo:    newTcpAoPeerConfigFromConfigStruct(&pconf.TcpAo.Config),
 		AfiSafis: afiSafis,
 		Bfd: &api.BfdPeerConfig{
-			Enabled:                  pconf.Bfd.Config.GetEnabled(),
-			Port:                     uint32(pconf.Bfd.Config.GetPort()),
-			Multihop:                 pconf.Bfd.Config.GetMultihop(),
-			DesiredMinimumTxInterval: pconf.Bfd.Config.GetDesiredMinimumTxInterval(),
-			RequiredMinimumReceive:   pconf.Bfd.Config.GetRequiredMinimumReceive(),
-			DetectionMultiplier:      uint32(pconf.Bfd.Config.GetDetectionMultiplier()),
+			Enabled:                  CopyOptional(pconf.Bfd.Config.Enabled),
+			Port:                     ConvertOptional[uint32](pconf.Bfd.Config.Port),
+			Multihop:                 CopyOptional(pconf.Bfd.Config.Multihop),
+			DesiredMinimumTxInterval: CopyOptional(pconf.Bfd.Config.DesiredMinimumTxInterval),
+			RequiredMinimumReceive:   CopyOptional(pconf.Bfd.Config.RequiredMinimumReceive),
+			DetectionMultiplier:      ConvertOptional[uint32](pconf.Bfd.Config.DetectionMultiplier),
 		},
 	}
 }
@@ -776,12 +820,16 @@ func readTcpAoMasterKey(secretKey string) ([]byte, error) {
 }
 
 func newTcpAoPeerConfigFromConfigStruct(config *TcpAoConfig) *api.TcpAoPeerConfig {
-	if config.GetKeychain() == "" {
+	if config.Keychain == nil && config.SendId == nil {
 		return nil
 	}
+	var keychain *string
+	if config.Keychain != nil {
+		keychain = new(string(*config.Keychain))
+	}
 	return &api.TcpAoPeerConfig{
-		Keychain: string(config.GetKeychain()),
-		SendId:   uint32(config.GetSendId()),
+		Keychain: keychain,
+		SendId:   ConvertOptional[uint32](config.SendId),
 	}
 }
 
@@ -798,17 +846,17 @@ func NewPeerGroupFromConfigStruct(pconf *PeerGroup) *api.PeerGroup {
 	return &api.PeerGroup{
 		ApplyPolicy: newApplyPolicyFromConfigStruct(&pconf.ApplyPolicy),
 		Conf: &api.PeerGroupConf{
-			PeerAsn:              pconf.Config.GetPeerAs(),
-			LocalAsn:             pconf.Config.GetLocalAs(),
-			Type:                 toPeerType(pconf.Config.GetPeerType()),
-			AuthPassword:         pconf.Config.GetAuthPassword(),
-			RouteFlapDamping:     pconf.Config.GetRouteFlapDamping(),
-			Description:          pconf.Config.GetDescription(),
-			PeerGroupName:        pconf.Config.GetPeerGroupName(),
-			SendSoftwareVersion:  pconf.Config.GetSendSoftwareVersion(),
-			AllowOwnAsn:          uint32(pconf.AsPathOptions.Config.GetAllowOwnAs()),
-			ReplacePeerAsn:       pconf.AsPathOptions.Config.GetReplacePeerAs(),
-			AllowAspathLoopLocal: pconf.AsPathOptions.Config.GetAllowAsPathLoopLocal(),
+			PeerAsn:              CopyOptional(pconf.Config.PeerAs),
+			LocalAsn:             CopyOptional(pconf.Config.LocalAs),
+			Type:                 optionalPeerType(pconf.Config.PeerType),
+			AuthPassword:         CopyOptional(pconf.Config.AuthPassword),
+			RouteFlapDamping:     CopyOptional(pconf.Config.RouteFlapDamping),
+			Description:          CopyOptional(pconf.Config.Description),
+			PeerGroupName:        CopyOptional(pconf.Config.PeerGroupName),
+			SendSoftwareVersion:  CopyOptional(pconf.Config.SendSoftwareVersion),
+			AllowOwnAsn:          ConvertOptional[uint32](pconf.AsPathOptions.Config.AllowOwnAs),
+			ReplacePeerAsn:       CopyOptional(pconf.AsPathOptions.Config.ReplacePeerAs),
+			AllowAspathLoopLocal: CopyOptional(pconf.AsPathOptions.Config.AllowAsPathLoopLocal),
 		},
 		Info: &api.PeerGroupState{
 			PeerAsn:       s.PeerAs,
@@ -817,19 +865,19 @@ func NewPeerGroupFromConfigStruct(pconf *PeerGroup) *api.PeerGroup {
 			TotalPrefixes: s.TotalPrefixes,
 		},
 		EbgpMultihop: &api.EbgpMultihop{
-			Enabled:     pconf.EbgpMultihop.Config.GetEnabled(),
-			MultihopTtl: uint32(pconf.EbgpMultihop.Config.GetMultihopTtl()),
+			Enabled:     CopyOptional(pconf.EbgpMultihop.Config.Enabled),
+			MultihopTtl: ConvertOptional[uint32](pconf.EbgpMultihop.Config.MultihopTtl),
 		},
 		TtlSecurity: &api.TtlSecurity{
-			Enabled: pconf.TtlSecurity.Config.GetEnabled(),
-			TtlMin:  uint32(pconf.TtlSecurity.Config.GetTtlMin()),
+			Enabled: CopyOptional(pconf.TtlSecurity.Config.Enabled),
+			TtlMin:  ConvertOptional[uint32](pconf.TtlSecurity.Config.TtlMin),
 		},
 		Timers: &api.Timers{
 			Config: &api.TimersConfig{
-				ConnectRetry:           uint64(timer.Config.GetConnectRetry()),
-				HoldTime:               uint64(timer.Config.GetHoldTime()),
-				KeepaliveInterval:      uint64(timer.Config.GetKeepaliveInterval()),
-				IdleHoldTimeAfterReset: uint64(timer.Config.GetIdleHoldTimeAfterReset()),
+				ConnectRetry:           ConvertOptional[uint64](timer.Config.ConnectRetry),
+				HoldTime:               ConvertOptional[uint64](timer.Config.HoldTime),
+				KeepaliveInterval:      ConvertOptional[uint64](timer.Config.KeepaliveInterval),
+				IdleHoldTimeAfterReset: ConvertOptional[uint64](timer.Config.IdleHoldTimeAfterReset),
 			},
 			State: &api.TimersState{
 				KeepaliveInterval:  uint64(timer.State.KeepaliveInterval),
@@ -839,39 +887,39 @@ func NewPeerGroupFromConfigStruct(pconf *PeerGroup) *api.PeerGroup {
 			},
 		},
 		RouteReflector: &api.RouteReflector{
-			RouteReflectorClient:    pconf.RouteReflector.Config.GetRouteReflectorClient(),
-			RouteReflectorClusterId: apiutil.AddrOrEmpty(pconf.RouteReflector.Config.RouteReflectorClusterId),
+			RouteReflectorClient:    CopyOptional(pconf.RouteReflector.Config.RouteReflectorClient),
+			RouteReflectorClusterId: OptionalAddr(pconf.RouteReflector.Config.RouteReflectorClusterId),
 		},
 		RouteServer: &api.RouteServer{
-			RouteServerClient: pconf.RouteServer.Config.GetRouteServerClient(),
-			SecondaryRoute:    pconf.RouteServer.Config.GetSecondaryRoute(),
+			RouteServerClient: CopyOptional(pconf.RouteServer.Config.RouteServerClient),
+			SecondaryRoute:    CopyOptional(pconf.RouteServer.Config.SecondaryRoute),
 		},
 		GracefulRestart: &api.GracefulRestart{
-			Enabled:             pconf.GracefulRestart.Config.GetEnabled(),
-			RestartTime:         uint32(pconf.GracefulRestart.Config.GetRestartTime()),
-			HelperOnly:          pconf.GracefulRestart.Config.GetHelperOnly(),
-			DeferralTime:        uint32(pconf.GracefulRestart.Config.GetDeferralTime()),
-			NotificationEnabled: pconf.GracefulRestart.Config.GetNotificationEnabled(),
-			LonglivedEnabled:    pconf.GracefulRestart.Config.GetLongLivedEnabled(),
+			Enabled:             CopyOptional(pconf.GracefulRestart.Config.Enabled),
+			RestartTime:         ConvertOptional[uint32](pconf.GracefulRestart.Config.RestartTime),
+			HelperOnly:          CopyOptional(pconf.GracefulRestart.Config.HelperOnly),
+			DeferralTime:        ConvertOptional[uint32](pconf.GracefulRestart.Config.DeferralTime),
+			NotificationEnabled: CopyOptional(pconf.GracefulRestart.Config.NotificationEnabled),
+			LonglivedEnabled:    CopyOptional(pconf.GracefulRestart.Config.LongLivedEnabled),
 			LocalRestarting:     pconf.GracefulRestart.State.LocalRestarting,
 		},
 		Transport: &api.Transport{
-			RemotePort:    uint32(pconf.Transport.Config.GetRemotePort()),
-			LocalAddress:  apiutil.AddrOrEmpty(pconf.Transport.Config.LocalAddress),
-			PassiveMode:   pconf.Transport.Config.GetPassiveMode(),
-			BindInterface: pconf.Transport.Config.GetBindInterface(),
-			TcpMss:        uint32(pconf.Transport.Config.GetTcpMss()),
-			IpTos:         uint32(pconf.Transport.Config.GetIpTos()),
+			RemotePort:    ConvertOptional[uint32](pconf.Transport.Config.RemotePort),
+			LocalAddress:  OptionalAddr(pconf.Transport.Config.LocalAddress),
+			PassiveMode:   CopyOptional(pconf.Transport.Config.PassiveMode),
+			BindInterface: CopyOptional(pconf.Transport.Config.BindInterface),
+			TcpMss:        ConvertOptional[uint32](pconf.Transport.Config.TcpMss),
+			IpTos:         ConvertOptional[uint32](pconf.Transport.Config.IpTos),
 		},
 		TcpAo:    newTcpAoPeerConfigFromConfigStruct(&pconf.TcpAo.Config),
 		AfiSafis: afiSafis,
 		Bfd: &api.BfdPeerConfig{
-			Enabled:                  pconf.Bfd.Config.GetEnabled(),
-			Port:                     uint32(pconf.Bfd.Config.GetPort()),
-			Multihop:                 pconf.Bfd.Config.GetMultihop(),
-			DesiredMinimumTxInterval: pconf.Bfd.Config.GetDesiredMinimumTxInterval(),
-			RequiredMinimumReceive:   pconf.Bfd.Config.GetRequiredMinimumReceive(),
-			DetectionMultiplier:      uint32(pconf.Bfd.Config.GetDetectionMultiplier()),
+			Enabled:                  CopyOptional(pconf.Bfd.Config.Enabled),
+			Port:                     ConvertOptional[uint32](pconf.Bfd.Config.Port),
+			Multihop:                 CopyOptional(pconf.Bfd.Config.Multihop),
+			DesiredMinimumTxInterval: CopyOptional(pconf.Bfd.Config.DesiredMinimumTxInterval),
+			RequiredMinimumReceive:   CopyOptional(pconf.Bfd.Config.RequiredMinimumReceive),
+			DetectionMultiplier:      ConvertOptional[uint32](pconf.Bfd.Config.DetectionMultiplier),
 		},
 	}
 }
@@ -883,38 +931,38 @@ func NewGlobalFromConfigStruct(c *Global) *api.Global {
 	}
 
 	return &api.Global{
-		Asn:              c.Config.GetAs(),
-		RouterId:         apiutil.AddrOrEmpty(c.Config.RouterId),
-		ListenPort:       c.Config.GetPort(),
+		Asn:              CopyOptional(c.Config.As),
+		RouterId:         OptionalAddr(c.Config.RouterId),
+		ListenPort:       CopyOptional(c.Config.Port),
 		ListenAddresses:  l,
-		UseMultiplePaths: c.UseMultiplePaths.Config.GetEnabled(),
-		BindToDevice:     c.Config.GetBindToDevice(),
+		UseMultiplePaths: CopyOptional(c.UseMultiplePaths.Config.Enabled),
+		BindToDevice:     CopyOptional(c.Config.BindToDevice),
 		RouteSelectionOptions: &api.RouteSelectionOptionsConfig{
-			AlwaysCompareMed:         c.RouteSelectionOptions.Config.GetAlwaysCompareMed(),
-			IgnoreAsPathLength:       c.RouteSelectionOptions.Config.GetIgnoreAsPathLength(),
-			ExternalCompareRouterId:  c.RouteSelectionOptions.Config.GetExternalCompareRouterId(),
-			AdvertiseInactiveRoutes:  c.RouteSelectionOptions.Config.GetAdvertiseInactiveRoutes(),
-			EnableAigp:               c.RouteSelectionOptions.Config.GetEnableAigp(),
-			IgnoreNextHopIgpMetric:   c.RouteSelectionOptions.Config.GetIgnoreNextHopIgpMetric(),
-			DisableBestPathSelection: c.RouteSelectionOptions.Config.GetDisableBestPathSelection(),
+			AlwaysCompareMed:         CopyOptional(c.RouteSelectionOptions.Config.AlwaysCompareMed),
+			IgnoreAsPathLength:       CopyOptional(c.RouteSelectionOptions.Config.IgnoreAsPathLength),
+			ExternalCompareRouterId:  CopyOptional(c.RouteSelectionOptions.Config.ExternalCompareRouterId),
+			AdvertiseInactiveRoutes:  CopyOptional(c.RouteSelectionOptions.Config.AdvertiseInactiveRoutes),
+			EnableAigp:               CopyOptional(c.RouteSelectionOptions.Config.EnableAigp),
+			IgnoreNextHopIgpMetric:   CopyOptional(c.RouteSelectionOptions.Config.IgnoreNextHopIgpMetric),
+			DisableBestPathSelection: CopyOptional(c.RouteSelectionOptions.Config.DisableBestPathSelection),
 		},
 		DefaultRouteDistance: &api.DefaultRouteDistance{
-			ExternalRouteDistance: uint32(c.DefaultRouteDistance.Config.GetExternalRouteDistance()),
-			InternalRouteDistance: uint32(c.DefaultRouteDistance.Config.GetInternalRouteDistance()),
+			ExternalRouteDistance: ConvertOptional[uint32](c.DefaultRouteDistance.Config.ExternalRouteDistance),
+			InternalRouteDistance: ConvertOptional[uint32](c.DefaultRouteDistance.Config.InternalRouteDistance),
 		},
 		Confederation: &api.Confederation{
-			Enabled:      c.Confederation.Config.GetEnabled(),
-			Identifier:   c.Confederation.Config.GetIdentifier(),
+			Enabled:      CopyOptional(c.Confederation.Config.Enabled),
+			Identifier:   CopyOptional(c.Confederation.Config.Identifier),
 			MemberAsList: c.Confederation.Config.MemberAsList,
 		},
 		GracefulRestart: &api.GracefulRestart{
-			Enabled:             c.GracefulRestart.Config.GetEnabled(),
-			RestartTime:         uint32(c.GracefulRestart.Config.GetRestartTime()),
-			StaleRoutesTime:     uint32(c.GracefulRestart.Config.GetStaleRoutesTime()),
-			HelperOnly:          c.GracefulRestart.Config.GetHelperOnly(),
-			DeferralTime:        uint32(c.GracefulRestart.Config.GetDeferralTime()),
-			NotificationEnabled: c.GracefulRestart.Config.GetNotificationEnabled(),
-			LonglivedEnabled:    c.GracefulRestart.Config.GetLongLivedEnabled(),
+			Enabled:             CopyOptional(c.GracefulRestart.Config.Enabled),
+			RestartTime:         ConvertOptional[uint32](c.GracefulRestart.Config.RestartTime),
+			StaleRoutesTime:     ConvertOptional[uint32](c.GracefulRestart.Config.StaleRoutesTime),
+			HelperOnly:          CopyOptional(c.GracefulRestart.Config.HelperOnly),
+			DeferralTime:        ConvertOptional[uint32](c.GracefulRestart.Config.DeferralTime),
+			NotificationEnabled: CopyOptional(c.GracefulRestart.Config.NotificationEnabled),
+			LonglivedEnabled:    CopyOptional(c.GracefulRestart.Config.LongLivedEnabled),
 		},
 	}
 }

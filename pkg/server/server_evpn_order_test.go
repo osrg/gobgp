@@ -64,7 +64,7 @@ func startEVPNTestServer(t *testing.T) *BgpServer {
 	s := NewBgpServer()
 	go s.Serve()
 	require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{
-		Global: &api.Global{Asn: 1111, RouterId: "1.1.1.1", ListenPort: -1},
+		Global: &api.Global{Asn: new(uint32(1111)), RouterId: new("1.1.1.1"), ListenPort: new(int32(-1))},
 	}))
 	t.Cleanup(func() {
 		require.NoError(t, s.StopBgp(ctx, &api.StopBgpRequest{}))

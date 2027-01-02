@@ -26,9 +26,9 @@ func TestMetrics(test *testing.T) {
 	go s.Serve()
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: 10179,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(10179)),
 		},
 	})
 	assert.NoError(err)
@@ -36,11 +36,11 @@ func TestMetrics(test *testing.T) {
 
 	p1 := &api.Peer{
 		Conf: &api.PeerConf{
-			NeighborAddress: "127.0.0.1",
-			PeerAsn:         2,
+			NeighborAddress: new("127.0.0.1"),
+			PeerAsn:         new(uint32(2)),
 		},
 		Transport: &api.Transport{
-			PassiveMode: true,
+			PassiveMode: new(true),
 		},
 	}
 	err = s.AddPeer(context.Background(), &api.AddPeerRequest{Peer: p1})
@@ -50,9 +50,9 @@ func TestMetrics(test *testing.T) {
 	go t.Serve()
 	err = t.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        2,
-			RouterId:   "2.2.2.2",
-			ListenPort: -1,
+			Asn:        new(uint32(2)),
+			RouterId:   new("2.2.2.2"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	assert.NoError(err)
@@ -60,16 +60,16 @@ func TestMetrics(test *testing.T) {
 
 	p2 := &api.Peer{
 		Conf: &api.PeerConf{
-			NeighborAddress: "127.0.0.1",
-			PeerAsn:         1,
+			NeighborAddress: new("127.0.0.1"),
+			PeerAsn:         new(uint32(1)),
 		},
 		Transport: &api.Transport{
-			RemotePort: 10179,
+			RemotePort: new(uint32(10179)),
 		},
 		Timers: &api.Timers{
 			Config: &api.TimersConfig{
-				ConnectRetry:           1,
-				IdleHoldTimeAfterReset: 1,
+				ConnectRetry:           new(uint64(1)),
+				IdleHoldTimeAfterReset: new(uint64(1)),
 			},
 		},
 	}
@@ -207,9 +207,9 @@ func TestFSMLoopMetrics(t *testing.T) {
 
 	err = s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        2,
-			RouterId:   "2.2.2.2",
-			ListenPort: -1,
+			Asn:        new(uint32(2)),
+			RouterId:   new("2.2.2.2"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(err)

@@ -93,7 +93,7 @@ func TestIngressLoopCheckWithdrawsInstalledPath(t *testing.T) {
 			s := NewBgpServer()
 			go s.Serve()
 			require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{Global: &api.Global{
-				Asn: localAS, RouterId: routerID, ListenPort: -1,
+				Asn: new(localAS), RouterId: new(routerID), ListenPort: new(int32(-1)),
 			}}))
 			t.Cleanup(s.Stop)
 
@@ -197,7 +197,7 @@ func TestOwnNexthopWithdrawsInstalledPath(t *testing.T) {
 			s := NewBgpServer()
 			go s.Serve()
 			require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{Global: &api.Global{
-				Asn: localAS, RouterId: routerID, ListenPort: -1,
+				Asn: new(localAS), RouterId: new(routerID), ListenPort: new(int32(-1)),
 			}}))
 			t.Cleanup(s.Stop)
 
@@ -360,7 +360,7 @@ func TestExternalPeerReflectionAttrsDiscarded(t *testing.T) {
 			s := NewBgpServer()
 			go s.Serve()
 			require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{Global: &api.Global{
-				Asn: localAS, RouterId: routerID, ListenPort: -1,
+				Asn: new(localAS), RouterId: new(routerID), ListenPort: new(int32(-1)),
 			}}))
 			t.Cleanup(s.Stop)
 
@@ -496,7 +496,7 @@ func TestExternalPeerOriginValidationStateDiscarded(t *testing.T) {
 			s := NewBgpServer()
 			go s.Serve()
 			require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{Global: &api.Global{
-				Asn: localAS, RouterId: routerID, ListenPort: -1,
+				Asn: new(localAS), RouterId: new(routerID), ListenPort: new(int32(-1)),
 			}}))
 			t.Cleanup(s.Stop)
 

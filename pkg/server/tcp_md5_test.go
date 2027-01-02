@@ -37,9 +37,9 @@ func startMD5TestServer(t *testing.T, port int32) *BgpServer {
 	s := NewBgpServer()
 	go s.Serve()
 	require.NoError(t, s.StartBgp(context.Background(), &api.StartBgpRequest{Global: &api.Global{
-		Asn:             65000,
-		RouterId:        "192.0.2.254",
-		ListenPort:      port,
+		Asn:             new(uint32(65000)),
+		RouterId:        new("192.0.2.254"),
+		ListenPort:      new(port),
 		ListenAddresses: []string{"127.0.0.1"},
 	}}))
 	t.Cleanup(func() {
@@ -53,11 +53,11 @@ func TestAddPeerWithUninstallableMD5Key(t *testing.T) {
 
 	err := s.AddPeer(context.Background(), &api.AddPeerRequest{Peer: &api.Peer{
 		Conf: &api.PeerConf{
-			NeighborAddress: "127.0.0.1",
-			PeerAsn:         65001,
-			AuthPassword:    md5KeyTooLong,
+			NeighborAddress: new("127.0.0.1"),
+			PeerAsn:         new(uint32(65001)),
+			AuthPassword:    new(md5KeyTooLong),
 		},
-		Transport: &api.Transport{PassiveMode: true},
+		Transport: &api.Transport{PassiveMode: new(true)},
 	}})
 	require.Error(t, err)
 	require.NoError(t, s.mgmtOperation(func() error {
@@ -72,9 +72,9 @@ func TestAddDynamicNeighborWithUninstallableMD5Key(t *testing.T) {
 
 	require.NoError(t, s.AddPeerGroup(ctx, &api.AddPeerGroupRequest{PeerGroup: &api.PeerGroup{
 		Conf: &api.PeerGroupConf{
-			PeerGroupName: "md5",
-			PeerAsn:       65001,
-			AuthPassword:  md5KeyTooLong,
+			PeerGroupName: new("md5"),
+			PeerAsn:       new(uint32(65001)),
+			AuthPassword:  new(md5KeyTooLong),
 		},
 	}}))
 

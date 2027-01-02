@@ -21,7 +21,7 @@ func startContextServer(t *testing.T) *BgpServer {
 	t.Cleanup(s.bfdServer.Stop)
 	go s.Serve()
 	require.NoError(t, s.StartBgp(context.Background(), &api.StartBgpRequest{
-		Global: &api.Global{Asn: 1, RouterId: "1.1.1.1", ListenPort: -1},
+		Global: &api.Global{Asn: new(uint32(1)), RouterId: new("1.1.1.1"), ListenPort: new(int32(-1))},
 	}))
 	t.Cleanup(func() {
 		//nolint: errcheck // ignore error

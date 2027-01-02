@@ -54,9 +54,9 @@ func TestUpdatePeerGroupDynamicNeighborMD5Key(t *testing.T) {
 
 	group := func(password string) *api.PeerGroup {
 		return &api.PeerGroup{Conf: &api.PeerGroupConf{
-			PeerGroupName: "md5",
-			PeerAsn:       65001,
-			AuthPassword:  password,
+			PeerGroupName: new("md5"),
+			PeerAsn:       new(uint32(65001)),
+			AuthPassword:  new(password),
 		}}
 	}
 	update := func(password string) error {

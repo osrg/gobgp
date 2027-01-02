@@ -403,7 +403,7 @@ func (c *bgpCollector) Collect(out chan<- prometheus.Metric) {
 			peerAddr,
 			peerPg,
 			peerDesc,
-			bgpServer.Global.RouterId,
+			bgpServer.Global.GetRouterId(),
 		)
 
 		sendGauge(bgpPeerSessionStateDesc, float64(peerState.GetSessionState()))

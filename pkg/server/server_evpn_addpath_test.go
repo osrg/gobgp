@@ -70,7 +70,7 @@ func newEVPNMobilityServer(t *testing.T, addPath bool) (*BgpServer, *peer, *peer
 	s := NewBgpServer()
 	go s.Serve()
 	require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{
-		Global: &api.Global{Asn: 1111, RouterId: "1.1.1.1", ListenPort: -1},
+		Global: &api.Global{Asn: new(uint32(1111)), RouterId: new("1.1.1.1"), ListenPort: new(int32(-1))},
 	}))
 
 	source := newPeerandInfo(t, 1111, 1112, "10.1.142.66", s.globalRib)

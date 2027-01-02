@@ -296,7 +296,7 @@ func TestUpdateConfigAppliesPeerGroupChangeToNeighbors(t *testing.T) {
 		t.Helper()
 		got := make(map[string]uint64)
 		require.NoError(t, bgpServer.ListPeer(ctx, &api.ListPeerRequest{}, func(p *api.Peer) {
-			got[p.Conf.NeighborAddress] = p.Timers.Config.HoldTime
+			got[p.Conf.GetNeighborAddress()] = p.Timers.Config.GetHoldTime()
 		}))
 		return got
 	}
@@ -314,7 +314,7 @@ func listPeerGroupNames(t *testing.T, bgpServer *server.BgpServer) []string {
 	t.Helper()
 	var names []string
 	err := bgpServer.ListPeerGroup(context.Background(), &api.ListPeerGroupRequest{}, func(pg *api.PeerGroup) {
-		names = append(names, pg.Conf.PeerGroupName)
+		names = append(names, pg.Conf.GetPeerGroupName())
 	})
 	require.NoError(t, err)
 	sort.Strings(names)
@@ -325,7 +325,7 @@ func listPeerGroupMembers(t *testing.T, bgpServer *server.BgpServer) map[string]
 	t.Helper()
 	members := make(map[string]string)
 	err := bgpServer.ListPeer(context.Background(), &api.ListPeerRequest{}, func(p *api.Peer) {
-		members[p.Conf.NeighborAddress] = p.Conf.PeerGroup
+		members[p.Conf.GetNeighborAddress()] = p.Conf.GetPeerGroup()
 	})
 	require.NoError(t, err)
 	return members

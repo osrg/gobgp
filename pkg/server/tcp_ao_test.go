@@ -327,15 +327,15 @@ func TestTcpAoKeychainOperations(t *testing.T) {
 func tcpAoTestPeer(address, chain string, preferredSendID uint32) *api.Peer {
 	peer := &api.Peer{
 		Conf: &api.PeerConf{
-			NeighborAddress: address,
-			PeerAsn:         65001,
+			NeighborAddress: new(address),
+			PeerAsn:         new(uint32(65001)),
 		},
-		Transport: &api.Transport{PassiveMode: true},
+		Transport: &api.Transport{PassiveMode: new(true)},
 	}
 	if chain != "" {
 		peer.TcpAo = &api.TcpAoPeerConfig{
-			Keychain: chain,
-			SendId:   preferredSendID,
+			Keychain: new(chain),
+			SendId:   new(preferredSendID),
 		}
 	}
 	return peer
@@ -346,9 +346,9 @@ func startTcpAoTestServer(t *testing.T, opts ...ServerOption) *BgpServer {
 	s := NewBgpServer(opts...)
 	go s.Serve()
 	require.NoError(t, s.StartBgp(context.Background(), &api.StartBgpRequest{Global: &api.Global{
-		Asn:        65000,
-		RouterId:   "192.0.2.254",
-		ListenPort: -1,
+		Asn:        new(uint32(65000)),
+		RouterId:   new("192.0.2.254"),
+		ListenPort: new(int32(-1)),
 	}}))
 	t.Cleanup(func() {
 		require.NoError(t, s.StopBgp(context.Background(), &api.StopBgpRequest{}))
@@ -390,7 +390,7 @@ func TestTcpAoAddPeerPolicyFailureCleanup(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := tcpAoTestPeer("192.0.2.1", "chain", 1)
-			p.RouteServer = &api.RouteServer{RouteServerClient: true}
+			p.RouteServer = &api.RouteServer{RouteServerClient: new(true)}
 			p.ApplyPolicy = &api.ApplyPolicy{ImportPolicy: &api.PeerPolicy{
 				Policies: &api.PolicyNames{Names: []string{tc.policy}}, DefaultAction: new(api.RouteAction_ROUTE_ACTION_REJECT),
 			}}
@@ -417,20 +417,20 @@ func TestTcpAoPeerOperations(t *testing.T) {
 	// TCP-AO and TCP-MD5 authentication are mutually exclusive.
 	err := s.AddPeer(context.Background(), &api.AddPeerRequest{Peer: &api.Peer{
 		Conf: &api.PeerConf{
-			NeighborAddress: "192.0.2.10",
-			PeerAsn:         65001,
-			AuthPassword:    "md5",
+			NeighborAddress: new("192.0.2.10"),
+			PeerAsn:         new(uint32(65001)),
+			AuthPassword:    new("md5"),
 		},
 		Transport: &api.Transport{
-			PassiveMode: true,
+			PassiveMode: new(true),
 		},
-		TcpAo: &api.TcpAoPeerConfig{Keychain: "primary", SendId: 1},
+		TcpAo: &api.TcpAoPeerConfig{Keychain: new("primary"), SendId: new(uint32(1))},
 	}})
 	assert.Error(t, err)
 
 	// A zoned link-local peer is accepted.
 	linkLocalPeer := tcpAoTestPeer("fe80::1%lo", "primary", 1)
-	linkLocalPeer.Transport.LocalAddress = "::"
+	linkLocalPeer.Transport.LocalAddress = new("::")
 	require.NoError(t, s.AddPeer(context.Background(), &api.AddPeerRequest{Peer: linkLocalPeer}))
 	require.NoError(t, s.DeletePeer(context.Background(), &api.DeletePeerRequest{Address: "fe80::1%lo"}))
 
@@ -465,7 +465,7 @@ func TestTcpAoPeerOperations(t *testing.T) {
 
 	// Omitting tcp_ao removes the configured attachment.
 	withoutTcpAo := tcpAoTestPeer("192.0.2.1", "", 0)
-	withoutTcpAo.Conf.Description = "updated"
+	withoutTcpAo.Conf.Description = new("updated")
 	err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: withoutTcpAo})
 	require.NoError(t, err)
 	peer = s.neighborMap[netip.MustParseAddr("192.0.2.1")]
@@ -544,7 +544,7 @@ func TestTcpAoPeerOperations(t *testing.T) {
 
 	// Changing the bind interface used as the Linux VRF socket scope recreates the peer while retaining TCP-AO.
 	changedBindInterface := tcpAoTestPeer("192.0.2.1", "primary", 5)
-	changedBindInterface.Transport.BindInterface = "blue"
+	changedBindInterface.Transport.BindInterface = new("blue")
 	previousPeer = peer
 	err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: changedBindInterface})
 	require.NoError(t, err)
@@ -580,7 +580,7 @@ func TestTcpAoPeerOperations(t *testing.T) {
 	addVrf(t, s, "blue", "65000:100", []string{"65000:100"}, []string{"65000:100"}, 1)
 
 	peerRequest = tcpAoTestPeer("192.0.2.20", "vrf-chain", 1)
-	peerRequest.Conf.Vrf = "blue"
+	peerRequest.Conf.Vrf = new("blue")
 	require.NoError(t, s.AddPeer(context.Background(), &api.AddPeerRequest{Peer: peerRequest}))
 
 	peer = s.neighborMap[netip.MustParseAddr("192.0.2.20")]
@@ -594,13 +594,13 @@ func TestTcpAoPeerOperations(t *testing.T) {
 	addTcpAoTestKeychain(t, s, "group-chain", 1, 2)
 	require.NoError(t, s.AddPeerGroup(context.Background(), &api.AddPeerGroupRequest{PeerGroup: &api.PeerGroup{
 		Conf: &api.PeerGroupConf{
-			PeerGroupName: "ao-group",
-			PeerAsn:       65001,
+			PeerGroupName: new("ao-group"),
+			PeerAsn:       new(uint32(65001)),
 		},
-		TcpAo: &api.TcpAoPeerConfig{Keychain: "group-chain", SendId: 1},
+		TcpAo: &api.TcpAoPeerConfig{Keychain: new("group-chain"), SendId: new(uint32(1))},
 	}}))
 	groupPeer := tcpAoTestPeer("192.0.2.11", "", 0)
-	groupPeer.Conf.PeerGroup = "ao-group"
+	groupPeer.Conf.PeerGroup = new("ao-group")
 	require.NoError(t, s.AddPeer(context.Background(), &api.AddPeerRequest{Peer: groupPeer}))
 	peer = s.neighborMap[netip.MustParseAddr("192.0.2.11")]
 	keyBinding = peer.fsm.tcpAoKeyBinding.Load()

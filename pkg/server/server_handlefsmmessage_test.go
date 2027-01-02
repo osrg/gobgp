@@ -44,9 +44,9 @@ func TestHandleFSMMessage_PrefixLimitWarnedRace(t *testing.T) {
 
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        65001,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(65001)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -61,9 +61,9 @@ func TestHandleFSMMessage_PrefixLimitWarnedRace(t *testing.T) {
 		err = s.AddPeer(context.Background(), &api.AddPeerRequest{
 			Peer: &api.Peer{
 				Conf: &api.PeerConf{
-					NeighborAddress: peerAddr.String(),
-					PeerAsn:         uint32(65002 + i),
-					AdminDown:       true,
+					NeighborAddress: new(peerAddr.String()),
+					PeerAsn:         new(uint32(65002 + i)),
+					AdminDown:       new(true),
 				},
 				AfiSafis: []*api.AfiSafi{
 					{
@@ -72,11 +72,11 @@ func TestHandleFSMMessage_PrefixLimitWarnedRace(t *testing.T) {
 								Afi:  api.Family_AFI_IP,
 								Safi: api.Family_SAFI_UNICAST,
 							},
-							Enabled: true,
+							Enabled: new(true),
 						},
 						PrefixLimits: &api.PrefixLimit{
-							MaxPrefixes:          100,
-							ShutdownThresholdPct: 80,
+							MaxPrefixes:          new(uint32(100)),
+							ShutdownThresholdPct: new(uint32(80)),
 						},
 					},
 				},
@@ -149,9 +149,9 @@ func TestSoftResetOutSerializesNormalReset(t *testing.T) {
 
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        65001,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(65001)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -216,9 +216,9 @@ func TestSoftResetOutRefreshesExportPolicyFilteredRoutes(t *testing.T) {
 
 	err := s.StartBgp(ctx, &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        65001,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(65001)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -329,7 +329,7 @@ func TestSoftResetOutSkipsFamilyNotNegotiated(t *testing.T) {
 	s := NewBgpServer()
 	go s.Serve()
 	require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{
-		Global: &api.Global{Asn: 65001, RouterId: "1.1.1.1", ListenPort: -1},
+		Global: &api.Global{Asn: new(uint32(65001)), RouterId: new("1.1.1.1"), ListenPort: new(int32(-1))},
 	}))
 
 	peerAddr := netip.MustParseAddr("10.0.0.1")
@@ -388,7 +388,7 @@ func TestSoftResetPeerFamily(t *testing.T) {
 	s := NewBgpServer()
 	go s.Serve()
 	require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{
-		Global: &api.Global{Asn: 65001, RouterId: "1.1.1.1", ListenPort: -1},
+		Global: &api.Global{Asn: new(uint32(65001)), RouterId: new("1.1.1.1"), ListenPort: new(int32(-1))},
 	}))
 
 	addPeer := func(address string, families ...bgp.Family) *peer {
@@ -482,9 +482,9 @@ func TestSoftResetOutSecondaryRouteWithdrawsAdvertisedFallback(t *testing.T) {
 
 	err := s.StartBgp(ctx, &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        65001,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(65001)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -661,9 +661,9 @@ func TestSoftResetOutVRFWithdrawsExportPolicyFilteredRoutes(t *testing.T) {
 
 	err := s.StartBgp(ctx, &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        65001,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(65001)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -782,9 +782,9 @@ func TestSoftResetOutAddPathWithdrawsOnlyAdvertisedFilteredRoutes(t *testing.T) 
 
 	err := s.StartBgp(ctx, &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        65001,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(65001)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -919,9 +919,9 @@ func TestRTCMembershipSerializesTriggeredVPNUpdates(t *testing.T) {
 
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        65001,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(65001)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -989,9 +989,9 @@ func TestRTCMembershipDuplicateUpdatesAreNoop(t *testing.T) {
 
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        65001,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(65001)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -1096,9 +1096,9 @@ func TestRTCMembershipDefaultWithdraw(t *testing.T) {
 		go s.Serve()
 		err := s.StartBgp(ctx, &api.StartBgpRequest{
 			Global: &api.Global{
-				Asn:        65001,
-				RouterId:   "1.1.1.1",
-				ListenPort: -1,
+				Asn:        new(uint32(65001)),
+				RouterId:   new("1.1.1.1"),
+				ListenPort: new(int32(-1)),
 			},
 		})
 		require.NoError(t, err)
@@ -1234,9 +1234,9 @@ func TestRTCMembershipPrefix(t *testing.T) {
 		go s.Serve()
 		err := s.StartBgp(ctx, &api.StartBgpRequest{
 			Global: &api.Global{
-				Asn:        65001,
-				RouterId:   "1.1.1.1",
-				ListenPort: -1,
+				Asn:        new(uint32(65001)),
+				RouterId:   new("1.1.1.1"),
+				ListenPort: new(int32(-1)),
 			},
 		})
 		require.NoError(t, err)
@@ -1376,9 +1376,9 @@ func TestPropagateUpdateUsesPrefixBuckets(t *testing.T) {
 
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        65001,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(65001)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -1445,9 +1445,9 @@ func TestPropagateUpdateSerializesConcurrentLiveDeltas(t *testing.T) {
 
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        65001,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(65001)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -1551,9 +1551,9 @@ func TestHandleFSMMessage_GRStateRace(t *testing.T) {
 
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        65001,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(65001)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -1568,14 +1568,14 @@ func TestHandleFSMMessage_GRStateRace(t *testing.T) {
 		err = s.AddPeer(context.Background(), &api.AddPeerRequest{
 			Peer: &api.Peer{
 				Conf: &api.PeerConf{
-					NeighborAddress: peerAddr.String(),
-					PeerAsn:         uint32(65002 + i),
-					AdminDown:       true,
+					NeighborAddress: new(peerAddr.String()),
+					PeerAsn:         new(uint32(65002 + i)),
+					AdminDown:       new(true),
 				},
 				GracefulRestart: &api.GracefulRestart{
-					Enabled:          true,
-					RestartTime:      120,
-					LonglivedEnabled: true,
+					Enabled:          new(true),
+					RestartTime:      new(uint32(120)),
+					LonglivedEnabled: new(true),
 				},
 				AfiSafis: []*api.AfiSafi{
 					{
@@ -1584,17 +1584,17 @@ func TestHandleFSMMessage_GRStateRace(t *testing.T) {
 								Afi:  api.Family_AFI_IP,
 								Safi: api.Family_SAFI_UNICAST,
 							},
-							Enabled: true,
+							Enabled: new(true),
 						},
 						MpGracefulRestart: &api.MpGracefulRestart{
 							Config: &api.MpGracefulRestartConfig{
-								Enabled: true,
+								Enabled: new(true),
 							},
 						},
 						LongLivedGracefulRestart: &api.LongLivedGracefulRestart{
 							Config: &api.LongLivedGracefulRestartConfig{
-								Enabled:            true,
-								LongLivedStaleTime: 1, // 1 second for faster test
+								Enabled:            new(true),
+								LongLivedStaleTime: new(uint32(1)), // 1 second for faster test
 							},
 						},
 					},
@@ -1682,9 +1682,9 @@ func TestHandleFSMMessage_Parallel_StateChanges(t *testing.T) {
 
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        65001,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(65001)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -1697,9 +1697,9 @@ func TestHandleFSMMessage_Parallel_StateChanges(t *testing.T) {
 		err = s.AddPeer(context.Background(), &api.AddPeerRequest{
 			Peer: &api.Peer{
 				Conf: &api.PeerConf{
-					NeighborAddress: peerAddr.String(),
-					PeerAsn:         uint32(65002 + i),
-					AdminDown:       true, // Keep peer admin down to prevent actual connections
+					NeighborAddress: new(peerAddr.String()),
+					PeerAsn:         new(uint32(65002 + i)),
+					AdminDown:       new(true), // Keep peer admin down to prevent actual connections
 				},
 				AfiSafis: []*api.AfiSafi{
 					{
@@ -1708,7 +1708,7 @@ func TestHandleFSMMessage_Parallel_StateChanges(t *testing.T) {
 								Afi:  api.Family_AFI_IP,
 								Safi: api.Family_SAFI_UNICAST,
 							},
-							Enabled: true,
+							Enabled: new(true),
 						},
 					},
 				},
@@ -1773,9 +1773,9 @@ func TestHandleFSMMessage_StateChange_AdminDown(t *testing.T) {
 
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        65001,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(65001)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -1785,9 +1785,9 @@ func TestHandleFSMMessage_StateChange_AdminDown(t *testing.T) {
 	err = s.AddPeer(context.Background(), &api.AddPeerRequest{
 		Peer: &api.Peer{
 			Conf: &api.PeerConf{
-				NeighborAddress: peerAddr,
-				PeerAsn:         65002,
-				AdminDown:       true,
+				NeighborAddress: new(peerAddr),
+				PeerAsn:         new(uint32(65002)),
+				AdminDown:       new(true),
 			},
 			AfiSafis: []*api.AfiSafi{
 				{
@@ -1796,7 +1796,7 @@ func TestHandleFSMMessage_StateChange_AdminDown(t *testing.T) {
 							Afi:  api.Family_AFI_IP,
 							Safi: api.Family_SAFI_UNICAST,
 						},
-						Enabled: true,
+						Enabled: new(true),
 					},
 				},
 			},
@@ -1838,9 +1838,9 @@ func TestHandleFSMMessage_StateChange_IdleToActive(t *testing.T) {
 
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        65001,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(65001)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -1850,9 +1850,9 @@ func TestHandleFSMMessage_StateChange_IdleToActive(t *testing.T) {
 	err = s.AddPeer(context.Background(), &api.AddPeerRequest{
 		Peer: &api.Peer{
 			Conf: &api.PeerConf{
-				NeighborAddress: peerAddr,
-				PeerAsn:         65002,
-				AdminDown:       true,
+				NeighborAddress: new(peerAddr),
+				PeerAsn:         new(uint32(65002)),
+				AdminDown:       new(true),
 			},
 			AfiSafis: []*api.AfiSafi{
 				{
@@ -1861,7 +1861,7 @@ func TestHandleFSMMessage_StateChange_IdleToActive(t *testing.T) {
 							Afi:  api.Family_AFI_IP,
 							Safi: api.Family_SAFI_UNICAST,
 						},
-						Enabled: true,
+						Enabled: new(true),
 					},
 				},
 			},
@@ -1902,9 +1902,9 @@ func TestHandleFSMMessage_PeerDownDropsQueuedOutgoing(t *testing.T) {
 
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        65001,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(65001)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -1914,9 +1914,9 @@ func TestHandleFSMMessage_PeerDownDropsQueuedOutgoing(t *testing.T) {
 	err = s.AddPeer(context.Background(), &api.AddPeerRequest{
 		Peer: &api.Peer{
 			Conf: &api.PeerConf{
-				NeighborAddress: peerAddr,
-				PeerAsn:         65002,
-				AdminDown:       true,
+				NeighborAddress: new(peerAddr),
+				PeerAsn:         new(uint32(65002)),
+				AdminDown:       new(true),
 			},
 			AfiSafis: []*api.AfiSafi{
 				{
@@ -1925,7 +1925,7 @@ func TestHandleFSMMessage_PeerDownDropsQueuedOutgoing(t *testing.T) {
 							Afi:  api.Family_AFI_IP,
 							Safi: api.Family_SAFI_UNICAST,
 						},
-						Enabled: true,
+						Enabled: new(true),
 					},
 				},
 			},
@@ -1966,9 +1966,9 @@ func TestHandleFSMMessage_ConcurrentAccess(t *testing.T) {
 
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        65001,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(65001)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -1983,9 +1983,9 @@ func TestHandleFSMMessage_ConcurrentAccess(t *testing.T) {
 		err = s.AddPeer(context.Background(), &api.AddPeerRequest{
 			Peer: &api.Peer{
 				Conf: &api.PeerConf{
-					NeighborAddress: peerAddr.String(),
-					PeerAsn:         uint32(65002 + i),
-					AdminDown:       true,
+					NeighborAddress: new(peerAddr.String()),
+					PeerAsn:         new(uint32(65002 + i)),
+					AdminDown:       new(true),
 				},
 				AfiSafis: []*api.AfiSafi{
 					{
@@ -1994,7 +1994,7 @@ func TestHandleFSMMessage_ConcurrentAccess(t *testing.T) {
 								Afi:  api.Family_AFI_IP,
 								Safi: api.Family_SAFI_UNICAST,
 							},
-							Enabled: true,
+							Enabled: new(true),
 						},
 					},
 				},
@@ -2064,9 +2064,9 @@ func TestHandleFSMMessage_WithGracefulRestart(t *testing.T) {
 
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        65001,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(65001)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -2076,13 +2076,13 @@ func TestHandleFSMMessage_WithGracefulRestart(t *testing.T) {
 	err = s.AddPeer(context.Background(), &api.AddPeerRequest{
 		Peer: &api.Peer{
 			Conf: &api.PeerConf{
-				NeighborAddress: peerAddr,
-				PeerAsn:         65002,
-				AdminDown:       true,
+				NeighborAddress: new(peerAddr),
+				PeerAsn:         new(uint32(65002)),
+				AdminDown:       new(true),
 			},
 			GracefulRestart: &api.GracefulRestart{
-				Enabled:     true,
-				RestartTime: 120,
+				Enabled:     new(true),
+				RestartTime: new(uint32(120)),
 			},
 			AfiSafis: []*api.AfiSafi{
 				{
@@ -2091,11 +2091,11 @@ func TestHandleFSMMessage_WithGracefulRestart(t *testing.T) {
 							Afi:  api.Family_AFI_IP,
 							Safi: api.Family_SAFI_UNICAST,
 						},
-						Enabled: true,
+						Enabled: new(true),
 					},
 					MpGracefulRestart: &api.MpGracefulRestart{
 						Config: &api.MpGracefulRestartConfig{
-							Enabled: true,
+							Enabled: new(true),
 						},
 					},
 				},
@@ -2140,9 +2140,9 @@ func TestHandleFSMMessage_DynamicNeighborRace(t *testing.T) {
 
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        65001,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(65001)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -2152,8 +2152,8 @@ func TestHandleFSMMessage_DynamicNeighborRace(t *testing.T) {
 	err = s.AddPeerGroup(context.Background(), &api.AddPeerGroupRequest{
 		PeerGroup: &api.PeerGroup{
 			Conf: &api.PeerGroupConf{
-				PeerGroupName: "dynamic-group",
-				PeerAsn:       65002,
+				PeerGroupName: new("dynamic-group"),
+				PeerAsn:       new(uint32(65002)),
 			},
 			AfiSafis: []*api.AfiSafi{
 				{
@@ -2162,7 +2162,7 @@ func TestHandleFSMMessage_DynamicNeighborRace(t *testing.T) {
 							Afi:  api.Family_AFI_IP,
 							Safi: api.Family_SAFI_UNICAST,
 						},
-						Enabled: true,
+						Enabled: new(true),
 					},
 				},
 			},
@@ -2258,9 +2258,9 @@ func TestHandleFSMMessage_NeighborMapIterationRace(t *testing.T) {
 
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        65001,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(65001)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -2275,13 +2275,13 @@ func TestHandleFSMMessage_NeighborMapIterationRace(t *testing.T) {
 		err = s.AddPeer(context.Background(), &api.AddPeerRequest{
 			Peer: &api.Peer{
 				Conf: &api.PeerConf{
-					NeighborAddress: peerAddr.String(),
-					PeerAsn:         uint32(65002 + i),
-					AdminDown:       true,
+					NeighborAddress: new(peerAddr.String()),
+					PeerAsn:         new(uint32(65002 + i)),
+					AdminDown:       new(true),
 				},
 				GracefulRestart: &api.GracefulRestart{
-					Enabled:     true,
-					RestartTime: 120,
+					Enabled:     new(true),
+					RestartTime: new(uint32(120)),
 				},
 				AfiSafis: []*api.AfiSafi{
 					{
@@ -2290,11 +2290,11 @@ func TestHandleFSMMessage_NeighborMapIterationRace(t *testing.T) {
 								Afi:  api.Family_AFI_IP,
 								Safi: api.Family_SAFI_UNICAST,
 							},
-							Enabled: true,
+							Enabled: new(true),
 						},
 						MpGracefulRestart: &api.MpGracefulRestart{
 							Config: &api.MpGracefulRestartConfig{
-								Enabled: true,
+								Enabled: new(true),
 							},
 						},
 					},
@@ -2385,9 +2385,9 @@ func TestHandleFSMMessage_PropagateUpdateRace(t *testing.T) {
 
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        65001,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(65001)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -2397,8 +2397,8 @@ func TestHandleFSMMessage_PropagateUpdateRace(t *testing.T) {
 	err = s.AddPeerGroup(context.Background(), &api.AddPeerGroupRequest{
 		PeerGroup: &api.PeerGroup{
 			Conf: &api.PeerGroupConf{
-				PeerGroupName: "test-group",
-				PeerAsn:       65002,
+				PeerGroupName: new("test-group"),
+				PeerAsn:       new(uint32(65002)),
 			},
 			AfiSafis: []*api.AfiSafi{
 				{
@@ -2407,7 +2407,7 @@ func TestHandleFSMMessage_PropagateUpdateRace(t *testing.T) {
 							Afi:  api.Family_AFI_IP,
 							Safi: api.Family_SAFI_UNICAST,
 						},
-						Enabled: true,
+						Enabled: new(true),
 					},
 				},
 			},
@@ -2455,9 +2455,9 @@ func TestHandleFSMMessage_PropagateUpdateRace(t *testing.T) {
 			err = s.AddPeer(context.Background(), &api.AddPeerRequest{
 				Peer: &api.Peer{
 					Conf: &api.PeerConf{
-						NeighborAddress: peerAddr.String(),
-						PeerAsn:         uint32(65002 + i),
-						AdminDown:       true,
+						NeighborAddress: new(peerAddr.String()),
+						PeerAsn:         new(uint32(65002 + i)),
+						AdminDown:       new(true),
 					},
 					AfiSafis: []*api.AfiSafi{
 						{
@@ -2466,7 +2466,7 @@ func TestHandleFSMMessage_PropagateUpdateRace(t *testing.T) {
 									Afi:  api.Family_AFI_IP,
 									Safi: api.Family_SAFI_UNICAST,
 								},
-								Enabled: true,
+								Enabled: new(true),
 							},
 						},
 					},
@@ -2549,9 +2549,9 @@ func TestHandleFSMMessage_ParallelDifferentPeers(t *testing.T) {
 
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        65001,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(65001)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -2567,9 +2567,9 @@ func TestHandleFSMMessage_ParallelDifferentPeers(t *testing.T) {
 
 		peerConfig := &api.Peer{
 			Conf: &api.PeerConf{
-				NeighborAddress: peerAddr.String(),
-				PeerAsn:         uint32(65002 + i),
-				AdminDown:       true,
+				NeighborAddress: new(peerAddr.String()),
+				PeerAsn:         new(uint32(65002 + i)),
+				AdminDown:       new(true),
 			},
 			AfiSafis: []*api.AfiSafi{
 				{
@@ -2578,7 +2578,7 @@ func TestHandleFSMMessage_ParallelDifferentPeers(t *testing.T) {
 							Afi:  api.Family_AFI_IP,
 							Safi: api.Family_SAFI_UNICAST,
 						},
-						Enabled: true,
+						Enabled: new(true),
 					},
 				},
 			},
@@ -2586,12 +2586,12 @@ func TestHandleFSMMessage_ParallelDifferentPeers(t *testing.T) {
 
 		if enableGR {
 			peerConfig.GracefulRestart = &api.GracefulRestart{
-				Enabled:     true,
-				RestartTime: 120,
+				Enabled:     new(true),
+				RestartTime: new(uint32(120)),
 			}
 			peerConfig.AfiSafis[0].MpGracefulRestart = &api.MpGracefulRestart{
 				Config: &api.MpGracefulRestartConfig{
-					Enabled: true,
+					Enabled: new(true),
 				},
 			}
 		}
@@ -2671,7 +2671,7 @@ func grTestPeer(t *testing.T, open *bgp.BGPMessage) (*BgpServer, *peer) {
 	s := NewBgpServer()
 	go s.Serve()
 	require.NoError(t, s.StartBgp(context.Background(), &api.StartBgpRequest{
-		Global: &api.Global{Asn: 65000, RouterId: "1.1.1.1", ListenPort: -1},
+		Global: &api.Global{Asn: new(uint32(65000)), RouterId: new("1.1.1.1"), ListenPort: new(int32(-1))},
 	}))
 
 	// Build the peer without its FSM goroutine, like the tests above.
@@ -3139,7 +3139,7 @@ func TestGetBestFromLocalSecondaryRouteBeforeEstablished(t *testing.T) {
 			s := NewBgpServer()
 			go s.Serve()
 			require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{
-				Global: &api.Global{Asn: 65001, RouterId: "1.1.1.1", ListenPort: -1},
+				Global: &api.Global{Asn: new(uint32(65001)), RouterId: new("1.1.1.1"), ListenPort: new(int32(-1))},
 			}))
 
 			newClient := func(address string, asn uint32, secondary bool) *peer {
@@ -3265,7 +3265,7 @@ func localRestartServer(t *testing.T) *BgpServer {
 	s := NewBgpServer()
 	go s.Serve()
 	require.NoError(t, s.StartBgp(context.Background(), &api.StartBgpRequest{
-		Global: &api.Global{Asn: 65000, RouterId: "1.1.1.1", ListenPort: -1},
+		Global: &api.Global{Asn: new(uint32(65000)), RouterId: new("1.1.1.1"), ListenPort: new(int32(-1))},
 	}))
 	t.Cleanup(func() {
 		require.NoError(t, s.StopBgp(context.Background(), &api.StopBgpRequest{}))
@@ -3760,7 +3760,7 @@ func TestVRFPeerWithdrawsOldPath(t *testing.T) {
 			s := NewBgpServer()
 			go s.Serve()
 			require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{
-				Global: &api.Global{Asn: 65001, RouterId: "1.1.1.1", ListenPort: -1},
+				Global: &api.Global{Asn: new(uint32(65001)), RouterId: new("1.1.1.1"), ListenPort: new(int32(-1))},
 			}))
 			addVrf(t, s, "vrf1", "65001:100", []string{"65001:100"}, []string{"65001:100"}, 1)
 
@@ -3922,7 +3922,7 @@ func newRTCTestServer(t *testing.T) *BgpServer {
 	s := NewBgpServer()
 	go s.Serve()
 	require.NoError(t, s.StartBgp(context.Background(), &api.StartBgpRequest{
-		Global: &api.Global{Asn: 65001, RouterId: "1.1.1.1", ListenPort: -1},
+		Global: &api.Global{Asn: new(uint32(65001)), RouterId: new("1.1.1.1"), ListenPort: new(int32(-1))},
 	}))
 	t.Cleanup(func() {
 		require.NoError(t, s.StopBgp(context.Background(), &api.StopBgpRequest{}))

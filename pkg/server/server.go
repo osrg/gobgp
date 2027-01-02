@@ -3342,12 +3342,12 @@ func (s *BgpServer) StartBgp(ctx context.Context, r *api.StartBgpRequest) error 
 	}
 	return s.mgmtOperation(func() error {
 		g := r.Global
-		routerAddr, err := netip.ParseAddr(g.RouterId)
+		routerAddr, err := netip.ParseAddr(g.GetRouterId())
 		if err != nil {
-			return fmt.Errorf("invalid router-id format: %s", g.RouterId)
+			return fmt.Errorf("invalid router-id format: %s", g.GetRouterId())
 		}
 		if !routerAddr.Is4() {
-			return fmt.Errorf("router-id must be an IPv4 address: %s", g.RouterId)
+			return fmt.Errorf("router-id must be an IPv4 address: %s", g.GetRouterId())
 		}
 		for _, addr := range g.ListenAddresses {
 			if _, err := netip.ParseAddr(addr); err != nil {
@@ -3366,7 +3366,7 @@ func (s *BgpServer) StartBgp(ctx context.Context, r *api.StartBgpRequest) error 
 		if c.Config.GetPort() > 0 {
 			acceptCh := make(chan net.Conn, 32)
 			for _, addr := range c.Config.LocalAddressList {
-				l, err := netutils.NewTCPListener(s.logger, addr.String(), uint32(c.Config.GetPort()), g.BindToDevice, acceptCh)
+				l, err := netutils.NewTCPListener(s.logger, addr.String(), uint32(c.Config.GetPort()), g.GetBindToDevice(), acceptCh)
 				if err != nil {
 					return err
 				}
@@ -3385,7 +3385,7 @@ func (s *BgpServer) StartBgp(ctx context.Context, r *api.StartBgpRequest) error 
 		}
 		s.bgpConfig.Global = *c
 		if s.bfdServer != nil {
-			s.bfdServer.listenInterface = g.BindToDevice
+			s.bfdServer.listenInterface = g.GetBindToDevice()
 			if err := s.bfdServer.Start(ctx, oc.BfdConfig{Port: new(uint16(BfdServerPort))}); err != nil {
 				return err
 			}
@@ -4051,12 +4051,12 @@ func (s *BgpServer) GetBgp(ctx context.Context, r *api.GetBgpRequest) (rsp *api.
 		}
 		rsp = &api.GetBgpResponse{
 			Global: &api.Global{
-				Asn:              g.Config.GetAs(),
-				RouterId:         g.Config.RouterId.String(),
-				ListenPort:       g.Config.GetPort(),
+				Asn:              oc.CopyOptional(g.Config.As),
+				RouterId:         oc.OptionalAddr(g.Config.RouterId),
+				ListenPort:       oc.CopyOptional(g.Config.Port),
 				ListenAddresses:  l,
-				UseMultiplePaths: g.UseMultiplePaths.Config.GetEnabled(),
-				BindToDevice:     g.Config.GetBindToDevice(),
+				UseMultiplePaths: oc.CopyOptional(g.UseMultiplePaths.Config.Enabled),
+				BindToDevice:     oc.CopyOptional(g.Config.BindToDevice),
 			},
 		}
 		return nil
@@ -4160,7 +4160,7 @@ func (s *BgpServer) ListPeer(ctx context.Context, r *api.ListPeerRequest, fn fun
 			}
 			for _, family := range peer.configuredRFlist() {
 				for i, afisafi := range p.AfiSafis {
-					if !afisafi.Config.Enabled {
+					if !afisafi.Config.GetEnabled() {
 						continue
 					}
 					c := afisafi.Config

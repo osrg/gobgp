@@ -309,15 +309,15 @@ For example, when adding or updating a peer:
 ```go
 peer := &api.Peer{
     Conf: &api.PeerConf{
-        NeighborAddress: "192.0.2.2",
-        PeerAsn:         65002,
+        NeighborAddress: new("192.0.2.2"),
+        PeerAsn:         new(uint32(65002)),
     },
     Bfd: &api.BfdPeerConfig{
-        Enabled:                  true,
-        Port:                     3784,
-        DesiredMinimumTxInterval: 300000,
-        RequiredMinimumReceive:   300000,
-        DetectionMultiplier:      3,
+        Enabled:                  new(true),
+        Port:                     new(uint32(3784)),
+        DesiredMinimumTxInterval: new(uint32(300000)),
+        RequiredMinimumReceive:   new(uint32(300000)),
+        DetectionMultiplier:      new(uint32(3)),
     },
 }
 ```

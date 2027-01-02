@@ -7462,8 +7462,8 @@ func (x *PolicyNames) GetNames() []string {
 type PrefixLimit struct {
 	state                protoimpl.MessageState `protogen:"open.v1"`
 	Family               *Family                `protobuf:"bytes,1,opt,name=family,proto3" json:"family,omitempty"`
-	MaxPrefixes          uint32                 `protobuf:"varint,2,opt,name=max_prefixes,json=maxPrefixes,proto3" json:"max_prefixes,omitempty"`
-	ShutdownThresholdPct uint32                 `protobuf:"varint,3,opt,name=shutdown_threshold_pct,json=shutdownThresholdPct,proto3" json:"shutdown_threshold_pct,omitempty"`
+	MaxPrefixes          *uint32                `protobuf:"varint,2,opt,name=max_prefixes,json=maxPrefixes,proto3,oneof" json:"max_prefixes,omitempty"`
+	ShutdownThresholdPct *uint32                `protobuf:"varint,3,opt,name=shutdown_threshold_pct,json=shutdownThresholdPct,proto3,oneof" json:"shutdown_threshold_pct,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
 }
@@ -7506,38 +7506,39 @@ func (x *PrefixLimit) GetFamily() *Family {
 }
 
 func (x *PrefixLimit) GetMaxPrefixes() uint32 {
-	if x != nil {
-		return x.MaxPrefixes
+	if x != nil && x.MaxPrefixes != nil {
+		return *x.MaxPrefixes
 	}
 	return 0
 }
 
 func (x *PrefixLimit) GetShutdownThresholdPct() uint32 {
-	if x != nil {
-		return x.ShutdownThresholdPct
+	if x != nil && x.ShutdownThresholdPct != nil {
+		return *x.ShutdownThresholdPct
 	}
 	return 0
 }
 
 type PeerConf struct {
-	state                protoimpl.MessageState `protogen:"open.v1"`
-	AuthPassword         string                 `protobuf:"bytes,1,opt,name=auth_password,json=authPassword,proto3" json:"auth_password,omitempty"`
-	Description          string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
-	LocalAsn             uint32                 `protobuf:"varint,3,opt,name=local_asn,json=localAsn,proto3" json:"local_asn,omitempty"`
-	NeighborAddress      string                 `protobuf:"bytes,4,opt,name=neighbor_address,json=neighborAddress,proto3" json:"neighbor_address,omitempty"`
-	PeerAsn              uint32                 `protobuf:"varint,5,opt,name=peer_asn,json=peerAsn,proto3" json:"peer_asn,omitempty"`
-	PeerGroup            string                 `protobuf:"bytes,6,opt,name=peer_group,json=peerGroup,proto3" json:"peer_group,omitempty"`
-	Type                 PeerType               `protobuf:"varint,7,opt,name=type,proto3,enum=api.PeerType" json:"type,omitempty"`
-	RemovePrivate        RemovePrivate          `protobuf:"varint,8,opt,name=remove_private,json=removePrivate,proto3,enum=api.RemovePrivate" json:"remove_private,omitempty"`
-	RouteFlapDamping     bool                   `protobuf:"varint,9,opt,name=route_flap_damping,json=routeFlapDamping,proto3" json:"route_flap_damping,omitempty"`
-	SendCommunity        uint32                 `protobuf:"varint,10,opt,name=send_community,json=sendCommunity,proto3" json:"send_community,omitempty"`
-	NeighborInterface    string                 `protobuf:"bytes,11,opt,name=neighbor_interface,json=neighborInterface,proto3" json:"neighbor_interface,omitempty"`
-	Vrf                  string                 `protobuf:"bytes,12,opt,name=vrf,proto3" json:"vrf,omitempty"`
-	AllowOwnAsn          uint32                 `protobuf:"varint,13,opt,name=allow_own_asn,json=allowOwnAsn,proto3" json:"allow_own_asn,omitempty"`
-	ReplacePeerAsn       bool                   `protobuf:"varint,14,opt,name=replace_peer_asn,json=replacePeerAsn,proto3" json:"replace_peer_asn,omitempty"`
-	AdminDown            bool                   `protobuf:"varint,15,opt,name=admin_down,json=adminDown,proto3" json:"admin_down,omitempty"`
-	SendSoftwareVersion  bool                   `protobuf:"varint,16,opt,name=send_software_version,json=sendSoftwareVersion,proto3" json:"send_software_version,omitempty"`
-	AllowAspathLoopLocal bool                   `protobuf:"varint,17,opt,name=allow_aspath_loop_local,json=allowAspathLoopLocal,proto3" json:"allow_aspath_loop_local,omitempty"`
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	AuthPassword    *string                `protobuf:"bytes,1,opt,name=auth_password,json=authPassword,proto3,oneof" json:"auth_password,omitempty"`
+	Description     *string                `protobuf:"bytes,2,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	LocalAsn        *uint32                `protobuf:"varint,3,opt,name=local_asn,json=localAsn,proto3,oneof" json:"local_asn,omitempty"`
+	NeighborAddress *string                `protobuf:"bytes,4,opt,name=neighbor_address,json=neighborAddress,proto3,oneof" json:"neighbor_address,omitempty"`
+	PeerAsn         *uint32                `protobuf:"varint,5,opt,name=peer_asn,json=peerAsn,proto3,oneof" json:"peer_asn,omitempty"`
+	PeerGroup       *string                `protobuf:"bytes,6,opt,name=peer_group,json=peerGroup,proto3,oneof" json:"peer_group,omitempty"`
+	Type            *PeerType              `protobuf:"varint,7,opt,name=type,proto3,enum=api.PeerType,oneof" json:"type,omitempty"`
+	// REMOVE_PRIVATE_UNSPECIFIED means that private AS numbers are not removed.
+	RemovePrivate        *RemovePrivate `protobuf:"varint,8,opt,name=remove_private,json=removePrivate,proto3,enum=api.RemovePrivate,oneof" json:"remove_private,omitempty"`
+	RouteFlapDamping     *bool          `protobuf:"varint,9,opt,name=route_flap_damping,json=routeFlapDamping,proto3,oneof" json:"route_flap_damping,omitempty"`
+	SendCommunity        *uint32        `protobuf:"varint,10,opt,name=send_community,json=sendCommunity,proto3,oneof" json:"send_community,omitempty"`
+	NeighborInterface    *string        `protobuf:"bytes,11,opt,name=neighbor_interface,json=neighborInterface,proto3,oneof" json:"neighbor_interface,omitempty"`
+	Vrf                  *string        `protobuf:"bytes,12,opt,name=vrf,proto3,oneof" json:"vrf,omitempty"`
+	AllowOwnAsn          *uint32        `protobuf:"varint,13,opt,name=allow_own_asn,json=allowOwnAsn,proto3,oneof" json:"allow_own_asn,omitempty"`
+	ReplacePeerAsn       *bool          `protobuf:"varint,14,opt,name=replace_peer_asn,json=replacePeerAsn,proto3,oneof" json:"replace_peer_asn,omitempty"`
+	AdminDown            *bool          `protobuf:"varint,15,opt,name=admin_down,json=adminDown,proto3,oneof" json:"admin_down,omitempty"`
+	SendSoftwareVersion  *bool          `protobuf:"varint,16,opt,name=send_software_version,json=sendSoftwareVersion,proto3,oneof" json:"send_software_version,omitempty"`
+	AllowAspathLoopLocal *bool          `protobuf:"varint,17,opt,name=allow_aspath_loop_local,json=allowAspathLoopLocal,proto3,oneof" json:"allow_aspath_loop_local,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
 }
@@ -7573,139 +7574,140 @@ func (*PeerConf) Descriptor() ([]byte, []int) {
 }
 
 func (x *PeerConf) GetAuthPassword() string {
-	if x != nil {
-		return x.AuthPassword
+	if x != nil && x.AuthPassword != nil {
+		return *x.AuthPassword
 	}
 	return ""
 }
 
 func (x *PeerConf) GetDescription() string {
-	if x != nil {
-		return x.Description
+	if x != nil && x.Description != nil {
+		return *x.Description
 	}
 	return ""
 }
 
 func (x *PeerConf) GetLocalAsn() uint32 {
-	if x != nil {
-		return x.LocalAsn
+	if x != nil && x.LocalAsn != nil {
+		return *x.LocalAsn
 	}
 	return 0
 }
 
 func (x *PeerConf) GetNeighborAddress() string {
-	if x != nil {
-		return x.NeighborAddress
+	if x != nil && x.NeighborAddress != nil {
+		return *x.NeighborAddress
 	}
 	return ""
 }
 
 func (x *PeerConf) GetPeerAsn() uint32 {
-	if x != nil {
-		return x.PeerAsn
+	if x != nil && x.PeerAsn != nil {
+		return *x.PeerAsn
 	}
 	return 0
 }
 
 func (x *PeerConf) GetPeerGroup() string {
-	if x != nil {
-		return x.PeerGroup
+	if x != nil && x.PeerGroup != nil {
+		return *x.PeerGroup
 	}
 	return ""
 }
 
 func (x *PeerConf) GetType() PeerType {
-	if x != nil {
-		return x.Type
+	if x != nil && x.Type != nil {
+		return *x.Type
 	}
 	return PeerType_PEER_TYPE_UNSPECIFIED
 }
 
 func (x *PeerConf) GetRemovePrivate() RemovePrivate {
-	if x != nil {
-		return x.RemovePrivate
+	if x != nil && x.RemovePrivate != nil {
+		return *x.RemovePrivate
 	}
 	return RemovePrivate_REMOVE_PRIVATE_UNSPECIFIED
 }
 
 func (x *PeerConf) GetRouteFlapDamping() bool {
-	if x != nil {
-		return x.RouteFlapDamping
+	if x != nil && x.RouteFlapDamping != nil {
+		return *x.RouteFlapDamping
 	}
 	return false
 }
 
 func (x *PeerConf) GetSendCommunity() uint32 {
-	if x != nil {
-		return x.SendCommunity
+	if x != nil && x.SendCommunity != nil {
+		return *x.SendCommunity
 	}
 	return 0
 }
 
 func (x *PeerConf) GetNeighborInterface() string {
-	if x != nil {
-		return x.NeighborInterface
+	if x != nil && x.NeighborInterface != nil {
+		return *x.NeighborInterface
 	}
 	return ""
 }
 
 func (x *PeerConf) GetVrf() string {
-	if x != nil {
-		return x.Vrf
+	if x != nil && x.Vrf != nil {
+		return *x.Vrf
 	}
 	return ""
 }
 
 func (x *PeerConf) GetAllowOwnAsn() uint32 {
-	if x != nil {
-		return x.AllowOwnAsn
+	if x != nil && x.AllowOwnAsn != nil {
+		return *x.AllowOwnAsn
 	}
 	return 0
 }
 
 func (x *PeerConf) GetReplacePeerAsn() bool {
-	if x != nil {
-		return x.ReplacePeerAsn
+	if x != nil && x.ReplacePeerAsn != nil {
+		return *x.ReplacePeerAsn
 	}
 	return false
 }
 
 func (x *PeerConf) GetAdminDown() bool {
-	if x != nil {
-		return x.AdminDown
+	if x != nil && x.AdminDown != nil {
+		return *x.AdminDown
 	}
 	return false
 }
 
 func (x *PeerConf) GetSendSoftwareVersion() bool {
-	if x != nil {
-		return x.SendSoftwareVersion
+	if x != nil && x.SendSoftwareVersion != nil {
+		return *x.SendSoftwareVersion
 	}
 	return false
 }
 
 func (x *PeerConf) GetAllowAspathLoopLocal() bool {
-	if x != nil {
-		return x.AllowAspathLoopLocal
+	if x != nil && x.AllowAspathLoopLocal != nil {
+		return *x.AllowAspathLoopLocal
 	}
 	return false
 }
 
 type PeerGroupConf struct {
-	state                protoimpl.MessageState `protogen:"open.v1"`
-	AuthPassword         string                 `protobuf:"bytes,1,opt,name=auth_password,json=authPassword,proto3" json:"auth_password,omitempty"`
-	Description          string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
-	LocalAsn             uint32                 `protobuf:"varint,3,opt,name=local_asn,json=localAsn,proto3" json:"local_asn,omitempty"`
-	PeerAsn              uint32                 `protobuf:"varint,4,opt,name=peer_asn,json=peerAsn,proto3" json:"peer_asn,omitempty"`
-	PeerGroupName        string                 `protobuf:"bytes,5,opt,name=peer_group_name,json=peerGroupName,proto3" json:"peer_group_name,omitempty"`
-	Type                 PeerType               `protobuf:"varint,6,opt,name=type,proto3,enum=api.PeerType" json:"type,omitempty"`
-	RemovePrivate        RemovePrivate          `protobuf:"varint,7,opt,name=remove_private,json=removePrivate,proto3,enum=api.RemovePrivate" json:"remove_private,omitempty"`
-	RouteFlapDamping     bool                   `protobuf:"varint,8,opt,name=route_flap_damping,json=routeFlapDamping,proto3" json:"route_flap_damping,omitempty"`
-	SendCommunity        uint32                 `protobuf:"varint,9,opt,name=send_community,json=sendCommunity,proto3" json:"send_community,omitempty"`
-	SendSoftwareVersion  bool                   `protobuf:"varint,10,opt,name=send_software_version,json=sendSoftwareVersion,proto3" json:"send_software_version,omitempty"`
-	AllowOwnAsn          uint32                 `protobuf:"varint,11,opt,name=allow_own_asn,json=allowOwnAsn,proto3" json:"allow_own_asn,omitempty"`
-	ReplacePeerAsn       bool                   `protobuf:"varint,12,opt,name=replace_peer_asn,json=replacePeerAsn,proto3" json:"replace_peer_asn,omitempty"`
-	AllowAspathLoopLocal bool                   `protobuf:"varint,13,opt,name=allow_aspath_loop_local,json=allowAspathLoopLocal,proto3" json:"allow_aspath_loop_local,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AuthPassword  *string                `protobuf:"bytes,1,opt,name=auth_password,json=authPassword,proto3,oneof" json:"auth_password,omitempty"`
+	Description   *string                `protobuf:"bytes,2,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	LocalAsn      *uint32                `protobuf:"varint,3,opt,name=local_asn,json=localAsn,proto3,oneof" json:"local_asn,omitempty"`
+	PeerAsn       *uint32                `protobuf:"varint,4,opt,name=peer_asn,json=peerAsn,proto3,oneof" json:"peer_asn,omitempty"`
+	PeerGroupName *string                `protobuf:"bytes,5,opt,name=peer_group_name,json=peerGroupName,proto3,oneof" json:"peer_group_name,omitempty"`
+	Type          *PeerType              `protobuf:"varint,6,opt,name=type,proto3,enum=api.PeerType,oneof" json:"type,omitempty"`
+	// REMOVE_PRIVATE_UNSPECIFIED means that private AS numbers are not removed.
+	RemovePrivate        *RemovePrivate `protobuf:"varint,7,opt,name=remove_private,json=removePrivate,proto3,enum=api.RemovePrivate,oneof" json:"remove_private,omitempty"`
+	RouteFlapDamping     *bool          `protobuf:"varint,8,opt,name=route_flap_damping,json=routeFlapDamping,proto3,oneof" json:"route_flap_damping,omitempty"`
+	SendCommunity        *uint32        `protobuf:"varint,9,opt,name=send_community,json=sendCommunity,proto3,oneof" json:"send_community,omitempty"`
+	SendSoftwareVersion  *bool          `protobuf:"varint,10,opt,name=send_software_version,json=sendSoftwareVersion,proto3,oneof" json:"send_software_version,omitempty"`
+	AllowOwnAsn          *uint32        `protobuf:"varint,11,opt,name=allow_own_asn,json=allowOwnAsn,proto3,oneof" json:"allow_own_asn,omitempty"`
+	ReplacePeerAsn       *bool          `protobuf:"varint,12,opt,name=replace_peer_asn,json=replacePeerAsn,proto3,oneof" json:"replace_peer_asn,omitempty"`
+	AllowAspathLoopLocal *bool          `protobuf:"varint,13,opt,name=allow_aspath_loop_local,json=allowAspathLoopLocal,proto3,oneof" json:"allow_aspath_loop_local,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
 }
@@ -7741,92 +7743,92 @@ func (*PeerGroupConf) Descriptor() ([]byte, []int) {
 }
 
 func (x *PeerGroupConf) GetAuthPassword() string {
-	if x != nil {
-		return x.AuthPassword
+	if x != nil && x.AuthPassword != nil {
+		return *x.AuthPassword
 	}
 	return ""
 }
 
 func (x *PeerGroupConf) GetDescription() string {
-	if x != nil {
-		return x.Description
+	if x != nil && x.Description != nil {
+		return *x.Description
 	}
 	return ""
 }
 
 func (x *PeerGroupConf) GetLocalAsn() uint32 {
-	if x != nil {
-		return x.LocalAsn
+	if x != nil && x.LocalAsn != nil {
+		return *x.LocalAsn
 	}
 	return 0
 }
 
 func (x *PeerGroupConf) GetPeerAsn() uint32 {
-	if x != nil {
-		return x.PeerAsn
+	if x != nil && x.PeerAsn != nil {
+		return *x.PeerAsn
 	}
 	return 0
 }
 
 func (x *PeerGroupConf) GetPeerGroupName() string {
-	if x != nil {
-		return x.PeerGroupName
+	if x != nil && x.PeerGroupName != nil {
+		return *x.PeerGroupName
 	}
 	return ""
 }
 
 func (x *PeerGroupConf) GetType() PeerType {
-	if x != nil {
-		return x.Type
+	if x != nil && x.Type != nil {
+		return *x.Type
 	}
 	return PeerType_PEER_TYPE_UNSPECIFIED
 }
 
 func (x *PeerGroupConf) GetRemovePrivate() RemovePrivate {
-	if x != nil {
-		return x.RemovePrivate
+	if x != nil && x.RemovePrivate != nil {
+		return *x.RemovePrivate
 	}
 	return RemovePrivate_REMOVE_PRIVATE_UNSPECIFIED
 }
 
 func (x *PeerGroupConf) GetRouteFlapDamping() bool {
-	if x != nil {
-		return x.RouteFlapDamping
+	if x != nil && x.RouteFlapDamping != nil {
+		return *x.RouteFlapDamping
 	}
 	return false
 }
 
 func (x *PeerGroupConf) GetSendCommunity() uint32 {
-	if x != nil {
-		return x.SendCommunity
+	if x != nil && x.SendCommunity != nil {
+		return *x.SendCommunity
 	}
 	return 0
 }
 
 func (x *PeerGroupConf) GetSendSoftwareVersion() bool {
-	if x != nil {
-		return x.SendSoftwareVersion
+	if x != nil && x.SendSoftwareVersion != nil {
+		return *x.SendSoftwareVersion
 	}
 	return false
 }
 
 func (x *PeerGroupConf) GetAllowOwnAsn() uint32 {
-	if x != nil {
-		return x.AllowOwnAsn
+	if x != nil && x.AllowOwnAsn != nil {
+		return *x.AllowOwnAsn
 	}
 	return 0
 }
 
 func (x *PeerGroupConf) GetReplacePeerAsn() bool {
-	if x != nil {
-		return x.ReplacePeerAsn
+	if x != nil && x.ReplacePeerAsn != nil {
+		return *x.ReplacePeerAsn
 	}
 	return false
 }
 
 func (x *PeerGroupConf) GetAllowAspathLoopLocal() bool {
-	if x != nil {
-		return x.AllowAspathLoopLocal
+	if x != nil && x.AllowAspathLoopLocal != nil {
+		return *x.AllowAspathLoopLocal
 	}
 	return false
 }
@@ -7957,8 +7959,8 @@ func (x *PeerGroupState) GetTotalPrefixes() uint32 {
 
 type TtlSecurity struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Enabled       bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	TtlMin        uint32                 `protobuf:"varint,2,opt,name=ttl_min,json=ttlMin,proto3" json:"ttl_min,omitempty"`
+	Enabled       *bool                  `protobuf:"varint,1,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
+	TtlMin        *uint32                `protobuf:"varint,2,opt,name=ttl_min,json=ttlMin,proto3,oneof" json:"ttl_min,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7994,23 +7996,23 @@ func (*TtlSecurity) Descriptor() ([]byte, []int) {
 }
 
 func (x *TtlSecurity) GetEnabled() bool {
-	if x != nil {
-		return x.Enabled
+	if x != nil && x.Enabled != nil {
+		return *x.Enabled
 	}
 	return false
 }
 
 func (x *TtlSecurity) GetTtlMin() uint32 {
-	if x != nil {
-		return x.TtlMin
+	if x != nil && x.TtlMin != nil {
+		return *x.TtlMin
 	}
 	return 0
 }
 
 type EbgpMultihop struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Enabled       bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	MultihopTtl   uint32                 `protobuf:"varint,2,opt,name=multihop_ttl,json=multihopTtl,proto3" json:"multihop_ttl,omitempty"`
+	Enabled       *bool                  `protobuf:"varint,1,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
+	MultihopTtl   *uint32                `protobuf:"varint,2,opt,name=multihop_ttl,json=multihopTtl,proto3,oneof" json:"multihop_ttl,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -8046,23 +8048,23 @@ func (*EbgpMultihop) Descriptor() ([]byte, []int) {
 }
 
 func (x *EbgpMultihop) GetEnabled() bool {
-	if x != nil {
-		return x.Enabled
+	if x != nil && x.Enabled != nil {
+		return *x.Enabled
 	}
 	return false
 }
 
 func (x *EbgpMultihop) GetMultihopTtl() uint32 {
-	if x != nil {
-		return x.MultihopTtl
+	if x != nil && x.MultihopTtl != nil {
+		return *x.MultihopTtl
 	}
 	return 0
 }
 
 type RouteReflector struct {
 	state                   protoimpl.MessageState `protogen:"open.v1"`
-	RouteReflectorClient    bool                   `protobuf:"varint,1,opt,name=route_reflector_client,json=routeReflectorClient,proto3" json:"route_reflector_client,omitempty"`
-	RouteReflectorClusterId string                 `protobuf:"bytes,2,opt,name=route_reflector_cluster_id,json=routeReflectorClusterId,proto3" json:"route_reflector_cluster_id,omitempty"`
+	RouteReflectorClient    *bool                  `protobuf:"varint,1,opt,name=route_reflector_client,json=routeReflectorClient,proto3,oneof" json:"route_reflector_client,omitempty"`
+	RouteReflectorClusterId *string                `protobuf:"bytes,2,opt,name=route_reflector_cluster_id,json=routeReflectorClusterId,proto3,oneof" json:"route_reflector_cluster_id,omitempty"`
 	unknownFields           protoimpl.UnknownFields
 	sizeCache               protoimpl.SizeCache
 }
@@ -8098,15 +8100,15 @@ func (*RouteReflector) Descriptor() ([]byte, []int) {
 }
 
 func (x *RouteReflector) GetRouteReflectorClient() bool {
-	if x != nil {
-		return x.RouteReflectorClient
+	if x != nil && x.RouteReflectorClient != nil {
+		return *x.RouteReflectorClient
 	}
 	return false
 }
 
 func (x *RouteReflector) GetRouteReflectorClusterId() string {
-	if x != nil {
-		return x.RouteReflectorClusterId
+	if x != nil && x.RouteReflectorClusterId != nil {
+		return *x.RouteReflectorClusterId
 	}
 	return ""
 }
@@ -8589,11 +8591,11 @@ func (x *Timers) GetState() *TimersState {
 
 type TimersConfig struct {
 	state                        protoimpl.MessageState `protogen:"open.v1"`
-	ConnectRetry                 uint64                 `protobuf:"varint,1,opt,name=connect_retry,json=connectRetry,proto3" json:"connect_retry,omitempty"`
-	HoldTime                     uint64                 `protobuf:"varint,2,opt,name=hold_time,json=holdTime,proto3" json:"hold_time,omitempty"`
-	KeepaliveInterval            uint64                 `protobuf:"varint,3,opt,name=keepalive_interval,json=keepaliveInterval,proto3" json:"keepalive_interval,omitempty"`
-	MinimumAdvertisementInterval uint64                 `protobuf:"varint,4,opt,name=minimum_advertisement_interval,json=minimumAdvertisementInterval,proto3" json:"minimum_advertisement_interval,omitempty"`
-	IdleHoldTimeAfterReset       uint64                 `protobuf:"varint,5,opt,name=idle_hold_time_after_reset,json=idleHoldTimeAfterReset,proto3" json:"idle_hold_time_after_reset,omitempty"`
+	ConnectRetry                 *uint64                `protobuf:"varint,1,opt,name=connect_retry,json=connectRetry,proto3,oneof" json:"connect_retry,omitempty"`
+	HoldTime                     *uint64                `protobuf:"varint,2,opt,name=hold_time,json=holdTime,proto3,oneof" json:"hold_time,omitempty"`
+	KeepaliveInterval            *uint64                `protobuf:"varint,3,opt,name=keepalive_interval,json=keepaliveInterval,proto3,oneof" json:"keepalive_interval,omitempty"`
+	MinimumAdvertisementInterval *uint64                `protobuf:"varint,4,opt,name=minimum_advertisement_interval,json=minimumAdvertisementInterval,proto3,oneof" json:"minimum_advertisement_interval,omitempty"`
+	IdleHoldTimeAfterReset       *uint64                `protobuf:"varint,5,opt,name=idle_hold_time_after_reset,json=idleHoldTimeAfterReset,proto3,oneof" json:"idle_hold_time_after_reset,omitempty"`
 	unknownFields                protoimpl.UnknownFields
 	sizeCache                    protoimpl.SizeCache
 }
@@ -8629,36 +8631,36 @@ func (*TimersConfig) Descriptor() ([]byte, []int) {
 }
 
 func (x *TimersConfig) GetConnectRetry() uint64 {
-	if x != nil {
-		return x.ConnectRetry
+	if x != nil && x.ConnectRetry != nil {
+		return *x.ConnectRetry
 	}
 	return 0
 }
 
 func (x *TimersConfig) GetHoldTime() uint64 {
-	if x != nil {
-		return x.HoldTime
+	if x != nil && x.HoldTime != nil {
+		return *x.HoldTime
 	}
 	return 0
 }
 
 func (x *TimersConfig) GetKeepaliveInterval() uint64 {
-	if x != nil {
-		return x.KeepaliveInterval
+	if x != nil && x.KeepaliveInterval != nil {
+		return *x.KeepaliveInterval
 	}
 	return 0
 }
 
 func (x *TimersConfig) GetMinimumAdvertisementInterval() uint64 {
-	if x != nil {
-		return x.MinimumAdvertisementInterval
+	if x != nil && x.MinimumAdvertisementInterval != nil {
+		return *x.MinimumAdvertisementInterval
 	}
 	return 0
 }
 
 func (x *TimersConfig) GetIdleHoldTimeAfterReset() uint64 {
-	if x != nil {
-		return x.IdleHoldTimeAfterReset
+	if x != nil && x.IdleHoldTimeAfterReset != nil {
+		return *x.IdleHoldTimeAfterReset
 	}
 	return 0
 }
@@ -8757,15 +8759,15 @@ func (x *TimersState) GetDowntime() *timestamppb.Timestamp {
 
 type Transport struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	LocalAddress  string                 `protobuf:"bytes,1,opt,name=local_address,json=localAddress,proto3" json:"local_address,omitempty"`
-	LocalPort     uint32                 `protobuf:"varint,2,opt,name=local_port,json=localPort,proto3" json:"local_port,omitempty"`
-	MtuDiscovery  bool                   `protobuf:"varint,3,opt,name=mtu_discovery,json=mtuDiscovery,proto3" json:"mtu_discovery,omitempty"`
-	PassiveMode   bool                   `protobuf:"varint,4,opt,name=passive_mode,json=passiveMode,proto3" json:"passive_mode,omitempty"`
-	RemoteAddress string                 `protobuf:"bytes,5,opt,name=remote_address,json=remoteAddress,proto3" json:"remote_address,omitempty"`
-	RemotePort    uint32                 `protobuf:"varint,6,opt,name=remote_port,json=remotePort,proto3" json:"remote_port,omitempty"`
-	TcpMss        uint32                 `protobuf:"varint,7,opt,name=tcp_mss,json=tcpMss,proto3" json:"tcp_mss,omitempty"`
-	BindInterface string                 `protobuf:"bytes,8,opt,name=bind_interface,json=bindInterface,proto3" json:"bind_interface,omitempty"`
-	IpTos         uint32                 `protobuf:"varint,9,opt,name=ip_tos,json=ipTos,proto3" json:"ip_tos,omitempty"`
+	LocalAddress  *string                `protobuf:"bytes,1,opt,name=local_address,json=localAddress,proto3,oneof" json:"local_address,omitempty"`
+	LocalPort     *uint32                `protobuf:"varint,2,opt,name=local_port,json=localPort,proto3,oneof" json:"local_port,omitempty"`
+	MtuDiscovery  *bool                  `protobuf:"varint,3,opt,name=mtu_discovery,json=mtuDiscovery,proto3,oneof" json:"mtu_discovery,omitempty"`
+	PassiveMode   *bool                  `protobuf:"varint,4,opt,name=passive_mode,json=passiveMode,proto3,oneof" json:"passive_mode,omitempty"`
+	RemoteAddress *string                `protobuf:"bytes,5,opt,name=remote_address,json=remoteAddress,proto3,oneof" json:"remote_address,omitempty"`
+	RemotePort    *uint32                `protobuf:"varint,6,opt,name=remote_port,json=remotePort,proto3,oneof" json:"remote_port,omitempty"`
+	TcpMss        *uint32                `protobuf:"varint,7,opt,name=tcp_mss,json=tcpMss,proto3,oneof" json:"tcp_mss,omitempty"`
+	BindInterface *string                `protobuf:"bytes,8,opt,name=bind_interface,json=bindInterface,proto3,oneof" json:"bind_interface,omitempty"`
+	IpTos         *uint32                `protobuf:"varint,9,opt,name=ip_tos,json=ipTos,proto3,oneof" json:"ip_tos,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -8801,72 +8803,72 @@ func (*Transport) Descriptor() ([]byte, []int) {
 }
 
 func (x *Transport) GetLocalAddress() string {
-	if x != nil {
-		return x.LocalAddress
+	if x != nil && x.LocalAddress != nil {
+		return *x.LocalAddress
 	}
 	return ""
 }
 
 func (x *Transport) GetLocalPort() uint32 {
-	if x != nil {
-		return x.LocalPort
+	if x != nil && x.LocalPort != nil {
+		return *x.LocalPort
 	}
 	return 0
 }
 
 func (x *Transport) GetMtuDiscovery() bool {
-	if x != nil {
-		return x.MtuDiscovery
+	if x != nil && x.MtuDiscovery != nil {
+		return *x.MtuDiscovery
 	}
 	return false
 }
 
 func (x *Transport) GetPassiveMode() bool {
-	if x != nil {
-		return x.PassiveMode
+	if x != nil && x.PassiveMode != nil {
+		return *x.PassiveMode
 	}
 	return false
 }
 
 func (x *Transport) GetRemoteAddress() string {
-	if x != nil {
-		return x.RemoteAddress
+	if x != nil && x.RemoteAddress != nil {
+		return *x.RemoteAddress
 	}
 	return ""
 }
 
 func (x *Transport) GetRemotePort() uint32 {
-	if x != nil {
-		return x.RemotePort
+	if x != nil && x.RemotePort != nil {
+		return *x.RemotePort
 	}
 	return 0
 }
 
 func (x *Transport) GetTcpMss() uint32 {
-	if x != nil {
-		return x.TcpMss
+	if x != nil && x.TcpMss != nil {
+		return *x.TcpMss
 	}
 	return 0
 }
 
 func (x *Transport) GetBindInterface() string {
-	if x != nil {
-		return x.BindInterface
+	if x != nil && x.BindInterface != nil {
+		return *x.BindInterface
 	}
 	return ""
 }
 
 func (x *Transport) GetIpTos() uint32 {
-	if x != nil {
-		return x.IpTos
+	if x != nil && x.IpTos != nil {
+		return *x.IpTos
 	}
 	return 0
 }
 
 type RouteServer struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
-	RouteServerClient bool                   `protobuf:"varint,1,opt,name=route_server_client,json=routeServerClient,proto3" json:"route_server_client,omitempty"`
-	SecondaryRoute    bool                   `protobuf:"varint,2,opt,name=secondary_route,json=secondaryRoute,proto3" json:"secondary_route,omitempty"`
+	RouteServerClient *bool                  `protobuf:"varint,1,opt,name=route_server_client,json=routeServerClient,proto3,oneof" json:"route_server_client,omitempty"`
+	SecondaryRoute    *bool                  `protobuf:"varint,2,opt,name=secondary_route,json=secondaryRoute,proto3,oneof" json:"secondary_route,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -8902,32 +8904,32 @@ func (*RouteServer) Descriptor() ([]byte, []int) {
 }
 
 func (x *RouteServer) GetRouteServerClient() bool {
-	if x != nil {
-		return x.RouteServerClient
+	if x != nil && x.RouteServerClient != nil {
+		return *x.RouteServerClient
 	}
 	return false
 }
 
 func (x *RouteServer) GetSecondaryRoute() bool {
-	if x != nil {
-		return x.SecondaryRoute
+	if x != nil && x.SecondaryRoute != nil {
+		return *x.SecondaryRoute
 	}
 	return false
 }
 
 type GracefulRestart struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
-	Enabled             bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	RestartTime         uint32                 `protobuf:"varint,2,opt,name=restart_time,json=restartTime,proto3" json:"restart_time,omitempty"`
-	HelperOnly          bool                   `protobuf:"varint,3,opt,name=helper_only,json=helperOnly,proto3" json:"helper_only,omitempty"`
-	DeferralTime        uint32                 `protobuf:"varint,4,opt,name=deferral_time,json=deferralTime,proto3" json:"deferral_time,omitempty"`
-	NotificationEnabled bool                   `protobuf:"varint,5,opt,name=notification_enabled,json=notificationEnabled,proto3" json:"notification_enabled,omitempty"`
-	LonglivedEnabled    bool                   `protobuf:"varint,6,opt,name=longlived_enabled,json=longlivedEnabled,proto3" json:"longlived_enabled,omitempty"`
-	StaleRoutesTime     uint32                 `protobuf:"varint,7,opt,name=stale_routes_time,json=staleRoutesTime,proto3" json:"stale_routes_time,omitempty"`
+	Enabled             *bool                  `protobuf:"varint,1,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
+	RestartTime         *uint32                `protobuf:"varint,2,opt,name=restart_time,json=restartTime,proto3,oneof" json:"restart_time,omitempty"`
+	HelperOnly          *bool                  `protobuf:"varint,3,opt,name=helper_only,json=helperOnly,proto3,oneof" json:"helper_only,omitempty"`
+	DeferralTime        *uint32                `protobuf:"varint,4,opt,name=deferral_time,json=deferralTime,proto3,oneof" json:"deferral_time,omitempty"`
+	NotificationEnabled *bool                  `protobuf:"varint,5,opt,name=notification_enabled,json=notificationEnabled,proto3,oneof" json:"notification_enabled,omitempty"`
+	LonglivedEnabled    *bool                  `protobuf:"varint,6,opt,name=longlived_enabled,json=longlivedEnabled,proto3,oneof" json:"longlived_enabled,omitempty"`
+	StaleRoutesTime     *uint32                `protobuf:"varint,7,opt,name=stale_routes_time,json=staleRoutesTime,proto3,oneof" json:"stale_routes_time,omitempty"`
 	PeerRestartTime     uint32                 `protobuf:"varint,8,opt,name=peer_restart_time,json=peerRestartTime,proto3" json:"peer_restart_time,omitempty"`
 	PeerRestarting      bool                   `protobuf:"varint,9,opt,name=peer_restarting,json=peerRestarting,proto3" json:"peer_restarting,omitempty"`
 	LocalRestarting     bool                   `protobuf:"varint,10,opt,name=local_restarting,json=localRestarting,proto3" json:"local_restarting,omitempty"`
-	Mode                string                 `protobuf:"bytes,11,opt,name=mode,proto3" json:"mode,omitempty"`
+	Mode                *string                `protobuf:"bytes,11,opt,name=mode,proto3,oneof" json:"mode,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -8963,50 +8965,50 @@ func (*GracefulRestart) Descriptor() ([]byte, []int) {
 }
 
 func (x *GracefulRestart) GetEnabled() bool {
-	if x != nil {
-		return x.Enabled
+	if x != nil && x.Enabled != nil {
+		return *x.Enabled
 	}
 	return false
 }
 
 func (x *GracefulRestart) GetRestartTime() uint32 {
-	if x != nil {
-		return x.RestartTime
+	if x != nil && x.RestartTime != nil {
+		return *x.RestartTime
 	}
 	return 0
 }
 
 func (x *GracefulRestart) GetHelperOnly() bool {
-	if x != nil {
-		return x.HelperOnly
+	if x != nil && x.HelperOnly != nil {
+		return *x.HelperOnly
 	}
 	return false
 }
 
 func (x *GracefulRestart) GetDeferralTime() uint32 {
-	if x != nil {
-		return x.DeferralTime
+	if x != nil && x.DeferralTime != nil {
+		return *x.DeferralTime
 	}
 	return 0
 }
 
 func (x *GracefulRestart) GetNotificationEnabled() bool {
-	if x != nil {
-		return x.NotificationEnabled
+	if x != nil && x.NotificationEnabled != nil {
+		return *x.NotificationEnabled
 	}
 	return false
 }
 
 func (x *GracefulRestart) GetLonglivedEnabled() bool {
-	if x != nil {
-		return x.LonglivedEnabled
+	if x != nil && x.LonglivedEnabled != nil {
+		return *x.LonglivedEnabled
 	}
 	return false
 }
 
 func (x *GracefulRestart) GetStaleRoutesTime() uint32 {
-	if x != nil {
-		return x.StaleRoutesTime
+	if x != nil && x.StaleRoutesTime != nil {
+		return *x.StaleRoutesTime
 	}
 	return 0
 }
@@ -9033,15 +9035,15 @@ func (x *GracefulRestart) GetLocalRestarting() bool {
 }
 
 func (x *GracefulRestart) GetMode() string {
-	if x != nil {
-		return x.Mode
+	if x != nil && x.Mode != nil {
+		return *x.Mode
 	}
 	return ""
 }
 
 type MpGracefulRestartConfig struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Enabled       bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	Enabled       *bool                  `protobuf:"varint,1,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -9077,8 +9079,8 @@ func (*MpGracefulRestartConfig) Descriptor() ([]byte, []int) {
 }
 
 func (x *MpGracefulRestartConfig) GetEnabled() bool {
-	if x != nil {
-		return x.Enabled
+	if x != nil && x.Enabled != nil {
+		return *x.Enabled
 	}
 	return false
 }
@@ -9222,7 +9224,7 @@ func (x *MpGracefulRestart) GetState() *MpGracefulRestartState {
 type AfiSafiConfig struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Family        *Family                `protobuf:"bytes,1,opt,name=family,proto3" json:"family,omitempty"`
-	Enabled       bool                   `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	Enabled       *bool                  `protobuf:"varint,2,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -9265,8 +9267,8 @@ func (x *AfiSafiConfig) GetFamily() *Family {
 }
 
 func (x *AfiSafiConfig) GetEnabled() bool {
-	if x != nil {
-		return x.Enabled
+	if x != nil && x.Enabled != nil {
+		return *x.Enabled
 	}
 	return false
 }
@@ -9349,13 +9351,13 @@ func (x *AfiSafiState) GetAdvertised() uint64 {
 
 type RouteSelectionOptionsConfig struct {
 	state                    protoimpl.MessageState `protogen:"open.v1"`
-	AlwaysCompareMed         bool                   `protobuf:"varint,1,opt,name=always_compare_med,json=alwaysCompareMed,proto3" json:"always_compare_med,omitempty"`
-	IgnoreAsPathLength       bool                   `protobuf:"varint,2,opt,name=ignore_as_path_length,json=ignoreAsPathLength,proto3" json:"ignore_as_path_length,omitempty"`
-	ExternalCompareRouterId  bool                   `protobuf:"varint,3,opt,name=external_compare_router_id,json=externalCompareRouterId,proto3" json:"external_compare_router_id,omitempty"`
-	AdvertiseInactiveRoutes  bool                   `protobuf:"varint,4,opt,name=advertise_inactive_routes,json=advertiseInactiveRoutes,proto3" json:"advertise_inactive_routes,omitempty"`
-	EnableAigp               bool                   `protobuf:"varint,5,opt,name=enable_aigp,json=enableAigp,proto3" json:"enable_aigp,omitempty"`
-	IgnoreNextHopIgpMetric   bool                   `protobuf:"varint,6,opt,name=ignore_next_hop_igp_metric,json=ignoreNextHopIgpMetric,proto3" json:"ignore_next_hop_igp_metric,omitempty"`
-	DisableBestPathSelection bool                   `protobuf:"varint,7,opt,name=disable_best_path_selection,json=disableBestPathSelection,proto3" json:"disable_best_path_selection,omitempty"`
+	AlwaysCompareMed         *bool                  `protobuf:"varint,1,opt,name=always_compare_med,json=alwaysCompareMed,proto3,oneof" json:"always_compare_med,omitempty"`
+	IgnoreAsPathLength       *bool                  `protobuf:"varint,2,opt,name=ignore_as_path_length,json=ignoreAsPathLength,proto3,oneof" json:"ignore_as_path_length,omitempty"`
+	ExternalCompareRouterId  *bool                  `protobuf:"varint,3,opt,name=external_compare_router_id,json=externalCompareRouterId,proto3,oneof" json:"external_compare_router_id,omitempty"`
+	AdvertiseInactiveRoutes  *bool                  `protobuf:"varint,4,opt,name=advertise_inactive_routes,json=advertiseInactiveRoutes,proto3,oneof" json:"advertise_inactive_routes,omitempty"`
+	EnableAigp               *bool                  `protobuf:"varint,5,opt,name=enable_aigp,json=enableAigp,proto3,oneof" json:"enable_aigp,omitempty"`
+	IgnoreNextHopIgpMetric   *bool                  `protobuf:"varint,6,opt,name=ignore_next_hop_igp_metric,json=ignoreNextHopIgpMetric,proto3,oneof" json:"ignore_next_hop_igp_metric,omitempty"`
+	DisableBestPathSelection *bool                  `protobuf:"varint,7,opt,name=disable_best_path_selection,json=disableBestPathSelection,proto3,oneof" json:"disable_best_path_selection,omitempty"`
 	unknownFields            protoimpl.UnknownFields
 	sizeCache                protoimpl.SizeCache
 }
@@ -9391,57 +9393,57 @@ func (*RouteSelectionOptionsConfig) Descriptor() ([]byte, []int) {
 }
 
 func (x *RouteSelectionOptionsConfig) GetAlwaysCompareMed() bool {
-	if x != nil {
-		return x.AlwaysCompareMed
+	if x != nil && x.AlwaysCompareMed != nil {
+		return *x.AlwaysCompareMed
 	}
 	return false
 }
 
 func (x *RouteSelectionOptionsConfig) GetIgnoreAsPathLength() bool {
-	if x != nil {
-		return x.IgnoreAsPathLength
+	if x != nil && x.IgnoreAsPathLength != nil {
+		return *x.IgnoreAsPathLength
 	}
 	return false
 }
 
 func (x *RouteSelectionOptionsConfig) GetExternalCompareRouterId() bool {
-	if x != nil {
-		return x.ExternalCompareRouterId
+	if x != nil && x.ExternalCompareRouterId != nil {
+		return *x.ExternalCompareRouterId
 	}
 	return false
 }
 
 func (x *RouteSelectionOptionsConfig) GetAdvertiseInactiveRoutes() bool {
-	if x != nil {
-		return x.AdvertiseInactiveRoutes
+	if x != nil && x.AdvertiseInactiveRoutes != nil {
+		return *x.AdvertiseInactiveRoutes
 	}
 	return false
 }
 
 func (x *RouteSelectionOptionsConfig) GetEnableAigp() bool {
-	if x != nil {
-		return x.EnableAigp
+	if x != nil && x.EnableAigp != nil {
+		return *x.EnableAigp
 	}
 	return false
 }
 
 func (x *RouteSelectionOptionsConfig) GetIgnoreNextHopIgpMetric() bool {
-	if x != nil {
-		return x.IgnoreNextHopIgpMetric
+	if x != nil && x.IgnoreNextHopIgpMetric != nil {
+		return *x.IgnoreNextHopIgpMetric
 	}
 	return false
 }
 
 func (x *RouteSelectionOptionsConfig) GetDisableBestPathSelection() bool {
-	if x != nil {
-		return x.DisableBestPathSelection
+	if x != nil && x.DisableBestPathSelection != nil {
+		return *x.DisableBestPathSelection
 	}
 	return false
 }
 
 type RouteTargetMembershipConfig struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	DeferralTime  uint32                 `protobuf:"varint,1,opt,name=deferral_time,json=deferralTime,proto3" json:"deferral_time,omitempty"`
+	DeferralTime  *uint32                `protobuf:"varint,1,opt,name=deferral_time,json=deferralTime,proto3,oneof" json:"deferral_time,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -9477,8 +9479,8 @@ func (*RouteTargetMembershipConfig) Descriptor() ([]byte, []int) {
 }
 
 func (x *RouteTargetMembershipConfig) GetDeferralTime() uint32 {
-	if x != nil {
-		return x.DeferralTime
+	if x != nil && x.DeferralTime != nil {
+		return *x.DeferralTime
 	}
 	return 0
 }
@@ -9581,8 +9583,8 @@ func (x *RouteTargetMembership) GetState() *RouteTargetMembershipState {
 
 type LongLivedGracefulRestartConfig struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
-	Enabled            bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	LongLivedStaleTime uint32                 `protobuf:"varint,2,opt,name=long_lived_stale_time,json=longLivedStaleTime,proto3" json:"long_lived_stale_time,omitempty"`
+	Enabled            *bool                  `protobuf:"varint,1,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
+	LongLivedStaleTime *uint32                `protobuf:"varint,2,opt,name=long_lived_stale_time,json=longLivedStaleTime,proto3,oneof" json:"long_lived_stale_time,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -9618,15 +9620,15 @@ func (*LongLivedGracefulRestartConfig) Descriptor() ([]byte, []int) {
 }
 
 func (x *LongLivedGracefulRestartConfig) GetEnabled() bool {
-	if x != nil {
-		return x.Enabled
+	if x != nil && x.Enabled != nil {
+		return *x.Enabled
 	}
 	return false
 }
 
 func (x *LongLivedGracefulRestartConfig) GetLongLivedStaleTime() uint32 {
-	if x != nil {
-		return x.LongLivedStaleTime
+	if x != nil && x.LongLivedStaleTime != nil {
+		return *x.LongLivedStaleTime
 	}
 	return 0
 }
@@ -9861,8 +9863,8 @@ func (x *AfiSafi) GetAddPaths() *AddPaths {
 
 type AddPathsConfig struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Receive       bool                   `protobuf:"varint,1,opt,name=receive,proto3" json:"receive,omitempty"`
-	SendMax       uint32                 `protobuf:"varint,2,opt,name=send_max,json=sendMax,proto3" json:"send_max,omitempty"`
+	Receive       *bool                  `protobuf:"varint,1,opt,name=receive,proto3,oneof" json:"receive,omitempty"`
+	SendMax       *uint32                `protobuf:"varint,2,opt,name=send_max,json=sendMax,proto3,oneof" json:"send_max,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -9898,15 +9900,15 @@ func (*AddPathsConfig) Descriptor() ([]byte, []int) {
 }
 
 func (x *AddPathsConfig) GetReceive() bool {
-	if x != nil {
-		return x.Receive
+	if x != nil && x.Receive != nil {
+		return *x.Receive
 	}
 	return false
 }
 
 func (x *AddPathsConfig) GetSendMax() uint32 {
-	if x != nil {
-		return x.SendMax
+	if x != nil && x.SendMax != nil {
+		return *x.SendMax
 	}
 	return 0
 }
@@ -11368,8 +11370,8 @@ func (x *Vrf) GetId() uint32 {
 
 type DefaultRouteDistance struct {
 	state                 protoimpl.MessageState `protogen:"open.v1"`
-	ExternalRouteDistance uint32                 `protobuf:"varint,1,opt,name=external_route_distance,json=externalRouteDistance,proto3" json:"external_route_distance,omitempty"`
-	InternalRouteDistance uint32                 `protobuf:"varint,2,opt,name=internal_route_distance,json=internalRouteDistance,proto3" json:"internal_route_distance,omitempty"`
+	ExternalRouteDistance *uint32                `protobuf:"varint,1,opt,name=external_route_distance,json=externalRouteDistance,proto3,oneof" json:"external_route_distance,omitempty"`
+	InternalRouteDistance *uint32                `protobuf:"varint,2,opt,name=internal_route_distance,json=internalRouteDistance,proto3,oneof" json:"internal_route_distance,omitempty"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -11405,31 +11407,31 @@ func (*DefaultRouteDistance) Descriptor() ([]byte, []int) {
 }
 
 func (x *DefaultRouteDistance) GetExternalRouteDistance() uint32 {
-	if x != nil {
-		return x.ExternalRouteDistance
+	if x != nil && x.ExternalRouteDistance != nil {
+		return *x.ExternalRouteDistance
 	}
 	return 0
 }
 
 func (x *DefaultRouteDistance) GetInternalRouteDistance() uint32 {
-	if x != nil {
-		return x.InternalRouteDistance
+	if x != nil && x.InternalRouteDistance != nil {
+		return *x.InternalRouteDistance
 	}
 	return 0
 }
 
 type Global struct {
 	state                 protoimpl.MessageState       `protogen:"open.v1"`
-	Asn                   uint32                       `protobuf:"varint,1,opt,name=asn,proto3" json:"asn,omitempty"`
-	RouterId              string                       `protobuf:"bytes,2,opt,name=router_id,json=routerId,proto3" json:"router_id,omitempty"`
-	ListenPort            int32                        `protobuf:"varint,3,opt,name=listen_port,json=listenPort,proto3" json:"listen_port,omitempty"`
+	Asn                   *uint32                      `protobuf:"varint,1,opt,name=asn,proto3,oneof" json:"asn,omitempty"`
+	RouterId              *string                      `protobuf:"bytes,2,opt,name=router_id,json=routerId,proto3,oneof" json:"router_id,omitempty"`
+	ListenPort            *int32                       `protobuf:"varint,3,opt,name=listen_port,json=listenPort,proto3,oneof" json:"listen_port,omitempty"`
 	ListenAddresses       []string                     `protobuf:"bytes,4,rep,name=listen_addresses,json=listenAddresses,proto3" json:"listen_addresses,omitempty"`
-	UseMultiplePaths      bool                         `protobuf:"varint,6,opt,name=use_multiple_paths,json=useMultiplePaths,proto3" json:"use_multiple_paths,omitempty"`
+	UseMultiplePaths      *bool                        `protobuf:"varint,6,opt,name=use_multiple_paths,json=useMultiplePaths,proto3,oneof" json:"use_multiple_paths,omitempty"`
 	RouteSelectionOptions *RouteSelectionOptionsConfig `protobuf:"bytes,7,opt,name=route_selection_options,json=routeSelectionOptions,proto3" json:"route_selection_options,omitempty"`
 	DefaultRouteDistance  *DefaultRouteDistance        `protobuf:"bytes,8,opt,name=default_route_distance,json=defaultRouteDistance,proto3" json:"default_route_distance,omitempty"`
 	Confederation         *Confederation               `protobuf:"bytes,9,opt,name=confederation,proto3" json:"confederation,omitempty"`
 	GracefulRestart       *GracefulRestart             `protobuf:"bytes,10,opt,name=graceful_restart,json=gracefulRestart,proto3" json:"graceful_restart,omitempty"`
-	BindToDevice          string                       `protobuf:"bytes,11,opt,name=bind_to_device,json=bindToDevice,proto3" json:"bind_to_device,omitempty"`
+	BindToDevice          *string                      `protobuf:"bytes,11,opt,name=bind_to_device,json=bindToDevice,proto3,oneof" json:"bind_to_device,omitempty"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -11465,22 +11467,22 @@ func (*Global) Descriptor() ([]byte, []int) {
 }
 
 func (x *Global) GetAsn() uint32 {
-	if x != nil {
-		return x.Asn
+	if x != nil && x.Asn != nil {
+		return *x.Asn
 	}
 	return 0
 }
 
 func (x *Global) GetRouterId() string {
-	if x != nil {
-		return x.RouterId
+	if x != nil && x.RouterId != nil {
+		return *x.RouterId
 	}
 	return ""
 }
 
 func (x *Global) GetListenPort() int32 {
-	if x != nil {
-		return x.ListenPort
+	if x != nil && x.ListenPort != nil {
+		return *x.ListenPort
 	}
 	return 0
 }
@@ -11493,8 +11495,8 @@ func (x *Global) GetListenAddresses() []string {
 }
 
 func (x *Global) GetUseMultiplePaths() bool {
-	if x != nil {
-		return x.UseMultiplePaths
+	if x != nil && x.UseMultiplePaths != nil {
+		return *x.UseMultiplePaths
 	}
 	return false
 }
@@ -11528,16 +11530,16 @@ func (x *Global) GetGracefulRestart() *GracefulRestart {
 }
 
 func (x *Global) GetBindToDevice() string {
-	if x != nil {
-		return x.BindToDevice
+	if x != nil && x.BindToDevice != nil {
+		return *x.BindToDevice
 	}
 	return ""
 }
 
 type Confederation struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Enabled       bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	Identifier    uint32                 `protobuf:"varint,2,opt,name=identifier,proto3" json:"identifier,omitempty"`
+	Enabled       *bool                  `protobuf:"varint,1,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
+	Identifier    *uint32                `protobuf:"varint,2,opt,name=identifier,proto3,oneof" json:"identifier,omitempty"`
 	MemberAsList  []uint32               `protobuf:"varint,3,rep,packed,name=member_as_list,json=memberAsList,proto3" json:"member_as_list,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -11574,15 +11576,15 @@ func (*Confederation) Descriptor() ([]byte, []int) {
 }
 
 func (x *Confederation) GetEnabled() bool {
-	if x != nil {
-		return x.Enabled
+	if x != nil && x.Enabled != nil {
+		return *x.Enabled
 	}
 	return false
 }
 
 func (x *Confederation) GetIdentifier() uint32 {
-	if x != nil {
-		return x.Identifier
+	if x != nil && x.Identifier != nil {
+		return *x.Identifier
 	}
 	return 0
 }
@@ -12136,12 +12138,12 @@ func (x *BfdPeerState) GetBfdAsync() *BfdAsyncCounters {
 
 type BfdPeerConfig struct {
 	state                    protoimpl.MessageState `protogen:"open.v1"`
-	Enabled                  bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	Port                     uint32                 `protobuf:"varint,2,opt,name=port,proto3" json:"port,omitempty"`
-	DesiredMinimumTxInterval uint32                 `protobuf:"varint,3,opt,name=desired_minimum_tx_interval,json=desiredMinimumTxInterval,proto3" json:"desired_minimum_tx_interval,omitempty"`
-	RequiredMinimumReceive   uint32                 `protobuf:"varint,4,opt,name=required_minimum_receive,json=requiredMinimumReceive,proto3" json:"required_minimum_receive,omitempty"`
-	DetectionMultiplier      uint32                 `protobuf:"varint,5,opt,name=detection_multiplier,json=detectionMultiplier,proto3" json:"detection_multiplier,omitempty"`
-	Multihop                 bool                   `protobuf:"varint,6,opt,name=multihop,proto3" json:"multihop,omitempty"`
+	Enabled                  *bool                  `protobuf:"varint,1,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
+	Port                     *uint32                `protobuf:"varint,2,opt,name=port,proto3,oneof" json:"port,omitempty"`
+	DesiredMinimumTxInterval *uint32                `protobuf:"varint,3,opt,name=desired_minimum_tx_interval,json=desiredMinimumTxInterval,proto3,oneof" json:"desired_minimum_tx_interval,omitempty"`
+	RequiredMinimumReceive   *uint32                `protobuf:"varint,4,opt,name=required_minimum_receive,json=requiredMinimumReceive,proto3,oneof" json:"required_minimum_receive,omitempty"`
+	DetectionMultiplier      *uint32                `protobuf:"varint,5,opt,name=detection_multiplier,json=detectionMultiplier,proto3,oneof" json:"detection_multiplier,omitempty"`
+	Multihop                 *bool                  `protobuf:"varint,6,opt,name=multihop,proto3,oneof" json:"multihop,omitempty"`
 	unknownFields            protoimpl.UnknownFields
 	sizeCache                protoimpl.SizeCache
 }
@@ -12177,43 +12179,43 @@ func (*BfdPeerConfig) Descriptor() ([]byte, []int) {
 }
 
 func (x *BfdPeerConfig) GetEnabled() bool {
-	if x != nil {
-		return x.Enabled
+	if x != nil && x.Enabled != nil {
+		return *x.Enabled
 	}
 	return false
 }
 
 func (x *BfdPeerConfig) GetPort() uint32 {
-	if x != nil {
-		return x.Port
+	if x != nil && x.Port != nil {
+		return *x.Port
 	}
 	return 0
 }
 
 func (x *BfdPeerConfig) GetDesiredMinimumTxInterval() uint32 {
-	if x != nil {
-		return x.DesiredMinimumTxInterval
+	if x != nil && x.DesiredMinimumTxInterval != nil {
+		return *x.DesiredMinimumTxInterval
 	}
 	return 0
 }
 
 func (x *BfdPeerConfig) GetRequiredMinimumReceive() uint32 {
-	if x != nil {
-		return x.RequiredMinimumReceive
+	if x != nil && x.RequiredMinimumReceive != nil {
+		return *x.RequiredMinimumReceive
 	}
 	return 0
 }
 
 func (x *BfdPeerConfig) GetDetectionMultiplier() uint32 {
-	if x != nil {
-		return x.DetectionMultiplier
+	if x != nil && x.DetectionMultiplier != nil {
+		return *x.DetectionMultiplier
 	}
 	return 0
 }
 
 func (x *BfdPeerConfig) GetMultihop() bool {
-	if x != nil {
-		return x.Multihop
+	if x != nil && x.Multihop != nil {
+		return *x.Multihop
 	}
 	return false
 }
@@ -12776,8 +12778,8 @@ func (x *ListTcpAoKeychainResponse) GetKeychain() *TcpAoKeychain {
 
 type TcpAoPeerConfig struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Keychain      string                 `protobuf:"bytes,1,opt,name=keychain,proto3" json:"keychain,omitempty"`
-	SendId        uint32                 `protobuf:"varint,2,opt,name=send_id,json=sendId,proto3" json:"send_id,omitempty"`
+	Keychain      *string                `protobuf:"bytes,1,opt,name=keychain,proto3,oneof" json:"keychain,omitempty"`
+	SendId        *uint32                `protobuf:"varint,2,opt,name=send_id,json=sendId,proto3,oneof" json:"send_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -12813,15 +12815,15 @@ func (*TcpAoPeerConfig) Descriptor() ([]byte, []int) {
 }
 
 func (x *TcpAoPeerConfig) GetKeychain() string {
-	if x != nil {
-		return x.Keychain
+	if x != nil && x.Keychain != nil {
+		return *x.Keychain
 	}
 	return ""
 }
 
 func (x *TcpAoPeerConfig) GetSendId() uint32 {
-	if x != nil {
-		return x.SendId
+	if x != nil && x.SendId != nil {
+		return *x.SendId
 	}
 	return 0
 }
@@ -13902,47 +13904,83 @@ const file_api_gobgp_proto_rawDesc = "" +
 	"\bpolicies\x18\x02 \x01(\v2\x10.api.PolicyNamesR\bpoliciesB\x11\n" +
 	"\x0f_default_action\"#\n" +
 	"\vPolicyNames\x12\x14\n" +
-	"\x05names\x18\x01 \x03(\tR\x05names\"\x8b\x01\n" +
+	"\x05names\x18\x01 \x03(\tR\x05names\"\xc1\x01\n" +
 	"\vPrefixLimit\x12#\n" +
-	"\x06family\x18\x01 \x01(\v2\v.api.FamilyR\x06family\x12!\n" +
-	"\fmax_prefixes\x18\x02 \x01(\rR\vmaxPrefixes\x124\n" +
-	"\x16shutdown_threshold_pct\x18\x03 \x01(\rR\x14shutdownThresholdPct\"\x9f\x05\n" +
-	"\bPeerConf\x12#\n" +
-	"\rauth_password\x18\x01 \x01(\tR\fauthPassword\x12 \n" +
-	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x1b\n" +
-	"\tlocal_asn\x18\x03 \x01(\rR\blocalAsn\x12)\n" +
-	"\x10neighbor_address\x18\x04 \x01(\tR\x0fneighborAddress\x12\x19\n" +
-	"\bpeer_asn\x18\x05 \x01(\rR\apeerAsn\x12\x1d\n" +
+	"\x06family\x18\x01 \x01(\v2\v.api.FamilyR\x06family\x12&\n" +
+	"\fmax_prefixes\x18\x02 \x01(\rH\x00R\vmaxPrefixes\x88\x01\x01\x129\n" +
+	"\x16shutdown_threshold_pct\x18\x03 \x01(\rH\x01R\x14shutdownThresholdPct\x88\x01\x01B\x0f\n" +
+	"\r_max_prefixesB\x19\n" +
+	"\x17_shutdown_threshold_pct\"\xa6\b\n" +
+	"\bPeerConf\x12(\n" +
+	"\rauth_password\x18\x01 \x01(\tH\x00R\fauthPassword\x88\x01\x01\x12%\n" +
+	"\vdescription\x18\x02 \x01(\tH\x01R\vdescription\x88\x01\x01\x12 \n" +
+	"\tlocal_asn\x18\x03 \x01(\rH\x02R\blocalAsn\x88\x01\x01\x12.\n" +
+	"\x10neighbor_address\x18\x04 \x01(\tH\x03R\x0fneighborAddress\x88\x01\x01\x12\x1e\n" +
+	"\bpeer_asn\x18\x05 \x01(\rH\x04R\apeerAsn\x88\x01\x01\x12\"\n" +
 	"\n" +
-	"peer_group\x18\x06 \x01(\tR\tpeerGroup\x12!\n" +
-	"\x04type\x18\a \x01(\x0e2\r.api.PeerTypeR\x04type\x129\n" +
-	"\x0eremove_private\x18\b \x01(\x0e2\x12.api.RemovePrivateR\rremovePrivate\x12,\n" +
-	"\x12route_flap_damping\x18\t \x01(\bR\x10routeFlapDamping\x12%\n" +
+	"peer_group\x18\x06 \x01(\tH\x05R\tpeerGroup\x88\x01\x01\x12&\n" +
+	"\x04type\x18\a \x01(\x0e2\r.api.PeerTypeH\x06R\x04type\x88\x01\x01\x12>\n" +
+	"\x0eremove_private\x18\b \x01(\x0e2\x12.api.RemovePrivateH\aR\rremovePrivate\x88\x01\x01\x121\n" +
+	"\x12route_flap_damping\x18\t \x01(\bH\bR\x10routeFlapDamping\x88\x01\x01\x12*\n" +
 	"\x0esend_community\x18\n" +
-	" \x01(\rR\rsendCommunity\x12-\n" +
-	"\x12neighbor_interface\x18\v \x01(\tR\x11neighborInterface\x12\x10\n" +
-	"\x03vrf\x18\f \x01(\tR\x03vrf\x12\"\n" +
-	"\rallow_own_asn\x18\r \x01(\rR\vallowOwnAsn\x12(\n" +
-	"\x10replace_peer_asn\x18\x0e \x01(\bR\x0ereplacePeerAsn\x12\x1d\n" +
+	" \x01(\rH\tR\rsendCommunity\x88\x01\x01\x122\n" +
+	"\x12neighbor_interface\x18\v \x01(\tH\n" +
+	"R\x11neighborInterface\x88\x01\x01\x12\x15\n" +
+	"\x03vrf\x18\f \x01(\tH\vR\x03vrf\x88\x01\x01\x12'\n" +
+	"\rallow_own_asn\x18\r \x01(\rH\fR\vallowOwnAsn\x88\x01\x01\x12-\n" +
+	"\x10replace_peer_asn\x18\x0e \x01(\bH\rR\x0ereplacePeerAsn\x88\x01\x01\x12\"\n" +
 	"\n" +
-	"admin_down\x18\x0f \x01(\bR\tadminDown\x122\n" +
-	"\x15send_software_version\x18\x10 \x01(\bR\x13sendSoftwareVersion\x125\n" +
-	"\x17allow_aspath_loop_local\x18\x11 \x01(\bR\x14allowAspathLoopLocal\"\xa2\x04\n" +
-	"\rPeerGroupConf\x12#\n" +
-	"\rauth_password\x18\x01 \x01(\tR\fauthPassword\x12 \n" +
-	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x1b\n" +
-	"\tlocal_asn\x18\x03 \x01(\rR\blocalAsn\x12\x19\n" +
-	"\bpeer_asn\x18\x04 \x01(\rR\apeerAsn\x12&\n" +
-	"\x0fpeer_group_name\x18\x05 \x01(\tR\rpeerGroupName\x12!\n" +
-	"\x04type\x18\x06 \x01(\x0e2\r.api.PeerTypeR\x04type\x129\n" +
-	"\x0eremove_private\x18\a \x01(\x0e2\x12.api.RemovePrivateR\rremovePrivate\x12,\n" +
-	"\x12route_flap_damping\x18\b \x01(\bR\x10routeFlapDamping\x12%\n" +
-	"\x0esend_community\x18\t \x01(\rR\rsendCommunity\x122\n" +
+	"admin_down\x18\x0f \x01(\bH\x0eR\tadminDown\x88\x01\x01\x127\n" +
+	"\x15send_software_version\x18\x10 \x01(\bH\x0fR\x13sendSoftwareVersion\x88\x01\x01\x12:\n" +
+	"\x17allow_aspath_loop_local\x18\x11 \x01(\bH\x10R\x14allowAspathLoopLocal\x88\x01\x01B\x10\n" +
+	"\x0e_auth_passwordB\x0e\n" +
+	"\f_descriptionB\f\n" +
+	"\n" +
+	"_local_asnB\x13\n" +
+	"\x11_neighbor_addressB\v\n" +
+	"\t_peer_asnB\r\n" +
+	"\v_peer_groupB\a\n" +
+	"\x05_typeB\x11\n" +
+	"\x0f_remove_privateB\x15\n" +
+	"\x13_route_flap_dampingB\x11\n" +
+	"\x0f_send_communityB\x15\n" +
+	"\x13_neighbor_interfaceB\x06\n" +
+	"\x04_vrfB\x10\n" +
+	"\x0e_allow_own_asnB\x13\n" +
+	"\x11_replace_peer_asnB\r\n" +
+	"\v_admin_downB\x18\n" +
+	"\x16_send_software_versionB\x1a\n" +
+	"\x18_allow_aspath_loop_local\"\xd7\x06\n" +
+	"\rPeerGroupConf\x12(\n" +
+	"\rauth_password\x18\x01 \x01(\tH\x00R\fauthPassword\x88\x01\x01\x12%\n" +
+	"\vdescription\x18\x02 \x01(\tH\x01R\vdescription\x88\x01\x01\x12 \n" +
+	"\tlocal_asn\x18\x03 \x01(\rH\x02R\blocalAsn\x88\x01\x01\x12\x1e\n" +
+	"\bpeer_asn\x18\x04 \x01(\rH\x03R\apeerAsn\x88\x01\x01\x12+\n" +
+	"\x0fpeer_group_name\x18\x05 \x01(\tH\x04R\rpeerGroupName\x88\x01\x01\x12&\n" +
+	"\x04type\x18\x06 \x01(\x0e2\r.api.PeerTypeH\x05R\x04type\x88\x01\x01\x12>\n" +
+	"\x0eremove_private\x18\a \x01(\x0e2\x12.api.RemovePrivateH\x06R\rremovePrivate\x88\x01\x01\x121\n" +
+	"\x12route_flap_damping\x18\b \x01(\bH\aR\x10routeFlapDamping\x88\x01\x01\x12*\n" +
+	"\x0esend_community\x18\t \x01(\rH\bR\rsendCommunity\x88\x01\x01\x127\n" +
 	"\x15send_software_version\x18\n" +
-	" \x01(\bR\x13sendSoftwareVersion\x12\"\n" +
-	"\rallow_own_asn\x18\v \x01(\rR\vallowOwnAsn\x12(\n" +
-	"\x10replace_peer_asn\x18\f \x01(\bR\x0ereplacePeerAsn\x125\n" +
-	"\x17allow_aspath_loop_local\x18\r \x01(\bR\x14allowAspathLoopLocal\"\xb2\x03\n" +
+	" \x01(\bH\tR\x13sendSoftwareVersion\x88\x01\x01\x12'\n" +
+	"\rallow_own_asn\x18\v \x01(\rH\n" +
+	"R\vallowOwnAsn\x88\x01\x01\x12-\n" +
+	"\x10replace_peer_asn\x18\f \x01(\bH\vR\x0ereplacePeerAsn\x88\x01\x01\x12:\n" +
+	"\x17allow_aspath_loop_local\x18\r \x01(\bH\fR\x14allowAspathLoopLocal\x88\x01\x01B\x10\n" +
+	"\x0e_auth_passwordB\x0e\n" +
+	"\f_descriptionB\f\n" +
+	"\n" +
+	"_local_asnB\v\n" +
+	"\t_peer_asnB\x12\n" +
+	"\x10_peer_group_nameB\a\n" +
+	"\x05_typeB\x11\n" +
+	"\x0f_remove_privateB\x15\n" +
+	"\x13_route_flap_dampingB\x11\n" +
+	"\x0f_send_communityB\x18\n" +
+	"\x16_send_software_versionB\x10\n" +
+	"\x0e_allow_own_asnB\x13\n" +
+	"\x11_replace_peer_asnB\x1a\n" +
+	"\x18_allow_aspath_loop_local\"\xb2\x03\n" +
 	"\x0ePeerGroupState\x12#\n" +
 	"\rauth_password\x18\x01 \x01(\tR\fauthPassword\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x1b\n" +
@@ -13956,16 +13994,25 @@ const file_api_gobgp_proto_rawDesc = "" +
 	"\vtotal_paths\x18\n" +
 	" \x01(\rR\n" +
 	"totalPaths\x12%\n" +
-	"\x0etotal_prefixes\x18\v \x01(\rR\rtotalPrefixes\"@\n" +
-	"\vTtlSecurity\x12\x18\n" +
-	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x17\n" +
-	"\attl_min\x18\x02 \x01(\rR\x06ttlMin\"K\n" +
-	"\fEbgpMultihop\x12\x18\n" +
-	"\aenabled\x18\x01 \x01(\bR\aenabled\x12!\n" +
-	"\fmultihop_ttl\x18\x02 \x01(\rR\vmultihopTtl\"\x83\x01\n" +
-	"\x0eRouteReflector\x124\n" +
-	"\x16route_reflector_client\x18\x01 \x01(\bR\x14routeReflectorClient\x12;\n" +
-	"\x1aroute_reflector_cluster_id\x18\x02 \x01(\tR\x17routeReflectorClusterId\"\xc7\x0e\n" +
+	"\x0etotal_prefixes\x18\v \x01(\rR\rtotalPrefixes\"b\n" +
+	"\vTtlSecurity\x12\x1d\n" +
+	"\aenabled\x18\x01 \x01(\bH\x00R\aenabled\x88\x01\x01\x12\x1c\n" +
+	"\attl_min\x18\x02 \x01(\rH\x01R\x06ttlMin\x88\x01\x01B\n" +
+	"\n" +
+	"\b_enabledB\n" +
+	"\n" +
+	"\b_ttl_min\"r\n" +
+	"\fEbgpMultihop\x12\x1d\n" +
+	"\aenabled\x18\x01 \x01(\bH\x00R\aenabled\x88\x01\x01\x12&\n" +
+	"\fmultihop_ttl\x18\x02 \x01(\rH\x01R\vmultihopTtl\x88\x01\x01B\n" +
+	"\n" +
+	"\b_enabledB\x0f\n" +
+	"\r_multihop_ttl\"\xc7\x01\n" +
+	"\x0eRouteReflector\x129\n" +
+	"\x16route_reflector_client\x18\x01 \x01(\bH\x00R\x14routeReflectorClient\x88\x01\x01\x12@\n" +
+	"\x1aroute_reflector_cluster_id\x18\x02 \x01(\tH\x01R\x17routeReflectorClusterId\x88\x01\x01B\x19\n" +
+	"\x17_route_reflector_clientB\x1d\n" +
+	"\x1b_route_reflector_cluster_id\"\xc7\x0e\n" +
 	"\tPeerState\x12#\n" +
 	"\rauth_password\x18\x01 \x01(\tR\fauthPassword\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x1b\n" +
@@ -14042,13 +14089,19 @@ const file_api_gobgp_proto_rawDesc = "" +
 	"\x06output\x18\x02 \x01(\rR\x06output\"[\n" +
 	"\x06Timers\x12)\n" +
 	"\x06config\x18\x01 \x01(\v2\x11.api.TimersConfigR\x06config\x12&\n" +
-	"\x05state\x18\x02 \x01(\v2\x10.api.TimersStateR\x05state\"\x81\x02\n" +
-	"\fTimersConfig\x12#\n" +
-	"\rconnect_retry\x18\x01 \x01(\x04R\fconnectRetry\x12\x1b\n" +
-	"\thold_time\x18\x02 \x01(\x04R\bholdTime\x12-\n" +
-	"\x12keepalive_interval\x18\x03 \x01(\x04R\x11keepaliveInterval\x12D\n" +
-	"\x1eminimum_advertisement_interval\x18\x04 \x01(\x04R\x1cminimumAdvertisementInterval\x12:\n" +
-	"\x1aidle_hold_time_after_reset\x18\x05 \x01(\x04R\x16idleHoldTimeAfterReset\"\xe2\x02\n" +
+	"\x05state\x18\x02 \x01(\v2\x10.api.TimersStateR\x05state\"\x93\x03\n" +
+	"\fTimersConfig\x12(\n" +
+	"\rconnect_retry\x18\x01 \x01(\x04H\x00R\fconnectRetry\x88\x01\x01\x12 \n" +
+	"\thold_time\x18\x02 \x01(\x04H\x01R\bholdTime\x88\x01\x01\x122\n" +
+	"\x12keepalive_interval\x18\x03 \x01(\x04H\x02R\x11keepaliveInterval\x88\x01\x01\x12I\n" +
+	"\x1eminimum_advertisement_interval\x18\x04 \x01(\x04H\x03R\x1cminimumAdvertisementInterval\x88\x01\x01\x12?\n" +
+	"\x1aidle_hold_time_after_reset\x18\x05 \x01(\x04H\x04R\x16idleHoldTimeAfterReset\x88\x01\x01B\x10\n" +
+	"\x0e_connect_retryB\f\n" +
+	"\n" +
+	"_hold_timeB\x15\n" +
+	"\x13_keepalive_intervalB!\n" +
+	"\x1f_minimum_advertisement_intervalB\x1d\n" +
+	"\x1b_idle_hold_time_after_reset\"\xe2\x02\n" +
 	"\vTimersState\x12#\n" +
 	"\rconnect_retry\x18\x01 \x01(\x04R\fconnectRetry\x12\x1b\n" +
 	"\thold_time\x18\x02 \x01(\x04R\bholdTime\x12-\n" +
@@ -14056,38 +14109,61 @@ const file_api_gobgp_proto_rawDesc = "" +
 	"\x1eminimum_advertisement_interval\x18\x04 \x01(\x04R\x1cminimumAdvertisementInterval\x120\n" +
 	"\x14negotiated_hold_time\x18\x05 \x01(\x04R\x12negotiatedHoldTime\x122\n" +
 	"\x06uptime\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x06uptime\x126\n" +
-	"\bdowntime\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\bdowntime\"\xb6\x02\n" +
-	"\tTransport\x12#\n" +
-	"\rlocal_address\x18\x01 \x01(\tR\flocalAddress\x12\x1d\n" +
+	"\bdowntime\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\bdowntime\"\xf4\x03\n" +
+	"\tTransport\x12(\n" +
+	"\rlocal_address\x18\x01 \x01(\tH\x00R\flocalAddress\x88\x01\x01\x12\"\n" +
 	"\n" +
-	"local_port\x18\x02 \x01(\rR\tlocalPort\x12#\n" +
-	"\rmtu_discovery\x18\x03 \x01(\bR\fmtuDiscovery\x12!\n" +
-	"\fpassive_mode\x18\x04 \x01(\bR\vpassiveMode\x12%\n" +
-	"\x0eremote_address\x18\x05 \x01(\tR\rremoteAddress\x12\x1f\n" +
-	"\vremote_port\x18\x06 \x01(\rR\n" +
-	"remotePort\x12\x17\n" +
-	"\atcp_mss\x18\a \x01(\rR\x06tcpMss\x12%\n" +
-	"\x0ebind_interface\x18\b \x01(\tR\rbindInterface\x12\x15\n" +
-	"\x06ip_tos\x18\t \x01(\rR\x05ipTos\"f\n" +
-	"\vRouteServer\x12.\n" +
-	"\x13route_server_client\x18\x01 \x01(\bR\x11routeServerClient\x12'\n" +
-	"\x0fsecondary_route\x18\x02 \x01(\bR\x0esecondaryRoute\"\xb4\x03\n" +
-	"\x0fGracefulRestart\x12\x18\n" +
-	"\aenabled\x18\x01 \x01(\bR\aenabled\x12!\n" +
-	"\frestart_time\x18\x02 \x01(\rR\vrestartTime\x12\x1f\n" +
-	"\vhelper_only\x18\x03 \x01(\bR\n" +
-	"helperOnly\x12#\n" +
-	"\rdeferral_time\x18\x04 \x01(\rR\fdeferralTime\x121\n" +
-	"\x14notification_enabled\x18\x05 \x01(\bR\x13notificationEnabled\x12+\n" +
-	"\x11longlived_enabled\x18\x06 \x01(\bR\x10longlivedEnabled\x12*\n" +
-	"\x11stale_routes_time\x18\a \x01(\rR\x0fstaleRoutesTime\x12*\n" +
+	"local_port\x18\x02 \x01(\rH\x01R\tlocalPort\x88\x01\x01\x12(\n" +
+	"\rmtu_discovery\x18\x03 \x01(\bH\x02R\fmtuDiscovery\x88\x01\x01\x12&\n" +
+	"\fpassive_mode\x18\x04 \x01(\bH\x03R\vpassiveMode\x88\x01\x01\x12*\n" +
+	"\x0eremote_address\x18\x05 \x01(\tH\x04R\rremoteAddress\x88\x01\x01\x12$\n" +
+	"\vremote_port\x18\x06 \x01(\rH\x05R\n" +
+	"remotePort\x88\x01\x01\x12\x1c\n" +
+	"\atcp_mss\x18\a \x01(\rH\x06R\x06tcpMss\x88\x01\x01\x12*\n" +
+	"\x0ebind_interface\x18\b \x01(\tH\aR\rbindInterface\x88\x01\x01\x12\x1a\n" +
+	"\x06ip_tos\x18\t \x01(\rH\bR\x05ipTos\x88\x01\x01B\x10\n" +
+	"\x0e_local_addressB\r\n" +
+	"\v_local_portB\x10\n" +
+	"\x0e_mtu_discoveryB\x0f\n" +
+	"\r_passive_modeB\x11\n" +
+	"\x0f_remote_addressB\x0e\n" +
+	"\f_remote_portB\n" +
+	"\n" +
+	"\b_tcp_mssB\x11\n" +
+	"\x0f_bind_interfaceB\t\n" +
+	"\a_ip_tos\"\x9c\x01\n" +
+	"\vRouteServer\x123\n" +
+	"\x13route_server_client\x18\x01 \x01(\bH\x00R\x11routeServerClient\x88\x01\x01\x12,\n" +
+	"\x0fsecondary_route\x18\x02 \x01(\bH\x01R\x0esecondaryRoute\x88\x01\x01B\x16\n" +
+	"\x14_route_server_clientB\x12\n" +
+	"\x10_secondary_route\"\xe9\x04\n" +
+	"\x0fGracefulRestart\x12\x1d\n" +
+	"\aenabled\x18\x01 \x01(\bH\x00R\aenabled\x88\x01\x01\x12&\n" +
+	"\frestart_time\x18\x02 \x01(\rH\x01R\vrestartTime\x88\x01\x01\x12$\n" +
+	"\vhelper_only\x18\x03 \x01(\bH\x02R\n" +
+	"helperOnly\x88\x01\x01\x12(\n" +
+	"\rdeferral_time\x18\x04 \x01(\rH\x03R\fdeferralTime\x88\x01\x01\x126\n" +
+	"\x14notification_enabled\x18\x05 \x01(\bH\x04R\x13notificationEnabled\x88\x01\x01\x120\n" +
+	"\x11longlived_enabled\x18\x06 \x01(\bH\x05R\x10longlivedEnabled\x88\x01\x01\x12/\n" +
+	"\x11stale_routes_time\x18\a \x01(\rH\x06R\x0fstaleRoutesTime\x88\x01\x01\x12*\n" +
 	"\x11peer_restart_time\x18\b \x01(\rR\x0fpeerRestartTime\x12'\n" +
 	"\x0fpeer_restarting\x18\t \x01(\bR\x0epeerRestarting\x12)\n" +
 	"\x10local_restarting\x18\n" +
-	" \x01(\bR\x0flocalRestarting\x12\x12\n" +
-	"\x04mode\x18\v \x01(\tR\x04mode\"3\n" +
-	"\x17MpGracefulRestartConfig\x12\x18\n" +
-	"\aenabled\x18\x01 \x01(\bR\aenabled\"\xde\x01\n" +
+	" \x01(\bR\x0flocalRestarting\x12\x17\n" +
+	"\x04mode\x18\v \x01(\tH\aR\x04mode\x88\x01\x01B\n" +
+	"\n" +
+	"\b_enabledB\x0f\n" +
+	"\r_restart_timeB\x0e\n" +
+	"\f_helper_onlyB\x10\n" +
+	"\x0e_deferral_timeB\x17\n" +
+	"\x15_notification_enabledB\x14\n" +
+	"\x12_longlived_enabledB\x14\n" +
+	"\x12_stale_routes_timeB\a\n" +
+	"\x05_mode\"D\n" +
+	"\x17MpGracefulRestartConfig\x12\x1d\n" +
+	"\aenabled\x18\x01 \x01(\bH\x00R\aenabled\x88\x01\x01B\n" +
+	"\n" +
+	"\b_enabled\"\xde\x01\n" +
 	"\x16MpGracefulRestartState\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x1a\n" +
 	"\breceived\x18\x02 \x01(\bR\breceived\x12\x1e\n" +
@@ -14099,10 +14175,12 @@ const file_api_gobgp_proto_rawDesc = "" +
 	"\arunning\x18\x06 \x01(\bR\arunning\"|\n" +
 	"\x11MpGracefulRestart\x124\n" +
 	"\x06config\x18\x01 \x01(\v2\x1c.api.MpGracefulRestartConfigR\x06config\x121\n" +
-	"\x05state\x18\x02 \x01(\v2\x1b.api.MpGracefulRestartStateR\x05state\"N\n" +
+	"\x05state\x18\x02 \x01(\v2\x1b.api.MpGracefulRestartStateR\x05state\"_\n" +
 	"\rAfiSafiConfig\x12#\n" +
-	"\x06family\x18\x01 \x01(\v2\v.api.FamilyR\x06family\x12\x18\n" +
-	"\aenabled\x18\x02 \x01(\bR\aenabled\"\xa5\x01\n" +
+	"\x06family\x18\x01 \x01(\v2\v.api.FamilyR\x06family\x12\x1d\n" +
+	"\aenabled\x18\x02 \x01(\bH\x00R\aenabled\x88\x01\x01B\n" +
+	"\n" +
+	"\b_enabled\"\xa5\x01\n" +
 	"\fAfiSafiState\x12#\n" +
 	"\x06family\x18\x01 \x01(\v2\v.api.FamilyR\x06family\x12\x18\n" +
 	"\aenabled\x18\x02 \x01(\bR\aenabled\x12\x1a\n" +
@@ -14110,26 +14188,37 @@ const file_api_gobgp_proto_rawDesc = "" +
 	"\baccepted\x18\x04 \x01(\x04R\baccepted\x12\x1e\n" +
 	"\n" +
 	"advertised\x18\x05 \x01(\x04R\n" +
-	"advertised\"\x93\x03\n" +
-	"\x1bRouteSelectionOptionsConfig\x12,\n" +
-	"\x12always_compare_med\x18\x01 \x01(\bR\x10alwaysCompareMed\x121\n" +
-	"\x15ignore_as_path_length\x18\x02 \x01(\bR\x12ignoreAsPathLength\x12;\n" +
-	"\x1aexternal_compare_router_id\x18\x03 \x01(\bR\x17externalCompareRouterId\x12:\n" +
-	"\x19advertise_inactive_routes\x18\x04 \x01(\bR\x17advertiseInactiveRoutes\x12\x1f\n" +
-	"\venable_aigp\x18\x05 \x01(\bR\n" +
-	"enableAigp\x12:\n" +
-	"\x1aignore_next_hop_igp_metric\x18\x06 \x01(\bR\x16ignoreNextHopIgpMetric\x12=\n" +
-	"\x1bdisable_best_path_selection\x18\a \x01(\bR\x18disableBestPathSelection\"B\n" +
-	"\x1bRouteTargetMembershipConfig\x12#\n" +
-	"\rdeferral_time\x18\x01 \x01(\rR\fdeferralTime\"A\n" +
+	"advertised\"\xf3\x04\n" +
+	"\x1bRouteSelectionOptionsConfig\x121\n" +
+	"\x12always_compare_med\x18\x01 \x01(\bH\x00R\x10alwaysCompareMed\x88\x01\x01\x126\n" +
+	"\x15ignore_as_path_length\x18\x02 \x01(\bH\x01R\x12ignoreAsPathLength\x88\x01\x01\x12@\n" +
+	"\x1aexternal_compare_router_id\x18\x03 \x01(\bH\x02R\x17externalCompareRouterId\x88\x01\x01\x12?\n" +
+	"\x19advertise_inactive_routes\x18\x04 \x01(\bH\x03R\x17advertiseInactiveRoutes\x88\x01\x01\x12$\n" +
+	"\venable_aigp\x18\x05 \x01(\bH\x04R\n" +
+	"enableAigp\x88\x01\x01\x12?\n" +
+	"\x1aignore_next_hop_igp_metric\x18\x06 \x01(\bH\x05R\x16ignoreNextHopIgpMetric\x88\x01\x01\x12B\n" +
+	"\x1bdisable_best_path_selection\x18\a \x01(\bH\x06R\x18disableBestPathSelection\x88\x01\x01B\x15\n" +
+	"\x13_always_compare_medB\x18\n" +
+	"\x16_ignore_as_path_lengthB\x1d\n" +
+	"\x1b_external_compare_router_idB\x1c\n" +
+	"\x1a_advertise_inactive_routesB\x0e\n" +
+	"\f_enable_aigpB\x1d\n" +
+	"\x1b_ignore_next_hop_igp_metricB\x1e\n" +
+	"\x1c_disable_best_path_selection\"Y\n" +
+	"\x1bRouteTargetMembershipConfig\x12(\n" +
+	"\rdeferral_time\x18\x01 \x01(\rH\x00R\fdeferralTime\x88\x01\x01B\x10\n" +
+	"\x0e_deferral_time\"A\n" +
 	"\x1aRouteTargetMembershipState\x12#\n" +
 	"\rdeferral_time\x18\x01 \x01(\rR\fdeferralTime\"\x88\x01\n" +
 	"\x15RouteTargetMembership\x128\n" +
 	"\x06config\x18\x01 \x01(\v2 .api.RouteTargetMembershipConfigR\x06config\x125\n" +
-	"\x05state\x18\x02 \x01(\v2\x1f.api.RouteTargetMembershipStateR\x05state\"m\n" +
-	"\x1eLongLivedGracefulRestartConfig\x12\x18\n" +
-	"\aenabled\x18\x01 \x01(\bR\aenabled\x121\n" +
-	"\x15long_lived_stale_time\x18\x02 \x01(\rR\x12longLivedStaleTime\"\xed\x01\n" +
+	"\x05state\x18\x02 \x01(\v2\x1f.api.RouteTargetMembershipStateR\x05state\"\x9d\x01\n" +
+	"\x1eLongLivedGracefulRestartConfig\x12\x1d\n" +
+	"\aenabled\x18\x01 \x01(\bH\x00R\aenabled\x88\x01\x01\x126\n" +
+	"\x15long_lived_stale_time\x18\x02 \x01(\rH\x01R\x12longLivedStaleTime\x88\x01\x01B\n" +
+	"\n" +
+	"\b_enabledB\x18\n" +
+	"\x16_long_lived_stale_time\"\xed\x01\n" +
 	"\x1dLongLivedGracefulRestartState\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x1a\n" +
 	"\breceived\x18\x02 \x01(\bR\breceived\x12\x1e\n" +
@@ -14150,10 +14239,13 @@ const file_api_gobgp_proto_rawDesc = "" +
 	"\x17route_target_membership\x18\b \x01(\v2\x1a.api.RouteTargetMembershipR\x15routeTargetMembership\x12\\\n" +
 	"\x1blong_lived_graceful_restart\x18\t \x01(\v2\x1d.api.LongLivedGracefulRestartR\x18longLivedGracefulRestart\x12*\n" +
 	"\tadd_paths\x18\n" +
-	" \x01(\v2\r.api.AddPathsR\baddPathsJ\x04\b\x05\x10\x06J\x04\b\x06\x10\aR\x17route_selection_optionsR\x12use_multiple_paths\"E\n" +
-	"\x0eAddPathsConfig\x12\x18\n" +
-	"\areceive\x18\x01 \x01(\bR\areceive\x12\x19\n" +
-	"\bsend_max\x18\x02 \x01(\rR\asendMax\"D\n" +
+	" \x01(\v2\r.api.AddPathsR\baddPathsJ\x04\b\x05\x10\x06J\x04\b\x06\x10\aR\x17route_selection_optionsR\x12use_multiple_paths\"h\n" +
+	"\x0eAddPathsConfig\x12\x1d\n" +
+	"\areceive\x18\x01 \x01(\bH\x00R\areceive\x88\x01\x01\x12\x1e\n" +
+	"\bsend_max\x18\x02 \x01(\rH\x01R\asendMax\x88\x01\x01B\n" +
+	"\n" +
+	"\b_receiveB\v\n" +
+	"\t_send_max\"D\n" +
 	"\rAddPathsState\x12\x18\n" +
 	"\areceive\x18\x01 \x01(\bR\areceive\x12\x19\n" +
 	"\bsend_max\x18\x02 \x01(\rR\asendMax\"a\n" +
@@ -14289,29 +14381,40 @@ const file_api_gobgp_proto_rawDesc = "" +
 	"\x02rd\x18\x02 \x01(\v2\x17.api.RouteDistinguisherR\x02rd\x12-\n" +
 	"\timport_rt\x18\x03 \x03(\v2\x10.api.RouteTargetR\bimportRt\x12-\n" +
 	"\texport_rt\x18\x04 \x03(\v2\x10.api.RouteTargetR\bexportRt\x12\x0e\n" +
-	"\x02id\x18\x05 \x01(\rR\x02id\"\x86\x01\n" +
-	"\x14DefaultRouteDistance\x126\n" +
-	"\x17external_route_distance\x18\x01 \x01(\rR\x15externalRouteDistance\x126\n" +
-	"\x17internal_route_distance\x18\x02 \x01(\rR\x15internalRouteDistance\"\x8d\x04\n" +
-	"\x06Global\x12\x10\n" +
-	"\x03asn\x18\x01 \x01(\rR\x03asn\x12\x1b\n" +
-	"\trouter_id\x18\x02 \x01(\tR\brouterId\x12\x1f\n" +
-	"\vlisten_port\x18\x03 \x01(\x05R\n" +
-	"listenPort\x12)\n" +
-	"\x10listen_addresses\x18\x04 \x03(\tR\x0flistenAddresses\x12,\n" +
-	"\x12use_multiple_paths\x18\x06 \x01(\bR\x10useMultiplePaths\x12X\n" +
+	"\x02id\x18\x05 \x01(\rR\x02id\"\xc8\x01\n" +
+	"\x14DefaultRouteDistance\x12;\n" +
+	"\x17external_route_distance\x18\x01 \x01(\rH\x00R\x15externalRouteDistance\x88\x01\x01\x12;\n" +
+	"\x17internal_route_distance\x18\x02 \x01(\rH\x01R\x15internalRouteDistance\x88\x01\x01B\x1a\n" +
+	"\x18_external_route_distanceB\x1a\n" +
+	"\x18_internal_route_distance\"\xf6\x04\n" +
+	"\x06Global\x12\x15\n" +
+	"\x03asn\x18\x01 \x01(\rH\x00R\x03asn\x88\x01\x01\x12 \n" +
+	"\trouter_id\x18\x02 \x01(\tH\x01R\brouterId\x88\x01\x01\x12$\n" +
+	"\vlisten_port\x18\x03 \x01(\x05H\x02R\n" +
+	"listenPort\x88\x01\x01\x12)\n" +
+	"\x10listen_addresses\x18\x04 \x03(\tR\x0flistenAddresses\x121\n" +
+	"\x12use_multiple_paths\x18\x06 \x01(\bH\x03R\x10useMultiplePaths\x88\x01\x01\x12X\n" +
 	"\x17route_selection_options\x18\a \x01(\v2 .api.RouteSelectionOptionsConfigR\x15routeSelectionOptions\x12O\n" +
 	"\x16default_route_distance\x18\b \x01(\v2\x19.api.DefaultRouteDistanceR\x14defaultRouteDistance\x128\n" +
 	"\rconfederation\x18\t \x01(\v2\x12.api.ConfederationR\rconfederation\x12?\n" +
 	"\x10graceful_restart\x18\n" +
-	" \x01(\v2\x14.api.GracefulRestartR\x0fgracefulRestart\x12$\n" +
-	"\x0ebind_to_device\x18\v \x01(\tR\fbindToDeviceJ\x04\b\x05\x10\x06R\bfamilies\"o\n" +
-	"\rConfederation\x12\x18\n" +
-	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x1e\n" +
+	" \x01(\v2\x14.api.GracefulRestartR\x0fgracefulRestart\x12)\n" +
+	"\x0ebind_to_device\x18\v \x01(\tH\x04R\fbindToDevice\x88\x01\x01B\x06\n" +
+	"\x04_asnB\f\n" +
 	"\n" +
-	"identifier\x18\x02 \x01(\rR\n" +
-	"identifier\x12$\n" +
-	"\x0emember_as_list\x18\x03 \x03(\rR\fmemberAsList\"E\n" +
+	"_router_idB\x0e\n" +
+	"\f_listen_portB\x15\n" +
+	"\x13_use_multiple_pathsB\x11\n" +
+	"\x0f_bind_to_deviceJ\x04\b\x05\x10\x06R\bfamilies\"\x94\x01\n" +
+	"\rConfederation\x12\x1d\n" +
+	"\aenabled\x18\x01 \x01(\bH\x00R\aenabled\x88\x01\x01\x12#\n" +
+	"\n" +
+	"identifier\x18\x02 \x01(\rH\x01R\n" +
+	"identifier\x88\x01\x01\x12$\n" +
+	"\x0emember_as_list\x18\x03 \x03(\rR\fmemberAsListB\n" +
+	"\n" +
+	"\b_enabledB\r\n" +
+	"\v_identifier\"E\n" +
 	"\bRPKIConf\x12\x18\n" +
 	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x1f\n" +
 	"\vremote_port\x18\x02 \x01(\rR\n" +
@@ -14374,14 +14477,21 @@ const file_api_gobgp_proto_rawDesc = "" +
 	"\x16remote_diagnostic_code\x18\b \x01(\x0e2\x16.api.BfdDiagnosticCodeR\x14remoteDiagnosticCode\x12E\n" +
 	"\x1fremote_minimum_receive_interval\x18\t \x01(\rR\x1cremoteMinimumReceiveInterval\x122\n" +
 	"\tbfd_async\x18\n" +
-	" \x01(\v2\x15.api.BfdAsyncCountersR\bbfdAsync\"\x85\x02\n" +
-	"\rBfdPeerConfig\x12\x18\n" +
-	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x12\n" +
-	"\x04port\x18\x02 \x01(\rR\x04port\x12=\n" +
-	"\x1bdesired_minimum_tx_interval\x18\x03 \x01(\rR\x18desiredMinimumTxInterval\x128\n" +
-	"\x18required_minimum_receive\x18\x04 \x01(\rR\x16requiredMinimumReceive\x121\n" +
-	"\x14detection_multiplier\x18\x05 \x01(\rR\x13detectionMultiplier\x12\x1a\n" +
-	"\bmultihop\x18\x06 \x01(\bR\bmultihop\"\xc9\x01\n" +
+	" \x01(\v2\x15.api.BfdAsyncCountersR\bbfdAsync\"\x9b\x03\n" +
+	"\rBfdPeerConfig\x12\x1d\n" +
+	"\aenabled\x18\x01 \x01(\bH\x00R\aenabled\x88\x01\x01\x12\x17\n" +
+	"\x04port\x18\x02 \x01(\rH\x01R\x04port\x88\x01\x01\x12B\n" +
+	"\x1bdesired_minimum_tx_interval\x18\x03 \x01(\rH\x02R\x18desiredMinimumTxInterval\x88\x01\x01\x12=\n" +
+	"\x18required_minimum_receive\x18\x04 \x01(\rH\x03R\x16requiredMinimumReceive\x88\x01\x01\x126\n" +
+	"\x14detection_multiplier\x18\x05 \x01(\rH\x04R\x13detectionMultiplier\x88\x01\x01\x12\x1f\n" +
+	"\bmultihop\x18\x06 \x01(\bH\x05R\bmultihop\x88\x01\x01B\n" +
+	"\n" +
+	"\b_enabledB\a\n" +
+	"\x05_portB\x1e\n" +
+	"\x1c_desired_minimum_tx_intervalB\x1b\n" +
+	"\x19_required_minimum_receiveB\x17\n" +
+	"\x15_detection_multiplierB\v\n" +
+	"\t_multihop\"\xc9\x01\n" +
 	"\bBfdState\x12'\n" +
 	"\x0freceived_packet\x18\x01 \x01(\x04R\x0ereceivedPacket\x12#\n" +
 	"\rreceived_drop\x18\x02 \x01(\x04R\freceivedDrop\x12%\n" +
@@ -14415,10 +14525,13 @@ const file_api_gobgp_proto_rawDesc = "" +
 	"\x18ListTcpAoKeychainRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"K\n" +
 	"\x19ListTcpAoKeychainResponse\x12.\n" +
-	"\bkeychain\x18\x01 \x01(\v2\x12.api.TcpAoKeychainR\bkeychain\"F\n" +
-	"\x0fTcpAoPeerConfig\x12\x1a\n" +
-	"\bkeychain\x18\x01 \x01(\tR\bkeychain\x12\x17\n" +
-	"\asend_id\x18\x02 \x01(\rR\x06sendId\"\xcd\x01\n" +
+	"\bkeychain\x18\x01 \x01(\v2\x12.api.TcpAoKeychainR\bkeychain\"i\n" +
+	"\x0fTcpAoPeerConfig\x12\x1f\n" +
+	"\bkeychain\x18\x01 \x01(\tH\x00R\bkeychain\x88\x01\x01\x12\x1c\n" +
+	"\asend_id\x18\x02 \x01(\rH\x01R\x06sendId\x88\x01\x01B\v\n" +
+	"\t_keychainB\n" +
+	"\n" +
+	"\b_send_id\"\xcd\x01\n" +
 	"\x0eTcpAoPeerState\x12&\n" +
 	"\x04keys\x18\x01 \x03(\v2\x12.api.TcpAoKeyStateR\x04keys\x121\n" +
 	"\x15packets_key_not_found\x18\x02 \x01(\x04R\x12packetsKeyNotFound\x12.\n" +
@@ -15194,7 +15307,28 @@ func file_api_gobgp_proto_init() {
 		(*HardResetPeerRequest_BfdDown_)(nil),
 	}
 	file_api_gobgp_proto_msgTypes[116].OneofWrappers = []any{}
+	file_api_gobgp_proto_msgTypes[118].OneofWrappers = []any{}
+	file_api_gobgp_proto_msgTypes[119].OneofWrappers = []any{}
+	file_api_gobgp_proto_msgTypes[120].OneofWrappers = []any{}
+	file_api_gobgp_proto_msgTypes[122].OneofWrappers = []any{}
+	file_api_gobgp_proto_msgTypes[123].OneofWrappers = []any{}
+	file_api_gobgp_proto_msgTypes[124].OneofWrappers = []any{}
+	file_api_gobgp_proto_msgTypes[130].OneofWrappers = []any{}
+	file_api_gobgp_proto_msgTypes[132].OneofWrappers = []any{}
+	file_api_gobgp_proto_msgTypes[133].OneofWrappers = []any{}
+	file_api_gobgp_proto_msgTypes[134].OneofWrappers = []any{}
+	file_api_gobgp_proto_msgTypes[135].OneofWrappers = []any{}
+	file_api_gobgp_proto_msgTypes[138].OneofWrappers = []any{}
+	file_api_gobgp_proto_msgTypes[140].OneofWrappers = []any{}
+	file_api_gobgp_proto_msgTypes[141].OneofWrappers = []any{}
+	file_api_gobgp_proto_msgTypes[144].OneofWrappers = []any{}
+	file_api_gobgp_proto_msgTypes[148].OneofWrappers = []any{}
 	file_api_gobgp_proto_msgTypes[151].OneofWrappers = []any{}
+	file_api_gobgp_proto_msgTypes[172].OneofWrappers = []any{}
+	file_api_gobgp_proto_msgTypes[173].OneofWrappers = []any{}
+	file_api_gobgp_proto_msgTypes[174].OneofWrappers = []any{}
+	file_api_gobgp_proto_msgTypes[182].OneofWrappers = []any{}
+	file_api_gobgp_proto_msgTypes[194].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

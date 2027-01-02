@@ -52,9 +52,9 @@ func TestWatchPostUpdateWithLocalRoute(t *testing.T) {
 	go s.Serve()
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -89,9 +89,9 @@ func TestPostPolicyWatchSkipsUnchangedPath(t *testing.T) {
 	go s.Serve()
 	require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1111,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(1111)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	}))
 	t.Cleanup(func() {
@@ -164,9 +164,9 @@ func TestWatchBestPathNexthopOnlyChange(t *testing.T) {
 	go s.Serve()
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -271,7 +271,7 @@ func TestStopBgpWithdrawals(t *testing.T) {
 				for _, s := range servers {
 					require.NoError(c, s.ListPeer(ctx, &api.ListPeerRequest{}, func(p *api.Peer) {
 						assert.Equal(c, api.PeerState_SESSION_STATE_ESTABLISHED, p.State.SessionState)
-						assert.True(c, p.GracefulRestart.NotificationEnabled)
+						assert.True(c, p.GracefulRestart.GetNotificationEnabled())
 						require.Len(c, p.AfiSafis, 1)
 						gr := p.AfiSafis[0].MpGracefulRestart.State
 						assert.True(c, gr.Enabled)
@@ -327,9 +327,9 @@ func TestStop(t *testing.T) {
 	go s.Serve()
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	assert.NoError(err)
@@ -346,9 +346,9 @@ func TestStop(t *testing.T) {
 	go s.Serve()
 	err = s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	defer s.StopBgp(context.Background(), &api.StopBgpRequest{})
@@ -356,11 +356,11 @@ func TestStop(t *testing.T) {
 	assert.NoError(err)
 	p := &api.Peer{
 		Conf: &api.PeerConf{
-			NeighborAddress: "2.2.2.2",
-			PeerAsn:         1,
+			NeighborAddress: new("2.2.2.2"),
+			PeerAsn:         new(uint32(1)),
 		},
 		RouteServer: &api.RouteServer{
-			RouteServerClient: true,
+			RouteServerClient: new(true),
 		},
 	}
 	err = s.AddPeer(context.Background(), &api.AddPeerRequest{Peer: p})
@@ -494,9 +494,9 @@ func TestAddPeerUnnumberedInterface(t *testing.T) {
 	go s.Serve()
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -504,8 +504,8 @@ func TestAddPeerUnnumberedInterface(t *testing.T) {
 
 	p := &api.Peer{
 		Conf: &api.PeerConf{
-			NeighborInterface: "gobgp-nonexistent0",
-			PeerAsn:           2,
+			NeighborInterface: new("gobgp-nonexistent0"),
+			PeerAsn:           new(uint32(2)),
 		},
 	}
 	err = s.AddPeer(context.Background(), &api.AddPeerRequest{Peer: p})
@@ -642,9 +642,9 @@ func TestModPolicyAssign(t *testing.T) {
 	go s.Serve()
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	assert.NoError(err)
@@ -767,9 +767,9 @@ func TestListPolicyAssignment(t *testing.T) {
 	go s.Serve()
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	assert.NoError(err)
@@ -779,11 +779,11 @@ func TestListPolicyAssignment(t *testing.T) {
 		addr := "127.0.0." + strconv.Itoa(i)
 		p := &api.Peer{
 			Conf: &api.PeerConf{
-				NeighborAddress: addr,
-				PeerAsn:         uint32(i + 1),
+				NeighborAddress: new(addr),
+				PeerAsn:         new(uint32(i + 1)),
 			},
 			RouteServer: &api.RouteServer{
-				RouteServerClient: true,
+				RouteServerClient: new(true),
 			},
 		}
 		err = s.AddPeer(context.Background(), &api.AddPeerRequest{Peer: p})
@@ -933,9 +933,9 @@ func TestListPathEnableFiltered(test *testing.T) {
 	go server1.Serve()
 	err := server1.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: 10179,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(10179)),
 		},
 	})
 	assert.NoError(err)
@@ -945,9 +945,9 @@ func TestListPathEnableFiltered(test *testing.T) {
 	go server2.Serve()
 	err = server2.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        2,
-			RouterId:   "2.2.2.2",
-			ListenPort: -1,
+			Asn:        new(uint32(2)),
+			RouterId:   new("2.2.2.2"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	assert.NoError(err)
@@ -955,11 +955,11 @@ func TestListPathEnableFiltered(test *testing.T) {
 
 	peer1 := &api.Peer{
 		Conf: &api.PeerConf{
-			NeighborAddress: "127.0.0.1",
-			PeerAsn:         2,
+			NeighborAddress: new("127.0.0.1"),
+			PeerAsn:         new(uint32(2)),
 		},
 		Transport: &api.Transport{
-			PassiveMode: true,
+			PassiveMode: new(true),
 		},
 	}
 	err = server1.AddPeer(context.Background(), &api.AddPeerRequest{Peer: peer1})
@@ -967,16 +967,16 @@ func TestListPathEnableFiltered(test *testing.T) {
 
 	peer2 := &api.Peer{
 		Conf: &api.PeerConf{
-			NeighborAddress: "127.0.0.1",
-			PeerAsn:         1,
+			NeighborAddress: new("127.0.0.1"),
+			PeerAsn:         new(uint32(1)),
 		},
 		Transport: &api.Transport{
-			RemotePort: 10179,
+			RemotePort: new(uint32(10179)),
 		},
 		Timers: &api.Timers{
 			Config: &api.TimersConfig{
-				ConnectRetry:           1,
-				IdleHoldTimeAfterReset: 1,
+				ConnectRetry:           new(uint64(1)),
+				IdleHoldTimeAfterReset: new(uint64(1)),
 			},
 		},
 	}
@@ -1449,10 +1449,10 @@ func TestListPathEnableMultipath(t *testing.T) {
 			go server.Serve()
 			err = server.StartBgp(context.Background(), &api.StartBgpRequest{
 				Global: &api.Global{
-					Asn:              1,
-					RouterId:         "1.1.1.1",
-					UseMultiplePaths: tt.useMultiPath,
-					ListenPort:       -1,
+					Asn:              new(uint32(1)),
+					RouterId:         new("1.1.1.1"),
+					UseMultiplePaths: new(tt.useMultiPath),
+					ListenPort:       new(int32(-1)),
 				},
 			})
 			require.NoError(t, err)
@@ -1557,10 +1557,10 @@ func TestListPathEnableMultipath_DifferentLocalPref(t *testing.T) {
 	go server.Serve()
 	err = server.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:              1,
-			RouterId:         "1.1.1.1",
-			UseMultiplePaths: true,
-			ListenPort:       -1,
+			Asn:              new(uint32(1)),
+			RouterId:         new("1.1.1.1"),
+			UseMultiplePaths: new(true),
+			ListenPort:       new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -1602,9 +1602,9 @@ func TestMonitor(test *testing.T) {
 	go s.Serve()
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: 10179,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(10179)),
 		},
 	})
 	assert.NoError(err)
@@ -1616,11 +1616,11 @@ func TestMonitor(test *testing.T) {
 
 	p1 := &api.Peer{
 		Conf: &api.PeerConf{
-			NeighborAddress: "127.0.0.1",
-			PeerAsn:         2,
+			NeighborAddress: new("127.0.0.1"),
+			PeerAsn:         new(uint32(2)),
 		},
 		Transport: &api.Transport{
-			PassiveMode: true,
+			PassiveMode: new(true),
 		},
 	}
 	err = s.AddPeer(context.Background(), &api.AddPeerRequest{Peer: p1})
@@ -1630,9 +1630,9 @@ func TestMonitor(test *testing.T) {
 	go t.Serve()
 	err = t.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        2,
-			RouterId:   "2.2.2.2",
-			ListenPort: -1,
+			Asn:        new(uint32(2)),
+			RouterId:   new("2.2.2.2"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	assert.NoError(err)
@@ -1640,16 +1640,16 @@ func TestMonitor(test *testing.T) {
 
 	p2 := &api.Peer{
 		Conf: &api.PeerConf{
-			NeighborAddress: "127.0.0.1",
-			PeerAsn:         1,
+			NeighborAddress: new("127.0.0.1"),
+			PeerAsn:         new(uint32(1)),
 		},
 		Transport: &api.Transport{
-			RemotePort: 10179,
+			RemotePort: new(uint32(10179)),
 		},
 		Timers: &api.Timers{
 			Config: &api.TimersConfig{
-				ConnectRetry:           1,
-				IdleHoldTimeAfterReset: 1,
+				ConnectRetry:           new(uint64(1)),
+				IdleHoldTimeAfterReset: new(uint64(1)),
 			},
 		},
 	}
@@ -1809,9 +1809,9 @@ func TestNumGoroutineWithAddDeleteNeighbor(t *testing.T) {
 	go s.Serve()
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -1822,11 +1822,11 @@ func TestNumGoroutineWithAddDeleteNeighbor(t *testing.T) {
 
 	p := &api.Peer{
 		Conf: &api.PeerConf{
-			NeighborAddress: "127.0.0.1",
-			PeerAsn:         2,
+			NeighborAddress: new("127.0.0.1"),
+			PeerAsn:         new(uint32(2)),
 		},
 		Transport: &api.Transport{
-			PassiveMode: true,
+			PassiveMode: new(true),
 		},
 	}
 
@@ -2240,9 +2240,9 @@ func TestPeerGroup(test *testing.T) {
 	go s.Serve()
 	err = s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: 10179,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(10179)),
 		},
 	})
 	assert.NoError(err)
@@ -2287,9 +2287,9 @@ func TestPeerGroup(test *testing.T) {
 	go t.Serve()
 	err = t.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        2,
-			RouterId:   "2.2.2.2",
-			ListenPort: -1,
+			Asn:        new(uint32(2)),
+			RouterId:   new("2.2.2.2"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	assert.NoError(err)
@@ -2331,9 +2331,9 @@ func TestAdminDownKeepsConfigMirrors(t *testing.T) {
 	go s.Serve()
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	assert.NoError(err)
@@ -2342,8 +2342,8 @@ func TestAdminDownKeepsConfigMirrors(t *testing.T) {
 	err = s.AddPeerGroup(context.Background(), &api.AddPeerGroupRequest{
 		PeerGroup: &api.PeerGroup{
 			Conf: &api.PeerGroupConf{
-				PeerGroupName: "g",
-				PeerAsn:       2,
+				PeerGroupName: new("g"),
+				PeerAsn:       new(uint32(2)),
 			},
 		},
 	})
@@ -2356,18 +2356,18 @@ func TestAdminDownKeepsConfigMirrors(t *testing.T) {
 	err = s.AddPeer(context.Background(), &api.AddPeerRequest{
 		Peer: &api.Peer{
 			Conf: &api.PeerConf{
-				NeighborAddress: addr,
-				PeerAsn:         2,
-				PeerGroup:       "g",
-				Description:     "peer one",
+				NeighborAddress: new(addr),
+				PeerAsn:         new(uint32(2)),
+				PeerGroup:       new("g"),
+				Description:     new("peer one"),
 			},
 			Transport: &api.Transport{
-				PassiveMode: true,
+				PassiveMode: new(true),
 			},
 			Timers: &api.Timers{
 				Config: &api.TimersConfig{
-					ConnectRetry:           1,
-					IdleHoldTimeAfterReset: 1,
+					ConnectRetry:           new(uint64(1)),
+					IdleHoldTimeAfterReset: new(uint64(1)),
 				},
 			},
 		},
@@ -2425,7 +2425,7 @@ func TestRemovePrivateAsSurvivesAdminDown(t *testing.T) {
 	s1 := NewBgpServer()
 	go s1.Serve()
 	err := s1.StartBgp(context.Background(), &api.StartBgpRequest{
-		Global: &api.Global{Asn: 100, RouterId: "1.1.1.1", ListenPort: 10179},
+		Global: &api.Global{Asn: new(uint32(100)), RouterId: new("1.1.1.1"), ListenPort: new(int32(10179))},
 	})
 	assert.NoError(err)
 	defer s1.StopBgp(context.Background(), &api.StopBgpRequest{})
@@ -2433,29 +2433,29 @@ func TestRemovePrivateAsSurvivesAdminDown(t *testing.T) {
 	s2 := NewBgpServer()
 	go s2.Serve()
 	err = s2.StartBgp(context.Background(), &api.StartBgpRequest{
-		Global: &api.Global{Asn: 200, RouterId: "2.2.2.2", ListenPort: -1},
+		Global: &api.Global{Asn: new(uint32(200)), RouterId: new("2.2.2.2"), ListenPort: new(int32(-1))},
 	})
 	assert.NoError(err)
 	defer s2.StopBgp(context.Background(), &api.StopBgpRequest{})
 
 	err = s1.AddPeer(context.Background(), &api.AddPeerRequest{Peer: &api.Peer{
 		Conf: &api.PeerConf{
-			NeighborAddress: "127.0.0.1",
-			PeerAsn:         200,
-			RemovePrivate:   api.RemovePrivate_REMOVE_PRIVATE_ALL,
+			NeighborAddress: new("127.0.0.1"),
+			PeerAsn:         new(uint32(200)),
+			RemovePrivate:   new(api.RemovePrivate_REMOVE_PRIVATE_ALL),
 		},
-		Transport: &api.Transport{PassiveMode: true},
+		Transport: &api.Transport{PassiveMode: new(true)},
 		Timers: &api.Timers{
-			Config: &api.TimersConfig{ConnectRetry: 1, IdleHoldTimeAfterReset: 1},
+			Config: &api.TimersConfig{ConnectRetry: new(uint64(1)), IdleHoldTimeAfterReset: new(uint64(1))},
 		},
 	}})
 	assert.NoError(err)
 
 	err = s2.AddPeer(context.Background(), &api.AddPeerRequest{Peer: &api.Peer{
-		Conf:      &api.PeerConf{NeighborAddress: "127.0.0.1", PeerAsn: 100},
-		Transport: &api.Transport{RemotePort: 10179},
+		Conf:      &api.PeerConf{NeighborAddress: new("127.0.0.1"), PeerAsn: new(uint32(100))},
+		Transport: &api.Transport{RemotePort: new(uint32(10179))},
 		Timers: &api.Timers{
-			Config: &api.TimersConfig{ConnectRetry: 1, IdleHoldTimeAfterReset: 1},
+			Config: &api.TimersConfig{ConnectRetry: new(uint64(1)), IdleHoldTimeAfterReset: new(uint64(1))},
 		},
 	}})
 	assert.NoError(err)
@@ -2536,9 +2536,9 @@ func TestDynamicNeighbor(t *testing.T) {
 	go s1.Serve()
 	err = s1.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: 10179,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(10179)),
 		},
 	})
 	assert.NoError(err)
@@ -2566,9 +2566,9 @@ func TestDynamicNeighbor(t *testing.T) {
 	go s2.Serve()
 	err = s2.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        2,
-			RouterId:   "2.2.2.2",
-			ListenPort: -1,
+			Asn:        new(uint32(2)),
+			RouterId:   new("2.2.2.2"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	assert.NoError(err)
@@ -2608,9 +2608,9 @@ func TestDynamicNeighborUnknownPeerGroup(t *testing.T) {
 	go s.Serve()
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	assert.NoError(err)
@@ -2687,9 +2687,9 @@ func TestDynamicNeighborBfd(t *testing.T) {
 	go s1.Serve()
 	err := s1.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: 10179,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(10179)),
 		},
 	})
 	assert.NoError(err)
@@ -2725,9 +2725,9 @@ func TestDynamicNeighborBfd(t *testing.T) {
 	go s2.Serve()
 	err = s2.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        2,
-			RouterId:   "2.2.2.2",
-			ListenPort: -1,
+			Asn:        new(uint32(2)),
+			RouterId:   new("2.2.2.2"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	assert.NoError(err)
@@ -2822,17 +2822,17 @@ func TestGracefulRestartTimerExpired(t *testing.T) {
 		{
 			Config: &api.AfiSafiConfig{
 				Family:  apiutil.ToApiFamily(bgp.AFI_IP, bgp.SAFI_UNICAST),
-				Enabled: true,
+				Enabled: new(true),
 			},
 			MpGracefulRestart: &api.MpGracefulRestart{
 				Config: &api.MpGracefulRestartConfig{
-					Enabled: true,
+					Enabled: new(true),
 				},
 			},
 			LongLivedGracefulRestart: &api.LongLivedGracefulRestart{
 				Config: &api.LongLivedGracefulRestartConfig{
-					Enabled:            true,
-					LongLivedStaleTime: 10,
+					Enabled:            new(true),
+					LongLivedStaleTime: new(uint32(10)),
 				},
 			},
 		},
@@ -2842,9 +2842,9 @@ func TestGracefulRestartTimerExpired(t *testing.T) {
 	go s1.Serve()
 	err := s1.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: 10179,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(10179)),
 		},
 	})
 	assert.NoError(t, err)
@@ -2852,16 +2852,16 @@ func TestGracefulRestartTimerExpired(t *testing.T) {
 
 	p1 := &api.Peer{
 		Conf: &api.PeerConf{
-			NeighborAddress: "127.0.0.1",
-			PeerAsn:         2,
+			NeighborAddress: new("127.0.0.1"),
+			PeerAsn:         new(uint32(2)),
 		},
 		Transport: &api.Transport{
-			PassiveMode: true,
+			PassiveMode: new(true),
 		},
 		GracefulRestart: &api.GracefulRestart{
-			Enabled:          true,
-			RestartTime:      minConnectRetryInterval,
-			LonglivedEnabled: true,
+			Enabled:          new(true),
+			RestartTime:      new(uint32(minConnectRetryInterval)),
+			LonglivedEnabled: new(true),
 		},
 		AfiSafis: afiSafis,
 	}
@@ -2872,31 +2872,31 @@ func TestGracefulRestartTimerExpired(t *testing.T) {
 	go s2.Serve()
 	err = s2.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        2,
-			RouterId:   "2.2.2.2",
-			ListenPort: -1,
+			Asn:        new(uint32(2)),
+			RouterId:   new("2.2.2.2"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
 
 	p2 := &api.Peer{
 		Conf: &api.PeerConf{
-			NeighborAddress: "127.0.0.1",
-			PeerAsn:         1,
+			NeighborAddress: new("127.0.0.1"),
+			PeerAsn:         new(uint32(1)),
 		},
 		Transport: &api.Transport{
-			RemotePort: 10179,
+			RemotePort: new(uint32(10179)),
 		},
 		GracefulRestart: &api.GracefulRestart{
-			Enabled:          true,
-			RestartTime:      1,
-			LonglivedEnabled: true,
+			Enabled:          new(true),
+			RestartTime:      new(uint32(1)),
+			LonglivedEnabled: new(true),
 		},
 		AfiSafis: afiSafis,
 		Timers: &api.Timers{
 			Config: &api.TimersConfig{
-				ConnectRetry:           1,
-				IdleHoldTimeAfterReset: 1,
+				ConnectRetry:           new(uint64(1)),
+				IdleHoldTimeAfterReset: new(uint64(1)),
 			},
 		},
 	}
@@ -2946,9 +2946,9 @@ func TestTcpConnectionClosedAfterPeerDel(t *testing.T) {
 	go s1.Serve()
 	err := s1.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: 10179,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(10179)),
 		},
 	})
 	assert.NoError(err)
@@ -2956,11 +2956,11 @@ func TestTcpConnectionClosedAfterPeerDel(t *testing.T) {
 
 	p1 := &api.Peer{
 		Conf: &api.PeerConf{
-			NeighborAddress: "127.0.0.1",
-			PeerAsn:         2,
+			NeighborAddress: new("127.0.0.1"),
+			PeerAsn:         new(uint32(2)),
 		},
 		Transport: &api.Transport{
-			PassiveMode: true,
+			PassiveMode: new(true),
 		},
 	}
 
@@ -2973,7 +2973,7 @@ func TestTcpConnectionClosedAfterPeerDel(t *testing.T) {
 
 	// We delete the peer incoming channel from the server list so that we can
 	// intercept the transition from ACTIVE state to OPENSENT state.
-	neighbor1 := s1.neighborMap[netip.MustParseAddr(p1.Conf.NeighborAddress)]
+	neighbor1 := s1.neighborMap[netip.MustParseAddr(p1.Conf.GetNeighborAddress())]
 	// incoming := neighbor1.fsm.h.msgCh
 	// err = s1.mgmtOperation(func() error {
 	// 	s1.delIncoming(incoming)
@@ -2985,9 +2985,9 @@ func TestTcpConnectionClosedAfterPeerDel(t *testing.T) {
 	go s2.Serve()
 	err = s2.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        2,
-			RouterId:   "2.2.2.2",
-			ListenPort: -1,
+			Asn:        new(uint32(2)),
+			RouterId:   new("2.2.2.2"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -2995,16 +2995,16 @@ func TestTcpConnectionClosedAfterPeerDel(t *testing.T) {
 
 	p2 := &api.Peer{
 		Conf: &api.PeerConf{
-			NeighborAddress: "127.0.0.1",
-			PeerAsn:         1,
+			NeighborAddress: new("127.0.0.1"),
+			PeerAsn:         new(uint32(1)),
 		},
 		Transport: &api.Transport{
-			RemotePort: 10179,
+			RemotePort: new(uint32(10179)),
 		},
 		Timers: &api.Timers{
 			Config: &api.TimersConfig{
-				ConnectRetry:           1,
-				IdleHoldTimeAfterReset: 1,
+				ConnectRetry:           new(uint64(1)),
+				IdleHoldTimeAfterReset: new(uint64(1)),
 			},
 		},
 	}
@@ -3080,9 +3080,9 @@ func runNewServer(t *testing.T, as uint32, routerID string, listenPort int32) *B
 	go s.Serve()
 	if err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        as,
-			RouterId:   routerID,
-			ListenPort: listenPort,
+			Asn:        new(as),
+			RouterId:   new(routerID),
+			ListenPort: new(listenPort),
 		},
 	}); err != nil {
 		t.Errorf("Failed to start server %s: %s", s.bgpConfig.Global.Config.RouterId, err)
@@ -3353,9 +3353,9 @@ func TestUnmatchedRTCWithdrawalDoesNotPropagate(t *testing.T) {
 	go s.Serve()
 	require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1111,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(1111)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	}))
 
@@ -4067,7 +4067,7 @@ func TestSoftResetInReturningPathGetsNewLocalID(t *testing.T) {
 	s := NewBgpServer()
 	go s.Serve()
 	require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{Global: &api.Global{
-		Asn: localAS, RouterId: "192.0.2.254", ListenPort: -1,
+		Asn: new(localAS), RouterId: new("192.0.2.254"), ListenPort: new(int32(-1)),
 	}}))
 	t.Cleanup(s.Stop)
 
@@ -4259,9 +4259,9 @@ func TestListPathWithIdentifiers(t *testing.T) {
 	go s.Serve()
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	assert.NoError(err)
@@ -4593,9 +4593,9 @@ func TestWatchEvent(test *testing.T) {
 	go s.Serve()
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: 10179,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(10179)),
 		},
 	})
 	assert.NoError(err)
@@ -4603,11 +4603,11 @@ func TestWatchEvent(test *testing.T) {
 
 	peer1 := &api.Peer{
 		Conf: &api.PeerConf{
-			NeighborAddress: "127.0.0.1",
-			PeerAsn:         2,
+			NeighborAddress: new("127.0.0.1"),
+			PeerAsn:         new(uint32(2)),
 		},
 		Transport: &api.Transport{
-			PassiveMode: true,
+			PassiveMode: new(true),
 		},
 	}
 	err = s.AddPeer(context.Background(), &api.AddPeerRequest{Peer: peer1})
@@ -4658,9 +4658,9 @@ func TestWatchEvent(test *testing.T) {
 	go t.Serve()
 	err = t.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        2,
-			RouterId:   "2.2.2.2",
-			ListenPort: -1,
+			Asn:        new(uint32(2)),
+			RouterId:   new("2.2.2.2"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	assert.NoError(err)
@@ -4711,16 +4711,16 @@ func TestWatchEvent(test *testing.T) {
 
 	peer2 := &api.Peer{
 		Conf: &api.PeerConf{
-			NeighborAddress: "127.0.0.1",
-			PeerAsn:         1,
+			NeighborAddress: new("127.0.0.1"),
+			PeerAsn:         new(uint32(1)),
 		},
 		Transport: &api.Transport{
-			RemotePort: 10179,
+			RemotePort: new(uint32(10179)),
 		},
 		Timers: &api.Timers{
 			Config: &api.TimersConfig{
-				ConnectRetry:           1,
-				IdleHoldTimeAfterReset: 1,
+				ConnectRetry:           new(uint64(1)),
+				IdleHoldTimeAfterReset: new(uint64(1)),
 			},
 		},
 		AfiSafis: []*api.AfiSafi{
@@ -4774,9 +4774,9 @@ func TestAddDefinedSetReplace(t *testing.T) {
 	go s.Serve()
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: 10179,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(10179)),
 		},
 	})
 	assert.NoError(err)
@@ -4843,10 +4843,10 @@ func TestEBGPRouteStuck(test *testing.T) {
 
 		err := peer.StartBgp(context.Background(), &api.StartBgpRequest{
 			Global: &api.Global{
-				Asn:             s.asn,
-				RouterId:        s.routerId,
+				Asn:             new(s.asn),
+				RouterId:        new(s.routerId),
 				ListenAddresses: []string{fmt.Sprintf("127.0.0.%d", 100+i)},
-				ListenPort:      10179,
+				ListenPort:      new(int32(10179)),
 			},
 		})
 		require.NoError(test, err)
@@ -4943,9 +4943,9 @@ func TestUpdatePeer(t *testing.T) {
 	go s.Serve()
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        65000,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(65000)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	assert.NoError(t, err)
@@ -4954,18 +4954,18 @@ func TestUpdatePeer(t *testing.T) {
 	// add peer
 	p := &api.Peer{
 		Conf: &api.PeerConf{
-			NeighborAddress: "2.2.2.2",
-			LocalAsn:        65000,
-			PeerAsn:         65001,
-			Type:            api.PeerType_PEER_TYPE_EXTERNAL,
-			ReplacePeerAsn:  false,
+			NeighborAddress: new("2.2.2.2"),
+			LocalAsn:        new(uint32(65000)),
+			PeerAsn:         new(uint32(65001)),
+			Type:            new(api.PeerType_PEER_TYPE_EXTERNAL),
+			ReplacePeerAsn:  new(false),
 		},
 		Timers: &api.Timers{
 			Config: &api.TimersConfig{
-				HoldTime:               30,
-				KeepaliveInterval:      10,
-				ConnectRetry:           20,
-				IdleHoldTimeAfterReset: 30,
+				HoldTime:               new(uint64(30)),
+				KeepaliveInterval:      new(uint64(10)),
+				ConnectRetry:           new(uint64(20)),
+				IdleHoldTimeAfterReset: new(uint64(30)),
 			},
 		},
 	}
@@ -4973,7 +4973,7 @@ func TestUpdatePeer(t *testing.T) {
 	assert.NoError(t, err)
 
 	// update timer config
-	p.Timers.Config.HoldTime = 33
+	p.Timers.Config.HoldTime = new(uint64(33))
 	err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: p})
 	assert.NoError(t, err)
 
@@ -4984,7 +4984,7 @@ func TestUpdatePeer(t *testing.T) {
 	}, time.Second, 10*time.Millisecond)
 
 	// update AS_PATH option
-	p.Conf.ReplacePeerAsn = true
+	p.Conf.ReplacePeerAsn = new(true)
 	err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: p})
 	assert.NoError(t, err)
 
@@ -4995,7 +4995,7 @@ func TestUpdatePeer(t *testing.T) {
 	}, time.Second, 10*time.Millisecond)
 
 	// set admin down
-	p.Conf.AdminDown = true
+	p.Conf.AdminDown = new(true)
 	err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: p})
 	assert.NoError(t, err)
 
@@ -5021,12 +5021,12 @@ func TestRTCDeferralTimerRaceCondition(t *testing.T) {
 
 	err := s.StartBgp(ctx, &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:             asn,
-			RouterId:        "1.1.1.1",
+			Asn:             new(uint32(asn)),
+			RouterId:        new("1.1.1.1"),
 			ListenAddresses: []string{"127.0.0.201"},
-			ListenPort:      10179,
+			ListenPort:      new(int32(10179)),
 			GracefulRestart: &api.GracefulRestart{
-				Enabled: true,
+				Enabled: new(true),
 			},
 		},
 	})
@@ -5232,9 +5232,9 @@ func TestRTCDeferralTimerStaleProtection(t *testing.T) {
 
 	err := s.StartBgp(ctx, &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        asn,
-			RouterId:   "192.168.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(asn)),
+			RouterId:   new("192.168.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -5376,9 +5376,9 @@ func startServerForRTCPeer(t *testing.T, asn uint32) *BgpServer {
 	go s.Serve()
 	err := s.StartBgp(ctx, &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        asn,
-			RouterId:   "192.168.1.1",
-			ListenPort: -1,
+			Asn:        new(asn),
+			RouterId:   new("192.168.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -5708,9 +5708,9 @@ func TestStartBgp_RouterIdValidation(t *testing.T) {
 
 			err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 				Global: &api.Global{
-					Asn:        65000,
-					RouterId:   tt.routerID,
-					ListenPort: -1, // Disable listener to avoid port binding issues
+					Asn:        new(uint32(65000)),
+					RouterId:   new(tt.routerID),
+					ListenPort: new(int32(-1)), // Disable listener to avoid port binding issues
 				},
 			})
 
@@ -5979,7 +5979,7 @@ func newPolicyTestServer(t *testing.T) *BgpServer {
 	s := NewBgpServer()
 	go s.Serve()
 	require.NoError(t, s.StartBgp(context.Background(), &api.StartBgpRequest{Global: &api.Global{
-		Asn: 65000, RouterId: "192.0.2.254", ListenPort: -1,
+		Asn: new(uint32(65000)), RouterId: new("192.0.2.254"), ListenPort: new(int32(-1)),
 	}}))
 	t.Cleanup(func() { require.NoError(t, s.StopBgp(context.Background(), &api.StopBgpRequest{})) })
 	return s
@@ -6003,7 +6003,7 @@ func TestPeerPolicyAssignmentIDs(t *testing.T) {
 	const addr = "192.0.2.39"
 	ctx := context.Background()
 	require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: &api.Peer{Conf: &api.PeerConf{
-		NeighborAddress: addr, PeerAsn: 65100, AdminDown: true,
+		NeighborAddress: new(addr), PeerAsn: new(uint32(65100)), AdminDown: new(true),
 	}}}))
 	path := newPolicyTestPath(t, &table.PeerInfo{})
 	check := func(t *testing.T, dir api.PolicyDirection, id string, accepted bool) {
@@ -6087,9 +6087,9 @@ func TestRegularPeerImportAndExportPolicy(t *testing.T) {
 		require.NoError(t, s.AddPolicy(ctx, &api.AddPolicyRequest{Policy: policy}))
 	}
 	for _, addr := range []string{sourceAddr, targetAddr} {
-		p := &api.Peer{Conf: &api.PeerConf{NeighborAddress: addr, PeerAsn: 65100, AdminDown: true}}
+		p := &api.Peer{Conf: &api.PeerConf{NeighborAddress: new(addr), PeerAsn: new(uint32(65100)), AdminDown: new(true)}}
 		if addr == targetAddr {
-			p.Conf.PeerAsn = 65200
+			p.Conf.PeerAsn = new(uint32(65200))
 		}
 		require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: p}))
 	}
@@ -6150,12 +6150,12 @@ func TestAddPeerPolicyInheritance(t *testing.T) {
 	s := NewBgpServer()
 	go s.Serve()
 	t.Cleanup(s.Stop)
-	require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{Global: &api.Global{Asn: 65000, RouterId: "192.0.2.254", ListenPort: -1}}))
+	require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{Global: &api.Global{Asn: new(uint32(65000)), RouterId: new("192.0.2.254"), ListenPort: new(int32(-1))}}))
 	for _, name := range []string{"group", "own"} {
 		require.NoError(t, s.AddPolicy(ctx, &api.AddPolicyRequest{Policy: &api.Policy{Name: name}}))
 	}
 	require.NoError(t, s.AddPeerGroup(ctx, &api.AddPeerGroupRequest{PeerGroup: &api.PeerGroup{
-		Conf: &api.PeerGroupConf{PeerGroupName: "g", PeerAsn: 65001},
+		Conf: &api.PeerGroupConf{PeerGroupName: new("g"), PeerAsn: new(uint32(65001))},
 		ApplyPolicy: &api.ApplyPolicy{ImportPolicy: &api.PeerPolicy{
 			DefaultAction: new(api.RouteAction_ROUTE_ACTION_REJECT),
 			Policies:      &api.PolicyNames{Names: []string{"group"}},
@@ -6180,7 +6180,7 @@ func TestAddPeerPolicyInheritance(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			addr := fmt.Sprintf("192.0.2.%d", i+1)
 			require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: &api.Peer{
-				Conf:        &api.PeerConf{NeighborAddress: addr, PeerGroup: "g", AdminDown: true},
+				Conf:        &api.PeerConf{NeighborAddress: new(addr), PeerGroup: new("g"), AdminDown: new(true)},
 				ApplyPolicy: &api.ApplyPolicy{ImportPolicy: tt.policy},
 			}}))
 			var got *api.Peer
@@ -6211,13 +6211,13 @@ func TestRegularPeerGroupPolicyInheritance(t *testing.T) {
 	}}}
 	require.NoError(t, s.AddPolicy(ctx, &api.AddPolicyRequest{Policy: policy}))
 	group := &api.PeerGroup{
-		Conf:        &api.PeerGroupConf{PeerGroupName: "customers", PeerAsn: 65100},
+		Conf:        &api.PeerGroupConf{PeerGroupName: new("customers"), PeerAsn: new(uint32(65100))},
 		ApplyPolicy: &api.ApplyPolicy{ImportPolicy: &api.PeerPolicy{Policies: &api.PolicyNames{Names: []string{policy.Name}}}},
 	}
 	require.NoError(t, s.AddPeerGroup(ctx, &api.AddPeerGroupRequest{PeerGroup: group}))
 	const inherits, overrides = "192.0.2.50", "192.0.2.51"
 	for _, addr := range []string{inherits, overrides} {
-		p := &api.Peer{Conf: &api.PeerConf{NeighborAddress: addr, PeerGroup: "customers", AdminDown: true}}
+		p := &api.Peer{Conf: &api.PeerConf{NeighborAddress: new(addr), PeerGroup: new("customers"), AdminDown: new(true)}}
 		if addr == overrides {
 			p.ApplyPolicy = &api.ApplyPolicy{ImportPolicy: &api.PeerPolicy{
 				Policies: &api.PolicyNames{Names: []string{policy.Name}}, DefaultAction: new(api.RouteAction_ROUTE_ACTION_REJECT),
@@ -6263,7 +6263,7 @@ func TestRegularPeerGroupPolicyInheritance(t *testing.T) {
 	require.NoError(t, s.ListPolicyAssignment(ctx, &api.ListPolicyAssignmentRequest{}, func(*api.PolicyAssignment) { count++ }))
 	require.Equal(t, 6, count)
 	require.NoError(t, s.DeletePeer(ctx, &api.DeletePeerRequest{Address: inherits}))
-	require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: &api.Peer{Conf: &api.PeerConf{NeighborAddress: inherits, PeerAsn: 65100, AdminDown: true}}}))
+	require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: &api.Peer{Conf: &api.PeerConf{NeighborAddress: new(inherits), PeerAsn: new(uint32(65100)), AdminDown: new(true)}}}))
 	require.Empty(t, assignment(inherits, api.PolicyDirection_POLICY_DIRECTION_IMPORT).Policies)
 }
 
@@ -6281,7 +6281,7 @@ func TestRegularPeerPolicyReloadMissingPolicy(t *testing.T) {
 			require.NoError(t, s.SetPolicies(ctx, &api.SetPoliciesRequest{Policies: []*api.Policy{old, valid}}))
 			const addr = "192.0.2.56"
 			p := &api.Peer{
-				Conf: &api.PeerConf{NeighborAddress: addr, PeerAsn: 65100, AdminDown: true},
+				Conf: &api.PeerConf{NeighborAddress: new(addr), PeerAsn: new(uint32(65100)), AdminDown: new(true)},
 				ApplyPolicy: &api.ApplyPolicy{
 					ImportPolicy: &api.PeerPolicy{Policies: &api.PolicyNames{Names: []string{old.Name}}},
 					ExportPolicy: &api.PeerPolicy{Policies: &api.PolicyNames{Names: []string{valid.Name}}},
@@ -6343,7 +6343,7 @@ func TestRegularPeerPolicyAPIDefaultAndReload(t *testing.T) {
 	}}))
 	const addr = "192.0.2.55"
 	require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: &api.Peer{Conf: &api.PeerConf{
-		NeighborAddress: addr, PeerAsn: 65100, AdminDown: true,
+		NeighborAddress: new(addr), PeerAsn: new(uint32(65100)), AdminDown: new(true),
 	}}}))
 	check := func(t *testing.T) {
 		t.Helper()
@@ -6431,8 +6431,8 @@ func TestRouteServerPolicyDoesNotInheritGlobal(t *testing.T) {
 	}}))
 	const addr = "192.0.2.60"
 	require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: &api.Peer{Conf: &api.PeerConf{
-		NeighborAddress: addr, PeerAsn: 65100, AdminDown: true,
-	}, RouteServer: &api.RouteServer{RouteServerClient: true}}}))
+		NeighborAddress: new(addr), PeerAsn: new(uint32(65100)), AdminDown: new(true),
+	}, RouteServer: &api.RouteServer{RouteServerClient: new(true)}}}))
 	check := func(accepted bool) {
 		t.Helper()
 		require.NoError(t, s.mgmtOperation(func() error {
@@ -6493,7 +6493,7 @@ func TestDynamicRegularPeerInheritsGroupPolicy(t *testing.T) {
 	ctx := context.Background()
 	require.NoError(t, s.AddPeerGroup(ctx, &api.AddPeerGroupRequest{PeerGroup: &api.PeerGroup{
 		// iBGP avoids applying OS-specific eBGP TTL options to the mock socket.
-		Conf:        &api.PeerGroupConf{PeerGroupName: "dynamic", PeerAsn: 65000},
+		Conf:        &api.PeerGroupConf{PeerGroupName: new("dynamic"), PeerAsn: new(uint32(65000))},
 		ApplyPolicy: &api.ApplyPolicy{ImportPolicy: &api.PeerPolicy{DefaultAction: new(api.RouteAction_ROUTE_ACTION_REJECT)}},
 	}}))
 	require.NoError(t, s.AddDynamicNeighbor(ctx, &api.AddDynamicNeighborRequest{DynamicNeighbor: &api.DynamicNeighbor{
@@ -6533,9 +6533,9 @@ func TestPerPeerPolicyInUse(t *testing.T) {
 			go s.Serve()
 			err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 				Global: &api.Global{
-					Asn:        1,
-					RouterId:   "1.1.1.1",
-					ListenPort: -1,
+					Asn:        new(uint32(1)),
+					RouterId:   new("1.1.1.1"),
+					ListenPort: new(int32(-1)),
 				},
 			})
 			assert.NoError(err)
@@ -6547,11 +6547,11 @@ func TestPerPeerPolicyInUse(t *testing.T) {
 
 			err = s.AddPeer(context.Background(), &api.AddPeerRequest{Peer: &api.Peer{
 				Conf: &api.PeerConf{
-					NeighborAddress: "127.0.0.1",
-					PeerAsn:         2,
+					NeighborAddress: new("127.0.0.1"),
+					PeerAsn:         new(uint32(2)),
 				},
 				RouteServer: &api.RouteServer{
-					RouteServerClient: rs,
+					RouteServerClient: new(rs),
 				},
 				ApplyPolicy: &api.ApplyPolicy{
 					ImportPolicy: &api.PeerPolicy{
@@ -6581,9 +6581,9 @@ func TestDeletePeerDropsPolicyAssignment(t *testing.T) {
 	go s.Serve()
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	assert.NoError(err)
@@ -6596,11 +6596,11 @@ func TestDeletePeerDropsPolicyAssignment(t *testing.T) {
 	addPeer := func(policyName string) error {
 		return s.AddPeer(context.Background(), &api.AddPeerRequest{Peer: &api.Peer{
 			Conf: &api.PeerConf{
-				NeighborAddress: "127.0.0.1",
-				PeerAsn:         2,
+				NeighborAddress: new("127.0.0.1"),
+				PeerAsn:         new(uint32(2)),
 			},
 			RouteServer: &api.RouteServer{
-				RouteServerClient: true,
+				RouteServerClient: new(true),
 			},
 			ApplyPolicy: &api.ApplyPolicy{
 				ImportPolicy: &api.PeerPolicy{
@@ -6657,9 +6657,9 @@ func startServerWithPassivePeer(t *testing.T, asn uint32, peerAddr string) (*Bgp
 
 	err := s.StartBgp(ctx, &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        asn,
-			RouterId:   "192.168.1.1",
-			ListenPort: -1,
+			Asn:        new(asn),
+			RouterId:   new("192.168.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -6958,9 +6958,9 @@ func TestListPolicyOriginCondition(t *testing.T) {
 	go s.Serve()
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -7023,9 +7023,9 @@ func TestLocRibHasAllFamilies(t *testing.T) {
 	go s.Serve()
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	assert.NoError(err)
@@ -7068,14 +7068,14 @@ func TestUpdatePeerGroupKeepsExistingPeers(t *testing.T) {
 	s := NewBgpServer()
 	go s.Serve()
 	require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{
-		Global: &api.Global{Asn: 1, RouterId: "1.1.1.1", ListenPort: -1},
+		Global: &api.Global{Asn: new(uint32(1)), RouterId: new("1.1.1.1"), ListenPort: new(int32(-1))},
 	}))
 	t.Cleanup(s.Stop)
 
 	group := func(holdTime uint64) *api.PeerGroup {
 		return &api.PeerGroup{
-			Conf:   &api.PeerGroupConf{PeerGroupName: "g", PeerAsn: 2},
-			Timers: &api.Timers{Config: &api.TimersConfig{HoldTime: holdTime}},
+			Conf:   &api.PeerGroupConf{PeerGroupName: new("g"), PeerAsn: new(uint32(2))},
+			Timers: &api.Timers{Config: &api.TimersConfig{HoldTime: new(holdTime)}},
 		}
 	}
 	// Not 127.0.0.1: RegisterConfiguredFields is global and another test
@@ -7084,15 +7084,15 @@ func TestUpdatePeerGroupKeepsExistingPeers(t *testing.T) {
 	addPeer := func(addr string) {
 		t.Helper()
 		require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: &api.Peer{
-			Conf:      &api.PeerConf{NeighborAddress: addr, PeerGroup: "g"},
-			Transport: &api.Transport{PassiveMode: true},
+			Conf:      &api.PeerConf{NeighborAddress: new(addr), PeerGroup: new("g")},
+			Transport: &api.Transport{PassiveMode: new(true)},
 		}}))
 	}
 	holdTimes := func() map[string]uint64 {
 		t.Helper()
 		got := map[string]uint64{}
 		require.NoError(t, s.ListPeer(ctx, &api.ListPeerRequest{}, func(p *api.Peer) {
-			got[p.Conf.NeighborAddress] = p.Timers.Config.HoldTime
+			got[p.Conf.GetNeighborAddress()] = p.Timers.Config.GetHoldTime()
 		}))
 		return got
 	}
@@ -7112,7 +7112,7 @@ func TestDynamicPeerAddPaths(t *testing.T) {
 	s := NewBgpServer()
 	go s.Serve()
 	require.NoError(t, s.StartBgp(context.Background(), &api.StartBgpRequest{
-		Global: &api.Global{Asn: 1, RouterId: "1.1.1.1", ListenPort: -1},
+		Global: &api.Global{Asn: new(uint32(1)), RouterId: new("1.1.1.1"), ListenPort: new(int32(-1))},
 	}))
 	defer s.StopBgp(context.Background(), &api.StopBgpRequest{})
 
@@ -7336,15 +7336,15 @@ func TestWatchPeerEventLocalAddress(t *testing.T) {
 
 	// No update-source on either side.
 	require.NoError(t, s1.AddPeer(ctx, &api.AddPeerRequest{Peer: &api.Peer{
-		Conf:      &api.PeerConf{NeighborAddress: "127.0.0.1", PeerAsn: 2},
-		Transport: &api.Transport{PassiveMode: true},
+		Conf:      &api.PeerConf{NeighborAddress: new("127.0.0.1"), PeerAsn: new(uint32(2))},
+		Transport: &api.Transport{PassiveMode: new(true)},
 	}}))
 	require.NoError(t, s2.AddPeer(ctx, &api.AddPeerRequest{Peer: &api.Peer{
-		Conf:      &api.PeerConf{NeighborAddress: "127.0.0.1", PeerAsn: 1},
-		Transport: &api.Transport{RemotePort: 10179},
+		Conf:      &api.PeerConf{NeighborAddress: new("127.0.0.1"), PeerAsn: new(uint32(1))},
+		Transport: &api.Transport{RemotePort: new(uint32(10179))},
 		Timers: &api.Timers{Config: &api.TimersConfig{
-			ConnectRetry:           1,
-			IdleHoldTimeAfterReset: 1,
+			ConnectRetry:           new(uint64(1)),
+			IdleHoldTimeAfterReset: new(uint64(1)),
 		}},
 	}}))
 
@@ -7357,7 +7357,7 @@ func TestWatchPeerEventLocalAddress(t *testing.T) {
 
 	var listAddr string
 	require.NoError(t, s1.ListPeer(ctx, &api.ListPeerRequest{}, func(p *api.Peer) {
-		listAddr = p.Transport.LocalAddress
+		listAddr = p.Transport.GetLocalAddress()
 	}))
 	require.NotEmpty(t, listAddr)
 	assert.False(t, eventAddr.IsUnspecified(), "event LocalAddress is unspecified")
@@ -7506,9 +7506,9 @@ func TestInvalidAddressInAPIRequest(t *testing.T) {
 	go s.Serve()
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -7565,9 +7565,9 @@ func TestStartBgpInvalidListenAddress(t *testing.T) {
 
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:             1,
-			RouterId:        "1.1.1.1",
-			ListenPort:      -1,
+			Asn:             new(uint32(1)),
+			RouterId:        new("1.1.1.1"),
+			ListenPort:      new(int32(-1)),
 			ListenAddresses: []string{"listen.example"},
 		},
 	})
@@ -7628,7 +7628,7 @@ func TestLongLivedStaleTimeRange(t *testing.T) {
 	s := NewBgpServer()
 	go s.Serve()
 	require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{
-		Global: &api.Global{Asn: 1, RouterId: "1.1.1.1", ListenPort: -1},
+		Global: &api.Global{Asn: new(uint32(1)), RouterId: new("1.1.1.1"), ListenPort: new(int32(-1))},
 	}))
 	defer s.StopBgp(ctx, &api.StopBgpRequest{})
 
@@ -7638,23 +7638,23 @@ func TestLongLivedStaleTimeRange(t *testing.T) {
 		return []*api.AfiSafi{{
 			Config: &api.AfiSafiConfig{
 				Family:  &api.Family{Afi: api.Family_AFI_IP, Safi: api.Family_SAFI_UNICAST},
-				Enabled: true,
+				Enabled: new(true),
 			},
 			LongLivedGracefulRestart: &api.LongLivedGracefulRestart{
-				Config: &api.LongLivedGracefulRestartConfig{Enabled: true, LongLivedStaleTime: llst},
+				Config: &api.LongLivedGracefulRestartConfig{Enabled: new(true), LongLivedStaleTime: new(llst)},
 			},
 		}}
 	}
 	peer := func(llst uint32) *api.Peer {
 		return &api.Peer{
-			Conf:      &api.PeerConf{NeighborAddress: "127.0.0.2", PeerAsn: 2},
-			Transport: &api.Transport{PassiveMode: true},
+			Conf:      &api.PeerConf{NeighborAddress: new("127.0.0.2"), PeerAsn: new(uint32(2))},
+			Transport: &api.Transport{PassiveMode: new(true)},
 			AfiSafis:  afiSafis(llst),
 		}
 	}
 	group := func(llst uint32) *api.PeerGroup {
 		return &api.PeerGroup{
-			Conf:     &api.PeerGroupConf{PeerGroupName: "g", PeerAsn: 2},
+			Conf:     &api.PeerGroupConf{PeerGroupName: new("g"), PeerAsn: new(uint32(2))},
 			AfiSafis: afiSafis(llst),
 		}
 	}

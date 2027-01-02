@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/netip"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -23,6 +24,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 	tspb "google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -87,18 +89,18 @@ func TestNewConfigFromAPIStructOutOfRange(t *testing.T) {
 		fields fields
 	}{
 		{"allow_own_asn", fields{allowOwnAsn: 1 << 8}},
-		{"restart_time", fields{gr: &api.GracefulRestart{RestartTime: 1 << 16}}},
-		{"deferral_time of graceful_restart", fields{gr: &api.GracefulRestart{DeferralTime: 1 << 16}}},
-		{"remote_port", fields{transport: &api.Transport{RemotePort: 1 << 16}}},
-		{"tcp_mss", fields{transport: &api.Transport{TcpMss: 1 << 16}}},
-		{"ip_tos", fields{transport: &api.Transport{IpTos: 1 << 8}}},
-		{"multihop_ttl", fields{multihop: &api.EbgpMultihop{MultihopTtl: 1 << 8}}},
-		{"ttl_min", fields{ttlSecurity: &api.TtlSecurity{TtlMin: 1 << 8}}},
-		{"shutdown_threshold_pct", fields{afiSafi: &api.AfiSafi{Config: family, PrefixLimits: &api.PrefixLimit{ShutdownThresholdPct: 1 << 8}}}},
+		{"restart_time", fields{gr: &api.GracefulRestart{RestartTime: new(uint32(1 << 16))}}},
+		{"deferral_time of graceful_restart", fields{gr: &api.GracefulRestart{DeferralTime: new(uint32(1 << 16))}}},
+		{"remote_port", fields{transport: &api.Transport{RemotePort: new(uint32(1 << 16))}}},
+		{"tcp_mss", fields{transport: &api.Transport{TcpMss: new(uint32(1 << 16))}}},
+		{"ip_tos", fields{transport: &api.Transport{IpTos: new(uint32(1 << 8))}}},
+		{"multihop_ttl", fields{multihop: &api.EbgpMultihop{MultihopTtl: new(uint32(1 << 8))}}},
+		{"ttl_min", fields{ttlSecurity: &api.TtlSecurity{TtlMin: new(uint32(1 << 8))}}},
+		{"shutdown_threshold_pct", fields{afiSafi: &api.AfiSafi{Config: family, PrefixLimits: &api.PrefixLimit{ShutdownThresholdPct: new(uint32(1 << 8))}}}},
 		{"deferral_time of route_target_membership", fields{afiSafi: &api.AfiSafi{Config: family, RouteTargetMembership: &api.RouteTargetMembership{
-			Config: &api.RouteTargetMembershipConfig{DeferralTime: 1 << 16},
+			Config: &api.RouteTargetMembershipConfig{DeferralTime: new(uint32(1 << 16))},
 		}}}},
-		{"send_max", fields{afiSafi: &api.AfiSafi{Config: family, AddPaths: &api.AddPaths{Config: &api.AddPathsConfig{SendMax: 1 << 8}}}}},
+		{"send_max", fields{afiSafi: &api.AfiSafi{Config: family, AddPaths: &api.AddPaths{Config: &api.AddPathsConfig{SendMax: new(uint32(1 << 8))}}}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -110,7 +112,7 @@ func TestNewConfigFromAPIStructOutOfRange(t *testing.T) {
 			want := tt.name + " is out of range"
 
 			_, err := newNeighborFromAPIStruct(&api.Peer{
-				Conf:            &api.PeerConf{NeighborAddress: "192.0.2.1", AllowOwnAsn: f.allowOwnAsn},
+				Conf:            &api.PeerConf{NeighborAddress: new("192.0.2.1"), AllowOwnAsn: new(f.allowOwnAsn)},
 				GracefulRestart: f.gr,
 				Transport:       f.transport,
 				EbgpMultihop:    f.multihop,
@@ -121,7 +123,7 @@ func TestNewConfigFromAPIStructOutOfRange(t *testing.T) {
 			assert.Equal(t, codes.InvalidArgument, status.Code(err))
 
 			_, err = newPeerGroupFromAPIStruct(&api.PeerGroup{
-				Conf:            &api.PeerGroupConf{PeerGroupName: "pg", AllowOwnAsn: f.allowOwnAsn},
+				Conf:            &api.PeerGroupConf{PeerGroupName: new("pg"), AllowOwnAsn: new(f.allowOwnAsn)},
 				GracefulRestart: f.gr,
 				Transport:       f.transport,
 				EbgpMultihop:    f.multihop,
@@ -132,12 +134,12 @@ func TestNewConfigFromAPIStructOutOfRange(t *testing.T) {
 		})
 	}
 
-	_, err := newNeighborFromAPIStruct(&api.Peer{Transport: &api.Transport{LocalPort: 1 << 16}})
+	_, err := newNeighborFromAPIStruct(&api.Peer{Transport: &api.Transport{LocalPort: new(uint32(1 << 16))}})
 	assert.ErrorContains(t, err, "local_port is out of range")
 
 	_, err = newGlobalFromAPIStruct(&api.Global{
-		RouterId:             "192.0.2.1",
-		DefaultRouteDistance: &api.DefaultRouteDistance{ExternalRouteDistance: 1 << 8},
+		RouterId:             new("192.0.2.1"),
+		DefaultRouteDistance: &api.DefaultRouteDistance{ExternalRouteDistance: new(uint32(1 << 8))},
 	})
 	assert.ErrorContains(t, err, "external_route_distance is out of range")
 }
@@ -147,8 +149,8 @@ func TestNewNeighborFromAPIStructIgnoresStateCapabilities(t *testing.T) {
 	// dereference nil.
 	pconf, err := newNeighborFromAPIStruct(&api.Peer{
 		Conf: &api.PeerConf{
-			NeighborAddress: "192.0.2.1",
-			PeerAsn:         65001,
+			NeighborAddress: new("192.0.2.1"),
+			PeerAsn:         new(uint32(65001)),
 		},
 		State: &api.PeerState{
 			LocalCap:  []*api.Capability{{Cap: &api.Capability_MultiProtocol{}}},
@@ -167,15 +169,15 @@ func TestNewNeighborFromAPIStructTcpAo(t *testing.T) {
 		t.Helper()
 		return newNeighborFromAPIStruct(&api.Peer{
 			Conf: &api.PeerConf{
-				NeighborAddress: "192.0.2.1",
-				PeerAsn:         65001,
+				NeighborAddress: new("192.0.2.1"),
+				PeerAsn:         new(uint32(65001)),
 			},
 			TcpAo: tcpAo,
 		})
 	}
 
 	t.Run("keychain_and_send_id", func(t *testing.T) {
-		pconf, err := newNeighbor(t, &api.TcpAoPeerConfig{Keychain: "fabric", SendId: 3})
+		pconf, err := newNeighbor(t, &api.TcpAoPeerConfig{Keychain: new("fabric"), SendId: new(uint32(3))})
 		require.NoError(t, err)
 		assert.Equal(t, oc.KeychainRef("fabric"), pconf.TcpAo.Config.GetKeychain())
 		assert.Equal(t, uint8(3), pconf.TcpAo.Config.GetSendId())
@@ -185,14 +187,14 @@ func TestNewNeighborFromAPIStructTcpAo(t *testing.T) {
 	// supported, so both ends of that range must survive the conversion.
 	t.Run("send_id_bounds", func(t *testing.T) {
 		for _, sendID := range []uint32{0, 255} {
-			pconf, err := newNeighbor(t, &api.TcpAoPeerConfig{Keychain: "fabric", SendId: sendID})
+			pconf, err := newNeighbor(t, &api.TcpAoPeerConfig{Keychain: new("fabric"), SendId: new(sendID)})
 			require.NoError(t, err)
 			assert.Equal(t, uint8(sendID), pconf.TcpAo.Config.GetSendId())
 		}
 	})
 
 	t.Run("send_id_out_of_range", func(t *testing.T) {
-		_, err := newNeighbor(t, &api.TcpAoPeerConfig{Keychain: "fabric", SendId: 256})
+		_, err := newNeighbor(t, &api.TcpAoPeerConfig{Keychain: new("fabric"), SendId: new(uint32(256))})
 		assert.ErrorContains(t, err, "outside 0..255")
 	})
 
@@ -207,20 +209,20 @@ func TestNewPeerGroupFromAPIStructTcpAo(t *testing.T) {
 	newPeerGroup := func(t *testing.T, tcpAo *api.TcpAoPeerConfig) (*oc.PeerGroup, error) {
 		t.Helper()
 		return newPeerGroupFromAPIStruct(&api.PeerGroup{
-			Conf:  &api.PeerGroupConf{PeerGroupName: "pg"},
+			Conf:  &api.PeerGroupConf{PeerGroupName: new("pg")},
 			TcpAo: tcpAo,
 		})
 	}
 
 	t.Run("keychain_and_send_id", func(t *testing.T) {
-		pconf, err := newPeerGroup(t, &api.TcpAoPeerConfig{Keychain: "fabric", SendId: 7})
+		pconf, err := newPeerGroup(t, &api.TcpAoPeerConfig{Keychain: new("fabric"), SendId: new(uint32(7))})
 		require.NoError(t, err)
 		assert.Equal(t, oc.KeychainRef("fabric"), pconf.TcpAo.Config.GetKeychain())
 		assert.Equal(t, uint8(7), pconf.TcpAo.Config.GetSendId())
 	})
 
 	t.Run("send_id_out_of_range", func(t *testing.T) {
-		_, err := newPeerGroup(t, &api.TcpAoPeerConfig{Keychain: "fabric", SendId: 256})
+		_, err := newPeerGroup(t, &api.TcpAoPeerConfig{Keychain: new("fabric"), SendId: new(uint32(256))})
 		assert.ErrorContains(t, err, "outside 0..255")
 	})
 
@@ -419,9 +421,9 @@ func TestGRPCWatchEvent(t *testing.T) {
 
 	err = s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: 10179,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(10179)),
 		},
 	})
 	assert.NoError(err)
@@ -433,11 +435,11 @@ func TestGRPCWatchEvent(t *testing.T) {
 
 	peer1 := &api.Peer{
 		Conf: &api.PeerConf{
-			NeighborAddress: "127.0.0.1",
-			PeerAsn:         2,
+			NeighborAddress: new("127.0.0.1"),
+			PeerAsn:         new(uint32(2)),
 		},
 		Transport: &api.Transport{
-			PassiveMode: true,
+			PassiveMode: new(true),
 		},
 	}
 	err = s.AddPeer(context.Background(), &api.AddPeerRequest{Peer: peer1})
@@ -488,9 +490,9 @@ func TestGRPCWatchEvent(t *testing.T) {
 	go t2.Serve()
 	err = t2.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        2,
-			RouterId:   "2.2.2.2",
-			ListenPort: -1,
+			Asn:        new(uint32(2)),
+			RouterId:   new("2.2.2.2"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	assert.NoError(err)
@@ -549,16 +551,16 @@ func TestGRPCWatchEvent(t *testing.T) {
 
 	peer2 := &api.Peer{
 		Conf: &api.PeerConf{
-			NeighborAddress: "127.0.0.1",
-			PeerAsn:         1,
+			NeighborAddress: new("127.0.0.1"),
+			PeerAsn:         new(uint32(1)),
 		},
 		Transport: &api.Transport{
-			RemotePort: 10179,
+			RemotePort: new(uint32(10179)),
 		},
 		Timers: &api.Timers{
 			Config: &api.TimersConfig{
-				ConnectRetry:           1,
-				IdleHoldTimeAfterReset: 1,
+				ConnectRetry:           new(uint64(1)),
+				IdleHoldTimeAfterReset: new(uint64(1)),
 			},
 		},
 		AfiSafis: []*api.AfiSafi{
@@ -647,9 +649,9 @@ func TestGRPCAddPathUpdatesUUIDMap(t *testing.T) {
 
 	err = s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	assert.NoError(err)
@@ -711,7 +713,7 @@ func TestAddPathStreamVrfID(t *testing.T) {
 	go s.Serve()
 	defer s.Stop()
 	require.NoError(t, s.StartBgp(context.Background(), &api.StartBgpRequest{
-		Global: &api.Global{Asn: 65000, RouterId: "1.1.1.1", ListenPort: -1},
+		Global: &api.Global{Asn: new(uint32(65000)), RouterId: new("1.1.1.1"), ListenPort: new(int32(-1))},
 	}))
 	addVrf(t, s, "vrf1", "65000:100", []string{"65000:200"}, []string{"65000:200"}, 1)
 	waitGRPCSocket(t, socketAddr)
@@ -1080,9 +1082,9 @@ func TestGRPCWatchEventPeerUnsetAddresses(t *testing.T) {
 
 	err = s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -1100,7 +1102,7 @@ func TestGRPCWatchEventPeerUnsetAddresses(t *testing.T) {
 	// 192.0.2.1 is TEST-NET-1, so the session never comes up and the peer
 	// has no remote router ID.
 	err = s.AddPeer(context.Background(), &api.AddPeerRequest{Peer: &api.Peer{
-		Conf: &api.PeerConf{NeighborAddress: "192.0.2.1", PeerAsn: 65001, Description: "test peer"},
+		Conf: &api.PeerConf{NeighborAddress: new("192.0.2.1"), PeerAsn: new(uint32(65001)), Description: new("test peer")},
 	}})
 	require.NoError(t, err)
 
@@ -1126,9 +1128,9 @@ func TestGRPCListStatementCommunityActionType(t *testing.T) {
 	go s.Serve()
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -1176,9 +1178,9 @@ func TestGRPCAddStatementInvalidCommunity(t *testing.T) {
 	go s.Serve()
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -1214,9 +1216,9 @@ func TestGRPCListPolicyAndListStatementAgree(t *testing.T) {
 	ctx := context.Background()
 	err := s.StartBgp(ctx, &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -1372,7 +1374,7 @@ func startWatchTestServer(t *testing.T) *BgpServer {
 	go s.Serve()
 	t.Cleanup(s.Stop)
 	require.NoError(t, s.StartBgp(context.Background(), &api.StartBgpRequest{
-		Global: &api.Global{Asn: 1, RouterId: "1.1.1.1", ListenPort: -1},
+		Global: &api.Global{Asn: new(uint32(1)), RouterId: new("1.1.1.1"), ListenPort: new(int32(-1))},
 	}))
 	return s
 }
@@ -1646,9 +1648,9 @@ func TestGRPCWatchEventInvalidPeerAddress(t *testing.T) {
 
 	err = s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	require.NoError(t, err)
@@ -1681,4 +1683,220 @@ func TestGRPCWatchEventInvalidPeerAddress(t *testing.T) {
 	// The server must still work.
 	_, err = client.GetBgp(context.Background(), &api.GetBgpRequest{})
 	require.NoError(t, err)
+}
+
+// setOptionalFields sets every optional field of the message and its
+// submessages. An IP address gets a valid address, and other fields get zero.
+func setOptionalFields(m protoreflect.Message) {
+	fds := m.Descriptor().Fields()
+	for i := range fds.Len() {
+		fd := fds.Get(i)
+		switch {
+		case fd.IsList():
+			for j := range m.Get(fd).List().Len() {
+				if fd.Message() != nil {
+					setOptionalFields(m.Get(fd).List().Get(j).Message())
+				}
+			}
+		case fd.Message() != nil:
+			if m.Has(fd) {
+				setOptionalFields(m.Get(fd).Message())
+			}
+		case fd.HasOptionalKeyword():
+			v := fd.Default()
+			switch fd.Name() {
+			case "neighbor_address", "local_address", "route_reflector_cluster_id", "router_id":
+				v = protoreflect.ValueOfString("192.0.2.1")
+			}
+			m.Set(fd, v)
+		}
+	}
+}
+
+// optionalFields returns the optional fields of the message and its
+// submessages. The value tells if the field is set.
+func optionalFields(m protoreflect.Message) map[string]bool {
+	fields := map[string]bool{}
+	var walk func(protoreflect.Message)
+	walk = func(m protoreflect.Message) {
+		fds := m.Descriptor().Fields()
+		for i := range fds.Len() {
+			fd := fds.Get(i)
+			switch {
+			case fd.IsList():
+				for j := range m.Get(fd).List().Len() {
+					if fd.Message() != nil {
+						walk(m.Get(fd).List().Get(j).Message())
+					}
+				}
+			case fd.Message() != nil:
+				if m.Has(fd) {
+					walk(m.Get(fd).Message())
+				}
+			case fd.HasOptionalKeyword():
+				fields[string(fd.Parent().Name())+"."+string(fd.Name())] = m.Has(fd)
+			}
+		}
+	}
+	walk(m)
+	return fields
+}
+
+// An unset field stays unset, and a field set to zero stays set, when an API
+// message is converted to the configuration and back.
+func TestOptionalFieldsRoundTrip(t *testing.T) {
+	afiSafis := func() []*api.AfiSafi {
+		return []*api.AfiSafi{{
+			Config:                   &api.AfiSafiConfig{Family: &api.Family{Afi: api.Family_AFI_IP, Safi: api.Family_SAFI_UNICAST}},
+			MpGracefulRestart:        &api.MpGracefulRestart{Config: &api.MpGracefulRestartConfig{}},
+			ApplyPolicy:              &api.ApplyPolicy{ImportPolicy: &api.PeerPolicy{}, ExportPolicy: &api.PeerPolicy{}},
+			PrefixLimits:             &api.PrefixLimit{},
+			RouteTargetMembership:    &api.RouteTargetMembership{Config: &api.RouteTargetMembershipConfig{}},
+			LongLivedGracefulRestart: &api.LongLivedGracefulRestart{Config: &api.LongLivedGracefulRestartConfig{}},
+			AddPaths:                 &api.AddPaths{Config: &api.AddPathsConfig{}},
+		}}
+	}
+	tests := []struct {
+		name string
+		msg  func() proto.Message
+		conv func(proto.Message) (proto.Message, error)
+		// The server does not return these fields.
+		notReturned []string
+	}{
+		{
+			name: "peer",
+			msg: func() proto.Message {
+				return &api.Peer{
+					ApplyPolicy:     &api.ApplyPolicy{ImportPolicy: &api.PeerPolicy{}, ExportPolicy: &api.PeerPolicy{}},
+					Conf:            &api.PeerConf{},
+					EbgpMultihop:    &api.EbgpMultihop{},
+					Timers:          &api.Timers{Config: &api.TimersConfig{}},
+					Transport:       &api.Transport{},
+					RouteServer:     &api.RouteServer{},
+					RouteReflector:  &api.RouteReflector{},
+					GracefulRestart: &api.GracefulRestart{},
+					AfiSafis:        afiSafis(),
+					TtlSecurity:     &api.TtlSecurity{},
+					Bfd:             &api.BfdPeerConfig{},
+					TcpAo:           &api.TcpAoPeerConfig{},
+				}
+			},
+			conv: func(m proto.Message) (proto.Message, error) {
+				c, err := newNeighborFromAPIStruct(m.(*api.Peer))
+				if err != nil {
+					return nil, err
+				}
+				return oc.NewPeerFromConfigStruct(c), nil
+			},
+			notReturned: []string{
+				"PeerConf.send_community", "TimersConfig.minimum_advertisement_interval",
+				"Transport.mtu_discovery", "Transport.remote_address",
+				"GracefulRestart.stale_routes_time", "GracefulRestart.mode",
+				// This is the cluster ID in use. It is in the state.
+				"RouteReflector.route_reflector_cluster_id",
+			},
+		},
+		{
+			name: "peer group",
+			msg: func() proto.Message {
+				return &api.PeerGroup{
+					ApplyPolicy:     &api.ApplyPolicy{ImportPolicy: &api.PeerPolicy{}, ExportPolicy: &api.PeerPolicy{}},
+					Conf:            &api.PeerGroupConf{},
+					EbgpMultihop:    &api.EbgpMultihop{},
+					Timers:          &api.Timers{Config: &api.TimersConfig{}},
+					Transport:       &api.Transport{},
+					RouteServer:     &api.RouteServer{},
+					RouteReflector:  &api.RouteReflector{},
+					GracefulRestart: &api.GracefulRestart{},
+					AfiSafis:        afiSafis(),
+					TtlSecurity:     &api.TtlSecurity{},
+					Bfd:             &api.BfdPeerConfig{},
+					TcpAo:           &api.TcpAoPeerConfig{},
+				}
+			},
+			conv: func(m proto.Message) (proto.Message, error) {
+				c, err := newPeerGroupFromAPIStruct(m.(*api.PeerGroup))
+				if err != nil {
+					return nil, err
+				}
+				return oc.NewPeerGroupFromConfigStruct(c), nil
+			},
+			notReturned: []string{
+				"PeerGroupConf.send_community", "TimersConfig.minimum_advertisement_interval",
+				"Transport.mtu_discovery", "Transport.remote_address",
+				"GracefulRestart.stale_routes_time", "GracefulRestart.mode",
+				"PeerGroupConf.type", "PeerGroupConf.remove_private", "Transport.local_port",
+			},
+		},
+		{
+			name: "global",
+			msg: func() proto.Message {
+				return &api.Global{
+					RouteSelectionOptions: &api.RouteSelectionOptionsConfig{},
+					DefaultRouteDistance:  &api.DefaultRouteDistance{},
+					Confederation:         &api.Confederation{},
+					GracefulRestart:       &api.GracefulRestart{},
+				}
+			},
+			conv: func(m proto.Message) (proto.Message, error) {
+				c, err := newGlobalFromAPIStruct(m.(*api.Global))
+				if err != nil {
+					return nil, err
+				}
+				return oc.NewGlobalFromConfigStruct(c), nil
+			},
+			notReturned: []string{"GracefulRestart.mode"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := tt.conv(tt.msg())
+			require.NoError(t, err)
+			for name, set := range optionalFields(got.ProtoReflect()) {
+				assert.False(t, set, name)
+			}
+
+			in := tt.msg()
+			setOptionalFields(in.ProtoReflect())
+			got, err = tt.conv(in)
+			require.NoError(t, err)
+			fields := optionalFields(got.ProtoReflect())
+			for name := range optionalFields(in.ProtoReflect()) {
+				assert.Equal(t, !slices.Contains(tt.notReturned, name), fields[name], name)
+			}
+		})
+	}
+}
+
+func TestInvalidAddressFromAPIStruct(t *testing.T) {
+	for _, addr := range []string{"", "host"} {
+		for name, peer := range map[string]*api.Peer{
+			"neighbor_address":           {Conf: &api.PeerConf{NeighborAddress: &addr}},
+			"local_address":              {Transport: &api.Transport{LocalAddress: &addr}},
+			"route_reflector_cluster_id": {RouteReflector: &api.RouteReflector{RouteReflectorClusterId: &addr}},
+		} {
+			_, err := newNeighborFromAPIStruct(peer)
+			assert.Equal(t, codes.InvalidArgument, status.Code(err))
+			assert.ErrorContains(t, err, name)
+		}
+		_, err := newPeerGroupFromAPIStruct(&api.PeerGroup{Transport: &api.Transport{LocalAddress: &addr}})
+		assert.ErrorContains(t, err, "local_address")
+	}
+}
+
+// The configuration does not change if the caller changes the message later.
+func TestConfigDoesNotShareAPIFields(t *testing.T) {
+	asn, hold := uint32(65001), uint64(30)
+	c, err := newNeighborFromAPIStruct(&api.Peer{
+		Conf:   &api.PeerConf{PeerAsn: &asn},
+		Timers: &api.Timers{Config: &api.TimersConfig{HoldTime: &hold}},
+	})
+	require.NoError(t, err)
+	asn, hold = 65002, 60
+	assert.Equal(t, uint32(65001), c.Config.GetPeerAs())
+	assert.Equal(t, float64(30), c.Timers.Config.GetHoldTime())
+
+	p := oc.NewPeerFromConfigStruct(c)
+	*p.Conf.PeerAsn = 65003
+	assert.Equal(t, uint32(65001), c.Config.GetPeerAs())
 }

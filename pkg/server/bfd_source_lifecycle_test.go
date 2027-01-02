@@ -23,22 +23,22 @@ func newBFDSourceServer(t *testing.T, dynamic bool) *BgpServer {
 	go s.Serve()
 	t.Cleanup(s.Stop)
 	require.NoError(t, s.StartBgp(context.Background(), &api.StartBgpRequest{
-		Global: &api.Global{Asn: 65001, RouterId: "1.1.1.1", ListenPort: -1},
+		Global: &api.Global{Asn: new(uint32(65001)), RouterId: new("1.1.1.1"), ListenPort: new(int32(-1))},
 	}))
 	if dynamic {
 		require.NoError(t, s.AddPeerGroup(context.Background(), &api.AddPeerGroupRequest{PeerGroup: &api.PeerGroup{
-			Conf: &api.PeerGroupConf{PeerGroupName: "dynamic", PeerAsn: 65002},
-			Bfd:  &api.BfdPeerConfig{Enabled: true, Port: 13785},
+			Conf: &api.PeerGroupConf{PeerGroupName: new("dynamic"), PeerAsn: new(uint32(65002))},
+			Bfd:  &api.BfdPeerConfig{Enabled: new(true), Port: new(uint32(13785))},
 		}}))
 		require.NoError(t, s.AddDynamicNeighbor(context.Background(), &api.AddDynamicNeighborRequest{
 			DynamicNeighbor: &api.DynamicNeighbor{Prefix: "127.0.0.0/8", PeerGroup: "dynamic"},
 		}))
 	} else {
 		require.NoError(t, s.AddPeer(context.Background(), &api.AddPeerRequest{Peer: &api.Peer{
-			Conf:      &api.PeerConf{NeighborAddress: "127.0.0.1", PeerAsn: 65002},
-			Transport: &api.Transport{PassiveMode: true},
-			Timers:    &api.Timers{Config: &api.TimersConfig{IdleHoldTimeAfterReset: 1}},
-			Bfd:       &api.BfdPeerConfig{Enabled: true, Port: 13785},
+			Conf:      &api.PeerConf{NeighborAddress: new("127.0.0.1"), PeerAsn: new(uint32(65002))},
+			Transport: &api.Transport{PassiveMode: new(true)},
+			Timers:    &api.Timers{Config: &api.TimersConfig{IdleHoldTimeAfterReset: new(uint64(1))}},
+			Bfd:       &api.BfdPeerConfig{Enabled: new(true), Port: new(uint32(13785))},
 		}}))
 		waitPeerState(t, s, api.PeerState_SESSION_STATE_ACTIVE, 5*time.Second)
 	}
@@ -148,9 +148,9 @@ func TestBFDEstablishedTCPSource(t *testing.T) {
 func TestBFDExplicitSourceSurvivesEstablishment(t *testing.T) {
 	s := newBFDSourceServer(t, false)
 	config := &api.Peer{
-		Conf:      &api.PeerConf{NeighborAddress: "127.0.0.1", PeerAsn: 65002},
-		Transport: &api.Transport{PassiveMode: true, LocalAddress: "127.0.0.1"},
-		Bfd:       &api.BfdPeerConfig{Enabled: true, Port: 13785},
+		Conf:      &api.PeerConf{NeighborAddress: new("127.0.0.1"), PeerAsn: new(uint32(65002))},
+		Transport: &api.Transport{PassiveMode: new(true), LocalAddress: new("127.0.0.1")},
+		Bfd:       &api.BfdPeerConfig{Enabled: new(true), Port: new(uint32(13785))},
 	}
 	err := s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: config})
 	require.NoError(t, err)
@@ -167,10 +167,10 @@ func TestBFDExplicitSourceSurvivesEstablishment(t *testing.T) {
 func TestBFDExplicitSourceSurvivesPeerDown(t *testing.T) {
 	s := newBFDSourceServer(t, false)
 	err := s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: &api.Peer{
-		Conf:      &api.PeerConf{NeighborAddress: "127.0.0.1", PeerAsn: 65002},
-		Transport: &api.Transport{PassiveMode: true, LocalAddress: "127.0.0.1"},
-		Timers:    &api.Timers{Config: &api.TimersConfig{IdleHoldTimeAfterReset: 1}},
-		Bfd:       &api.BfdPeerConfig{Enabled: true, Port: 13785},
+		Conf:      &api.PeerConf{NeighborAddress: new("127.0.0.1"), PeerAsn: new(uint32(65002))},
+		Transport: &api.Transport{PassiveMode: new(true), LocalAddress: new("127.0.0.1")},
+		Timers:    &api.Timers{Config: &api.TimersConfig{IdleHoldTimeAfterReset: new(uint64(1))}},
+		Bfd:       &api.BfdPeerConfig{Enabled: new(true), Port: new(uint32(13785))},
 	}})
 	require.NoError(t, err)
 	waitPeerState(t, s, api.PeerState_SESSION_STATE_ACTIVE, 5*time.Second)
@@ -206,9 +206,9 @@ func TestBFDObsoleteFSMCannotDeleteReplacement(t *testing.T) {
 		return nil
 	}, true))
 	config := &api.Peer{
-		Conf:      &api.PeerConf{NeighborAddress: address.String(), PeerAsn: 65002},
-		Transport: &api.Transport{PassiveMode: true, LocalAddress: "127.0.0.1"},
-		Bfd:       &api.BfdPeerConfig{Enabled: true, Port: 13785},
+		Conf:      &api.PeerConf{NeighborAddress: new(address.String()), PeerAsn: new(uint32(65002))},
+		Transport: &api.Transport{PassiveMode: new(true), LocalAddress: new("127.0.0.1")},
+		Bfd:       &api.BfdPeerConfig{Enabled: new(true), Port: new(uint32(13785))},
 	}
 	err := s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: config})
 	require.NoError(t, err)
@@ -243,16 +243,16 @@ func TestBFDObsoleteFSMCannotDeleteReplacement(t *testing.T) {
 func TestBFDInferredSourceConfigUpdates(t *testing.T) {
 	s := newBFDSourceServer(t, false)
 	config := &api.Peer{
-		Conf:      &api.PeerConf{NeighborAddress: "127.0.0.1", PeerAsn: 65002},
-		Transport: &api.Transport{PassiveMode: true},
-		Bfd:       &api.BfdPeerConfig{Enabled: true, Port: 13785, DetectionMultiplier: 7},
+		Conf:      &api.PeerConf{NeighborAddress: new("127.0.0.1"), PeerAsn: new(uint32(65002))},
+		Transport: &api.Transport{PassiveMode: new(true)},
+		Bfd:       &api.BfdPeerConfig{Enabled: new(true), Port: new(uint32(13785)), DetectionMultiplier: new(uint32(7))},
 	}
 	err := s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: config})
 	require.NoError(t, err)
 	require.True(t, bfdSourcePeer(s) == nil, "BFD config update before establishment must still defer source selection")
 	_, source := establishBFDSourceTCP(t, s, false, "")
 	previous := bfdSourcePeer(s)
-	config.Bfd.DetectionMultiplier = 9
+	config.Bfd.DetectionMultiplier = new(uint32(9))
 	err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: config})
 	require.NoError(t, err)
 	// A timer change keeps the session, and with it the inferred source.
@@ -261,11 +261,11 @@ func TestBFDInferredSourceConfigUpdates(t *testing.T) {
 	require.Equal(t, uint8(9), previous.multiplier)
 	require.Equal(t, source, previous.localAddress.Unmap())
 	require.False(t, previous.stopped.Load())
-	config.Bfd.Enabled = false
+	config.Bfd.Enabled = new(false)
 	err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: config})
 	require.NoError(t, err)
 	require.True(t, bfdSourcePeer(s) == nil)
-	config.Bfd.Enabled = true
+	config.Bfd.Enabled = new(true)
 	err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: config})
 	require.NoError(t, err)
 	require.Eventually(t, func() bool {
@@ -284,11 +284,11 @@ func TestBFDDynamicUpdateKeepsGlobalBindToDevice(t *testing.T) {
 	go s.Serve()
 	t.Cleanup(s.Stop)
 	require.NoError(t, s.StartBgp(context.Background(), &api.StartBgpRequest{
-		Global: &api.Global{Asn: 65001, RouterId: "1.1.1.1", ListenPort: -1, BindToDevice: device},
+		Global: &api.Global{Asn: new(uint32(65001)), RouterId: new("1.1.1.1"), ListenPort: new(int32(-1)), BindToDevice: new(device)},
 	}))
 	require.NoError(t, s.AddPeerGroup(context.Background(), &api.AddPeerGroupRequest{PeerGroup: &api.PeerGroup{
-		Conf: &api.PeerGroupConf{PeerGroupName: "dynamic", PeerAsn: 65002},
-		Bfd:  &api.BfdPeerConfig{Enabled: true, Port: 13785},
+		Conf: &api.PeerGroupConf{PeerGroupName: new("dynamic"), PeerAsn: new(uint32(65002))},
+		Bfd:  &api.BfdPeerConfig{Enabled: new(true), Port: new(uint32(13785))},
 	}}))
 	require.NoError(t, s.AddDynamicNeighbor(context.Background(), &api.AddDynamicNeighborRequest{
 		DynamicNeighbor: &api.DynamicNeighbor{Prefix: "127.0.0.0/8", PeerGroup: "dynamic"},
@@ -305,10 +305,10 @@ func TestBFDDynamicUpdateKeepsGlobalBindToDevice(t *testing.T) {
 	require.Equal(t, device, previous.bindInterface)
 
 	err := s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: &api.Peer{
-		Conf:      &api.PeerConf{PeerAsn: 65002, PeerGroup: "dynamic"},
+		Conf:      &api.PeerConf{PeerAsn: new(uint32(65002)), PeerGroup: new("dynamic")},
 		State:     &api.PeerState{NeighborAddress: address.String()},
-		Transport: &api.Transport{PassiveMode: true},
-		Bfd:       &api.BfdPeerConfig{Enabled: true, Port: 13785, DetectionMultiplier: 5},
+		Transport: &api.Transport{PassiveMode: new(true)},
+		Bfd:       &api.BfdPeerConfig{Enabled: new(true), Port: new(uint32(13785)), DetectionMultiplier: new(uint32(5))},
 	}})
 	require.NoError(t, err)
 	require.NoError(t, s.mgmtOperation(func() error {

@@ -22,7 +22,7 @@ func newASPathTestPeer(t *testing.T, localAS, remoteAS uint32) (*BgpServer, *pee
 	s := NewBgpServer()
 	go s.Serve()
 	require.NoError(t, s.StartBgp(context.Background(), &api.StartBgpRequest{Global: &api.Global{
-		Asn: localAS, RouterId: "192.0.2.254", ListenPort: -1,
+		Asn: new(localAS), RouterId: new("192.0.2.254"), ListenPort: new(int32(-1)),
 	}}))
 	p := newPeerandInfo(t, localAS, remoteAS, "192.0.2.1", s.globalRib)
 	p.policy = s.policy
@@ -259,13 +259,13 @@ func TestUpdatePeerASPathOptions(t *testing.T) {
 	ctx := context.Background()
 	s := NewBgpServer()
 	go s.Serve()
-	require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{Global: &api.Global{Asn: 65000, RouterId: "192.0.2.254", ListenPort: -1}}))
+	require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{Global: &api.Global{Asn: new(uint32(65000)), RouterId: new("192.0.2.254"), ListenPort: new(int32(-1))}}))
 	t.Cleanup(s.Stop)
-	p := &api.Peer{Conf: &api.PeerConf{NeighborAddress: "192.0.2.1", PeerAsn: 65001, AdminDown: true}}
+	p := &api.Peer{Conf: &api.PeerConf{NeighborAddress: new("192.0.2.1"), PeerAsn: new(uint32(65001)), AdminDown: new(true)}}
 	require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: p}))
 	var original *peer
 	require.NoError(t, s.mgmtOperation(func() error {
-		original = s.neighborMap[netip.MustParseAddr(p.Conf.NeighborAddress)]
+		original = s.neighborMap[netip.MustParseAddr(p.Conf.GetNeighborAddress())]
 		return nil
 	}, true))
 	for _, options := range []oc.AsPathOptionsConfig{
@@ -275,18 +275,18 @@ func TestUpdatePeerASPathOptions(t *testing.T) {
 		{},
 		{},
 	} {
-		p.Conf.AllowOwnAsn = uint32(options.GetAllowOwnAs())
-		p.Conf.ReplacePeerAsn = options.GetReplacePeerAs()
-		p.Conf.AllowAspathLoopLocal = options.GetAllowAsPathLoopLocal()
+		p.Conf.AllowOwnAsn = new(uint32(options.GetAllowOwnAs()))
+		p.Conf.ReplacePeerAsn = new(options.GetReplacePeerAs())
+		p.Conf.AllowAspathLoopLocal = new(options.GetAllowAsPathLoopLocal())
 		err := s.UpdatePeer(ctx, &api.UpdatePeerRequest{Peer: p})
 		require.NoError(t, err)
-		require.NoError(t, s.ListPeer(ctx, &api.ListPeerRequest{Address: p.Conf.NeighborAddress}, func(got *api.Peer) {
-			assert.Equal(t, p.Conf.AllowOwnAsn, got.Conf.AllowOwnAsn)
-			assert.Equal(t, p.Conf.ReplacePeerAsn, got.Conf.ReplacePeerAsn)
-			assert.Equal(t, p.Conf.AllowAspathLoopLocal, got.Conf.AllowAspathLoopLocal)
+		require.NoError(t, s.ListPeer(ctx, &api.ListPeerRequest{Address: p.Conf.GetNeighborAddress()}, func(got *api.Peer) {
+			assert.Equal(t, p.Conf.GetAllowOwnAsn(), got.Conf.GetAllowOwnAsn())
+			assert.Equal(t, p.Conf.GetReplacePeerAsn(), got.Conf.GetReplacePeerAsn())
+			assert.Equal(t, p.Conf.GetAllowAspathLoopLocal(), got.Conf.GetAllowAspathLoopLocal())
 		}))
 		require.NoError(t, s.mgmtOperation(func() error {
-			current := s.neighborMap[netip.MustParseAddr(p.Conf.NeighborAddress)]
+			current := s.neighborMap[netip.MustParseAddr(p.Conf.GetNeighborAddress())]
 			assert.Same(t, original, current, "AS path options must not recreate the peer")
 			c := current.fsm.pConf.ReadOnly()
 			assert.True(t, oc.EqualValue(&options, &c.AsPathOptions.Config))
@@ -310,13 +310,13 @@ func TestSoftResetInAfterRepeatedASLoopUpdate(t *testing.T) {
 			ctx := context.Background()
 			s := NewBgpServer()
 			go s.Serve()
-			require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{Global: &api.Global{Asn: 65000, RouterId: "192.0.2.254", ListenPort: -1}}))
+			require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{Global: &api.Global{Asn: new(uint32(65000)), RouterId: new("192.0.2.254"), ListenPort: new(int32(-1))}}))
 			t.Cleanup(s.Stop)
-			input := &api.Peer{Conf: &api.PeerConf{NeighborAddress: "192.0.2.81", PeerAsn: 65001, AdminDown: true, AllowOwnAsn: 1}}
+			input := &api.Peer{Conf: &api.PeerConf{NeighborAddress: new("192.0.2.81"), PeerAsn: new(uint32(65001)), AdminDown: new(true), AllowOwnAsn: new(uint32(1))}}
 			require.NoError(t, s.AddPeer(ctx, &api.AddPeerRequest{Peer: input}))
 			var p *peer
 			require.NoError(t, s.mgmtOperation(func() error {
-				p = s.neighborMap[netip.MustParseAddr(input.Conf.NeighborAddress)]
+				p = s.neighborMap[netip.MustParseAddr(input.Conf.GetNeighborAddress())]
 				return nil
 			}, true))
 			loop := asPathTestPath(t, p, "10.81.0.0/24", 11, 65001, 65000)
@@ -346,16 +346,16 @@ func TestSoftResetInAfterRepeatedASLoopUpdate(t *testing.T) {
 				want = append(want, 22)
 			}
 			require.Len(t, globalIDs(), 1+len(want))
-			input.Conf.AllowOwnAsn = 0
+			input.Conf.AllowOwnAsn = new(uint32(0))
 			err := s.UpdatePeer(ctx, &api.UpdatePeerRequest{Peer: input})
 			require.NoError(t, err)
 			// A repeated UPDATE can mark the cache rejected before the caller resets IN.
 			deliver(loop)
 			for range 2 {
-				require.NoError(t, s.SoftResetPeer(ctx, &api.SoftResetPeerRequest{Address: input.Conf.NeighborAddress, Direction: api.SoftResetPeerRequest_DIRECTION_IN}))
+				require.NoError(t, s.SoftResetPeer(ctx, &api.SoftResetPeerRequest{Address: input.Conf.GetNeighborAddress(), Direction: api.SoftResetPeerRequest_DIRECTION_IN}))
 				assert.ElementsMatch(t, want, globalIDs())
 				require.NoError(t, s.mgmtOperation(func() error {
-					assert.Same(t, p, s.neighborMap[netip.MustParseAddr(input.Conf.NeighborAddress)])
+					assert.Same(t, p, s.neighborMap[netip.MustParseAddr(input.Conf.GetNeighborAddress())])
 					families := []bgp.Family{bgp.RF_IPv4_UC}
 					assert.Equal(t, 1+len(want), p.adjRibIn.Count(families))
 					assert.Equal(t, len(want), p.adjRibIn.Accepted(families))

@@ -22,7 +22,7 @@ func BenchmarkAdvertisedCount(b *testing.B) {
 			s := NewBgpServer()
 			go s.Serve()
 			require.NoError(b, s.StartBgp(context.Background(), &api.StartBgpRequest{
-				Global: &api.Global{Asn: 65001, RouterId: "1.1.1.1", ListenPort: -1},
+				Global: &api.Global{Asn: new(uint32(65001)), RouterId: new("1.1.1.1"), ListenPort: new(int32(-1))},
 			}))
 
 			addr := netip.MustParseAddr("10.0.0.1")

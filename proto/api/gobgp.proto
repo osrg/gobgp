@@ -789,8 +789,8 @@ message PolicyNames {
 
 message PrefixLimit {
   Family family = 1;
-  uint32 max_prefixes = 2;
-  uint32 shutdown_threshold_pct = 3;
+  optional uint32 max_prefixes = 2;
+  optional uint32 shutdown_threshold_pct = 3;
 }
 
 enum PeerType {
@@ -806,39 +806,41 @@ enum RemovePrivate {
 }
 
 message PeerConf {
-  string auth_password = 1;
-  string description = 2;
-  uint32 local_asn = 3;
-  string neighbor_address = 4;
-  uint32 peer_asn = 5;
-  string peer_group = 6;
-  PeerType type = 7;
-  RemovePrivate remove_private = 8;
-  bool route_flap_damping = 9;
-  uint32 send_community = 10;
-  string neighbor_interface = 11;
-  string vrf = 12;
-  uint32 allow_own_asn = 13;
-  bool replace_peer_asn = 14;
-  bool admin_down = 15;
-  bool send_software_version = 16;
-  bool allow_aspath_loop_local = 17;
+  optional string auth_password = 1;
+  optional string description = 2;
+  optional uint32 local_asn = 3;
+  optional string neighbor_address = 4;
+  optional uint32 peer_asn = 5;
+  optional string peer_group = 6;
+  optional PeerType type = 7;
+  // REMOVE_PRIVATE_UNSPECIFIED means that private AS numbers are not removed.
+  optional RemovePrivate remove_private = 8;
+  optional bool route_flap_damping = 9;
+  optional uint32 send_community = 10;
+  optional string neighbor_interface = 11;
+  optional string vrf = 12;
+  optional uint32 allow_own_asn = 13;
+  optional bool replace_peer_asn = 14;
+  optional bool admin_down = 15;
+  optional bool send_software_version = 16;
+  optional bool allow_aspath_loop_local = 17;
 }
 
 message PeerGroupConf {
-  string auth_password = 1;
-  string description = 2;
-  uint32 local_asn = 3;
-  uint32 peer_asn = 4;
-  string peer_group_name = 5;
-  PeerType type = 6;
-  RemovePrivate remove_private = 7;
-  bool route_flap_damping = 8;
-  uint32 send_community = 9;
-  bool send_software_version = 10;
-  uint32 allow_own_asn = 11;
-  bool replace_peer_asn = 12;
-  bool allow_aspath_loop_local = 13;
+  optional string auth_password = 1;
+  optional string description = 2;
+  optional uint32 local_asn = 3;
+  optional uint32 peer_asn = 4;
+  optional string peer_group_name = 5;
+  optional PeerType type = 6;
+  // REMOVE_PRIVATE_UNSPECIFIED means that private AS numbers are not removed.
+  optional RemovePrivate remove_private = 7;
+  optional bool route_flap_damping = 8;
+  optional uint32 send_community = 9;
+  optional bool send_software_version = 10;
+  optional uint32 allow_own_asn = 11;
+  optional bool replace_peer_asn = 12;
+  optional bool allow_aspath_loop_local = 13;
 }
 
 message PeerGroupState {
@@ -856,18 +858,18 @@ message PeerGroupState {
 }
 
 message TtlSecurity {
-  bool enabled = 1;
-  uint32 ttl_min = 2;
+  optional bool enabled = 1;
+  optional uint32 ttl_min = 2;
 }
 
 message EbgpMultihop {
-  bool enabled = 1;
-  uint32 multihop_ttl = 2;
+  optional bool enabled = 1;
+  optional uint32 multihop_ttl = 2;
 }
 
 message RouteReflector {
-  bool route_reflector_client = 1;
-  string route_reflector_cluster_id = 2;
+  optional bool route_reflector_client = 1;
+  optional string route_reflector_cluster_id = 2;
 }
 
 message PeerState {
@@ -958,11 +960,11 @@ message Timers {
 }
 
 message TimersConfig {
-  uint64 connect_retry = 1;
-  uint64 hold_time = 2;
-  uint64 keepalive_interval = 3;
-  uint64 minimum_advertisement_interval = 4;
-  uint64 idle_hold_time_after_reset = 5;
+  optional uint64 connect_retry = 1;
+  optional uint64 hold_time = 2;
+  optional uint64 keepalive_interval = 3;
+  optional uint64 minimum_advertisement_interval = 4;
+  optional uint64 idle_hold_time_after_reset = 5;
 }
 
 message TimersState {
@@ -976,38 +978,38 @@ message TimersState {
 }
 
 message Transport {
-  string local_address = 1;
-  uint32 local_port = 2;
-  bool mtu_discovery = 3;
-  bool passive_mode = 4;
-  string remote_address = 5;
-  uint32 remote_port = 6;
-  uint32 tcp_mss = 7;
-  string bind_interface = 8;
-  uint32 ip_tos = 9;
+  optional string local_address = 1;
+  optional uint32 local_port = 2;
+  optional bool mtu_discovery = 3;
+  optional bool passive_mode = 4;
+  optional string remote_address = 5;
+  optional uint32 remote_port = 6;
+  optional uint32 tcp_mss = 7;
+  optional string bind_interface = 8;
+  optional uint32 ip_tos = 9;
 }
 
 message RouteServer {
-  bool route_server_client = 1;
-  bool secondary_route = 2;
+  optional bool route_server_client = 1;
+  optional bool secondary_route = 2;
 }
 
 message GracefulRestart {
-  bool enabled = 1;
-  uint32 restart_time = 2;
-  bool helper_only = 3;
-  uint32 deferral_time = 4;
-  bool notification_enabled = 5;
-  bool longlived_enabled = 6;
-  uint32 stale_routes_time = 7;
+  optional bool enabled = 1;
+  optional uint32 restart_time = 2;
+  optional bool helper_only = 3;
+  optional uint32 deferral_time = 4;
+  optional bool notification_enabled = 5;
+  optional bool longlived_enabled = 6;
+  optional uint32 stale_routes_time = 7;
   uint32 peer_restart_time = 8;
   bool peer_restarting = 9;
   bool local_restarting = 10;
-  string mode = 11;
+  optional string mode = 11;
 }
 
 message MpGracefulRestartConfig {
-  bool enabled = 1;
+  optional bool enabled = 1;
 }
 
 message MpGracefulRestartState {
@@ -1025,7 +1027,7 @@ message MpGracefulRestart {
 
 message AfiSafiConfig {
   Family family = 1;
-  bool enabled = 2;
+  optional bool enabled = 2;
 }
 
 message AfiSafiState {
@@ -1037,17 +1039,17 @@ message AfiSafiState {
 }
 
 message RouteSelectionOptionsConfig {
-  bool always_compare_med = 1;
-  bool ignore_as_path_length = 2;
-  bool external_compare_router_id = 3;
-  bool advertise_inactive_routes = 4;
-  bool enable_aigp = 5;
-  bool ignore_next_hop_igp_metric = 6;
-  bool disable_best_path_selection = 7;
+  optional bool always_compare_med = 1;
+  optional bool ignore_as_path_length = 2;
+  optional bool external_compare_router_id = 3;
+  optional bool advertise_inactive_routes = 4;
+  optional bool enable_aigp = 5;
+  optional bool ignore_next_hop_igp_metric = 6;
+  optional bool disable_best_path_selection = 7;
 }
 
 message RouteTargetMembershipConfig {
-  uint32 deferral_time = 1;
+  optional uint32 deferral_time = 1;
 }
 
 message RouteTargetMembershipState {
@@ -1060,8 +1062,8 @@ message RouteTargetMembership {
 }
 
 message LongLivedGracefulRestartConfig {
-  bool enabled = 1;
-  uint32 long_lived_stale_time = 2;
+  optional bool enabled = 1;
+  optional uint32 long_lived_stale_time = 2;
 }
 
 message LongLivedGracefulRestartState {
@@ -1109,8 +1111,8 @@ message AfiSafi {
 }
 
 message AddPathsConfig {
-  bool receive = 1;
-  uint32 send_max = 2;
+  optional bool receive = 1;
+  optional uint32 send_max = 2;
 }
 
 message AddPathsState {
@@ -1325,28 +1327,28 @@ message Vrf {
 }
 
 message DefaultRouteDistance {
-  uint32 external_route_distance = 1;
-  uint32 internal_route_distance = 2;
+  optional uint32 external_route_distance = 1;
+  optional uint32 internal_route_distance = 2;
 }
 
 message Global {
   reserved 5;
   reserved "families";
-  uint32 asn = 1;
-  string router_id = 2;
-  int32 listen_port = 3;
+  optional uint32 asn = 1;
+  optional string router_id = 2;
+  optional int32 listen_port = 3;
   repeated string listen_addresses = 4;
-  bool use_multiple_paths = 6;
+  optional bool use_multiple_paths = 6;
   RouteSelectionOptionsConfig route_selection_options = 7;
   DefaultRouteDistance default_route_distance = 8;
   Confederation confederation = 9;
   GracefulRestart graceful_restart = 10;
-  string bind_to_device = 11;
+  optional string bind_to_device = 11;
 }
 
 message Confederation {
-  bool enabled = 1;
-  uint32 identifier = 2;
+  optional bool enabled = 1;
+  optional uint32 identifier = 2;
   repeated uint32 member_as_list = 3;
 }
 
@@ -1439,12 +1441,12 @@ message BfdPeerState {
 }
 
 message BfdPeerConfig {
-  bool enabled = 1;
-  uint32 port = 2;
-  uint32 desired_minimum_tx_interval = 3;
-  uint32 required_minimum_receive = 4;
-  uint32 detection_multiplier = 5;
-  bool multihop = 6;
+  optional bool enabled = 1;
+  optional uint32 port = 2;
+  optional uint32 desired_minimum_tx_interval = 3;
+  optional uint32 required_minimum_receive = 4;
+  optional uint32 detection_multiplier = 5;
+  optional bool multihop = 6;
 }
 
 message BfdState {
@@ -1507,8 +1509,8 @@ message ListTcpAoKeychainResponse {
 }
 
 message TcpAoPeerConfig {
-  string keychain = 1;
-  uint32 send_id = 2;
+  optional string keychain = 1;
+  optional uint32 send_id = 2;
 }
 
 message TcpAoPeerState {

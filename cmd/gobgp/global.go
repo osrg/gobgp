@@ -4039,12 +4039,12 @@ func showGlobalConfig() error {
 		return nil
 	}
 	g := r.Global
-	fmt.Println("AS:       ", g.Asn)
-	fmt.Println("Router-ID:", g.RouterId)
+	fmt.Println("AS:       ", g.GetAsn())
+	fmt.Println("Router-ID:", g.GetRouterId())
 	if len(g.ListenAddresses) > 0 {
-		fmt.Printf("Listening Port: %d, Addresses: %s\n", g.ListenPort, strings.Join(g.ListenAddresses, ", "))
+		fmt.Printf("Listening Port: %d, Addresses: %s\n", g.GetListenPort(), strings.Join(g.ListenAddresses, ", "))
 	}
-	if g.UseMultiplePaths {
+	if g.GetUseMultiplePaths() {
 		fmt.Printf("Multipath: enabled")
 	}
 	return nil
@@ -4069,28 +4069,22 @@ func modGlobalConfig(args []string) error {
 	if id.To4() == nil {
 		return fmt.Errorf("invalid router-id format")
 	}
-	var port uint64
+	global := &api.Global{
+		Asn:             new(uint32(asn)),
+		RouterId:        new(id.String()),
+		ListenAddresses: m["listen-addresses"],
+	}
 	if len(m["listen-port"]) > 0 {
-		// Note: GlobalConfig.Port is uint32 type, but the TCP/UDP port is
-		// 16-bit length.
-		port, err = strconv.ParseUint(m["listen-port"][0], 10, 16)
+		port, err := strconv.ParseUint(m["listen-port"][0], 10, 16)
 		if err != nil {
 			return err
 		}
+		global.ListenPort = new(int32(port))
 	}
-	useMultipath := false
 	if _, ok := m["use-multipath"]; ok {
-		useMultipath = true
+		global.UseMultiplePaths = new(true)
 	}
-	_, err = client.StartBgp(ctx, &api.StartBgpRequest{
-		Global: &api.Global{
-			Asn:              uint32(asn),
-			RouterId:         id.String(),
-			ListenPort:       int32(port),
-			ListenAddresses:  m["listen-addresses"],
-			UseMultiplePaths: useMultipath,
-		},
-	})
+	_, err = client.StartBgp(ctx, &api.StartBgpRequest{Global: global})
 	return err
 }
 

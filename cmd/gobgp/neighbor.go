@@ -143,7 +143,7 @@ func showNeighbors(vrf string) error {
 		m = l
 	} else {
 		for _, n := range l {
-			if n.Conf.Vrf == vrf {
+			if n.Conf.GetVrf() == vrf {
 				m = append(m, n)
 			}
 		}
@@ -167,8 +167,8 @@ func showNeighbors(vrf string) error {
 	timedelta := []string{}
 
 	sort.Slice(m, func(i, j int) bool {
-		p1 := m[i].Conf.NeighborAddress
-		p2 := m[j].Conf.NeighborAddress
+		p1 := m[i].Conf.GetNeighborAddress()
+		p2 := m[j].Conf.GetNeighborAddress()
 		p1Isv4 := !strings.Contains(p1, ":")
 		p2Isv4 := !strings.Contains(p2, ":")
 		if p1Isv4 != p2Isv4 {
@@ -186,7 +186,7 @@ func showNeighbors(vrf string) error {
 	})
 
 	for _, n := range m {
-		if i := len(n.Conf.NeighborInterface); i > maxaddrlen {
+		if i := len(n.Conf.GetNeighborInterface()); i > maxaddrlen {
 			maxaddrlen = i
 		} else if j := len(n.State.NeighborAddress); j > maxaddrlen {
 			maxaddrlen = j
@@ -242,8 +242,8 @@ func showNeighbors(vrf string) error {
 
 	for i, n := range m {
 		neigh := n.State.NeighborAddress
-		if n.Conf.NeighborInterface != "" {
-			neigh = n.Conf.NeighborInterface
+		if n.Conf.GetNeighborInterface() != "" {
+			neigh = n.Conf.GetNeighborInterface()
 		}
 		received, accepted, _, _ := counter(n)
 		fmt.Printf(format, neigh, getRemoteASN(n), timedelta[i], formatFsm(n.State.AdminState, n.State.SessionState), fmt.Sprint(received), fmt.Sprint(accepted))
@@ -267,16 +267,16 @@ func showNeighbor(args []string) error {
 
 	fmt.Printf("BGP neighbor is %s, remote AS %s", p.State.NeighborAddress, getRemoteASN(p))
 
-	if p.RouteReflector.RouteReflectorClient {
+	if p.RouteReflector.GetRouteReflectorClient() {
 		fmt.Printf(", route-reflector-client\n")
-	} else if p.RouteServer.RouteServerClient {
+	} else if p.RouteServer.GetRouteServerClient() {
 		fmt.Printf(", route-server-client\n")
 	} else {
 		fmt.Printf("\n")
 	}
 
-	if p.Conf.PeerGroup != "" {
-		fmt.Printf("  Member of peer-group %s\n", p.Conf.PeerGroup)
+	if p.Conf.GetPeerGroup() != "" {
+		fmt.Printf("  Member of peer-group %s\n", p.Conf.GetPeerGroup())
 	}
 
 	id := "unknown"
@@ -291,25 +291,25 @@ func showNeighbor(args []string) error {
 		fmt.Print("\n")
 	}
 	fmt.Printf("  BGP OutQ = %d, Flops = %d\n", p.State.Queues.Output, p.State.Flops)
-	fmt.Printf("  Local address is %s, local ASN: %s\n", p.Transport.LocalAddress, getLocalASN(p))
-	if tcpAo := p.GetTcpAo(); tcpAo != nil {
+	fmt.Printf("  Local address is %s, local ASN: %s\n", p.Transport.GetLocalAddress(), getLocalASN(p))
+	if tcpAo := p.GetTcpAo(); tcpAo.GetKeychain() != "" {
 		fmt.Printf("  TCP-AO keychain is %s, send ID: %d\n", tcpAo.GetKeychain(), tcpAo.GetSendId())
 	}
 	fmt.Print(formatTcpAoPeerState(p.State.GetTcpAoState()))
 	fmt.Printf("  Hold time is %d, keepalive interval is %d seconds\n", int(p.Timers.State.NegotiatedHoldTime), int(p.Timers.State.KeepaliveInterval))
-	fmt.Printf("  Configured hold time is %d, keepalive interval is %d seconds\n", int(p.Timers.Config.HoldTime), int(p.Timers.Config.KeepaliveInterval))
+	fmt.Printf("  Configured hold time is %d, keepalive interval is %d seconds\n", int(p.Timers.Config.GetHoldTime()), int(p.Timers.Config.GetKeepaliveInterval()))
 
 	elems := make([]string, 0, 3)
-	if as := p.Conf.AllowOwnAsn; as > 0 {
+	if as := p.Conf.GetAllowOwnAsn(); as > 0 {
 		elems = append(elems, fmt.Sprintf("Allow Own AS: %d", as))
 	}
-	switch p.Conf.RemovePrivate {
+	switch p.Conf.GetRemovePrivate() {
 	case api.RemovePrivate_REMOVE_PRIVATE_ALL:
 		elems = append(elems, "Remove private AS: all")
 	case api.RemovePrivate_REMOVE_PRIVATE_REPLACE:
 		elems = append(elems, "Remove private AS: replace")
 	}
-	if p.Conf.ReplacePeerAsn {
+	if p.Conf.GetReplacePeerAsn() {
 		elems = append(elems, "Replace peer AS: enabled")
 	}
 
@@ -527,15 +527,15 @@ func showNeighbor(args []string) error {
 	first := true
 	for _, a := range p.AfiSafis {
 		limit := a.PrefixLimits
-		if limit != nil && limit.MaxPrefixes > 0 {
+		if limit != nil && limit.GetMaxPrefixes() > 0 {
 			if first {
 				fmt.Println("  Prefix Limits:")
 				first = false
 			}
 			rf := apiutil.ToFamily(limit.Family)
-			fmt.Printf("    %s:\tMaximum prefixes allowed %d", bgp.AddressFamilyNameMap[rf], limit.MaxPrefixes)
-			if limit.ShutdownThresholdPct > 0 {
-				fmt.Printf(", Threshold for warning message %d%%\n", limit.ShutdownThresholdPct)
+			fmt.Printf("    %s:\tMaximum prefixes allowed %d", bgp.AddressFamilyNameMap[rf], limit.GetMaxPrefixes())
+			if limit.GetShutdownThresholdPct() > 0 {
+				fmt.Printf(", Threshold for warning message %d%%\n", limit.GetShutdownThresholdPct())
 			} else {
 				fmt.Printf("\n")
 			}
@@ -1357,8 +1357,11 @@ func modNeighbor(cmdType string, args []string) error {
 				RouteServer:    &api.RouteServer{},
 				RouteReflector: &api.RouteReflector{},
 			}
-			peer.Conf.NeighborAddress = addr
-			peer.Conf.NeighborInterface = intf
+			if intf != "" {
+				peer.Conf.NeighborInterface = new(intf)
+			} else {
+				peer.Conf.NeighborAddress = new(addr)
+			}
 			peer.State.NeighborAddress = addr
 		case cmdUpdate:
 			// ListPeer matches an address or an interface name.
@@ -1383,14 +1386,14 @@ func modNeighbor(cmdType string, args []string) error {
 			if err != nil {
 				return err
 			}
-			peer.Conf.PeerAsn = uint32(as)
+			peer.Conf.PeerAsn = new(uint32(as))
 		}
 		if len(m["local-as"]) > 0 {
 			as, err := strconv.ParseUint(m["local-as"][0], 10, 32)
 			if err != nil {
 				return err
 			}
-			peer.Conf.LocalAsn = uint32(as)
+			peer.Conf.LocalAsn = new(uint32(as))
 		}
 		if len(m["family"]) == 1 {
 			peer.AfiSafis = make([]*api.AfiSafi, 0) // for the case of cmdUpdate
@@ -1403,36 +1406,36 @@ func modNeighbor(cmdType string, args []string) error {
 			}
 		}
 		if len(m["vrf"]) == 1 {
-			peer.Conf.Vrf = m["vrf"][0]
+			peer.Conf.Vrf = new(m["vrf"][0])
 		}
 		if option, ok := m["route-reflector-client"]; ok {
-			peer.RouteReflector.RouteReflectorClient = true
+			peer.RouteReflector.RouteReflectorClient = new(true)
 			if len(option) == 1 {
-				peer.RouteReflector.RouteReflectorClusterId = option[0]
+				peer.RouteReflector.RouteReflectorClusterId = new(option[0])
 			}
 		}
 		if _, ok := m["route-server-client"]; ok {
-			peer.RouteServer.RouteServerClient = true
+			peer.RouteServer.RouteServerClient = new(true)
 		}
 		if option, ok := m["allow-own-as"]; ok {
 			as, err := strconv.ParseUint(option[0], 10, 8)
 			if err != nil {
 				return err
 			}
-			peer.Conf.AllowOwnAsn = uint32(as)
+			peer.Conf.AllowOwnAsn = new(uint32(as))
 		}
 		if option, ok := m["remove-private-as"]; ok {
 			switch option[0] {
 			case "all":
-				peer.Conf.RemovePrivate = api.RemovePrivate_REMOVE_PRIVATE_ALL
+				peer.Conf.RemovePrivate = new(api.RemovePrivate_REMOVE_PRIVATE_ALL)
 			case "replace":
-				peer.Conf.RemovePrivate = api.RemovePrivate_REMOVE_PRIVATE_REPLACE
+				peer.Conf.RemovePrivate = new(api.RemovePrivate_REMOVE_PRIVATE_REPLACE)
 			default:
 				return fmt.Errorf("invalid remove-private-as value: all or replace")
 			}
 		}
 		if _, ok := m["replace-peer-as"]; ok {
-			peer.Conf.ReplacePeerAsn = true
+			peer.Conf.ReplacePeerAsn = new(true)
 		}
 		if len(m["ebgp-multihop-ttl"]) == 1 {
 			ttl, err := strconv.ParseUint(m["ebgp-multihop-ttl"][0], 10, 32)
@@ -1440,12 +1443,12 @@ func modNeighbor(cmdType string, args []string) error {
 				return err
 			}
 			peer.EbgpMultihop = &api.EbgpMultihop{
-				Enabled:     true,
-				MultihopTtl: uint32(ttl),
+				Enabled:     new(true),
+				MultihopTtl: new(uint32(ttl)),
 			}
 		}
 		if len(m["peer-group"]) == 1 {
-			peer.Conf.PeerGroup = m["peer-group"][0]
+			peer.Conf.PeerGroup = new(m["peer-group"][0])
 		}
 		if len(m["tcp-ao-send-id"]) == 1 && len(m["tcp-ao-keychain"]) == 0 && (peer.TcpAo == nil || peer.TcpAo.GetKeychain() == "") {
 			return fmt.Errorf("tcp-ao-send-id requires tcp-ao-keychain")
@@ -1455,14 +1458,14 @@ func modNeighbor(cmdType string, args []string) error {
 				peer.TcpAo = &api.TcpAoPeerConfig{}
 			}
 			if len(m["tcp-ao-keychain"]) == 1 {
-				peer.TcpAo.Keychain = m["tcp-ao-keychain"][0]
+				peer.TcpAo.Keychain = new(m["tcp-ao-keychain"][0])
 			}
 			if len(m["tcp-ao-send-id"]) == 1 {
 				sendID, err := parseTcpAoID(m["tcp-ao-send-id"][0])
 				if err != nil {
 					return err
 				}
-				peer.TcpAo.SendId = sendID
+				peer.TcpAo.SendId = new(sendID)
 			}
 		}
 		return nil
@@ -1483,8 +1486,8 @@ func modNeighbor(cmdType string, args []string) error {
 		})
 	case cmdDel:
 		_, err = client.DeletePeer(ctx, &api.DeletePeerRequest{
-			Address:   n.Conf.NeighborAddress,
-			Interface: n.Conf.NeighborInterface,
+			Address:   n.Conf.GetNeighborAddress(),
+			Interface: n.Conf.GetNeighborInterface(),
 		})
 	case cmdUpdate:
 		if err = updateNeighborConfig(n); err != nil {

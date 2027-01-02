@@ -52,7 +52,7 @@ func TestAdjRibOutReadEvaluatesRequestedFamilyOnly(t *testing.T) {
 	s := NewBgpServer()
 	go s.Serve()
 	require.NoError(t, s.StartBgp(context.Background(), &api.StartBgpRequest{
-		Global: &api.Global{Asn: 65001, RouterId: "1.1.1.1", ListenPort: -1},
+		Global: &api.Global{Asn: new(uint32(65001)), RouterId: new("1.1.1.1"), ListenPort: new(int32(-1))},
 	}))
 
 	action := &familyCountingAction{count: make(map[bgp.Family]int)}

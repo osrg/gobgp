@@ -156,9 +156,9 @@ func main() {
 
 	if err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        64512,
-			RouterId:   "10.0.255.254",
-			ListenPort: -1, // gobgp won't listen on tcp:179
+			Asn:        new(uint32(64512)),
+			RouterId:   new("10.0.255.254"),
+			ListenPort: new(int32(-1)), // gobgp won't listen on tcp:179
 		},
 	}); err != nil {
 		log.Error("failed to start BGP", slog.String("Error", err.Error()))
@@ -186,8 +186,8 @@ func main() {
 	// neighbor configuration
 	n := &api.Peer{
 		Conf: &api.PeerConf{
-			NeighborAddress: "172.17.0.2",
-			PeerAsn:         65002,
+			NeighborAddress: new("172.17.0.2"),
+			PeerAsn:         new(uint32(65002)),
 		},
 		ApplyPolicy: &api.ApplyPolicy{
 			ImportPolicy: &api.PeerPolicy{
@@ -204,7 +204,7 @@ func main() {
 						Afi:  api.Family_AFI_LS,
 						Safi: api.Family_SAFI_LS,
 					},
-					Enabled: true,
+					Enabled: new(true),
 				},
 			},
 		},

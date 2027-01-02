@@ -1015,9 +1015,9 @@ func newTestBgpServerWithPeer(t *testing.T) (*BgpServer, string, netip.Addr) {
 	// Start BGP with minimal config: no TCP listener (ListenPort: -1)
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        65001,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(65001)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	if err != nil {
@@ -1030,12 +1030,12 @@ func newTestBgpServerWithPeer(t *testing.T) (*BgpServer, string, netip.Addr) {
 	peerAddr := "2.2.2.2"
 	peer := &api.Peer{
 		Conf: &api.PeerConf{
-			NeighborAddress: peerAddr,
-			PeerAsn:         65002,
+			NeighborAddress: new(peerAddr),
+			PeerAsn:         new(uint32(65002)),
 		},
 		GracefulRestart: &api.GracefulRestart{
-			Enabled:     true,
-			RestartTime: 120,
+			Enabled:     new(true),
+			RestartTime: new(uint32(120)),
 		},
 		AfiSafis: []*api.AfiSafi{
 			{
@@ -1047,7 +1047,7 @@ func newTestBgpServerWithPeer(t *testing.T) (*BgpServer, string, netip.Addr) {
 				},
 				MpGracefulRestart: &api.MpGracefulRestart{
 					Config: &api.MpGracefulRestartConfig{
-						Enabled: true,
+						Enabled: new(true),
 					},
 				},
 			},

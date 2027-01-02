@@ -146,10 +146,10 @@ func newPeerGroupFromConfigForBFDTest(t *testing.T, bfd Bfd) *api.PeerGroup {
 func TestNewPeerFromConfigStruct_BfdMultihop(t *testing.T) {
 	bfd := Bfd{Config: BfdConfig{Enabled: new(true), Multihop: new(true), Port: new(uint16(4784))}}
 	p := newPeerFromConfigForBFDTest(t, bfd)
-	assert.True(t, p.Bfd.Multihop)
-	assert.Equal(t, uint32(4784), p.Bfd.Port)
+	assert.True(t, p.Bfd.GetMultihop())
+	assert.Equal(t, uint32(4784), p.Bfd.GetPort())
 	pg := newPeerGroupFromConfigForBFDTest(t, bfd)
-	assert.True(t, pg.Bfd.Multihop)
+	assert.True(t, pg.Bfd.GetMultihop())
 }
 
 func TestNewPeerFromConfigStruct_BfdSessionState(t *testing.T) {
@@ -251,11 +251,11 @@ func TestNewPeerFromConfigStruct_BfdConfigAndStateScalars(t *testing.T) {
 
 	cfg := p.GetBfd()
 	require.NotNil(t, cfg)
-	assert.True(t, cfg.Enabled)
-	assert.Equal(t, uint32(4784), cfg.Port)
-	assert.Equal(t, uint32(111), cfg.DesiredMinimumTxInterval)
-	assert.Equal(t, uint32(222), cfg.RequiredMinimumReceive)
-	assert.Equal(t, uint32(5), cfg.DetectionMultiplier)
+	assert.True(t, cfg.GetEnabled())
+	assert.Equal(t, uint32(4784), cfg.GetPort())
+	assert.Equal(t, uint32(111), cfg.GetDesiredMinimumTxInterval())
+	assert.Equal(t, uint32(222), cfg.GetRequiredMinimumReceive())
+	assert.Equal(t, uint32(5), cfg.GetDetectionMultiplier())
 
 	st := p.GetState().GetBfdState()
 	require.NotNil(t, st)
@@ -293,22 +293,22 @@ func TestNewPeerGroupFromConfigStruct_BfdConfig(t *testing.T) {
 		})
 		cfg := pg.GetBfd()
 		require.NotNil(t, cfg)
-		assert.True(t, cfg.Enabled)
-		assert.Equal(t, uint32(4784), cfg.Port)
-		assert.Equal(t, uint32(111), cfg.DesiredMinimumTxInterval)
-		assert.Equal(t, uint32(222), cfg.RequiredMinimumReceive)
-		assert.Equal(t, uint32(7), cfg.DetectionMultiplier)
+		assert.True(t, cfg.GetEnabled())
+		assert.Equal(t, uint32(4784), cfg.GetPort())
+		assert.Equal(t, uint32(111), cfg.GetDesiredMinimumTxInterval())
+		assert.Equal(t, uint32(222), cfg.GetRequiredMinimumReceive())
+		assert.Equal(t, uint32(7), cfg.GetDetectionMultiplier())
 	})
 
 	t.Run("disabled_zeroish_defaults", func(t *testing.T) {
 		pg := newPeerGroupFromConfigForBFDTest(t, Bfd{})
 		cfg := pg.GetBfd()
 		require.NotNil(t, cfg)
-		assert.False(t, cfg.Enabled)
-		assert.Equal(t, uint32(0), cfg.Port)
-		assert.Equal(t, uint32(0), cfg.DesiredMinimumTxInterval)
-		assert.Equal(t, uint32(0), cfg.RequiredMinimumReceive)
-		assert.Equal(t, uint32(0), cfg.DetectionMultiplier)
+		assert.False(t, cfg.GetEnabled())
+		assert.Equal(t, uint32(0), cfg.GetPort())
+		assert.Equal(t, uint32(0), cfg.GetDesiredMinimumTxInterval())
+		assert.Equal(t, uint32(0), cfg.GetRequiredMinimumReceive())
+		assert.Equal(t, uint32(0), cfg.GetDetectionMultiplier())
 	})
 }
 
@@ -345,8 +345,8 @@ func TestNewPeerFromConfigStruct_TcpAoConfig(t *testing.T) {
 		})
 		cfg := p.GetTcpAo()
 		require.NotNil(t, cfg)
-		assert.Equal(t, "fabric", cfg.Keychain)
-		assert.Equal(t, uint32(3), cfg.SendId)
+		assert.Equal(t, "fabric", cfg.GetKeychain())
+		assert.Equal(t, uint32(3), cfg.GetSendId())
 	})
 
 	// RFC 5925 section 3.1 allows any MKT ID from 0 to 255, so send-id 0
@@ -357,22 +357,35 @@ func TestNewPeerFromConfigStruct_TcpAoConfig(t *testing.T) {
 		})
 		cfg := p.GetTcpAo()
 		require.NotNil(t, cfg)
-		assert.Equal(t, "fabric", cfg.Keychain)
-		assert.Equal(t, uint32(0), cfg.SendId)
+		assert.Equal(t, "fabric", cfg.GetKeychain())
+		assert.Equal(t, uint32(0), cfg.GetSendId())
 	})
 
-	// An empty keychain is how the config model says that the peer does not
-	// use TCP-AO, so no API message is built even if send-id is set.
-	t.Run("no_keychain_disables_tcp_ao", func(t *testing.T) {
+	t.Run("unset", func(t *testing.T) {
 		p := newPeerFromConfigForTCPAOTest(t, TcpAo{})
 		assert.Nil(t, p.GetTcpAo())
 	})
 
-	t.Run("send_id_without_keychain_is_dropped", func(t *testing.T) {
+	// The peer can use the keychain of the peer group with its own send-id.
+	t.Run("send_id_without_keychain", func(t *testing.T) {
 		p := newPeerFromConfigForTCPAOTest(t, TcpAo{
 			Config: TcpAoConfig{SendId: new(uint8(3))},
 		})
-		assert.Nil(t, p.GetTcpAo())
+		cfg := p.GetTcpAo()
+		require.NotNil(t, cfg)
+		assert.Nil(t, cfg.Keychain)
+		assert.Equal(t, uint32(3), cfg.GetSendId())
+	})
+
+	// An empty keychain is a set value. The peer does not use TCP-AO.
+	t.Run("empty_keychain", func(t *testing.T) {
+		p := newPeerFromConfigForTCPAOTest(t, TcpAo{
+			Config: TcpAoConfig{Keychain: new(KeychainRef(""))},
+		})
+		cfg := p.GetTcpAo()
+		require.NotNil(t, cfg)
+		assert.Equal(t, new(""), cfg.Keychain)
+		assert.Nil(t, cfg.SendId)
 	})
 }
 
@@ -383,8 +396,8 @@ func TestNewPeerGroupFromConfigStruct_TcpAoConfig(t *testing.T) {
 		})
 		cfg := pg.GetTcpAo()
 		require.NotNil(t, cfg)
-		assert.Equal(t, "fabric", cfg.Keychain)
-		assert.Equal(t, uint32(7), cfg.SendId)
+		assert.Equal(t, "fabric", cfg.GetKeychain())
+		assert.Equal(t, uint32(7), cfg.GetSendId())
 	})
 
 	t.Run("no_keychain_disables_tcp_ao", func(t *testing.T) {
@@ -549,10 +562,10 @@ func TestNewPeerGroupFromConfigStruct_AddPaths(t *testing.T) {
 
 	pg := NewPeerGroupFromConfigStruct(&PeerGroup{AfiSafis: []AfiSafi{v4, v6}})
 	require.Len(t, pg.AfiSafis, 2)
-	assert.True(t, pg.AfiSafis[0].AddPaths.Config.Receive)
-	assert.Equal(t, uint32(8), pg.AfiSafis[0].AddPaths.Config.SendMax)
-	assert.False(t, pg.AfiSafis[1].AddPaths.Config.Receive)
-	assert.Zero(t, pg.AfiSafis[1].AddPaths.Config.SendMax)
+	assert.True(t, pg.AfiSafis[0].AddPaths.Config.GetReceive())
+	assert.Equal(t, uint32(8), pg.AfiSafis[0].AddPaths.Config.GetSendMax())
+	assert.False(t, pg.AfiSafis[1].AddPaths.Config.GetReceive())
+	assert.Zero(t, pg.AfiSafis[1].AddPaths.Config.GetSendMax())
 }
 
 func TestEqualValue(t *testing.T) {

@@ -250,3 +250,40 @@ func Test_resetNeighborSoft(t *testing.T) {
 	require.Error(t, resetNeighbor(cmdSoftReset, "192.0.2.1", nil))
 	require.Nil(t, fake.request)
 }
+
+type testConfigClient struct {
+	api.GoBgpServiceClient
+	peer   *api.Peer
+	global *api.Global
+}
+
+func (c *testConfigClient) AddPeer(_ context.Context, request *api.AddPeerRequest, _ ...grpc.CallOption) (*api.AddPeerResponse, error) {
+	c.peer = request.Peer
+	return &api.AddPeerResponse{}, nil
+}
+
+func (c *testConfigClient) StartBgp(_ context.Context, request *api.StartBgpRequest, _ ...grpc.CallOption) (*api.StartBgpResponse, error) {
+	c.global = request.Global
+	return &api.StartBgpResponse{}, nil
+}
+
+// An option that is not given leaves the field unset.
+func Test_unsetFields(t *testing.T) {
+	previousClient := client
+	t.Cleanup(func() { client = previousClient })
+	fake := &testConfigClient{}
+	client = fake
+
+	require.NoError(t, modNeighbor(cmdAdd, []string{"192.0.2.1", "as", "0"}))
+	assert.Equal(t, &api.PeerConf{NeighborAddress: new("192.0.2.1"), PeerAsn: new(uint32(0))}, fake.peer.Conf)
+
+	require.NoError(t, modNeighbor(cmdAdd, []string{"interface", "eth0", "peer-group", "g"}))
+	assert.Equal(t, &api.PeerConf{NeighborInterface: new("eth0"), PeerGroup: new("g")}, fake.peer.Conf)
+
+	require.NoError(t, modGlobalConfig([]string{"as", "65000", "router-id", "192.0.2.1"}))
+	assert.Equal(t, &api.Global{Asn: new(uint32(65000)), RouterId: new("192.0.2.1")}, fake.global)
+
+	require.NoError(t, modGlobalConfig([]string{"as", "65000", "router-id", "192.0.2.1", "listen-port", "1179", "use-multipath"}))
+	assert.Equal(t, new(int32(1179)), fake.global.ListenPort)
+	assert.Equal(t, new(true), fake.global.UseMultiplePaths)
+}

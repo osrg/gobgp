@@ -45,19 +45,19 @@ func TestASPathOptionsKeepEstablishedSession(t *testing.T) {
 			routerID = "192.0.2.254"
 		}
 		require.NoError(t, s.StartBgp(ctx, &api.StartBgpRequest{Global: &api.Global{
-			Asn: uint32(65000 + i), RouterId: routerID, ListenPort: listenPort, ListenAddresses: []string{"127.0.0.1"},
+			Asn: new(uint32(65000 + i)), RouterId: new(routerID), ListenPort: new(listenPort), ListenAddresses: []string{"127.0.0.1"},
 		}}))
 		t.Cleanup(s.Stop)
 	}
 	neighbor := &api.Peer{
-		Conf:      &api.PeerConf{NeighborAddress: "127.0.0.1", PeerAsn: 65001},
-		Transport: &api.Transport{PassiveMode: true, LocalAddress: "127.0.0.1"},
+		Conf:      &api.PeerConf{NeighborAddress: new("127.0.0.1"), PeerAsn: new(uint32(65001))},
+		Transport: &api.Transport{PassiveMode: new(true), LocalAddress: new("127.0.0.1")},
 	}
 	require.NoError(t, receiver.AddPeer(ctx, &api.AddPeerRequest{Peer: neighbor}))
 	require.NoError(t, sender.AddPeer(ctx, &api.AddPeerRequest{Peer: &api.Peer{
-		Conf:      &api.PeerConf{NeighborAddress: "127.0.0.1", PeerAsn: 65000, AllowAspathLoopLocal: true, AllowOwnAsn: 10},
-		Transport: &api.Transport{RemotePort: uint32(port), LocalAddress: "127.0.0.1"},
-		Timers:    &api.Timers{Config: &api.TimersConfig{ConnectRetry: 1}},
+		Conf:      &api.PeerConf{NeighborAddress: new("127.0.0.1"), PeerAsn: new(uint32(65000)), AllowAspathLoopLocal: new(true), AllowOwnAsn: new(uint32(10))},
+		Transport: &api.Transport{RemotePort: new(uint32(port)), LocalAddress: new("127.0.0.1")},
+		Timers:    &api.Timers{Config: &api.TimersConfig{ConnectRetry: new(uint64(1))}},
 	}}))
 	for _, s := range []*BgpServer{receiver, sender} {
 		waitPeerState(t, s, api.PeerState_SESSION_STATE_ESTABLISHED, 10*time.Second)
@@ -94,27 +94,27 @@ func TestASPathOptionsKeepEstablishedSession(t *testing.T) {
 			assert.Equal(t, old.State.Messages.Sent.Open, got.State.Messages.Sent.Open)
 			assert.Equal(t, old.State.Messages.Received.Notification, got.State.Messages.Received.Notification)
 			assert.Equal(t, old.State.Messages.Sent.Notification, got.State.Messages.Sent.Notification)
-			assert.Equal(t, old.Transport.LocalPort, got.Transport.LocalPort)
-			assert.Equal(t, old.Transport.RemotePort, got.Transport.RemotePort)
+			assert.Equal(t, old.Transport.GetLocalPort(), got.Transport.GetLocalPort())
+			assert.Equal(t, old.Transport.GetRemotePort(), got.Transport.GetRemotePort())
 		}
 		assert.False(t, leftEstablished.Load(), "a state event left Established")
 	}
 	update := func(allow uint32, replace, loopLocal bool) {
 		t.Helper()
 		oldOptions := getPeer(receiver).Conf
-		neighbor.Conf.AllowOwnAsn, neighbor.Conf.ReplacePeerAsn, neighbor.Conf.AllowAspathLoopLocal = allow, replace, loopLocal
+		neighbor.Conf.AllowOwnAsn, neighbor.Conf.ReplacePeerAsn, neighbor.Conf.AllowAspathLoopLocal = new(allow), new(replace), new(loopLocal)
 		require.NoError(t, receiver.UpdatePeer(ctx, &api.UpdatePeerRequest{Peer: neighbor}))
 		got := getPeer(receiver)
-		assert.Equal(t, allow, got.Conf.AllowOwnAsn)
-		assert.Equal(t, replace, got.Conf.ReplacePeerAsn)
-		assert.Equal(t, loopLocal, got.Conf.AllowAspathLoopLocal)
+		assert.Equal(t, allow, got.Conf.GetAllowOwnAsn())
+		assert.Equal(t, replace, got.Conf.GetReplacePeerAsn())
+		assert.Equal(t, loopLocal, got.Conf.GetAllowAspathLoopLocal())
 		checkSession()
-		if oldOptions.AllowOwnAsn != allow {
+		if oldOptions.GetAllowOwnAsn() != allow {
 			require.NoError(t, receiver.SoftResetPeer(ctx, &api.SoftResetPeerRequest{
 				Address: "127.0.0.1", Direction: api.SoftResetPeerRequest_DIRECTION_IN,
 			}))
 		}
-		if oldOptions.ReplacePeerAsn != replace || oldOptions.AllowAspathLoopLocal != loopLocal {
+		if oldOptions.GetReplacePeerAsn() != replace || oldOptions.GetAllowAspathLoopLocal() != loopLocal {
 			require.NoError(t, receiver.SoftResetPeer(ctx, &api.SoftResetPeerRequest{
 				Address: "127.0.0.1", Direction: api.SoftResetPeerRequest_DIRECTION_OUT,
 			}))

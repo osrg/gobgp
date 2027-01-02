@@ -126,16 +126,16 @@ func Test_ApiBfdSessionStateToOC(t *testing.T) {
 func Test_NewBfdConfigFromAPIStructRejectsOverflow(t *testing.T) {
 	assert := assert.New(t)
 
-	_, err := newBfdConfigFromAPIStruct(&api.BfdPeerConfig{Port: 1 << 16})
+	_, err := newBfdConfigFromAPIStruct(&api.BfdPeerConfig{Port: new(uint32(1 << 16))})
 	assert.Error(err)
 
-	_, err = newBfdConfigFromAPIStruct(&api.BfdPeerConfig{DetectionMultiplier: 1 << 8})
+	_, err = newBfdConfigFromAPIStruct(&api.BfdPeerConfig{DetectionMultiplier: new(uint32(1 << 8))})
 	assert.Error(err)
 
 	config, err := newBfdConfigFromAPIStruct(&api.BfdPeerConfig{
-		Enabled:             true,
-		Port:                BfdServerPort,
-		DetectionMultiplier: 3,
+		Enabled:             new(true),
+		Port:                new(uint32(BfdServerPort)),
+		DetectionMultiplier: new(uint32(3)),
 	})
 	assert.NoError(err)
 	assert.True(config.GetEnabled())
@@ -143,7 +143,7 @@ func Test_NewBfdConfigFromAPIStructRejectsOverflow(t *testing.T) {
 	assert.Equal(uint8(3), config.GetDetectionMultiplier())
 	assert.False(config.GetMultihop())
 
-	config, err = newBfdConfigFromAPIStruct(&api.BfdPeerConfig{Enabled: true, Multihop: true})
+	config, err = newBfdConfigFromAPIStruct(&api.BfdPeerConfig{Enabled: new(true), Multihop: new(true)})
 	assert.NoError(err)
 	assert.True(config.GetMultihop())
 }
@@ -242,14 +242,14 @@ func Test_BgpUpdatePeerLocalAddress(t *testing.T) {
 	go s.Serve()
 	defer s.Stop()
 	require.NoError(t, s.StartBgp(context.Background(), &api.StartBgpRequest{
-		Global: &api.Global{Asn: 1, RouterId: "1.1.1.1", ListenPort: -1},
+		Global: &api.Global{Asn: new(uint32(1)), RouterId: new("1.1.1.1"), ListenPort: new(int32(-1))},
 	}))
 
 	peerAddress := netip.MustParseAddr("127.0.0.2")
 	p := &api.Peer{
-		Conf:      &api.PeerConf{NeighborAddress: peerAddress.String(), PeerAsn: 2},
-		Transport: &api.Transport{LocalAddress: "127.0.0.1", PassiveMode: true},
-		Bfd:       &api.BfdPeerConfig{Enabled: true},
+		Conf:      &api.PeerConf{NeighborAddress: new(peerAddress.String()), PeerAsn: new(uint32(2))},
+		Transport: &api.Transport{LocalAddress: new("127.0.0.1"), PassiveMode: new(true)},
+		Bfd:       &api.BfdPeerConfig{Enabled: new(true)},
 	}
 	require.NoError(t, s.AddPeer(context.Background(), &api.AddPeerRequest{Peer: p}))
 
@@ -260,8 +260,8 @@ func Test_BgpUpdatePeerLocalAddress(t *testing.T) {
 			s.bfdServer.peersMutex.RLock()
 			defer s.bfdServer.peersMutex.RUnlock()
 			current = s.bfdServer.peers[peerAddress]
-			if current == nil || current == previous || current.localAddress.String() != p.Transport.LocalAddress {
-				return fmt.Errorf("BFD peer was not recreated with local address %s", p.Transport.LocalAddress)
+			if current == nil || current == previous || current.localAddress.String() != p.Transport.GetLocalAddress() {
+				return fmt.Errorf("BFD peer was not recreated with local address %s", p.Transport.GetLocalAddress())
 			}
 			return nil
 		}))
@@ -275,7 +275,7 @@ func Test_BgpUpdatePeerLocalAddress(t *testing.T) {
 	}, true))
 
 	// Transport changes recreate the neighbor, including its BFD session.
-	p.Transport.LocalAddress = "127.0.0.3"
+	p.Transport.LocalAddress = new("127.0.0.3")
 	err := s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: p})
 	require.NoError(t, err)
 	oldPeer = checkPeer(oldPeer)
@@ -287,7 +287,7 @@ func Test_BgpUpdatePeerLocalAddress(t *testing.T) {
 
 	// BFD-only changes retain the neighbor and its BFD session, which keeps the
 	// source address.
-	p.Bfd.DetectionMultiplier = 7
+	p.Bfd.DetectionMultiplier = new(uint32(7))
 	err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: p})
 	require.NoError(t, err)
 	s.bfdServer.peersMutex.RLock()
@@ -296,7 +296,7 @@ func Test_BgpUpdatePeerLocalAddress(t *testing.T) {
 	require.Same(t, oldPeer, unchangedPeer)
 	waitConfigApplied(t, unchangedPeer)
 	assert.Equal(t, uint8(7), unchangedPeer.multiplier)
-	assert.Equal(t, p.Transport.LocalAddress, unchangedPeer.localAddress.String())
+	assert.Equal(t, p.Transport.GetLocalAddress(), unchangedPeer.localAddress.String())
 	require.NoError(t, s.mgmtOperation(func() error {
 		assert.Same(t, oldNeighbor, s.neighborMap[peerAddress])
 		return nil
@@ -333,13 +333,17 @@ func Test_DynamicNeighborBfdLocalAddress(t *testing.T) {
 			go s.Serve()
 			defer s.Stop()
 			require.NoError(t, s.StartBgp(context.Background(), &api.StartBgpRequest{
-				Global: &api.Global{Asn: 1, RouterId: "1.1.1.1", ListenPort: -1},
+				Global: &api.Global{Asn: new(uint32(1)), RouterId: new("1.1.1.1"), ListenPort: new(int32(-1))},
 			}))
+			transport := &api.Transport{}
+			if tt.localAddress != "" {
+				transport.LocalAddress = new(tt.localAddress)
+			}
 			require.NoError(t, s.AddPeerGroup(context.Background(), &api.AddPeerGroupRequest{
 				PeerGroup: &api.PeerGroup{
-					Conf:      &api.PeerGroupConf{PeerGroupName: "dynamic", PeerAsn: 2},
-					Transport: &api.Transport{LocalAddress: tt.localAddress},
-					Bfd:       &api.BfdPeerConfig{Enabled: true},
+					Conf:      &api.PeerGroupConf{PeerGroupName: new("dynamic"), PeerAsn: new(uint32(2))},
+					Transport: transport,
+					Bfd:       &api.BfdPeerConfig{Enabled: new(true)},
 				},
 			}))
 			require.NoError(t, s.AddDynamicNeighbor(context.Background(), &api.AddDynamicNeighborRequest{
@@ -1086,15 +1090,15 @@ func Test_BgpAddPeerBfdMultihop(t *testing.T) {
 	go s.Serve()
 	defer s.Stop()
 	require.NoError(t, s.StartBgp(context.Background(), &api.StartBgpRequest{
-		Global: &api.Global{Asn: 1, RouterId: "1.1.1.1", ListenPort: -1},
+		Global: &api.Global{Asn: new(uint32(1)), RouterId: new("1.1.1.1"), ListenPort: new(int32(-1))},
 	}))
 
 	peerAddress := netip.MustParseAddr("127.0.0.2")
 	require.NoError(t, s.AddPeer(context.Background(), &api.AddPeerRequest{Peer: &api.Peer{
-		Conf:         &api.PeerConf{NeighborAddress: peerAddress.String(), PeerAsn: 2},
-		Transport:    &api.Transport{LocalAddress: "127.0.0.1", PassiveMode: true},
-		EbgpMultihop: &api.EbgpMultihop{Enabled: true, MultihopTtl: 2},
-		Bfd:          &api.BfdPeerConfig{Enabled: true, Multihop: true},
+		Conf:         &api.PeerConf{NeighborAddress: new(peerAddress.String()), PeerAsn: new(uint32(2))},
+		Transport:    &api.Transport{LocalAddress: new("127.0.0.1"), PassiveMode: new(true)},
+		EbgpMultihop: &api.EbgpMultihop{Enabled: new(true), MultihopTtl: new(uint32(2))},
+		Bfd:          &api.BfdPeerConfig{Enabled: new(true), Multihop: new(true)},
 	}}))
 
 	require.NoError(t, eventually(time.Second, func() error {
@@ -1155,9 +1159,9 @@ func Test_BgpAddDeletePeer(t *testing.T) {
 	go s.Serve()
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: 10179,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(10179)),
 		},
 	})
 	assert.NoError(err)
@@ -1290,9 +1294,9 @@ func Test_BgpAddDeletePeerWithDisabledBfd(t *testing.T) {
 	go s.Serve()
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: 10179,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(10179)),
 		},
 	})
 	assert.NoError(err)
@@ -1411,9 +1415,9 @@ func Test_BgpUpdatePeerBfdConfig(t *testing.T) {
 	go s.Serve()
 	err := s.StartBgp(context.Background(), &api.StartBgpRequest{
 		Global: &api.Global{
-			Asn:        1,
-			RouterId:   "1.1.1.1",
-			ListenPort: -1,
+			Asn:        new(uint32(1)),
+			RouterId:   new("1.1.1.1"),
+			ListenPort: new(int32(-1)),
 		},
 	})
 	assert.NoError(err)
@@ -1421,11 +1425,11 @@ func Test_BgpUpdatePeerBfdConfig(t *testing.T) {
 
 	peer := &api.Peer{
 		Conf: &api.PeerConf{
-			NeighborAddress: "127.0.0.3",
-			PeerAsn:         1,
+			NeighborAddress: new("127.0.0.3"),
+			PeerAsn:         new(uint32(1)),
 		},
-		Transport: &api.Transport{LocalAddress: "127.0.0.1"},
-		Bfd:       &api.BfdPeerConfig{Enabled: false},
+		Transport: &api.Transport{LocalAddress: new("127.0.0.1")},
+		Bfd:       &api.BfdPeerConfig{Enabled: new(false)},
 	}
 
 	err = s.AddPeer(context.Background(), &api.AddPeerRequest{Peer: peer})
@@ -1442,11 +1446,11 @@ func Test_BgpUpdatePeerBfdConfig(t *testing.T) {
 	assert.Equal(0, countBfdPeers())
 
 	peer.Bfd = &api.BfdPeerConfig{
-		Enabled:                  true,
-		Port:                     BfdServerPort,
-		DetectionMultiplier:      3,
-		RequiredMinimumReceive:   1000000,
-		DesiredMinimumTxInterval: 1000000,
+		Enabled:                  new(true),
+		Port:                     new(uint32(BfdServerPort)),
+		DetectionMultiplier:      new(uint32(3)),
+		RequiredMinimumReceive:   new(uint32(1000000)),
+		DesiredMinimumTxInterval: new(uint32(1000000)),
 	}
 	err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: peer})
 	assert.NoError(err)
@@ -1459,7 +1463,7 @@ func Test_BgpUpdatePeerBfdConfig(t *testing.T) {
 	})
 	assert.NoError(err)
 
-	peer.Bfd.Enabled = false
+	peer.Bfd.Enabled = new(false)
 	err = s.UpdatePeer(context.Background(), &api.UpdatePeerRequest{Peer: peer})
 	assert.NoError(err)
 
