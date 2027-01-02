@@ -2763,11 +2763,11 @@ func (s *BgpServer) AddBmp(ctx context.Context, r *api.AddBmpRequest) error {
 
 		return s.bmpManager.addServer(&oc.BmpServerConfig{
 			Address:               addr,
-			Port:                  port,
-			SysName:               sysname,
-			SysDescr:              sysDescr,
-			RouteMonitoringPolicy: bmpMonitoringPolicyFromAPI(r.Policy),
-			StatisticsTimeout:     uint16(r.StatisticsTimeout),
+			Port:                  new(port),
+			SysName:               new(sysname),
+			SysDescr:              new(sysDescr),
+			RouteMonitoringPolicy: new(bmpMonitoringPolicyFromAPI(r.Policy)),
+			StatisticsTimeout:     new(uint16(r.StatisticsTimeout)),
 		})
 	}, true)
 }
@@ -2783,7 +2783,7 @@ func (s *BgpServer) DeleteBmp(ctx context.Context, r *api.DeleteBmpRequest) erro
 	return s.mgmtOperation(func() error {
 		return s.bmpManager.deleteServer(&oc.BmpServerConfig{
 			Address: addr,
-			Port:    r.Port,
+			Port:    new(r.Port),
 		})
 	}, true)
 }
@@ -2909,13 +2909,13 @@ func (s *BgpServer) SetPolicies(ctx context.Context, r *api.SetPoliciesRequest) 
 			return nil, err
 		}
 		c.Config.ImportPolicyList = policies
-		c.Config.DefaultImportPolicy = rt
+		c.Config.DefaultImportPolicy = new(rt)
 		rt, policies, err = f(id, table.POLICY_DIRECTION_EXPORT)
 		if err != nil {
 			return nil, err
 		}
 		c.Config.ExportPolicyList = policies
-		c.Config.DefaultExportPolicy = rt
+		c.Config.DefaultExportPolicy = new(rt)
 		return c, nil
 	}
 
@@ -3386,7 +3386,7 @@ func (s *BgpServer) StartBgp(ctx context.Context, r *api.StartBgpRequest) error 
 		s.bgpConfig.Global = *c
 		if s.bfdServer != nil {
 			s.bfdServer.listenInterface = g.BindToDevice
-			if err := s.bfdServer.Start(ctx, oc.BfdConfig{Port: BfdServerPort}); err != nil {
+			if err := s.bfdServer.Start(ctx, oc.BfdConfig{Port: new(uint16(BfdServerPort))}); err != nil {
 				return err
 			}
 		}
@@ -4220,10 +4220,10 @@ func (s *BgpServer) setPeerPolicy(peer *peer, a oc.ApplyPolicy) error {
 	// Route-server clients use their own assignment even when none is configured.
 	if peer.isRouteServerClient() {
 		if a.Config.GetDefaultImportPolicy() == "" {
-			a.Config.DefaultImportPolicy = oc.DEFAULT_POLICY_TYPE_ACCEPT_ROUTE
+			a.Config.DefaultImportPolicy = new(oc.DEFAULT_POLICY_TYPE_ACCEPT_ROUTE)
 		}
 		if a.Config.GetDefaultExportPolicy() == "" {
-			a.Config.DefaultExportPolicy = oc.DEFAULT_POLICY_TYPE_ACCEPT_ROUTE
+			a.Config.DefaultExportPolicy = new(oc.DEFAULT_POLICY_TYPE_ACCEPT_ROUTE)
 		}
 	}
 	if err := s.policy.SetPeerPolicy(peer.ID(), a); err != nil {
@@ -4544,7 +4544,7 @@ func (s *BgpServer) updateBfdPeer(
 	oldBindInterface, newBindInterface string,
 	minTTL int,
 ) error {
-	if s.bfdServer == nil || oldConfig.Equal(&newConfig) && oldBindInterface == newBindInterface {
+	if s.bfdServer == nil || oc.EqualValue(&oldConfig, &newConfig) && oldBindInterface == newBindInterface {
 		return nil
 	}
 
@@ -4610,7 +4610,7 @@ func (s *BgpServer) AddDynamicNeighbor(ctx context.Context, r *api.AddDynamicNei
 		c := &oc.DynamicNeighbor{
 			Config: oc.DynamicNeighborConfig{
 				Prefix:    p,
-				PeerGroup: r.DynamicNeighbor.PeerGroup,
+				PeerGroup: new(r.DynamicNeighbor.PeerGroup),
 			},
 		}
 		pg, ok := s.peerGroupMap[c.Config.GetPeerGroup()]
@@ -4870,7 +4870,7 @@ func (s *BgpServer) updateNeighbor(c *oc.Neighbor) error {
 	peer.fsm.lock.Lock()
 	original := peer.fsm.pConf.ReadOnly()
 	conf := peer.fsm.pConf.ReadCopy()
-	if !conf.ApplyPolicy.Equal(&c.ApplyPolicy) {
+	if !oc.EqualValue(&conf.ApplyPolicy, &c.ApplyPolicy) {
 		peer.fsm.logger.Info("Update ApplyPolicy")
 
 		err := s.setPeerPolicy(peer, c.ApplyPolicy)
@@ -4881,13 +4881,13 @@ func (s *BgpServer) updateNeighbor(c *oc.Neighbor) error {
 		conf.ApplyPolicy = c.ApplyPolicy
 	}
 
-	if !original.AsPathOptions.Config.Equal(&c.AsPathOptions.Config) {
+	if !oc.EqualValue(&original.AsPathOptions.Config, &c.AsPathOptions.Config) {
 		peer.fsm.logger.Info("Update aspath options")
 
 		conf.AsPathOptions = c.AsPathOptions
 	}
 
-	bfdConfigChanged := !original.Bfd.Config.Equal(&c.Bfd.Config)
+	bfdConfigChanged := !oc.EqualValue(&original.Bfd.Config, &c.Bfd.Config)
 	if bfdConfigChanged {
 		peer.fsm.logger.Info("Update BFD configuration")
 		conf.Bfd.Config = c.Bfd.Config
@@ -4933,12 +4933,12 @@ func (s *BgpServer) updateNeighbor(c *oc.Neighbor) error {
 		return nil
 	}
 
-	if !original.Timers.Config.Equal(&c.Timers.Config) {
+	if !oc.EqualValue(&original.Timers.Config, &c.Timers.Config) {
 		peer.fsm.logger.Info("Update timer configuration")
 		conf.Timers.Config = c.Timers.Config
 	}
 
-	if !original.TcpAo.Config.Equal(&c.TcpAo.Config) {
+	if !oc.EqualValue(&original.TcpAo.Config, &c.TcpAo.Config) {
 		keyBinding, err := s.getTcpAoKeyBinding(&c.TcpAo.Config)
 		if err != nil {
 			peer.fsm.lock.Unlock()
@@ -5578,10 +5578,10 @@ func (s *BgpServer) EnableMrt(ctx context.Context, r *api.EnableMrtRequest) erro
 
 	return s.mgmtOperation(func() error {
 		return s.mrtManager.enable(&oc.MrtConfig{
-			DumpInterval:     r.DumpInterval,
-			RotationInterval: r.RotationInterval,
-			DumpType:         dump_type,
-			FileName:         r.Filename,
+			DumpInterval:     new(r.DumpInterval),
+			RotationInterval: new(r.RotationInterval),
+			DumpType:         new(dump_type),
+			FileName:         new(r.Filename),
 		})
 	}, false)
 }
@@ -5591,7 +5591,7 @@ func (s *BgpServer) DisableMrt(ctx context.Context, r *api.DisableMrtRequest) er
 		return fmt.Errorf("nil request")
 	}
 	return s.mgmtOperation(func() error {
-		return s.mrtManager.disable(&oc.MrtConfig{FileName: r.Filename})
+		return s.mrtManager.disable(&oc.MrtConfig{FileName: new(r.Filename)})
 	}, false)
 }
 

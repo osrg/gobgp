@@ -133,7 +133,7 @@ func BenchmarkCreateUpdateMsgFromPathsMRT(b *testing.B) {
 			return &PeerInfo{PeerType: oc.PEER_TYPE_EXTERNAL, AS: 65100, LocalAS: 65000, LocalAddress: local}
 		}},
 	}
-	global := &oc.Global{Config: oc.GlobalConfig{As: 65000, RouterId: netip.MustParseAddr("192.0.2.254")}}
+	global := &oc.Global{Config: oc.GlobalConfig{As: new(uint32(65000)), RouterId: netip.MustParseAddr("192.0.2.254")}}
 
 	// Each file is read once. mixed is v4 followed by v6, as for a peer
 	// with both families.

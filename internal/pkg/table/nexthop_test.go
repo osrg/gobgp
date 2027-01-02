@@ -371,7 +371,7 @@ func TestNexthopReceiveAndSendAddPath(t *testing.T) {
 // The next hop that UpdatePathAttrs puts on a path for the peer it is
 // advertised to.
 func TestNexthopUpdatePathAttrs(t *testing.T) {
-	global := &oc.Global{Config: oc.GlobalConfig{As: 65000, RouterId: netip.MustParseAddr("10.0.0.1")}}
+	global := &oc.Global{Config: oc.GlobalConfig{As: new(uint32(65000)), RouterId: netip.MustParseAddr("10.0.0.1")}}
 
 	ebgp4 := &PeerInfo{
 		AS:           65200,
@@ -660,7 +660,7 @@ func TestNexthopAddVrfRtcPaths(t *testing.T) {
 // that was not made by NewPeerInfo, or whose LocalAddress was changed
 // after that, still gets the right next hop.
 func TestNexthopSharedPerPeer(t *testing.T) {
-	global := &oc.Global{Config: oc.GlobalConfig{As: 65000, RouterId: netip.MustParseAddr("10.0.0.1")}}
+	global := &oc.Global{Config: oc.GlobalConfig{As: new(uint32(65000)), RouterId: netip.MustParseAddr("10.0.0.1")}}
 	n := &oc.Neighbor{}
 	n.State.PeerType = oc.PEER_TYPE_EXTERNAL
 	made := NewPeerInfo(global, n, 65200, 65000, netip.MustParseAddr("10.0.0.2"), netip.MustParseAddr("10.0.0.1"),

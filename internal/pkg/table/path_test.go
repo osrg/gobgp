@@ -452,7 +452,7 @@ func TestReplaceAS(t *testing.T) {
 }
 
 func TestUpdatePathAttrsRTCOriginatorIDWithLocalID(t *testing.T) {
-	global := &oc.Global{Config: oc.GlobalConfig{As: 65000, RouterId: netip.MustParseAddr("10.0.0.1")}}
+	global := &oc.Global{Config: oc.GlobalConfig{As: new(uint32(65000)), RouterId: netip.MustParseAddr("10.0.0.1")}}
 	clusterID := netip.MustParseAddr("10.0.0.100")
 	info := &PeerInfo{
 		AS:                      65000,
@@ -726,7 +726,7 @@ func linkLocalNexthopPath(t *testing.T, source *PeerInfo, nexthops ...netip.Addr
 }
 
 func TestUpdatePathAttrsLinkLocalNexthop(t *testing.T) {
-	global := &oc.Global{Config: oc.GlobalConfig{As: 65000, RouterId: netip.MustParseAddr("10.0.0.1")}}
+	global := &oc.Global{Config: oc.GlobalConfig{As: new(uint32(65000)), RouterId: netip.MustParseAddr("10.0.0.1")}}
 
 	unspecified := netip.MustParseAddr("::")
 	globalNexthop := netip.MustParseAddr("2001:db8::1")
@@ -1047,7 +1047,7 @@ func TestToGlobalPathKeepsRDInKey(t *testing.T) {
 // is neither sent on nor passed along from such a session.
 func TestUpdatePathAttrsAigp(t *testing.T) {
 	global := &oc.Global{
-		Config:        oc.GlobalConfig{As: 65000, RouterId: netip.MustParseAddr("10.0.0.1")},
+		Config:        oc.GlobalConfig{As: new(uint32(65000)), RouterId: netip.MustParseAddr("10.0.0.1")},
 		Confederation: oc.Confederation{Config: oc.ConfederationConfig{MemberAsList: []uint32{65001}}},
 	}
 
@@ -1111,7 +1111,7 @@ func TestUpdatePathAttrsAigp(t *testing.T) {
 
 func TestUpdatePathAttrsUnknownPartial(t *testing.T) {
 	global := &oc.Global{
-		Config: oc.GlobalConfig{As: 65000, RouterId: netip.MustParseAddr("10.0.0.1")},
+		Config: oc.GlobalConfig{As: new(uint32(65000)), RouterId: netip.MustParseAddr("10.0.0.1")},
 	}
 	external := &PeerInfo{
 		AS:       65100,
@@ -1188,7 +1188,7 @@ func TestUpdatePathAttrsUnknownPartial(t *testing.T) {
 }
 
 func TestUpdatePathAttrsReflectToNonClient(t *testing.T) {
-	global := &oc.Global{Config: oc.GlobalConfig{As: 65000, RouterId: netip.MustParseAddr("10.0.0.1")}}
+	global := &oc.Global{Config: oc.GlobalConfig{As: new(uint32(65000)), RouterId: netip.MustParseAddr("10.0.0.1")}}
 	clusterID := netip.MustParseAddr("10.0.0.100")
 
 	client := &PeerInfo{
@@ -1251,7 +1251,7 @@ func TestUpdatePathAttrsReflectToNonClient(t *testing.T) {
 // router ID is used then, and nothing panics.
 func TestUpdatePathAttrsClusterIDDefaultsToRouterID(t *testing.T) {
 	routerID := netip.MustParseAddr("10.0.0.1")
-	global := &oc.Global{Config: oc.GlobalConfig{As: 65000, RouterId: routerID}}
+	global := &oc.Global{Config: oc.GlobalConfig{As: new(uint32(65000)), RouterId: routerID}}
 
 	client := &PeerInfo{
 		AS:                   65000,

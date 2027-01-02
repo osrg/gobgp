@@ -21,11 +21,11 @@ func Test_NewBfdPeer(t *testing.T) {
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     13784,
-		Enabled:                  true,
-		DetectionMultiplier:      5,
-		RequiredMinimumReceive:   200000,
-		DesiredMinimumTxInterval: 200000,
+		Port:                     new(uint16(13784)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(5)),
+		RequiredMinimumReceive:   new(uint32(200000)),
+		DesiredMinimumTxInterval: new(uint32(200000)),
 	}, "")
 	defer p.Stop()
 
@@ -37,7 +37,7 @@ func Test_NewBfdPeerDefaultPort(t *testing.T) {
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Enabled: true,
+		Enabled: new(true),
 	}, "")
 	defer p.Stop()
 
@@ -52,8 +52,8 @@ func Test_BfdPeerRemoteUDPAddrZone(t *testing.T) {
 	// link-local peer with an interface zone (unnumbered single-hop BFD): the zone must carry through to
 	// the dialed UDP address, otherwise the socket can't reach the link-local peer.
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("fe80::1%eth0"), oc.BfdConfig{
-		Port:    13784,
-		Enabled: true,
+		Port:    new(uint16(13784)),
+		Enabled: new(true),
 	}, "")
 	defer p.Stop()
 
@@ -64,8 +64,8 @@ func Test_BfdPeerRemoteUDPAddrZone(t *testing.T) {
 
 	// a global peer carries no zone.
 	g := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("10.0.0.1"), oc.BfdConfig{
-		Port:    13784,
-		Enabled: true,
+		Port:    new(uint16(13784)),
+		Enabled: new(true),
 	}, "")
 	defer g.Stop()
 
@@ -142,7 +142,7 @@ func Test_NewBfdPeerLocalAddressAndBindInterface(t *testing.T) {
 		&mockPeerState{},
 		slog.Default(),
 		netip.MustParseAddr("2001:db8::2"),
-		oc.BfdConfig{Enabled: true},
+		oc.BfdConfig{Enabled: new(true)},
 		localAddress,
 		"eth0",
 		randomBFDMyDiscriminator(),
@@ -159,8 +159,8 @@ func Test_BfdPeerStopIdempotent(t *testing.T) {
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:    13784,
-		Enabled: true,
+		Port:    new(uint16(13784)),
+		Enabled: new(true),
 	}, "")
 
 	p.Stop()
@@ -174,11 +174,11 @@ func Test_RxPacket(t *testing.T) {
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     13784,
-		Enabled:                  true,
-		DetectionMultiplier:      5,
-		RequiredMinimumReceive:   200000,
-		DesiredMinimumTxInterval: 200000,
+		Port:                     new(uint16(13784)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(5)),
+		RequiredMinimumReceive:   new(uint32(200000)),
+		DesiredMinimumTxInterval: new(uint32(200000)),
 	}, "")
 
 	assert.Equal(p.stats.rxPacket.Load(), uint64(0))
@@ -196,11 +196,11 @@ func Test_RxPacketRemoteDownResetsPeer(t *testing.T) {
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     13784,
-		Enabled:                  true,
-		DetectionMultiplier:      5,
-		RequiredMinimumReceive:   200000,
-		DesiredMinimumTxInterval: 200000,
+		Port:                     new(uint16(13784)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(5)),
+		RequiredMinimumReceive:   new(uint32(200000)),
+		DesiredMinimumTxInterval: new(uint32(200000)),
 	}, "")
 	defer p.Stop()
 
@@ -228,11 +228,11 @@ func Test_RxPacketRemoteAdminDownKeepsPeer(t *testing.T) {
 
 			ps := &mockPeerState{}
 			p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-				Port:                     13784,
-				Enabled:                  true,
-				DetectionMultiplier:      5,
-				RequiredMinimumReceive:   200000,
-				DesiredMinimumTxInterval: 200000,
+				Port:                     new(uint16(13784)),
+				Enabled:                  new(true),
+				DetectionMultiplier:      new(uint8(5)),
+				RequiredMinimumReceive:   new(uint32(200000)),
+				DesiredMinimumTxInterval: new(uint32(200000)),
 			}, "")
 			defer p.Stop()
 
@@ -262,11 +262,11 @@ func Test_RxPacketRFCStateTransitions(t *testing.T) {
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     13784,
-		Enabled:                  true,
-		DetectionMultiplier:      5,
-		RequiredMinimumReceive:   200000,
-		DesiredMinimumTxInterval: 200000,
+		Port:                     new(uint16(13784)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(5)),
+		RequiredMinimumReceive:   new(uint32(200000)),
+		DesiredMinimumTxInterval: new(uint32(200000)),
 	}, "")
 	defer p.Stop()
 
@@ -308,18 +308,18 @@ func Test_NewBfdPeerDesiredMinTxFloor(t *testing.T) {
 	ps := &mockPeerState{}
 
 	fast := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     13784,
-		Enabled:                  true,
-		DesiredMinimumTxInterval: 200000, // 200ms, faster than the 1s floor
+		Port:                     new(uint16(13784)),
+		Enabled:                  new(true),
+		DesiredMinimumTxInterval: new(uint32(200000)), // 200ms, faster than the 1s floor
 	}, "")
 	defer fast.Stop()
 	assert.Equal(time.Second, fast.desiredMinTx)
 	assert.False(fast.pollSequence)
 
 	slow := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     13784,
-		Enabled:                  true,
-		DesiredMinimumTxInterval: 2000000, // 2s, already slower than the 1s floor
+		Port:                     new(uint16(13784)),
+		Enabled:                  new(true),
+		DesiredMinimumTxInterval: new(uint32(2000000)), // 2s, already slower than the 1s floor
 	}, "")
 	defer slow.Stop()
 	assert.Equal(2*time.Second, slow.desiredMinTx)
@@ -334,11 +334,11 @@ func Test_RxPacketUpRestoresConfiguredIntervalAndStartsPollSequence(t *testing.T
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     13784,
-		Enabled:                  true,
-		DetectionMultiplier:      5,
-		RequiredMinimumReceive:   200000,
-		DesiredMinimumTxInterval: 200000,
+		Port:                     new(uint16(13784)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(5)),
+		RequiredMinimumReceive:   new(uint32(200000)),
+		DesiredMinimumTxInterval: new(uint32(200000)),
 	}, "")
 	defer p.Stop()
 
@@ -375,11 +375,11 @@ func Test_RxPacketFinalTerminatesPollSequence(t *testing.T) {
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     13784,
-		Enabled:                  true,
-		DetectionMultiplier:      5,
-		RequiredMinimumReceive:   200000,
-		DesiredMinimumTxInterval: 200000,
+		Port:                     new(uint16(13784)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(5)),
+		RequiredMinimumReceive:   new(uint32(200000)),
+		DesiredMinimumTxInterval: new(uint32(200000)),
 	}, "")
 	defer p.Stop()
 
@@ -418,11 +418,11 @@ func Test_RxPacketLeavingUpRefloorsWithoutPollSequence(t *testing.T) {
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     13784,
-		Enabled:                  true,
-		DetectionMultiplier:      5,
-		RequiredMinimumReceive:   200000,
-		DesiredMinimumTxInterval: 200000,
+		Port:                     new(uint16(13784)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(5)),
+		RequiredMinimumReceive:   new(uint32(200000)),
+		DesiredMinimumTxInterval: new(uint32(200000)),
 	}, "")
 	defer p.Stop()
 
@@ -454,11 +454,11 @@ func Test_RxPacketUpWithSlowConfigStartsNoPollSequence(t *testing.T) {
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     13784,
-		Enabled:                  true,
-		DetectionMultiplier:      5,
-		RequiredMinimumReceive:   200000,
-		DesiredMinimumTxInterval: 2000000, // 2s: already above the 1s floor
+		Port:                     new(uint16(13784)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(5)),
+		RequiredMinimumReceive:   new(uint32(200000)),
+		DesiredMinimumTxInterval: new(uint32(2000000)), // 2s: already above the 1s floor
 	}, "")
 	defer p.Stop()
 
@@ -491,11 +491,11 @@ func Test_RxPacketFinalThenUpOrdering(t *testing.T) {
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     13784,
-		Enabled:                  true,
-		DetectionMultiplier:      5,
-		RequiredMinimumReceive:   200000,
-		DesiredMinimumTxInterval: 200000,
+		Port:                     new(uint16(13784)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(5)),
+		RequiredMinimumReceive:   new(uint32(200000)),
+		DesiredMinimumTxInterval: new(uint32(200000)),
 	}, "")
 	defer p.Stop()
 
@@ -525,11 +525,11 @@ func Test_ApplyConfigUpHoldsUntilFinal(t *testing.T) {
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     13784,
-		Enabled:                  true,
-		DetectionMultiplier:      3,
-		RequiredMinimumReceive:   100000,
-		DesiredMinimumTxInterval: 100000,
+		Port:                     new(uint16(13784)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(3)),
+		RequiredMinimumReceive:   new(uint32(100000)),
+		DesiredMinimumTxInterval: new(uint32(100000)),
 	}, "")
 	defer p.Stop()
 
@@ -549,11 +549,11 @@ func Test_ApplyConfigUpHoldsUntilFinal(t *testing.T) {
 	assert.Equal(5*time.Second, p.expiryInterval)
 
 	p.applyConfig(oc.BfdConfig{
-		Port:                     13784,
-		Enabled:                  true,
-		DetectionMultiplier:      3,
-		RequiredMinimumReceive:   50000,
-		DesiredMinimumTxInterval: 300000,
+		Port:                     new(uint16(13784)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(3)),
+		RequiredMinimumReceive:   new(uint32(50000)),
+		DesiredMinimumTxInterval: new(uint32(300000)),
 	})
 	assert.Equal(api.BfdSessionState_BFD_SESSION_STATE_UP, p.sessionState())
 	assert.True(p.pollSequence)
@@ -578,11 +578,11 @@ func Test_ApplyConfigRxChangeStartsPollSequence(t *testing.T) {
 	assert := assert.New(t)
 
 	config := oc.BfdConfig{
-		Port:                     13784,
-		Enabled:                  true,
-		DetectionMultiplier:      3,
-		RequiredMinimumReceive:   100000,
-		DesiredMinimumTxInterval: 100000,
+		Port:                     new(uint16(13784)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(3)),
+		RequiredMinimumReceive:   new(uint32(100000)),
+		DesiredMinimumTxInterval: new(uint32(100000)),
 	}
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), config, "")
@@ -592,7 +592,7 @@ func Test_ApplyConfigRxChangeStartsPollSequence(t *testing.T) {
 	p.yourDiscriminator = 12345
 	p.desiredMinTx = 100 * time.Millisecond
 
-	config.RequiredMinimumReceive = 300000
+	config.RequiredMinimumReceive = new(uint32(300000))
 	p.applyConfig(config)
 	assert.True(p.pollSequence)
 	assert.Equal(300*time.Millisecond, p.rxInterval)
@@ -609,11 +609,11 @@ func Test_ApplyNextConfigWaitsForPollSequence(t *testing.T) {
 	assert := assert.New(t)
 
 	config := oc.BfdConfig{
-		Port:                     13784,
-		Enabled:                  true,
-		DetectionMultiplier:      3,
-		RequiredMinimumReceive:   100000,
-		DesiredMinimumTxInterval: 100000,
+		Port:                     new(uint16(13784)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(3)),
+		RequiredMinimumReceive:   new(uint32(100000)),
+		DesiredMinimumTxInterval: new(uint32(100000)),
 	}
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), config, "")
@@ -624,7 +624,7 @@ func Test_ApplyNextConfigWaitsForPollSequence(t *testing.T) {
 	p.desiredMinTx = 100 * time.Millisecond
 	p.pollSequence = true
 
-	config.DetectionMultiplier = 5
+	config.DetectionMultiplier = new(uint8(5))
 	p.nextConfig.Store(&config)
 
 	p.applyNextConfig()
@@ -659,17 +659,17 @@ func Test_ApplyConfigNotUpKeepsFloor(t *testing.T) {
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     13784,
-		Enabled:                  true,
-		DesiredMinimumTxInterval: 200000,
+		Port:                     new(uint16(13784)),
+		Enabled:                  new(true),
+		DesiredMinimumTxInterval: new(uint32(200000)),
 	}, "")
 	defer p.Stop()
 
 	p.applyConfig(oc.BfdConfig{
-		Port:                     13784,
-		Enabled:                  true,
-		RequiredMinimumReceive:   300000,
-		DesiredMinimumTxInterval: 300000,
+		Port:                     new(uint16(13784)),
+		Enabled:                  new(true),
+		RequiredMinimumReceive:   new(uint32(300000)),
+		DesiredMinimumTxInterval: new(uint32(300000)),
 	})
 	assert.Equal(api.BfdSessionState_BFD_SESSION_STATE_DOWN, p.sessionState())
 	assert.Equal(300*time.Millisecond, p.txInterval)
@@ -690,11 +690,11 @@ func Test_RxPacketDetectionTimeFromRemote(t *testing.T) {
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     13784,
-		Enabled:                  true,
-		DetectionMultiplier:      3,
-		RequiredMinimumReceive:   300000, // 300ms
-		DesiredMinimumTxInterval: 300000,
+		Port:                     new(uint16(13784)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(3)),
+		RequiredMinimumReceive:   new(uint32(300000)), // 300ms
+		DesiredMinimumTxInterval: new(uint32(300000)),
 	}, "")
 	defer p.Stop()
 
@@ -730,11 +730,11 @@ func Test_RxPacketZeroMultiplierDiscarded(t *testing.T) {
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     13784,
-		Enabled:                  true,
-		DetectionMultiplier:      3,
-		RequiredMinimumReceive:   300000,
-		DesiredMinimumTxInterval: 300000,
+		Port:                     new(uint16(13784)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(3)),
+		RequiredMinimumReceive:   new(uint32(300000)),
+		DesiredMinimumTxInterval: new(uint32(300000)),
 	}, "")
 	defer p.Stop()
 
@@ -757,11 +757,11 @@ func Test_RxPacketUnboundDiscriminatorDiscarded(t *testing.T) {
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     13784,
-		Enabled:                  true,
-		DetectionMultiplier:      3,
-		RequiredMinimumReceive:   300000,
-		DesiredMinimumTxInterval: 300000,
+		Port:                     new(uint16(13784)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(3)),
+		RequiredMinimumReceive:   new(uint32(300000)),
+		DesiredMinimumTxInterval: new(uint32(300000)),
 	}, "")
 	defer p.Stop()
 
@@ -806,11 +806,11 @@ func Test_RxPacketZeroYourDiscriminatorForeignRemoteDiscarded(t *testing.T) {
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     13784,
-		Enabled:                  true,
-		DetectionMultiplier:      3,
-		RequiredMinimumReceive:   300000,
-		DesiredMinimumTxInterval: 300000,
+		Port:                     new(uint16(13784)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(3)),
+		RequiredMinimumReceive:   new(uint32(300000)),
+		DesiredMinimumTxInterval: new(uint32(300000)),
 	}, "")
 	defer p.Stop()
 
@@ -848,8 +848,8 @@ func Test_ExpiryDoesNotResetAlreadyDownPeer(t *testing.T) {
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:    13784,
-		Enabled: true,
+		Port:    new(uint16(13784)),
+		Enabled: new(true),
 	}, "")
 	defer p.Stop()
 
@@ -868,8 +868,8 @@ func Test_ExpiryFromInitKeepsPeer(t *testing.T) {
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:    13784,
-		Enabled: true,
+		Port:    new(uint16(13784)),
+		Enabled: new(true),
 	}, "")
 	defer p.Stop()
 
@@ -987,11 +987,11 @@ func Test_TxPacketSlowWhileDown(t *testing.T) {
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     14700,
-		Enabled:                  true,
-		DetectionMultiplier:      5,
-		RequiredMinimumReceive:   200000,
-		DesiredMinimumTxInterval: 200000,
+		Port:                     new(uint16(14700)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(5)),
+		RequiredMinimumReceive:   new(uint32(200000)),
+		DesiredMinimumTxInterval: new(uint32(200000)),
 	}, "")
 	defer p.Stop()
 
@@ -1061,11 +1061,11 @@ func Test_ShutdownSendsAdminDown(t *testing.T) {
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     14701,
-		Enabled:                  true,
-		DetectionMultiplier:      3,
-		RequiredMinimumReceive:   200000,
-		DesiredMinimumTxInterval: 200000,
+		Port:                     new(uint16(14701)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(3)),
+		RequiredMinimumReceive:   new(uint32(200000)),
+		DesiredMinimumTxInterval: new(uint32(200000)),
 	}, "")
 	defer p.Stop()
 
@@ -1134,11 +1134,11 @@ func Test_PollReplyNeverSetsPollAndFinalTogether(t *testing.T) {
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     14701,
-		Enabled:                  true,
-		DetectionMultiplier:      5,
-		RequiredMinimumReceive:   200000,
-		DesiredMinimumTxInterval: 200000,
+		Port:                     new(uint16(14701)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(5)),
+		RequiredMinimumReceive:   new(uint32(200000)),
+		DesiredMinimumTxInterval: new(uint32(200000)),
 	}, "")
 	defer p.Stop()
 
@@ -1194,11 +1194,11 @@ func Test_TxPacketPollBitAndFastRestoreOnUp(t *testing.T) {
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     14702,
-		Enabled:                  true,
-		DetectionMultiplier:      5,
-		RequiredMinimumReceive:   200000,
-		DesiredMinimumTxInterval: 200000,
+		Port:                     new(uint16(14702)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(5)),
+		RequiredMinimumReceive:   new(uint32(200000)),
+		DesiredMinimumTxInterval: new(uint32(200000)),
 	}, "")
 	defer p.Stop()
 
@@ -1285,11 +1285,11 @@ func Test_EffectiveTxIntervalAcrossStates(t *testing.T) {
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     13784,
-		Enabled:                  true,
-		DetectionMultiplier:      3,
-		RequiredMinimumReceive:   200000,
-		DesiredMinimumTxInterval: 200000,
+		Port:                     new(uint16(13784)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(3)),
+		RequiredMinimumReceive:   new(uint32(200000)),
+		DesiredMinimumTxInterval: new(uint32(200000)),
 	}, "")
 	p.Stop()
 
@@ -1362,11 +1362,11 @@ func Test_StateChangeTransmitsAtOnce(t *testing.T) {
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     13784,
-		Enabled:                  true,
-		DetectionMultiplier:      3,
-		RequiredMinimumReceive:   200000,
-		DesiredMinimumTxInterval: 200000,
+		Port:                     new(uint16(13784)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(3)),
+		RequiredMinimumReceive:   new(uint32(200000)),
+		DesiredMinimumTxInterval: new(uint32(200000)),
 	}, "")
 	p.Stop()
 
@@ -1498,11 +1498,11 @@ func Test_RxPacketTxPacingSlowsTransmission(t *testing.T) {
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     13784,
-		Enabled:                  true,
-		DetectionMultiplier:      3,
-		RequiredMinimumReceive:   100000,
-		DesiredMinimumTxInterval: 100000,
+		Port:                     new(uint16(13784)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(3)),
+		RequiredMinimumReceive:   new(uint32(100000)),
+		DesiredMinimumTxInterval: new(uint32(100000)),
 	}, "")
 	constructedBy := time.Now()
 
@@ -1555,11 +1555,11 @@ func Test_RxPacketTxPacingReducedIntervalSendsPromptly(t *testing.T) {
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     13784,
-		Enabled:                  true,
-		DetectionMultiplier:      3,
-		RequiredMinimumReceive:   100000,
-		DesiredMinimumTxInterval: 100000,
+		Port:                     new(uint16(13784)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(3)),
+		RequiredMinimumReceive:   new(uint32(100000)),
+		DesiredMinimumTxInterval: new(uint32(100000)),
 	}, "")
 
 	bringUp(t, p, 100000)
@@ -1623,11 +1623,11 @@ func Test_RxPacketTxPacingStableUnderFastRxStream(t *testing.T) {
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     13784,
-		Enabled:                  true,
-		DetectionMultiplier:      3,
-		RequiredMinimumReceive:   300000,
-		DesiredMinimumTxInterval: 300000,
+		Port:                     new(uint16(13784)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(3)),
+		RequiredMinimumReceive:   new(uint32(300000)),
+		DesiredMinimumTxInterval: new(uint32(300000)),
 	}, "")
 
 	bringUp(t, p, 300000)
@@ -1685,11 +1685,11 @@ func Test_RxPacketTxPacingSurvivesRxFlood(t *testing.T) {
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     13784,
-		Enabled:                  true,
-		DetectionMultiplier:      3,
-		RequiredMinimumReceive:   300000,
-		DesiredMinimumTxInterval: 300000,
+		Port:                     new(uint16(13784)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(3)),
+		RequiredMinimumReceive:   new(uint32(300000)),
+		DesiredMinimumTxInterval: new(uint32(300000)),
 	}, "")
 
 	bringUp(t, p, 300000)
@@ -1748,11 +1748,11 @@ func Test_ExpiryRefloorsTxPacing(t *testing.T) {
 
 	ps := &mockPeerState{}
 	p := NewBfdPeer(ps, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     13784,
-		Enabled:                  true,
-		DetectionMultiplier:      3,
-		RequiredMinimumReceive:   200000,
-		DesiredMinimumTxInterval: 200000,
+		Port:                     new(uint16(13784)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(3)),
+		RequiredMinimumReceive:   new(uint32(200000)),
+		DesiredMinimumTxInterval: new(uint32(200000)),
 	}, "")
 
 	// The remote advertises 200ms, so once Up our detection time is 3 * 200ms = 600ms
@@ -1800,11 +1800,11 @@ func Test_TxStopsWhenRemoteMinRxIsZero(t *testing.T) {
 	defer conn.Close()
 
 	p := NewBfdPeer(&mockPeerState{}, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     14703,
-		Enabled:                  true,
-		DetectionMultiplier:      5,
-		RequiredMinimumReceive:   200000,
-		DesiredMinimumTxInterval: 200000,
+		Port:                     new(uint16(14703)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(5)),
+		RequiredMinimumReceive:   new(uint32(200000)),
+		DesiredMinimumTxInterval: new(uint32(200000)),
 	}, "")
 	defer p.Stop()
 
@@ -1874,11 +1874,11 @@ func Test_TxDiagnostic(t *testing.T) {
 	defer conn.Close()
 
 	p := NewBfdPeer(&mockPeerState{}, slog.Default(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     14704,
-		Enabled:                  true,
-		DetectionMultiplier:      5,
-		RequiredMinimumReceive:   200000,
-		DesiredMinimumTxInterval: 200000,
+		Port:                     new(uint16(14704)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(5)),
+		RequiredMinimumReceive:   new(uint32(200000)),
+		DesiredMinimumTxInterval: new(uint32(200000)),
 	}, "")
 	defer p.Stop()
 

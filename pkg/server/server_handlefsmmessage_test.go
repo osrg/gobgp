@@ -341,7 +341,7 @@ func TestSoftResetOutSkipsFamilyNotNegotiated(t *testing.T) {
 	conf.AfiSafis = nil
 	for _, f := range []bgp.Family{bgp.RF_IPv4_UC, bgp.RF_IPv6_UC} {
 		conf.AfiSafis = append(conf.AfiSafis, oc.AfiSafi{
-			Config: oc.AfiSafiConfig{AfiSafiName: oc.AfiSafiType(f.String()), Enabled: true},
+			Config: oc.AfiSafiConfig{AfiSafiName: new(oc.AfiSafiType(f.String())), Enabled: new(true)},
 			State:  oc.AfiSafiState{AfiSafiName: oc.AfiSafiType(f.String()), Enabled: true, Family: f},
 		})
 	}
@@ -401,7 +401,7 @@ func TestSoftResetPeerFamily(t *testing.T) {
 		negotiated := map[bgp.Family]bgp.BGPAddPathMode{}
 		for _, f := range families {
 			conf.AfiSafis = append(conf.AfiSafis, oc.AfiSafi{
-				Config: oc.AfiSafiConfig{AfiSafiName: oc.AfiSafiType(f.String()), Enabled: true},
+				Config: oc.AfiSafiConfig{AfiSafiName: new(oc.AfiSafiType(f.String())), Enabled: new(true)},
 				State:  oc.AfiSafiState{AfiSafiName: oc.AfiSafiType(f.String()), Enabled: true, Family: f},
 			})
 			negotiated[f] = bgp.BGP_ADD_PATH_NONE
@@ -494,8 +494,8 @@ func TestSoftResetOutSecondaryRouteWithdrawsAdvertisedFallback(t *testing.T) {
 		p := newPeerandInfo(t, 65001, asn, address, s.rsRib)
 		p.fsm.lock.Lock()
 		conf := p.fsm.pConf.ReadCopy()
-		conf.RouteServer.Config.RouteServerClient = true
-		conf.RouteServer.Config.SecondaryRoute = secondary
+		conf.RouteServer.Config.RouteServerClient = new(true)
+		conf.RouteServer.Config.SecondaryRoute = new(secondary)
 		p.fsm.pConf.Update(&conf)
 		p.fsm.lock.Unlock()
 		p.tableId = p.ID()
@@ -678,7 +678,7 @@ func TestSoftResetOutVRFWithdrawsExportPolicyFilteredRoutes(t *testing.T) {
 	})
 	p.fsm.lock.Lock()
 	conf := p.fsm.pConf.ReadCopy()
-	conf.Config.Vrf = "vrf1"
+	conf.Config.Vrf = new("vrf1")
 	conf.State.Vrf = "vrf1"
 	p.fsm.pConf.Update(&conf)
 	p.fsm.lock.Unlock()
@@ -803,7 +803,7 @@ func TestSoftResetOutAddPathWithdrawsOnlyAdvertisedFilteredRoutes(t *testing.T) 
 		if conf.AfiSafis[i].State.Family != bgp.RF_IPv4_UC {
 			continue
 		}
-		conf.AfiSafis[i].AddPaths.Config.SendMax = 1
+		conf.AfiSafis[i].AddPaths.Config.SendMax = new(uint8(1))
 		conf.AfiSafis[i].AddPaths.State.SendMax = 1
 		foundFamily = true
 	}
@@ -1467,7 +1467,7 @@ func TestPropagateUpdateSerializesConcurrentLiveDeltas(t *testing.T) {
 		if conf.AfiSafis[i].State.Family != bgp.RF_IPv4_UC {
 			continue
 		}
-		conf.AfiSafis[i].AddPaths.Config.SendMax = pathCount
+		conf.AfiSafis[i].AddPaths.Config.SendMax = new(uint8(pathCount))
 		conf.AfiSafis[i].AddPaths.State.SendMax = pathCount
 		foundFamily = true
 	}
@@ -2699,9 +2699,9 @@ func grTestPeer(t *testing.T, open *bgp.BGPMessage) (*BgpServer, *peer) {
 
 	p.fsm.lock.Lock()
 	conf := p.fsm.pConf.ReadCopy()
-	conf.Config.LocalAs = 65000
-	conf.GracefulRestart.Config.Enabled = true
-	conf.GracefulRestart.Config.LongLivedEnabled = true
+	conf.Config.LocalAs = new(uint32(65000))
+	conf.GracefulRestart.Config.Enabled = new(true)
+	conf.GracefulRestart.Config.LongLivedEnabled = new(true)
 	conf.AfiSafis = []oc.AfiSafi{
 		grAfiSafi(oc.AFI_SAFI_TYPE_IPV4_UNICAST, bgp.RF_IPv4_UC),
 		grAfiSafi(oc.AFI_SAFI_TYPE_IPV6_UNICAST, bgp.RF_IPv6_UC),
@@ -2904,7 +2904,7 @@ func TestHandleFSMMessage_RestartPeerIdentityChanged(t *testing.T) {
 				s, p = grTestPeer(t, grOpen(t, grBoth(120)))
 				if tc.asn != 65001 {
 					conf := p.fsm.pConf.ReadCopy()
-					conf.Config.PeerAs = 0
+					conf.Config.PeerAs = new(uint32(0))
 					p.fsm.pConf.Update(&conf)
 				}
 				grDown(t, s, p)
@@ -3146,8 +3146,8 @@ func TestGetBestFromLocalSecondaryRouteBeforeEstablished(t *testing.T) {
 				p := newPeerandInfo(t, 65001, asn, address, s.rsRib)
 				p.fsm.lock.Lock()
 				conf := p.fsm.pConf.ReadCopy()
-				conf.RouteServer.Config.RouteServerClient = true
-				conf.RouteServer.Config.SecondaryRoute = secondary
+				conf.RouteServer.Config.RouteServerClient = new(true)
+				conf.RouteServer.Config.SecondaryRoute = new(secondary)
 				conf.GracefulRestart.State.Enabled = true
 				p.fsm.pConf.Update(&conf)
 				p.fsm.lock.Unlock()
@@ -3228,9 +3228,9 @@ func localRestartPeer(t *testing.T, s *BgpServer, address string, deferral uint1
 
 	p.fsm.lock.Lock()
 	conf := p.fsm.pConf.ReadCopy()
-	conf.Config.LocalAs = 65000
-	conf.GracefulRestart.Config.Enabled = true
-	conf.GracefulRestart.Config.DeferralTime = deferral
+	conf.Config.LocalAs = new(uint32(65000))
+	conf.GracefulRestart.Config.Enabled = new(true)
+	conf.GracefulRestart.Config.DeferralTime = new(deferral)
 	conf.GracefulRestart.State.LocalRestarting = true
 	conf.AfiSafis = []oc.AfiSafi{
 		grAfiSafi(oc.AFI_SAFI_TYPE_IPV4_UNICAST, bgp.RF_IPv4_UC),
@@ -3771,7 +3771,7 @@ func TestVRFPeerWithdrawsOldPath(t *testing.T) {
 			p.fsm.familyMap.Store(map[bgp.Family]bgp.BGPAddPathMode{bgp.RF_IPv4_UC: bgp.BGP_ADD_PATH_NONE})
 			p.fsm.lock.Lock()
 			conf := p.fsm.pConf.ReadCopy()
-			conf.Config.Vrf = "vrf1"
+			conf.Config.Vrf = new("vrf1")
 			conf.State.Vrf = "vrf1"
 			p.fsm.pConf.Update(&conf)
 			p.fsm.lock.Unlock()
@@ -3881,11 +3881,11 @@ func newRTCTestPeer(t *testing.T, s *BgpServer, address string, client bool) *pe
 	t.Helper()
 	addr := netip.MustParseAddr(address)
 	nConf := &oc.Neighbor{
-		Config: oc.NeighborConfig{PeerAs: 65001, NeighborAddress: addr},
+		Config: oc.NeighborConfig{PeerAs: new(uint32(65001)), NeighborAddress: addr},
 		State:  oc.NeighborState{PeerAs: 65001, NeighborAddress: addr, RemoteRouterId: addr},
 	}
-	nConf.RouteReflector.Config.RouteReflectorClient = client
-	gConf := &oc.Global{Config: oc.GlobalConfig{As: 65001, RouterId: netip.MustParseAddr("1.1.1.1")}}
+	nConf.RouteReflector.Config.RouteReflectorClient = new(client)
+	gConf := &oc.Global{Config: oc.GlobalConfig{As: new(uint32(65001)), RouterId: netip.MustParseAddr("1.1.1.1")}}
 	require.NoError(t, oc.SetDefaultNeighborConfigValues(nConf, nil, gConf))
 	p := newPeer(gConf, nConf, bgp.BGP_FSM_IDLE, s.globalRib, s.policy, nil, logger)
 	p.fsm.familyMap.Store(map[bgp.Family]bgp.BGPAddPathMode{bgp.RF_RTC_UC: bgp.BGP_ADD_PATH_NONE})
@@ -4142,7 +4142,7 @@ func TestNoWithdrawForPathNotSent(t *testing.T) {
 func TestReplacePeerAsWithdrawal(t *testing.T) {
 	s := newRTCTestServer(t)
 	p := newOutgoingTestPeer(t, s, "10.0.0.1", 65002, func(conf *oc.Neighbor) {
-		conf.AsPathOptions.Config.ReplacePeerAs = true
+		conf.AsPathOptions.Config.ReplacePeerAs = new(true)
 		conf.AsPathOptions.State.ReplacePeerAs = true
 	})
 	source := newPeerandInfo(t, 65001, 65001, "10.0.0.2", s.globalRib).peerInfo.Load()
@@ -4168,7 +4168,7 @@ func TestVRFPeerKeepsPathOfOtherRD(t *testing.T) {
 	addVrf(t, s, "red", "10:10", []string{"10:10"}, []string{"10:10"}, 1)
 	addVrf(t, s, "blue", "20:20", []string{"20:20"}, []string{"20:20"}, 2)
 	p := newOutgoingTestPeer(t, s, "10.0.0.1", 65002, func(conf *oc.Neighbor) {
-		conf.Config.Vrf = "red"
+		conf.Config.Vrf = new("red")
 		conf.State.Vrf = "red"
 	})
 	source := newPeerandInfo(t, 65001, 65001, "10.0.0.2", s.globalRib).peerInfo.Load()
@@ -4216,11 +4216,11 @@ func TestVRFPeerRouteTargetStripped(t *testing.T) {
 	addVrf(t, s, "blue", "65000:200", []string{"65000:200"}, []string{"65000:200"}, 2)
 
 	redPeer := newOutgoingTestPeer(t, s, "127.0.0.2", 65001, func(conf *oc.Neighbor) {
-		conf.Config.Vrf = "red"
+		conf.Config.Vrf = new("red")
 		conf.State.Vrf = "red"
 	})
 	bluePeer := newOutgoingTestPeer(t, s, "127.0.0.3", 65002, func(conf *oc.Neighbor) {
-		conf.Config.Vrf = "blue"
+		conf.Config.Vrf = new("blue")
 		conf.State.Vrf = "blue"
 	})
 
@@ -4245,7 +4245,7 @@ func TestVRFPeerRouteTargetStripped(t *testing.T) {
 	// Send a legitimate route from another peer in blue as a sentinel: if red's
 	// foreign-RT route leaked into blue, bluePeer receives 198.18.20.0/24 first.
 	blueSender := newOutgoingTestPeer(t, s, "127.0.0.4", 65003, func(conf *oc.Neighbor) {
-		conf.Config.Vrf = "blue"
+		conf.Config.Vrf = new("blue")
 		conf.State.Vrf = "blue"
 	})
 	blueNLRI, err := bgp.NewIPAddrPrefix(netip.MustParsePrefix("198.51.100.0/24"))
@@ -4305,8 +4305,8 @@ func newSecondaryRouteTestSetup(t *testing.T) (*BgpServer, *peer, *peer, *peer) 
 		p := newPeerandInfo(t, 65001, asn, address, s.rsRib)
 		p.fsm.lock.Lock()
 		conf := p.fsm.pConf.ReadCopy()
-		conf.RouteServer.Config.RouteServerClient = true
-		conf.RouteServer.Config.SecondaryRoute = secondary
+		conf.RouteServer.Config.RouteServerClient = new(true)
+		conf.RouteServer.Config.SecondaryRoute = new(secondary)
 		p.fsm.pConf.Update(&conf)
 		p.fsm.lock.Unlock()
 		info := *p.peerInfo.Load()
@@ -4482,7 +4482,7 @@ func TestSecondaryRouteWithAddPathSend(t *testing.T) {
 	conf := target.fsm.pConf.ReadCopy()
 	for i := range conf.AfiSafis {
 		if conf.AfiSafis[i].State.Family == bgp.RF_IPv4_UC {
-			conf.AfiSafis[i].AddPaths.Config.SendMax = 4
+			conf.AfiSafis[i].AddPaths.Config.SendMax = new(uint8(4))
 			conf.AfiSafis[i].AddPaths.State.SendMax = 4
 		}
 	}
@@ -4533,13 +4533,13 @@ func newAddPathTestPeer(t *testing.T, s *BgpServer) *peer {
 	p := newOutgoingTestPeer(t, s, "10.0.0.1", 65002, func(conf *oc.Neighbor) {
 		for i := range conf.AfiSafis {
 			if conf.AfiSafis[i].State.Family == bgp.RF_IPv4_UC {
-				conf.AfiSafis[i].AddPaths.Config.SendMax = 4
+				conf.AfiSafis[i].AddPaths.Config.SendMax = new(uint8(4))
 				conf.AfiSafis[i].AddPaths.State.SendMax = 4
 				return
 			}
 		}
 		a := oc.AfiSafi{State: oc.AfiSafiState{Family: bgp.RF_IPv4_UC}}
-		a.AddPaths.Config.SendMax = 4
+		a.AddPaths.Config.SendMax = new(uint8(4))
 		a.AddPaths.State.SendMax = 4
 		conf.AfiSafis = append(conf.AfiSafis, a)
 	})
@@ -4820,7 +4820,7 @@ func TestAddPathRTCSendsChosenPathOnly(t *testing.T) {
 	y.fsm.lock.Lock()
 	conf := y.fsm.pConf.ReadCopy()
 	a := oc.AfiSafi{State: oc.AfiSafiState{Family: bgp.RF_RTC_UC}}
-	a.AddPaths.Config.SendMax = 4
+	a.AddPaths.Config.SendMax = new(uint8(4))
 	a.AddPaths.State.SendMax = 4
 	conf.AfiSafis = append(conf.AfiSafis, a)
 	y.fsm.pConf.Update(&conf)
@@ -4890,7 +4890,7 @@ func newRTCVPNTestPeer(t *testing.T, s *BgpServer, sendMax uint8) *peer {
 	if sendMax > 0 {
 		update = func(conf *oc.Neighbor) {
 			a := oc.AfiSafi{State: oc.AfiSafiState{Family: bgp.RF_IPv4_VPN}}
-			a.AddPaths.Config.SendMax = sendMax
+			a.AddPaths.Config.SendMax = new(sendMax)
 			a.AddPaths.State.SendMax = sendMax
 			conf.AfiSafis = append(conf.AfiSafis, a)
 		}
@@ -4980,7 +4980,7 @@ func TestPeerDownKeepsPublishedConfig(t *testing.T) {
 	s, p := grTestPeer(t, grOpen(t))
 	p.fsm.lock.Lock()
 	conf := p.fsm.pConf.ReadCopy()
-	conf.Config.PeerAs = 0 // the AS number is learned from the peer
+	conf.Config.PeerAs = new(uint32(0)) // the AS number is learned from the peer
 	conf.AfiSafis[0].MpGracefulRestart.State.EndOfRibReceived = true
 	p.fsm.pConf.Update(&conf)
 	p.fsm.lock.Unlock()

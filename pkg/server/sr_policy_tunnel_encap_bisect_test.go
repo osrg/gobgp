@@ -67,7 +67,7 @@ func runSRPolicyTunnelEncapRound(t *testing.T, withBSID, withCPName, withUnk130,
 	defer receiver.StopBgp(context.Background(), &api.StopBgpRequest{})
 
 	rrOpt := func(_ *BgpServer, _ *oc.Global, p *oc.Neighbor) {
-		p.RouteReflector.Config.RouteReflectorClient = true
+		p.RouteReflector.Config.RouteReflectorClient = new(true)
 		p.RouteReflector.Config.RouteReflectorClusterId = netip.MustParseAddr("10.10.10.1")
 	}
 	if err := peerServers(t, ctx, []*BgpServer{sender, receiver},

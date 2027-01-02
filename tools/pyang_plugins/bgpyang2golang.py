@@ -45,6 +45,7 @@ EQUAL_TYPE_LEAF = 0
 EQUAL_TYPE_ARRAY = 1
 EQUAL_TYPE_MAP = 2
 EQUAL_TYPE_CONTAINER = 3
+EQUAL_TYPE_POINTER = 4
 
 
 def pyang_plugin_init():
@@ -277,12 +278,16 @@ def emit_class_def(ctx, stmt, struct_name, prefix, fd):
                 tag_name = 'state'
                 val_name_go = 'State'
 
+        # A scalar configuration field is a pointer. nil means unset.
+        if equal_type == EQUAL_TYPE_LEAF and is_config_scalar(child, emit_type_name):
+            getter_elems.append((val_name_go, emit_type_name))
+            emit_type_name = '*' + emit_type_name
+            equal_type = EQUAL_TYPE_POINTER
+
         emit_description(child, fd=fd)
         print('  {0}\t{1} `mapstructure:"{2}" json:"{2},omitempty"`'.format(val_name_go, emit_type_name, tag_name), file=fd)
 
         equal_elems.append((val_name_go, emit_type_name, equal_type, equal_data))
-        if equal_type == EQUAL_TYPE_LEAF and is_config_scalar(child, emit_type_name):
-            getter_elems.append((val_name_go, emit_type_name))
 
     print('}', file=fd)
 
@@ -303,6 +308,10 @@ def emit_class_def(ctx, stmt, struct_name, prefix, fd):
                     print('if bytes.Compare(lhs.{0}, rhs.{0}) != 0 {{'.format(val_name), file=fd)
                 else:
                     print('if lhs.{0} != rhs.{0} {{'.format(val_name), file=fd)
+                print('return false', file=fd)
+                print('}', file=fd)
+            elif typ == EQUAL_TYPE_POINTER:
+                print('if !equalPtr(lhs.{0}, rhs.{0}) {{'.format(val_name), file=fd)
                 print('return false', file=fd)
                 print('}', file=fd)
             elif typ == EQUAL_TYPE_CONTAINER:
@@ -352,7 +361,7 @@ def is_config_scalar(stmt, type_name):
 
 def emit_getter(struct_name, val_name, type_name, fd):
     print('func (c *{0}) Get{1}() {2} {{'.format(struct_name, val_name, type_name), file=fd)
-    print('return c.{0}'.format(val_name), file=fd)
+    print('return valueOrZero(c.{0})'.format(val_name), file=fd)
     print('}', file=fd)
 
 
@@ -815,6 +824,24 @@ def generate_common_functions(fd):
     print('return name', file=fd)
     print('}', file=fd)
     print('return fmt.Sprintf("%v", index)', file=fd)
+    print('}', file=fd)
+
+    print('// equalPtr compares two fields. An unset field is not equal to a field set', file=fd)
+    print('// to zero.', file=fd)
+    print('func equalPtr[T comparable](lhs, rhs *T) bool {', file=fd)
+    print('if lhs == nil || rhs == nil {', file=fd)
+    print('return lhs == rhs', file=fd)
+    print('}', file=fd)
+    print('return *lhs == *rhs', file=fd)
+    print('}', file=fd)
+
+    print('// valueOrZero returns the value of a field, or zero if it is unset.', file=fd)
+    print('func valueOrZero[T any](p *T) T {', file=fd)
+    print('if p == nil {', file=fd)
+    print('var zero T', file=fd)
+    print('return zero', file=fd)
+    print('}', file=fd)
+    print('return *p', file=fd)
     print('}', file=fd)
 
 

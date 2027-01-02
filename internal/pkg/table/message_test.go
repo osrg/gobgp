@@ -903,7 +903,7 @@ func TestCreateUpdateMsgFromPathsReflectedFullUpdate(t *testing.T) {
 	paths := ProcessMessage(msg, source, time.Now(), false)
 	require.Len(t, paths, 1)
 
-	global := &oc.Global{Config: oc.GlobalConfig{As: 65000, RouterId: netip.MustParseAddr("10.0.0.1")}}
+	global := &oc.Global{Config: oc.GlobalConfig{As: new(uint32(65000)), RouterId: netip.MustParseAddr("10.0.0.1")}}
 	client := &PeerInfo{
 		AS:                      65000,
 		LocalAS:                 65000,
@@ -924,7 +924,7 @@ func TestCreateUpdateMsgFromPathsReflectedFullUpdate(t *testing.T) {
 // Len() comes from the Length field, which PrependAsn leaves stale when it
 // changes AS_PATH in place, so UPDATEs sized by it came out too long.
 func TestCreateUpdateMsgFromPathsAfterPrepend(t *testing.T) {
-	action, err := NewAsPathPrependAction(oc.SetAsPathPrepend{As: "65000", RepeatN: 2})
+	action, err := NewAsPathPrependAction(oc.SetAsPathPrepend{As: new("65000"), RepeatN: new(uint8(2))})
 	require.NoError(t, err)
 
 	for _, tt := range []struct {

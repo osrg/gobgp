@@ -67,7 +67,7 @@ func newDynamicPeer(g *oc.Global, neighborAddress string, pg *oc.PeerGroup, loc 
 	}
 	conf := oc.Neighbor{
 		Config: oc.NeighborConfig{
-			PeerGroup: pg.Config.GetPeerGroupName(),
+			PeerGroup: pg.Config.PeerGroupName,
 		},
 		State: oc.NeighborState{
 			NeighborAddress: netip.MustParseAddr(neighborAddress),
@@ -91,7 +91,7 @@ func newDynamicPeer(g *oc.Global, neighborAddress string, pg *oc.PeerGroup, loc 
 	// A dynamic neighbor exists only because the remote connected in, and it is
 	// deleted when that session goes down. It must never dial out, so set this
 	// after the peer group is applied. The peer group does not get a say.
-	conf.Transport.Config.PassiveMode = true
+	conf.Transport.Config.PassiveMode = new(true)
 
 	return newPeer(g, &conf, bgp.BGP_FSM_ACTIVE, loc, policy, nil, logger)
 }
@@ -734,7 +734,7 @@ func (peer *peer) updatePrefixLimitConfig(conf *oc.Neighbor, c []oc.AfiSafi) (bo
 	for _, e := range y {
 		if p, ok := m[e.State.Family]; !ok {
 			return false, fmt.Errorf("changing supported afi-safi is not allowed")
-		} else if !p.Equal(&e.PrefixLimit.Config) {
+		} else if !oc.EqualValue(&p, &e.PrefixLimit.Config) {
 			peer.fsm.logger.Warn("update prefix limit configuration",
 				slog.String("AddressFamily", string(e.Config.GetAfiSafiName())),
 				slog.Uint64("OldMaxPrefixes", uint64(p.GetMaxPrefixes())),

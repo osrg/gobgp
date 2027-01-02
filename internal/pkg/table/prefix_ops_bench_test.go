@@ -46,7 +46,7 @@ func createPrefixSetFromCIDRs(name string, cidrs []string, family bgp.Family) (*
 		masklen := prefix.Bits()
 		p, err := NewPrefix(oc.Prefix{
 			IpPrefix:        prefix,
-			MasklengthRange: fmt.Sprintf("%d..%d", masklen, masklen+8),
+			MasklengthRange: new(fmt.Sprintf("%d..%d", masklen, masklen+8)),
 		})
 		if err != nil {
 			return nil, err

@@ -249,7 +249,7 @@ func TestStopBgpWithdrawals(t *testing.T) {
 				configure := func(_ *BgpServer, _ *oc.Global, n *oc.Neighbor) {
 					n.Config.NeighborAddress = netip.MustParseAddr(addr)
 					n.Transport.Config.LocalAddress = n.Config.NeighborAddress
-					n.GracefulRestart.Config = oc.GracefulRestartConfig{Enabled: true, NotificationEnabled: true, RestartTime: 120}
+					n.GracefulRestart.Config = oc.GracefulRestartConfig{Enabled: new(true), NotificationEnabled: new(true), RestartTime: new(uint16(120))}
 					n.AfiSafis = []oc.AfiSafi{grAfiSafi(oc.AFI_SAFI_TYPE_IPV4_UNICAST, bgp.RF_IPv4_UC)}
 				}
 				require.NoError(t, peerTwoServers(t, ctx, neighbor, middle, nil, true, configure))
@@ -669,7 +669,7 @@ func TestModPolicyAssign(t *testing.T) {
 		}
 	}
 
-	r := f([]*oc.PolicyDefinition{{Name: "p1"}, {Name: "p2"}, {Name: "p3"}})
+	r := f([]*oc.PolicyDefinition{{Name: new("p1")}, {Name: new("p2")}, {Name: new("p3")}})
 	r.Direction = api.PolicyDirection_POLICY_DIRECTION_IMPORT
 	r.DefaultAction = api.RouteAction_ROUTE_ACTION_ACCEPT
 	r.Name = table.GLOBAL_RIB_NAME
@@ -688,7 +688,7 @@ func TestModPolicyAssign(t *testing.T) {
 	assert.NoError(err)
 	assert.Equal(len(ps[0].Policies), 3)
 
-	r = f([]*oc.PolicyDefinition{{Name: "p1"}})
+	r = f([]*oc.PolicyDefinition{{Name: new("p1")}})
 	r.Direction = api.PolicyDirection_POLICY_DIRECTION_IMPORT
 	r.DefaultAction = api.RouteAction_ROUTE_ACTION_ACCEPT
 	r.Name = table.GLOBAL_RIB_NAME
@@ -1032,28 +1032,28 @@ func TestListPathEnableFiltered(test *testing.T) {
 
 	// Add EXPORT policy at server2 for accepting all routes and adding communities.
 	commSet, _ := table.NewCommunitySet(oc.CommunitySet{
-		CommunitySetName: "comset1",
+		CommunitySetName: new("comset1"),
 		CommunityList:    []string{"100:100"},
 	})
 	err = server2.policy.AddDefinedSet(commSet, false)
 	assert.NoError(err)
 
 	statement := oc.Statement{
-		Name: "stmt1",
+		Name: new("stmt1"),
 		Actions: oc.Actions{
 			BgpActions: oc.BgpActions{
 				SetCommunity: oc.SetCommunity{
 					SetCommunityMethod: oc.SetCommunityMethod{
 						CommunitiesList: []string{"100:100"},
 					},
-					Options: string(oc.BGP_SET_COMMUNITY_OPTION_TYPE_ADD),
+					Options: new(string(oc.BGP_SET_COMMUNITY_OPTION_TYPE_ADD)),
 				},
 			},
-			RouteDisposition: oc.ROUTE_DISPOSITION_ACCEPT_ROUTE,
+			RouteDisposition: new(oc.ROUTE_DISPOSITION_ACCEPT_ROUTE),
 		},
 	}
 	policy := oc.PolicyDefinition{
-		Name:       "policy1",
+		Name:       new("policy1"),
 		Statements: []oc.Statement{statement},
 	}
 	p, err := table.NewPolicy(policy)
@@ -1064,7 +1064,7 @@ func TestListPathEnableFiltered(test *testing.T) {
 	assert.NoError(err)
 	policies := []*oc.PolicyDefinition{
 		{
-			Name: "policy1",
+			Name: new("policy1"),
 		},
 	}
 	err = server2.policy.AddPolicyAssignment(table.GLOBAL_RIB_NAME, table.POLICY_DIRECTION_EXPORT, policies, table.ROUTE_TYPE_REJECT)
@@ -1072,21 +1072,21 @@ func TestListPathEnableFiltered(test *testing.T) {
 
 	// Add IMPORT policy at server1 for accepting all routes and replacing communities.
 	statement = oc.Statement{
-		Name: "stmt1",
+		Name: new("stmt1"),
 		Actions: oc.Actions{
 			BgpActions: oc.BgpActions{
 				SetCommunity: oc.SetCommunity{
 					SetCommunityMethod: oc.SetCommunityMethod{
 						CommunitiesList: []string{"200:200"},
 					},
-					Options: string(oc.BGP_SET_COMMUNITY_OPTION_TYPE_REPLACE),
+					Options: new(string(oc.BGP_SET_COMMUNITY_OPTION_TYPE_REPLACE)),
 				},
 			},
-			RouteDisposition: oc.ROUTE_DISPOSITION_ACCEPT_ROUTE,
+			RouteDisposition: new(oc.ROUTE_DISPOSITION_ACCEPT_ROUTE),
 		},
 	}
 	policy = oc.PolicyDefinition{
-		Name:       "policy1",
+		Name:       new("policy1"),
 		Statements: []oc.Statement{statement},
 	}
 	p, err = table.NewPolicy(policy)
@@ -1097,7 +1097,7 @@ func TestListPathEnableFiltered(test *testing.T) {
 	assert.NoError(err)
 	policies = []*oc.PolicyDefinition{
 		{
-			Name: "policy1",
+			Name: new("policy1"),
 		},
 	}
 	err = server1.policy.AddPolicyAssignment(table.GLOBAL_RIB_NAME, table.POLICY_DIRECTION_IMPORT, policies, table.ROUTE_TYPE_REJECT)
@@ -1840,15 +1840,15 @@ func TestNumGoroutineWithAddDeleteNeighbor(t *testing.T) {
 
 func newPeerandInfo(t testing.TB, myAs, as uint32, address string, rib *table.TableManager) *peer {
 	addr := netip.MustParseAddr(address)
-	nConf := &oc.Neighbor{Config: oc.NeighborConfig{PeerAs: as, NeighborAddress: addr}, State: oc.NeighborState{PeerAs: as, NeighborAddress: netip.MustParseAddr(address), RemoteRouterId: addr}}
-	gConf := &oc.Global{Config: oc.GlobalConfig{As: myAs}}
+	nConf := &oc.Neighbor{Config: oc.NeighborConfig{PeerAs: new(as), NeighborAddress: addr}, State: oc.NeighborState{PeerAs: as, NeighborAddress: netip.MustParseAddr(address), RemoteRouterId: addr}}
+	gConf := &oc.Global{Config: oc.GlobalConfig{As: new(myAs)}}
 	err := oc.SetDefaultNeighborConfigValues(nConf, nil, gConf)
 	assert.NoError(t, err)
 	policy := table.NewRoutingPolicy(logger)
 	err = policy.Reset(&oc.RoutingPolicy{}, nil)
 	assert.NoError(t, err)
 	p := newPeer(
-		&oc.Global{Config: oc.GlobalConfig{As: myAs}},
+		&oc.Global{Config: oc.GlobalConfig{As: new(myAs)}},
 		nConf,
 		bgp.BGP_FSM_IDLE,
 		rib,
@@ -2025,7 +2025,7 @@ func TestFilterpathWithWellKnownCommunities(t *testing.T) {
 	rs := newPeerandInfo(t, as, eAs, "192.168.0.4", rib)
 	rs.fsm.lock.Lock()
 	rsConf := rs.fsm.pConf.ReadCopy()
-	rsConf.RouteServer.Config.RouteServerClient = true
+	rsConf.RouteServer.Config.RouteServerClient = new(true)
 	rs.fsm.pConf.Update(&rsConf)
 	rs.fsm.lock.Unlock()
 	source := newPeerandInfo(t, as, srcAs, "192.168.0.5", rib)
@@ -2156,7 +2156,7 @@ func TestInboundClusterLoopCheck(t *testing.T) {
 		peer := newIBGPPeer(t, "192.0.2.2", rib)
 		peer.fsm.lock.Lock()
 		conf := peer.fsm.pConf.ReadCopy()
-		conf.RouteServer.Config.RouteServerClient = true
+		conf.RouteServer.Config.RouteServerClient = new(true)
 		peer.fsm.pConf.Update(&conf)
 		peer.fsm.lock.Unlock()
 
@@ -2176,7 +2176,7 @@ func TestFilterpathWithRejectPolicy(t *testing.T) {
 	p2 := newPeerandInfo(t, 1, 3, "192.168.0.2", rib2)
 
 	comSet1 := oc.CommunitySet{
-		CommunitySetName: "comset1",
+		CommunitySetName: new("comset1"),
 		CommunityList:    []string{"100:100"},
 	}
 	s, _ := table.NewCommunitySet(comSet1)
@@ -2184,20 +2184,20 @@ func TestFilterpathWithRejectPolicy(t *testing.T) {
 	assert.NoError(t, err)
 
 	statement := oc.Statement{
-		Name: "stmt1",
+		Name: new("stmt1"),
 		Conditions: oc.Conditions{
 			BgpConditions: oc.BgpConditions{
 				MatchCommunitySet: oc.MatchCommunitySet{
-					CommunitySet: "comset1",
+					CommunitySet: new("comset1"),
 				},
 			},
 		},
 		Actions: oc.Actions{
-			RouteDisposition: oc.ROUTE_DISPOSITION_REJECT_ROUTE,
+			RouteDisposition: new(oc.ROUTE_DISPOSITION_REJECT_ROUTE),
 		},
 	}
 	policy := oc.PolicyDefinition{
-		Name:       "policy1",
+		Name:       new("policy1"),
 		Statements: []oc.Statement{statement},
 	}
 	p, _ := table.NewPolicy(policy)
@@ -2206,7 +2206,7 @@ func TestFilterpathWithRejectPolicy(t *testing.T) {
 
 	policies := []*oc.PolicyDefinition{
 		{
-			Name: "policy1",
+			Name: new("policy1"),
 		},
 	}
 	err = p2.policy.AddPolicyAssignment(p2.TableID(), table.POLICY_DIRECTION_EXPORT, policies, table.ROUTE_TYPE_ACCEPT)
@@ -2250,8 +2250,8 @@ func TestPeerGroup(test *testing.T) {
 
 	g := &oc.PeerGroup{
 		Config: oc.PeerGroupConfig{
-			PeerAs:        2,
-			PeerGroupName: "g",
+			PeerAs:        new(uint32(2)),
+			PeerGroupName: new("g"),
 		},
 	}
 	err = s.addPeerGroup(g)
@@ -2260,11 +2260,11 @@ func TestPeerGroup(test *testing.T) {
 	n := &oc.Neighbor{
 		Config: oc.NeighborConfig{
 			NeighborAddress: netip.MustParseAddr("127.0.0.1"),
-			PeerGroup:       "g",
+			PeerGroup:       new("g"),
 		},
 		Transport: oc.Transport{
 			Config: oc.TransportConfig{
-				PassiveMode: true,
+				PassiveMode: new(true),
 			},
 		},
 	}
@@ -2298,17 +2298,17 @@ func TestPeerGroup(test *testing.T) {
 	m := &oc.Neighbor{
 		Config: oc.NeighborConfig{
 			NeighborAddress: netip.MustParseAddr("127.0.0.1"),
-			PeerAs:          1,
+			PeerAs:          new(uint32(1)),
 		},
 		Transport: oc.Transport{
 			Config: oc.TransportConfig{
-				RemotePort: 10179,
+				RemotePort: new(uint16(10179)),
 			},
 		},
 		Timers: oc.Timers{
 			Config: oc.TimersConfig{
-				ConnectRetry:           1,
-				IdleHoldTimeAfterReset: 1,
+				ConnectRetry:           new(float64(1)),
+				IdleHoldTimeAfterReset: new(float64(1)),
 			},
 		},
 	}
@@ -2546,8 +2546,8 @@ func TestDynamicNeighbor(t *testing.T) {
 
 	g := &oc.PeerGroup{
 		Config: oc.PeerGroupConfig{
-			PeerAs:        2,
-			PeerGroupName: "g",
+			PeerAs:        new(uint32(2)),
+			PeerGroupName: new("g"),
 		},
 	}
 	err = s1.addPeerGroup(g)
@@ -2577,17 +2577,17 @@ func TestDynamicNeighbor(t *testing.T) {
 	m := &oc.Neighbor{
 		Config: oc.NeighborConfig{
 			NeighborAddress: netip.MustParseAddr("127.0.0.1"),
-			PeerAs:          1,
+			PeerAs:          new(uint32(1)),
 		},
 		Transport: oc.Transport{
 			Config: oc.TransportConfig{
-				RemotePort: 10179,
+				RemotePort: new(uint16(10179)),
 			},
 		},
 		Timers: oc.Timers{
 			Config: oc.TimersConfig{
-				ConnectRetry:           1,
-				IdleHoldTimeAfterReset: 1,
+				ConnectRetry:           new(float64(1)),
+				IdleHoldTimeAfterReset: new(float64(1)),
 			},
 		},
 	}
@@ -2618,8 +2618,8 @@ func TestDynamicNeighborUnknownPeerGroup(t *testing.T) {
 
 	err = s.addPeerGroup(&oc.PeerGroup{
 		Config: oc.PeerGroupConfig{
-			PeerAs:        2,
-			PeerGroupName: "g",
+			PeerAs:        new(uint32(2)),
+			PeerGroupName: new("g"),
 		},
 	})
 	assert.NoError(err)
@@ -2664,14 +2664,14 @@ func TestDynamicNeighborIsAlwaysPassive(t *testing.T) {
 		t.Run(fmt.Sprintf("peer_group_passive_mode_%t", groupPassive), func(t *testing.T) {
 			pg := &oc.PeerGroup{
 				Config: oc.PeerGroupConfig{
-					PeerGroupName: "g",
-					PeerAs:        2,
+					PeerGroupName: new("g"),
+					PeerAs:        new(uint32(2)),
 				},
 				Transport: oc.Transport{
-					Config: oc.TransportConfig{PassiveMode: groupPassive},
+					Config: oc.TransportConfig{PassiveMode: new(groupPassive)},
 				},
 			}
-			p := newDynamicPeer(&oc.Global{Config: oc.GlobalConfig{As: 1}}, "127.0.0.1", pg, nil, nil, logger)
+			p := newDynamicPeer(&oc.Global{Config: oc.GlobalConfig{As: new(uint32(1))}}, "127.0.0.1", pg, nil, nil, logger)
 			require.NotNil(t, p)
 			assert.True(t, p.fsm.pConf.ReadOnly().Transport.Config.GetPassiveMode())
 		})
@@ -2698,15 +2698,15 @@ func TestDynamicNeighborBfd(t *testing.T) {
 	// peer group with BFD enabled; dynamic neighbors inherit this config.
 	g := &oc.PeerGroup{
 		Config: oc.PeerGroupConfig{
-			PeerAs:        2,
-			PeerGroupName: "g",
+			PeerAs:        new(uint32(2)),
+			PeerGroupName: new("g"),
 		},
 		Bfd: oc.Bfd{
 			Config: oc.BfdConfig{
-				Enabled:                  true,
-				DetectionMultiplier:      3,
-				RequiredMinimumReceive:   300000,
-				DesiredMinimumTxInterval: 300000,
+				Enabled:                  new(true),
+				DetectionMultiplier:      new(uint8(3)),
+				RequiredMinimumReceive:   new(uint32(300000)),
+				DesiredMinimumTxInterval: new(uint32(300000)),
 			},
 		},
 	}
@@ -2736,13 +2736,13 @@ func TestDynamicNeighborBfd(t *testing.T) {
 	m := &oc.Neighbor{
 		Config: oc.NeighborConfig{
 			NeighborAddress: netip.MustParseAddr("127.0.0.1"),
-			PeerAs:          1,
+			PeerAs:          new(uint32(1)),
 		},
 		Transport: oc.Transport{
-			Config: oc.TransportConfig{RemotePort: 10179},
+			Config: oc.TransportConfig{RemotePort: new(uint16(10179))},
 		},
 		Timers: oc.Timers{
-			Config: oc.TimersConfig{ConnectRetry: 1, IdleHoldTimeAfterReset: 1},
+			Config: oc.TimersConfig{ConnectRetry: new(float64(1)), IdleHoldTimeAfterReset: new(float64(1))},
 		},
 	}
 	waiter := newPeerStateWaiter(s2, api.PeerState_SESSION_STATE_ESTABLISHED)
@@ -2779,7 +2779,7 @@ func TestListPeerEndOfRibSent(t *testing.T) {
 	receiver := runNewServer(t, 65002, "192.0.2.2", -1)
 	t.Cleanup(receiver.Stop)
 	families := []oc.AfiSafiType{oc.AFI_SAFI_TYPE_IPV4_UNICAST, oc.AFI_SAFI_TYPE_IPV6_UNICAST}
-	enableGR := func(_ *BgpServer, _ *oc.Global, n *oc.Neighbor) { n.GracefulRestart.Config.Enabled = true }
+	enableGR := func(_ *BgpServer, _ *oc.Global, n *oc.Neighbor) { n.GracefulRestart.Config.Enabled = new(true) }
 	ctx := t.Context()
 	require.NoError(t, peerTwoServers(t, ctx, sender, receiver, families, true, enableGR))
 
@@ -3101,18 +3101,18 @@ func peerTwoServers(t *testing.T, ctx context.Context, server, peer *BgpServer, 
 	neighborConfig := &oc.Neighbor{
 		Config: oc.NeighborConfig{
 			NeighborAddress: netip.MustParseAddr("127.0.0.1"),
-			PeerAs:          peer.bgpConfig.Global.Config.GetAs(),
+			PeerAs:          peer.bgpConfig.Global.Config.As,
 		},
 		AfiSafis: oc.AfiSafis{},
 		Transport: oc.Transport{
 			Config: oc.TransportConfig{
-				RemotePort: uint16(peer.bgpConfig.Global.Config.GetPort()),
+				RemotePort: new(uint16(peer.bgpConfig.Global.Config.GetPort())),
 			},
 		},
 		Timers: oc.Timers{
 			Config: oc.TimersConfig{
-				ConnectRetry:           1,
-				IdleHoldTimeAfterReset: 1,
+				ConnectRetry:           new(float64(1)),
+				IdleHoldTimeAfterReset: new(float64(1)),
 			},
 		},
 	}
@@ -3122,14 +3122,14 @@ func peerTwoServers(t *testing.T, ctx context.Context, server, peer *BgpServer, 
 	}
 
 	if isPassive {
-		neighborConfig.Transport.Config.PassiveMode = true
+		neighborConfig.Transport.Config.PassiveMode = new(true)
 	}
 
 	for _, family := range families {
 		neighborConfig.AfiSafis = append(neighborConfig.AfiSafis, oc.AfiSafi{
 			Config: oc.AfiSafiConfig{
-				AfiSafiName: family,
-				Enabled:     true,
+				AfiSafiName: new(family),
+				Enabled:     new(true),
 			},
 		})
 	}
@@ -4135,17 +4135,17 @@ func TestSoftResetInReturningPathGetsNewLocalID(t *testing.T) {
 
 	// Reject the path from A with a global import policy.
 	ns, err := table.NewNeighborSet(oc.NeighborSet{
-		NeighborSetName: "a", NeighborInfoList: []string{addrA},
+		NeighborSetName: new("a"), NeighborInfoList: []string{addrA},
 	})
 	require.NoError(t, err)
 	policy, err := table.NewPolicy(oc.PolicyDefinition{
-		Name: "reject-a",
+		Name: new("reject-a"),
 		Statements: []oc.Statement{{
-			Name: "reject-a",
+			Name: new("reject-a"),
 			Conditions: oc.Conditions{MatchNeighborSet: oc.MatchNeighborSet{
-				NeighborSet: "a",
+				NeighborSet: new("a"),
 			}},
-			Actions: oc.Actions{RouteDisposition: oc.ROUTE_DISPOSITION_REJECT_ROUTE},
+			Actions: oc.Actions{RouteDisposition: new(oc.ROUTE_DISPOSITION_REJECT_ROUTE)},
 		}},
 	})
 	require.NoError(t, err)
@@ -4157,7 +4157,7 @@ func TestSoftResetInReturningPathGetsNewLocalID(t *testing.T) {
 			return err
 		}
 		return s.policy.AddPolicyAssignment(table.GLOBAL_RIB_NAME, table.POLICY_DIRECTION_IMPORT,
-			[]*oc.PolicyDefinition{{Name: "reject-a"}}, table.ROUTE_TYPE_ACCEPT)
+			[]*oc.PolicyDefinition{{Name: new("reject-a")}}, table.ROUTE_TYPE_ACCEPT)
 	}, true))
 	softResetIn()
 	ids = localIDs()
@@ -4174,7 +4174,7 @@ func TestSoftResetInReturningPathGetsNewLocalID(t *testing.T) {
 	// Accept A again. Its Adj-RIB-In entry still carries idA.
 	require.NoError(t, s.mgmtOperation(func() error {
 		return s.policy.DeletePolicyAssignment(table.GLOBAL_RIB_NAME, table.POLICY_DIRECTION_IMPORT,
-			[]*oc.PolicyDefinition{{Name: "reject-a"}}, false)
+			[]*oc.PolicyDefinition{{Name: new("reject-a")}}, false)
 	}, true))
 	softResetIn()
 	ids = localIDs()
@@ -4362,13 +4362,13 @@ func makeNeighborConfig(port int32) *oc.Neighbor {
 		},
 		Transport: oc.Transport{
 			Config: oc.TransportConfig{
-				RemotePort: uint16(port),
+				RemotePort: new(uint16(port)),
 			},
 		},
 		Timers: oc.Timers{
 			Config: oc.TimersConfig{
-				ConnectRetry:           1,
-				IdleHoldTimeAfterReset: 1,
+				ConnectRetry:           new(float64(1)),
+				IdleHoldTimeAfterReset: new(float64(1)),
 			},
 		},
 	}
@@ -4500,27 +4500,27 @@ func TestRTCDefferalTime(test *testing.T) {
 
 	// Neighbor test params:
 	neighborIsSender := makeNeighborConfig(senderPort)
-	neighborIsSender.Config.PeerAs = as
+	neighborIsSender.Config.PeerAs = new(as)
 	neighborIsSender.AfiSafis = oc.AfiSafis{}
 
-	neighborIsSender.GracefulRestart.Config.Enabled = true
+	neighborIsSender.GracefulRestart.Config.Enabled = new(true)
 
 	neighborIsReceiver := makeNeighborConfig(receiverPort)
-	neighborIsReceiver.Config.PeerAs = as
+	neighborIsReceiver.Config.PeerAs = new(as)
 	neighborIsReceiver.AfiSafis = oc.AfiSafis{}
-	neighborIsReceiver.Transport.Config.PassiveMode = true
+	neighborIsReceiver.Transport.Config.PassiveMode = new(true)
 
-	neighborIsReceiver.GracefulRestart.Config.Enabled = true
+	neighborIsReceiver.GracefulRestart.Config.Enabled = new(true)
 
 	for _, family := range []oc.AfiSafiType{oc.AFI_SAFI_TYPE_L3VPN_IPV4_UNICAST, oc.AFI_SAFI_TYPE_RTC} {
 		afiSafi := oc.AfiSafi{
 			Config: oc.AfiSafiConfig{
-				AfiSafiName: family,
-				Enabled:     true,
+				AfiSafiName: new(family),
+				Enabled:     new(true),
 			},
 		}
 		if family == oc.AFI_SAFI_TYPE_RTC {
-			afiSafi.RouteTargetMembership.Config.DeferralTime = 30
+			afiSafi.RouteTargetMembership.Config.DeferralTime = new(uint16(30))
 		}
 		neighborIsSender.AfiSafis = append(neighborIsSender.AfiSafis, afiSafi)
 		neighborIsReceiver.AfiSafis = append(neighborIsReceiver.AfiSafis, afiSafi)
@@ -5041,60 +5041,60 @@ func TestRTCDeferralTimerRaceCondition(t *testing.T) {
 	neighbor := &oc.Neighbor{
 		Config: oc.NeighborConfig{
 			NeighborAddress: netip.MustParseAddr(peerAddr),
-			PeerAs:          asn,
+			PeerAs:          new(uint32(asn)),
 		},
 		Transport: oc.Transport{
 			Config: oc.TransportConfig{
-				RemotePort:  10179,
-				PassiveMode: true,
+				RemotePort:  new(uint16(10179)),
+				PassiveMode: new(true),
 			},
 		},
 		Timers: oc.Timers{
 			Config: oc.TimersConfig{
-				HoldTime: 180,
+				HoldTime: new(float64(180)),
 			},
 		},
 		GracefulRestart: oc.GracefulRestart{
 			Config: oc.GracefulRestartConfig{
-				Enabled: true,
+				Enabled: new(true),
 			},
 		},
 		AfiSafis: []oc.AfiSafi{
 			{
 				Config: oc.AfiSafiConfig{
-					AfiSafiName: oc.AFI_SAFI_TYPE_RTC,
-					Enabled:     true,
+					AfiSafiName: new(oc.AFI_SAFI_TYPE_RTC),
+					Enabled:     new(true),
 				},
 				MpGracefulRestart: oc.MpGracefulRestart{
 					Config: oc.MpGracefulRestartConfig{
-						Enabled: true,
+						Enabled: new(true),
 					},
 				},
 				RouteTargetMembership: oc.RouteTargetMembership{
 					Config: oc.RouteTargetMembershipConfig{
-						DeferralTime: 200, // 200 second deferral time is needed to reproduce fsmhandler behavior manually
+						DeferralTime: new(uint16(200)), // 200 second deferral time is needed to reproduce fsmhandler behavior manually
 					},
 				},
 			},
 			{
 				Config: oc.AfiSafiConfig{
-					AfiSafiName: oc.AFI_SAFI_TYPE_L3VPN_IPV4_UNICAST,
-					Enabled:     true,
+					AfiSafiName: new(oc.AFI_SAFI_TYPE_L3VPN_IPV4_UNICAST),
+					Enabled:     new(true),
 				},
 				MpGracefulRestart: oc.MpGracefulRestart{
 					Config: oc.MpGracefulRestartConfig{
-						Enabled: true,
+						Enabled: new(true),
 					},
 				},
 			},
 			{
 				Config: oc.AfiSafiConfig{
-					AfiSafiName: oc.AFI_SAFI_TYPE_L3VPN_IPV6_UNICAST,
-					Enabled:     true,
+					AfiSafiName: new(oc.AFI_SAFI_TYPE_L3VPN_IPV6_UNICAST),
+					Enabled:     new(true),
 				},
 				MpGracefulRestart: oc.MpGracefulRestart{
 					Config: oc.MpGracefulRestartConfig{
-						Enabled: true,
+						Enabled: new(true),
 					},
 				},
 			},
@@ -5246,29 +5246,29 @@ func TestRTCDeferralTimerStaleProtection(t *testing.T) {
 	neighbor := &oc.Neighbor{
 		Config: oc.NeighborConfig{
 			NeighborAddress: netip.MustParseAddr(peerAddr),
-			PeerAs:          asn,
+			PeerAs:          new(uint32(asn)),
 		},
 		Transport: oc.Transport{
 			Config: oc.TransportConfig{
-				PassiveMode: true,
+				PassiveMode: new(true),
 			},
 		},
 		AfiSafis: []oc.AfiSafi{
 			{
 				Config: oc.AfiSafiConfig{
-					AfiSafiName: oc.AFI_SAFI_TYPE_RTC,
-					Enabled:     true,
+					AfiSafiName: new(oc.AFI_SAFI_TYPE_RTC),
+					Enabled:     new(true),
 				},
 				RouteTargetMembership: oc.RouteTargetMembership{
 					Config: oc.RouteTargetMembershipConfig{
-						DeferralTime: deferralTime,
+						DeferralTime: new(uint16(deferralTime)),
 					},
 				},
 			},
 			{
 				Config: oc.AfiSafiConfig{
-					AfiSafiName: oc.AFI_SAFI_TYPE_L3VPN_IPV4_UNICAST,
-					Enabled:     true,
+					AfiSafiName: new(oc.AFI_SAFI_TYPE_L3VPN_IPV4_UNICAST),
+					Enabled:     new(true),
 				},
 			},
 		},
@@ -5402,29 +5402,29 @@ func addRTCPeer(t *testing.T, s *BgpServer, asn uint32, peerAddr string, deferra
 	neighbor := &oc.Neighbor{
 		Config: oc.NeighborConfig{
 			NeighborAddress: netip.MustParseAddr(peerAddr),
-			PeerAs:          asn,
+			PeerAs:          new(asn),
 		},
 		Transport: oc.Transport{
 			Config: oc.TransportConfig{
-				PassiveMode: true,
+				PassiveMode: new(true),
 			},
 		},
 		AfiSafis: []oc.AfiSafi{
 			{
 				Config: oc.AfiSafiConfig{
-					AfiSafiName: oc.AFI_SAFI_TYPE_RTC,
-					Enabled:     true,
+					AfiSafiName: new(oc.AFI_SAFI_TYPE_RTC),
+					Enabled:     new(true),
 				},
 				RouteTargetMembership: oc.RouteTargetMembership{
 					Config: oc.RouteTargetMembershipConfig{
-						DeferralTime: deferralTime,
+						DeferralTime: new(deferralTime),
 					},
 				},
 			},
 			{
 				Config: oc.AfiSafiConfig{
-					AfiSafiName: oc.AFI_SAFI_TYPE_L3VPN_IPV4_UNICAST,
-					Enabled:     true,
+					AfiSafiName: new(oc.AFI_SAFI_TYPE_L3VPN_IPV4_UNICAST),
+					Enabled:     new(true),
 				},
 			},
 		},
@@ -5527,11 +5527,11 @@ func TestOutgoingConnClosedOnEstablished(t *testing.T) {
 	neighbor := &oc.Neighbor{
 		Config: oc.NeighborConfig{
 			NeighborAddress: netip.MustParseAddr(peerAddr),
-			PeerAs:          asn,
+			PeerAs:          new(uint32(asn)),
 		},
 		Transport: oc.Transport{
 			Config: oc.TransportConfig{
-				RemotePort: uint16(l.Addr().(*net.TCPAddr).Port),
+				RemotePort: new(uint16(l.Addr().(*net.TCPAddr).Port)),
 			},
 		},
 	}
@@ -5578,11 +5578,11 @@ func TestIdleLeftAtOnceWithOutgoingConn(t *testing.T) {
 	neighbor := &oc.Neighbor{
 		Config: oc.NeighborConfig{
 			NeighborAddress: netip.MustParseAddr(peerAddr),
-			PeerAs:          asn,
+			PeerAs:          new(uint32(asn)),
 		},
 		Transport: oc.Transport{
 			Config: oc.TransportConfig{
-				RemotePort: uint16(l.Addr().(*net.TCPAddr).Port),
+				RemotePort: new(uint16(l.Addr().(*net.TCPAddr).Port)),
 			},
 		},
 	}
@@ -6413,8 +6413,8 @@ func TestNewPeerTakesConnectionInIdle(t *testing.T) {
 		require.NoError(t, s.mgmtOperation(func() error {
 			// iBGP avoids applying OS-specific eBGP TTL options to the mock socket.
 			if err := s.addNeighbor(&oc.Neighbor{
-				Config:    oc.NeighborConfig{NeighborAddress: addr, PeerAs: 65000},
-				Transport: oc.Transport{Config: oc.TransportConfig{PassiveMode: true}},
+				Config:    oc.NeighborConfig{NeighborAddress: addr, PeerAs: new(uint32(65000))},
+				Transport: oc.Transport{Config: oc.TransportConfig{PassiveMode: new(true)}},
 			}); err != nil {
 				return err
 			}
@@ -6613,18 +6613,18 @@ func startServerWithPassivePeer(t *testing.T, asn uint32, peerAddr string) (*Bgp
 	neighbor := &oc.Neighbor{
 		Config: oc.NeighborConfig{
 			NeighborAddress: netip.MustParseAddr(peerAddr),
-			PeerAs:          asn,
+			PeerAs:          new(asn),
 		},
 		Transport: oc.Transport{
 			Config: oc.TransportConfig{
-				PassiveMode: true,
+				PassiveMode: new(true),
 			},
 		},
 		AfiSafis: []oc.AfiSafi{
 			{
 				Config: oc.AfiSafiConfig{
-					AfiSafiName: oc.AFI_SAFI_TYPE_IPV4_UNICAST,
-					Enabled:     true,
+					AfiSafiName: new(oc.AFI_SAFI_TYPE_IPV4_UNICAST),
+					Enabled:     new(true),
 				},
 			},
 		},
@@ -6698,7 +6698,7 @@ func TestHardResetPeerWhileDownDoesNotResetNextSession(t *testing.T) {
 
 	s, peer := startServerWithPassivePeer(t, asn, peerAddr)
 	conf := peer.fsm.pConf.ReadCopy()
-	conf.Timers.Config.IdleHoldTimeAfterReset = 1
+	conf.Timers.Config.IdleHoldTimeAfterReset = new(float64(1))
 	peer.fsm.pConf.Update(&conf)
 	m1 := establishSession(t, s, peer, asn, peerAddr)
 
@@ -7061,10 +7061,10 @@ func TestDynamicPeerAddPaths(t *testing.T) {
 
 	require.NoError(t, s.AddPeerGroup(context.Background(), &api.AddPeerGroupRequest{
 		PeerGroup: oc.NewPeerGroupFromConfigStruct(&oc.PeerGroup{
-			Config: oc.PeerGroupConfig{PeerGroupName: "g", PeerAs: 2},
+			Config: oc.PeerGroupConfig{PeerGroupName: new("g"), PeerAs: new(uint32(2))},
 			AfiSafis: []oc.AfiSafi{{
-				Config:   oc.AfiSafiConfig{AfiSafiName: oc.AFI_SAFI_TYPE_IPV4_UNICAST, Enabled: true},
-				AddPaths: oc.AddPaths{Config: oc.AddPathsConfig{Receive: true, SendMax: 8}},
+				Config:   oc.AfiSafiConfig{AfiSafiName: new(oc.AFI_SAFI_TYPE_IPV4_UNICAST), Enabled: new(true)},
+				AddPaths: oc.AddPaths{Config: oc.AddPathsConfig{Receive: new(true), SendMax: new(uint8(8))}},
 			}},
 		}),
 	}))
@@ -7376,7 +7376,7 @@ func TestFilterpathNonTransitiveExtCommunities(t *testing.T) {
 	rs := newPeerandInfo(t, as, eAs, "192.168.0.4", rib)
 	rs.fsm.lock.Lock()
 	rsConf := rs.fsm.pConf.ReadCopy()
-	rsConf.RouteServer.Config.RouteServerClient = true
+	rsConf.RouteServer.Config.RouteServerClient = new(true)
 	rs.fsm.pConf.Update(&rsConf)
 	rs.fsm.lock.Unlock()
 	source := newPeerandInfo(t, as, srcAs, "192.168.0.5", rib)
@@ -7544,7 +7544,7 @@ func TestDeletePeerByInterface(t *testing.T) {
 	s, p := startServerWithPassivePeer(t, 65001, "10.0.0.1")
 	require.NoError(t, s.mgmtOperation(func() error {
 		conf := p.fsm.pConf.ReadCopy()
-		conf.Config.NeighborInterface = intf
+		conf.Config.NeighborInterface = new(intf)
 		p.fsm.pConf.Update(&conf)
 		return nil
 	}, true))

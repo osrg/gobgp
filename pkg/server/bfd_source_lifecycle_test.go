@@ -107,15 +107,15 @@ func establishBFDSourceTCP(t *testing.T, s *BgpServer, outgoing bool, localOverr
 func TestBFDBindInterfacePerNeighborKind(t *testing.T) {
 	s := NewBgpServer()
 	t.Cleanup(s.bfdServer.Stop)
-	s.bgpConfig.Global.Config.BindToDevice = "global0"
+	s.bgpConfig.Global.Config.BindToDevice = new("global0")
 	static := &oc.Neighbor{}
 	static.Config.NeighborAddress = netip.MustParseAddr("127.0.0.1")
 	require.Equal(t, "", s.bfdBindInterface(static), "static neighbor must not fall back to bind-to-device")
-	static.Transport.Config.BindInterface = "static0"
+	static.Transport.Config.BindInterface = new("static0")
 	require.Equal(t, "static0", s.bfdBindInterface(static))
 	dynamic := &oc.Neighbor{}
 	dynamic.State.NeighborAddress = netip.MustParseAddr("127.0.0.1")
-	dynamic.Transport.Config.BindInterface = "group0"
+	dynamic.Transport.Config.BindInterface = new("group0")
 	require.Equal(t, "global0", s.bfdBindInterface(dynamic), "dynamic neighbor must keep the global bind-to-device")
 }
 

@@ -268,7 +268,7 @@ func BenchmarkCommunityCondition(b *testing.B) {
 	for _, sc := range communityChartCases() {
 		b.Run(sc.Bench+"/New", func(b *testing.B) {
 			cs, err := NewCommunitySet(oc.CommunitySet{
-				CommunitySetName: "bench",
+				CommunitySetName: new("bench"),
 				CommunityList:    sc.Patterns,
 			})
 			if err != nil {
@@ -299,7 +299,7 @@ func BenchmarkCommunityCondition(b *testing.B) {
 func BenchmarkExtCommunityCondition(b *testing.B) {
 	for _, sc := range extCommunityChartCases() {
 		b.Run(sc.Bench+"/New", func(b *testing.B) {
-			es, err := NewExtCommunitySet(oc.ExtCommunitySet{ExtCommunitySetName: "bench", ExtCommunityList: sc.Patterns})
+			es, err := NewExtCommunitySet(oc.ExtCommunitySet{ExtCommunitySetName: new("bench"), ExtCommunityList: sc.Patterns})
 			if err != nil {
 				b.Fatal(err)
 			}
@@ -343,7 +343,7 @@ func TestCommunityConditionCompareSummary(t *testing.T) {
 	for _, sc := range communityChartCases() {
 		rNew := testing.Benchmark(func(b *testing.B) {
 			cs, err := NewCommunitySet(oc.CommunitySet{
-				CommunitySetName: "bench",
+				CommunitySetName: new("bench"),
 				CommunityList:    sc.Patterns,
 			})
 			if err != nil {
@@ -395,7 +395,7 @@ func TestExtCommunityConditionCompareSummary(t *testing.T) {
 	}
 
 	for _, sc := range extCommunityChartCases() {
-		es, err := NewExtCommunitySet(oc.ExtCommunitySet{ExtCommunitySetName: "bench", ExtCommunityList: sc.Patterns})
+		es, err := NewExtCommunitySet(oc.ExtCommunitySet{ExtCommunitySetName: new("bench"), ExtCommunityList: sc.Patterns})
 		if err != nil {
 			t.Fatal(err)
 		}

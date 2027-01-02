@@ -119,7 +119,7 @@ func TestSoftResetInReevaluatesASPathOptions(t *testing.T) {
 			for _, allow := range []uint8{1, 1, 0, 0, 255, 0} {
 				p.fsm.lock.Lock()
 				conf := p.fsm.pConf.ReadCopy()
-				conf.AsPathOptions.Config.AllowOwnAs = allow
+				conf.AsPathOptions.Config.AllowOwnAs = new(allow)
 				p.fsm.pConf.Update(&conf)
 				p.fsm.lock.Unlock()
 				require.NoError(t, s.SoftResetPeer(context.Background(), &api.SoftResetPeerRequest{
@@ -154,8 +154,8 @@ func TestSoftResetInReevaluatesASPathOptions(t *testing.T) {
 
 func TestSoftResetInPreservesLoopChecksAndImportPolicy(t *testing.T) {
 	s, p := newASPathTestPeer(t, 65000, 65000)
-	p.fsm.gConf.Confederation.Config.Enabled = true
-	p.fsm.gConf.Confederation.Config.Identifier = 65100
+	p.fsm.gConf.Confederation.Config.Enabled = new(true)
+	p.fsm.gConf.Confederation.Config.Identifier = new(uint32(65100))
 	originator, err := bgp.NewPathAttributeOriginatorId(p.fsm.gConf.Config.RouterId)
 	require.NoError(t, err)
 	paths := []*table.Path{
@@ -183,7 +183,7 @@ func TestSoftResetInPreservesLoopChecksAndImportPolicy(t *testing.T) {
 	setImport(api.RouteAction_ROUTE_ACTION_REJECT)
 	p.fsm.lock.Lock()
 	conf := p.fsm.pConf.ReadCopy()
-	conf.AsPathOptions.Config.AllowOwnAs = 1
+	conf.AsPathOptions.Config.AllowOwnAs = new(uint8(1))
 	p.fsm.pConf.Update(&conf)
 	p.fsm.lock.Unlock()
 	reset := func() {
@@ -237,7 +237,7 @@ func TestSoftResetInWithdrawsASLoopFromDownstream(t *testing.T) {
 	for _, allow := range []uint8{1, 0} {
 		p.fsm.lock.Lock()
 		conf := p.fsm.pConf.ReadCopy()
-		conf.AsPathOptions.Config.AllowOwnAs = allow
+		conf.AsPathOptions.Config.AllowOwnAs = new(allow)
 		p.fsm.pConf.Update(&conf)
 		p.fsm.lock.Unlock()
 		require.NoError(t, s.SoftResetPeer(context.Background(), &api.SoftResetPeerRequest{
@@ -269,9 +269,9 @@ func TestUpdatePeerASPathOptions(t *testing.T) {
 		return nil
 	}, true))
 	for _, options := range []oc.AsPathOptionsConfig{
-		{AllowOwnAs: 1},
-		{AllowOwnAs: 1, ReplacePeerAs: true},
-		{AllowOwnAs: 1, ReplacePeerAs: true, AllowAsPathLoopLocal: true},
+		{AllowOwnAs: new(uint8(1))},
+		{AllowOwnAs: new(uint8(1)), ReplacePeerAs: new(true)},
+		{AllowOwnAs: new(uint8(1)), ReplacePeerAs: new(true), AllowAsPathLoopLocal: new(true)},
 		{},
 		{},
 	} {
@@ -289,8 +289,12 @@ func TestUpdatePeerASPathOptions(t *testing.T) {
 			current := s.neighborMap[netip.MustParseAddr(p.Conf.NeighborAddress)]
 			assert.Same(t, original, current, "AS path options must not recreate the peer")
 			c := current.fsm.pConf.ReadOnly()
-			assert.Equal(t, options, c.AsPathOptions.Config)
-			assert.Equal(t, oc.AsPathOptionsState(options), c.AsPathOptions.State)
+			assert.True(t, oc.EqualValue(&options, &c.AsPathOptions.Config))
+			assert.Equal(t, oc.AsPathOptionsState{
+				AllowOwnAs:           options.GetAllowOwnAs(),
+				ReplacePeerAs:        options.GetReplacePeerAs(),
+				AllowAsPathLoopLocal: options.GetAllowAsPathLoopLocal(),
+			}, c.AsPathOptions.State)
 			return nil
 		}, true))
 	}
@@ -375,7 +379,7 @@ func TestSoftResetInASPathCacheHistoryIsBounded(t *testing.T) {
 		allow := uint8((step + 1) % 2)
 		p.fsm.lock.Lock()
 		conf := p.fsm.pConf.ReadCopy()
-		conf.AsPathOptions.Config.AllowOwnAs = allow
+		conf.AsPathOptions.Config.AllowOwnAs = new(allow)
 		p.fsm.pConf.Update(&conf)
 		p.fsm.lock.Unlock()
 		require.NoError(t, s.SoftResetPeer(context.Background(), &api.SoftResetPeerRequest{Address: p.ID(), Direction: api.SoftResetPeerRequest_DIRECTION_IN}))
@@ -431,11 +435,11 @@ func TestDetectsLoopChecksLocalASAndGlobalAS(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			_, p := newASPathTestPeer(t, globalAS, remoteAS)
 			p.fsm.lock.Lock()
-			p.fsm.gConf.Confederation.Config.Enabled = tt.confed
-			p.fsm.gConf.Confederation.Config.Identifier = confedID
+			p.fsm.gConf.Confederation.Config.Enabled = new(tt.confed)
+			p.fsm.gConf.Confederation.Config.Identifier = new(uint32(confedID))
 			conf := p.fsm.pConf.ReadCopy()
-			conf.Config.LocalAs = tt.localAS
-			conf.AsPathOptions.Config.AllowOwnAs = tt.allowOwnAS
+			conf.Config.LocalAs = new(tt.localAS)
+			conf.AsPathOptions.Config.AllowOwnAs = new(tt.allowOwnAS)
 			p.fsm.pConf.Update(&conf)
 			p.fsm.lock.Unlock()
 

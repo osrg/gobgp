@@ -85,7 +85,7 @@ func newEVPNMobilityServer(t *testing.T, addPath bool) (*BgpServer, *peer, *peer
 		target.fsm.lock.Lock()
 		conf := target.fsm.pConf.ReadCopy()
 		evpn := oc.AfiSafi{State: oc.AfiSafiState{Family: bgp.RF_EVPN}}
-		evpn.AddPaths.Config.SendMax = 4
+		evpn.AddPaths.Config.SendMax = new(uint8(4))
 		evpn.AddPaths.State.SendMax = 4
 		conf.AfiSafis = append(conf.AfiSafis, evpn)
 		target.fsm.pConf.Update(&conf)

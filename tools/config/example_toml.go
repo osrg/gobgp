@@ -13,49 +13,49 @@ func main() {
 	b := oc.Bgp{
 		Global: oc.Global{
 			Config: oc.GlobalConfig{
-				As:       12332,
+				As:       new(uint32(12332)),
 				RouterId: netip.MustParseAddr("10.0.0.1"),
 			},
 		},
 		Neighbors: []oc.Neighbor{
 			{
 				Config: oc.NeighborConfig{
-					PeerAs:          12333,
-					AuthPassword:    "apple",
+					PeerAs:          new(uint32(12333)),
+					AuthPassword:    new("apple"),
 					NeighborAddress: netip.MustParseAddr("192.168.177.33"),
 				},
 				AfiSafis: []oc.AfiSafi{
 					{
 						Config: oc.AfiSafiConfig{
-							AfiSafiName: "ipv4-unicast",
+							AfiSafiName: new(oc.AfiSafiType("ipv4-unicast")),
 						},
 					},
 					{
 						Config: oc.AfiSafiConfig{
-							AfiSafiName: "ipv6-unicast",
+							AfiSafiName: new(oc.AfiSafiType("ipv6-unicast")),
 						},
 					},
 				},
 				ApplyPolicy: oc.ApplyPolicy{
 					Config: oc.ApplyPolicyConfig{
 						ImportPolicyList:    []string{"pd1"},
-						DefaultImportPolicy: oc.DEFAULT_POLICY_TYPE_ACCEPT_ROUTE,
+						DefaultImportPolicy: new(oc.DEFAULT_POLICY_TYPE_ACCEPT_ROUTE),
 					},
 				},
 			},
 
 			{
 				Config: oc.NeighborConfig{
-					PeerAs:          12334,
-					AuthPassword:    "orange",
+					PeerAs:          new(uint32(12334)),
+					AuthPassword:    new("orange"),
 					NeighborAddress: netip.MustParseAddr("192.168.177.32"),
 				},
 			},
 
 			{
 				Config: oc.NeighborConfig{
-					PeerAs:          12335,
-					AuthPassword:    "grape",
+					PeerAs:          new(uint32(12335)),
+					AuthPassword:    new("grape"),
 					NeighborAddress: netip.MustParseAddr("192.168.177.34"),
 				},
 			},
@@ -78,58 +78,58 @@ func main() {
 
 func policy() oc.RoutingPolicy {
 	ps := oc.PrefixSet{
-		PrefixSetName: "ps1",
+		PrefixSetName: new("ps1"),
 		PrefixList: []oc.Prefix{
 			{
 				IpPrefix:        netip.MustParsePrefix("10.3.192.0/21"),
-				MasklengthRange: "21..24",
+				MasklengthRange: new("21..24"),
 			},
 		},
 	}
 
 	rps := oc.PrefixSet{
-		PrefixSetName: "rtc1",
+		PrefixSetName: new("rtc1"),
 		PrefixList: []oc.Prefix{
 			// /96: full NLRI (origin-AS + Route Target).
 			{
-				RtcPrefix:       "65000:65000:100/96",
-				MasklengthRange: "96..96",
+				RtcPrefix:       new("65000:65000:100/96"),
+				MasklengthRange: new("96..96"),
 			},
 			// /32: origin-AS only; Route Target is outside the prefix, use 0.
 			{
-				RtcPrefix:       "65000:0:0/32",
-				MasklengthRange: "32..96",
+				RtcPrefix:       new("65000:0:0/32"),
+				MasklengthRange: new("32..96"),
 			},
 			// /64: origin-AS + 2-octet-AS Route Target AS (local-admin ignored).
 			{
-				RtcPrefix:       "65000:65000:0/64",
-				MasklengthRange: "64..96",
+				RtcPrefix:       new("65000:65000:0/64"),
+				MasklengthRange: new("64..96"),
 			},
 			// /80: + 4-octet/IPv4 Route Target AS (local-admin ignored).
 			{
-				RtcPrefix:       "65000:100.1000:0/80",
-				MasklengthRange: "80..96",
+				RtcPrefix:       new("65000:100.1000:0/80"),
+				MasklengthRange: new("80..96"),
 			},
 		},
 	}
 
 	ns := oc.NeighborSet{
-		NeighborSetName:  "ns1",
+		NeighborSetName:  new("ns1"),
 		NeighborInfoList: []string{"10.0.0.2"},
 	}
 
 	cs := oc.CommunitySet{
-		CommunitySetName: "community1",
+		CommunitySetName: new("community1"),
 		CommunityList:    []string{"65100:10"},
 	}
 
 	ecs := oc.ExtCommunitySet{
-		ExtCommunitySetName: "ecommunity1",
+		ExtCommunitySetName: new("ecommunity1"),
 		ExtCommunityList:    []string{"RT:65001:200"},
 	}
 
 	as := oc.AsPathSet{
-		AsPathSetName: "aspath1",
+		AsPathSetName: new("aspath1"),
 		AsPathList:    []string{"^65100"},
 	}
 
@@ -146,57 +146,57 @@ func policy() oc.RoutingPolicy {
 	}
 
 	al := oc.AsPathLength{
-		Operator: "eq",
-		Value:    2,
+		Operator: new(oc.AttributeComparison("eq")),
+		Value:    new(uint32(2)),
 	}
 
 	s := oc.Statement{
-		Name: "statement1",
+		Name: new("statement1"),
 		Conditions: oc.Conditions{
 			MatchPrefixSet: oc.MatchPrefixSet{
-				PrefixSet:       "ps1",
-				MatchSetOptions: oc.MATCH_SET_OPTIONS_RESTRICTED_TYPE_ANY,
+				PrefixSet:       new("ps1"),
+				MatchSetOptions: new(oc.MATCH_SET_OPTIONS_RESTRICTED_TYPE_ANY),
 			},
 
 			MatchNeighborSet: oc.MatchNeighborSet{
-				NeighborSet:     "ns1",
-				MatchSetOptions: oc.MATCH_SET_OPTIONS_RESTRICTED_TYPE_ANY,
+				NeighborSet:     new("ns1"),
+				MatchSetOptions: new(oc.MATCH_SET_OPTIONS_RESTRICTED_TYPE_ANY),
 			},
 
 			BgpConditions: oc.BgpConditions{
 				MatchCommunitySet: oc.MatchCommunitySet{
-					CommunitySet:    "community1",
-					MatchSetOptions: oc.MATCH_SET_OPTIONS_TYPE_ANY,
+					CommunitySet:    new("community1"),
+					MatchSetOptions: new(oc.MATCH_SET_OPTIONS_TYPE_ANY),
 				},
 
 				MatchExtCommunitySet: oc.MatchExtCommunitySet{
-					ExtCommunitySet: "ecommunity1",
-					MatchSetOptions: oc.MATCH_SET_OPTIONS_TYPE_ANY,
+					ExtCommunitySet: new("ecommunity1"),
+					MatchSetOptions: new(oc.MATCH_SET_OPTIONS_TYPE_ANY),
 				},
 
 				MatchAsPathSet: oc.MatchAsPathSet{
-					AsPathSet:       "aspath1",
-					MatchSetOptions: oc.MATCH_SET_OPTIONS_TYPE_ANY,
+					AsPathSet:       new("aspath1"),
+					MatchSetOptions: new(oc.MATCH_SET_OPTIONS_TYPE_ANY),
 				},
 				AsPathLength: al,
 			},
 		},
 		Actions: oc.Actions{
-			RouteDisposition: "reject-route",
+			RouteDisposition: new(oc.RouteDisposition("reject-route")),
 			BgpActions: oc.BgpActions{
 				SetCommunity: oc.SetCommunity{
 					SetCommunityMethod: oc.SetCommunityMethod{
 						CommunitiesList: []string{"65100:20"},
 					},
-					Options: "ADD",
+					Options: new("ADD"),
 				},
-				SetMed: "-200",
+				SetMed: new(oc.BgpSetMedType("-200")),
 			},
 		},
 	}
 
 	pd := oc.PolicyDefinition{
-		Name:       "pd1",
+		Name:       new("pd1"),
 		Statements: []oc.Statement{s},
 	}
 

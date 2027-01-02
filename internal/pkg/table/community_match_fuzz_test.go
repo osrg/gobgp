@@ -47,7 +47,7 @@ func FuzzCommunityCondition(f *testing.F) {
 		option := [...]MatchOption{MATCH_OPTION_ANY, MATCH_OPTION_ALL, MATCH_OPTION_INVERT}[opt%3]
 
 		cs, err := NewCommunitySet(oc.CommunitySet{
-			CommunitySetName: "fuzz",
+			CommunitySetName: new("fuzz"),
 			CommunityList:    []string{pattern},
 		})
 		if err != nil {
@@ -110,7 +110,7 @@ func FuzzExtCommunityCondition(f *testing.F) {
 		option := [...]MatchOption{MATCH_OPTION_ANY, MATCH_OPTION_ALL, MATCH_OPTION_INVERT}[opt%3]
 
 		es, err := NewExtCommunitySet(oc.ExtCommunitySet{
-			ExtCommunitySetName: "fuzz",
+			ExtCommunitySetName: new("fuzz"),
 			ExtCommunityList:    []string{pattern},
 		})
 		if err != nil {
@@ -156,7 +156,7 @@ func TestCommunityMatcherAgreesWithRegexp(t *testing.T) {
 		{`^\d+:(7 |8)$`, 65001<<16 | 7},
 	} {
 		cs, err := NewCommunitySet(oc.CommunitySet{
-			CommunitySetName: "t",
+			CommunitySetName: new("t"),
 			CommunityList:    []string{tt.pattern},
 		})
 		if err != nil {
@@ -188,7 +188,7 @@ func TestExtCommunityMatcherAgreesWithRegexp(t *testing.T) {
 		{`rt:^\d+:07$`, 65001, 7},
 	} {
 		es, err := NewExtCommunitySet(oc.ExtCommunitySet{
-			ExtCommunitySetName: "t",
+			ExtCommunitySetName: new("t"),
 			ExtCommunityList:    []string{tt.pattern},
 		})
 		if err != nil {

@@ -80,9 +80,9 @@ func newTestBgpServer(t *testing.T) (*server.BgpServer, *ErrorCaptureHandler) {
 func testGlobalConfig() oc.Global {
 	return oc.Global{
 		Config: oc.GlobalConfig{
-			As:       1,
+			As:       new(uint32(1)),
 			RouterId: netip.MustParseAddr("1.1.1.1"),
-			Port:     -1,
+			Port:     new(int32(-1)),
 		},
 	}
 }
@@ -98,7 +98,7 @@ func configWithValidPeerGroup() *oc.BgpConfigSet {
 	cfg.Neighbors = []oc.Neighbor{
 		{
 			Config: oc.NeighborConfig{
-				PeerGroup:       "router",
+				PeerGroup:       new("router"),
 				NeighborAddress: netip.MustParseAddr("1.1.1.2"),
 			},
 		},
@@ -106,8 +106,8 @@ func configWithValidPeerGroup() *oc.BgpConfigSet {
 	cfg.PeerGroups = []oc.PeerGroup{
 		{
 			Config: oc.PeerGroupConfig{
-				PeerGroupName: "router",
-				PeerAs:        2,
+				PeerGroupName: new("router"),
+				PeerAs:        new(uint32(2)),
 			},
 		},
 	}
@@ -119,7 +119,7 @@ func configWithMissingPeerGroup() *oc.BgpConfigSet {
 	cfg.Neighbors = []oc.Neighbor{
 		{
 			Config: oc.NeighborConfig{
-				PeerGroup:       "not-exists",
+				PeerGroup:       new("not-exists"),
 				NeighborAddress: netip.MustParseAddr("1.1.1.2"),
 			},
 		},
@@ -131,12 +131,12 @@ func configWithMissingPolicySet() *oc.BgpConfigSet {
 	cfg := validConfig()
 	cfg.PolicyDefinitions = []oc.PolicyDefinition{
 		{
-			Name: "policy-without-a-set",
+			Name: new("policy-without-a-set"),
 			Statements: []oc.Statement{
 				{
 					Conditions: oc.Conditions{
 						MatchNeighborSet: oc.MatchNeighborSet{
-							NeighborSet: "not-existing-neighbor-set",
+							NeighborSet: new("not-existing-neighbor-set"),
 						},
 					},
 				},
@@ -204,8 +204,8 @@ func configWithDynamicNeighbors(prefixes ...string) *oc.BgpConfigSet {
 	cfg.PeerGroups = []oc.PeerGroup{
 		{
 			Config: oc.PeerGroupConfig{
-				PeerGroupName: "dyn",
-				PeerAs:        2,
+				PeerGroupName: new("dyn"),
+				PeerAs:        new(uint32(2)),
 			},
 		},
 	}
@@ -213,7 +213,7 @@ func configWithDynamicNeighbors(prefixes ...string) *oc.BgpConfigSet {
 		cfg.DynamicNeighbors = append(cfg.DynamicNeighbors, oc.DynamicNeighbor{
 			Config: oc.DynamicNeighborConfig{
 				Prefix:    netip.MustParsePrefix(p),
-				PeerGroup: "dyn",
+				PeerGroup: new("dyn"),
 			},
 		})
 	}
@@ -259,11 +259,11 @@ func TestUpdateConfigMovesDynamicNeighborToAnotherPeerGroup(t *testing.T) {
 		cfg := validConfig()
 		for _, name := range []string{"dyn-a", "dyn-b"} {
 			cfg.PeerGroups = append(cfg.PeerGroups, oc.PeerGroup{
-				Config: oc.PeerGroupConfig{PeerGroupName: name, PeerAs: 2, AuthPassword: "secret-" + name},
+				Config: oc.PeerGroupConfig{PeerGroupName: new(name), PeerAs: new(uint32(2)), AuthPassword: new("secret-" + name)},
 			})
 		}
 		cfg.DynamicNeighbors = []oc.DynamicNeighbor{{
-			Config: oc.DynamicNeighborConfig{Prefix: netip.MustParsePrefix("10.0.0.0/24"), PeerGroup: group},
+			Config: oc.DynamicNeighborConfig{Prefix: netip.MustParsePrefix("10.0.0.0/24"), PeerGroup: new(group)},
 		}}
 		return cfg
 	}

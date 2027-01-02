@@ -63,27 +63,27 @@ func TestReadTcpAoMasterKey(t *testing.T) {
 func TestIsAfiSafiChanged(t *testing.T) {
 	v4 := AfiSafi{
 		Config: AfiSafiConfig{
-			AfiSafiName: AFI_SAFI_TYPE_IPV4_UNICAST,
+			AfiSafiName: new(AFI_SAFI_TYPE_IPV4_UNICAST),
 		},
 	}
 	v6 := AfiSafi{
 		Config: AfiSafiConfig{
-			AfiSafiName: AFI_SAFI_TYPE_IPV6_UNICAST,
+			AfiSafiName: new(AFI_SAFI_TYPE_IPV6_UNICAST),
 		},
 	}
 	old := []AfiSafi{v4}
-	new := []AfiSafi{v4}
-	assert.False(t, isAfiSafiChanged(old, new))
+	changed := []AfiSafi{v4}
+	assert.False(t, isAfiSafiChanged(old, changed))
 
-	new = append(new, v6)
-	assert.True(t, isAfiSafiChanged(old, new))
+	changed = append(changed, v6)
+	assert.True(t, isAfiSafiChanged(old, changed))
 
-	new = []AfiSafi{v6}
-	assert.True(t, isAfiSafiChanged(old, new))
+	changed = []AfiSafi{v6}
+	assert.True(t, isAfiSafiChanged(old, changed))
 	v4ap := v4
-	v4ap.AddPaths.Config.Receive = true
-	new = []AfiSafi{v4ap}
-	assert.True(t, isAfiSafiChanged(old, new))
+	v4ap.AddPaths.Config.Receive = new(true)
+	changed = []AfiSafi{v4ap}
+	assert.True(t, isAfiSafiChanged(old, changed))
 }
 
 func TestNeedsResendOpenMessageASPathOptions(t *testing.T) {
@@ -93,19 +93,19 @@ func TestNeedsResendOpenMessageASPathOptions(t *testing.T) {
 		hard   bool
 	}{
 		{"unchanged", func(*Neighbor) {}, false},
-		{"allow-own-as", func(n *Neighbor) { n.AsPathOptions.Config.AllowOwnAs = 1 }, false},
-		{"replace-peer-as", func(n *Neighbor) { n.AsPathOptions.Config.ReplacePeerAs = true }, false},
-		{"allow-as-path-loop-local", func(n *Neighbor) { n.AsPathOptions.Config.AllowAsPathLoopLocal = true }, false},
-		{"peer-as", func(n *Neighbor) { n.Config.PeerAs = 65001 }, true},
-		{"local-as", func(n *Neighbor) { n.Config.LocalAs = 65000 }, true},
-		{"admin-down", func(n *Neighbor) { n.Config.AdminDown = true }, true},
-		{"transport", func(n *Neighbor) { n.Transport.Config.RemotePort = 1179 }, true},
-		{"graceful-restart", func(n *Neighbor) { n.GracefulRestart.Config.Enabled = true }, true},
+		{"allow-own-as", func(n *Neighbor) { n.AsPathOptions.Config.AllowOwnAs = new(uint8(1)) }, false},
+		{"replace-peer-as", func(n *Neighbor) { n.AsPathOptions.Config.ReplacePeerAs = new(true) }, false},
+		{"allow-as-path-loop-local", func(n *Neighbor) { n.AsPathOptions.Config.AllowAsPathLoopLocal = new(true) }, false},
+		{"peer-as", func(n *Neighbor) { n.Config.PeerAs = new(uint32(65001)) }, true},
+		{"local-as", func(n *Neighbor) { n.Config.LocalAs = new(uint32(65000)) }, true},
+		{"admin-down", func(n *Neighbor) { n.Config.AdminDown = new(true) }, true},
+		{"transport", func(n *Neighbor) { n.Transport.Config.RemotePort = new(uint16(1179)) }, true},
+		{"graceful-restart", func(n *Neighbor) { n.GracefulRestart.Config.Enabled = new(true) }, true},
 		{"afi-safi", func(n *Neighbor) {
-			n.AfiSafis = []AfiSafi{{Config: AfiSafiConfig{AfiSafiName: AFI_SAFI_TYPE_IPV4_UNICAST}}}
+			n.AfiSafis = []AfiSafi{{Config: AfiSafiConfig{AfiSafiName: new(AFI_SAFI_TYPE_IPV4_UNICAST)}}}
 		}, true},
-		{"multihop", func(n *Neighbor) { n.EbgpMultihop.Config.Enabled = true }, true},
-		{"ttl-security", func(n *Neighbor) { n.TtlSecurity.Config.Enabled = true }, true},
+		{"multihop", func(n *Neighbor) { n.EbgpMultihop.Config.Enabled = new(true) }, true},
+		{"ttl-security", func(n *Neighbor) { n.TtlSecurity.Config.Enabled = new(true) }, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			old, next := &Neighbor{}, &Neighbor{}
@@ -121,7 +121,7 @@ func newPeerFromConfigForBFDTest(t *testing.T, bfd Bfd) *api.Peer {
 	n := &Neighbor{
 		Config: NeighborConfig{
 			NeighborAddress: netip.MustParseAddr("192.0.2.1"),
-			PeerAs:          65001,
+			PeerAs:          new(uint32(65001)),
 		},
 		Bfd: bfd,
 	}
@@ -134,8 +134,8 @@ func newPeerGroupFromConfigForBFDTest(t *testing.T, bfd Bfd) *api.PeerGroup {
 	t.Helper()
 	pg := &PeerGroup{
 		Config: PeerGroupConfig{
-			PeerGroupName: "pg-bfd-test",
-			PeerAs:        65001,
+			PeerGroupName: new("pg-bfd-test"),
+			PeerAs:        new(uint32(65001)),
 		},
 		Bfd: bfd,
 	}
@@ -143,7 +143,7 @@ func newPeerGroupFromConfigForBFDTest(t *testing.T, bfd Bfd) *api.PeerGroup {
 }
 
 func TestNewPeerFromConfigStruct_BfdMultihop(t *testing.T) {
-	bfd := Bfd{Config: BfdConfig{Enabled: true, Multihop: true, Port: 4784}}
+	bfd := Bfd{Config: BfdConfig{Enabled: new(true), Multihop: new(true), Port: new(uint16(4784))}}
 	p := newPeerFromConfigForBFDTest(t, bfd)
 	assert.True(t, p.Bfd.Multihop)
 	assert.Equal(t, uint32(4784), p.Bfd.Port)
@@ -228,11 +228,11 @@ func TestNewPeerFromConfigStruct_BfdDiagnosticCode(t *testing.T) {
 func TestNewPeerFromConfigStruct_BfdConfigAndStateScalars(t *testing.T) {
 	p := newPeerFromConfigForBFDTest(t, Bfd{
 		Config: BfdConfig{
-			Enabled:                  true,
-			Port:                     4784,
-			DesiredMinimumTxInterval: 111,
-			RequiredMinimumReceive:   222,
-			DetectionMultiplier:      5,
+			Enabled:                  new(true),
+			Port:                     new(uint16(4784)),
+			DesiredMinimumTxInterval: new(uint32(111)),
+			RequiredMinimumReceive:   new(uint32(222)),
+			DetectionMultiplier:      new(uint8(5)),
 		},
 		State: BfdState{
 			SessionState:                 BFD_SESSION_STATE_UP,
@@ -278,11 +278,11 @@ func TestNewPeerGroupFromConfigStruct_BfdConfig(t *testing.T) {
 	t.Run("full_config", func(t *testing.T) {
 		pg := newPeerGroupFromConfigForBFDTest(t, Bfd{
 			Config: BfdConfig{
-				Enabled:                  true,
-				Port:                     4784,
-				DesiredMinimumTxInterval: 111,
-				RequiredMinimumReceive:   222,
-				DetectionMultiplier:      7,
+				Enabled:                  new(true),
+				Port:                     new(uint16(4784)),
+				DesiredMinimumTxInterval: new(uint32(111)),
+				RequiredMinimumReceive:   new(uint32(222)),
+				DetectionMultiplier:      new(uint8(7)),
 			},
 			State: BfdState{
 				SessionState:         BFD_SESSION_STATE_UP,
@@ -316,7 +316,7 @@ func newPeerFromConfigForTCPAOTest(t *testing.T, tcpAo TcpAo) *api.Peer {
 	n := &Neighbor{
 		Config: NeighborConfig{
 			NeighborAddress: netip.MustParseAddr("192.0.2.1"),
-			PeerAs:          65001,
+			PeerAs:          new(uint32(65001)),
 		},
 		TcpAo: tcpAo,
 	}
@@ -329,8 +329,8 @@ func newPeerGroupFromConfigForTCPAOTest(t *testing.T, tcpAo TcpAo) *api.PeerGrou
 	t.Helper()
 	pg := &PeerGroup{
 		Config: PeerGroupConfig{
-			PeerGroupName: "pg-tcp-ao-test",
-			PeerAs:        65001,
+			PeerGroupName: new("pg-tcp-ao-test"),
+			PeerAs:        new(uint32(65001)),
 		},
 		TcpAo: tcpAo,
 	}
@@ -340,7 +340,7 @@ func newPeerGroupFromConfigForTCPAOTest(t *testing.T, tcpAo TcpAo) *api.PeerGrou
 func TestNewPeerFromConfigStruct_TcpAoConfig(t *testing.T) {
 	t.Run("keychain_and_send_id", func(t *testing.T) {
 		p := newPeerFromConfigForTCPAOTest(t, TcpAo{
-			Config: TcpAoConfig{Keychain: "fabric", SendId: 3},
+			Config: TcpAoConfig{Keychain: new(KeychainRef("fabric")), SendId: new(uint8(3))},
 		})
 		cfg := p.GetTcpAo()
 		require.NotNil(t, cfg)
@@ -352,7 +352,7 @@ func TestNewPeerFromConfigStruct_TcpAoConfig(t *testing.T) {
 	// selects the key with SendID 0. It does not mean "not set".
 	t.Run("send_id_zero_is_kept", func(t *testing.T) {
 		p := newPeerFromConfigForTCPAOTest(t, TcpAo{
-			Config: TcpAoConfig{Keychain: "fabric", SendId: 0},
+			Config: TcpAoConfig{Keychain: new(KeychainRef("fabric")), SendId: new(uint8(0))},
 		})
 		cfg := p.GetTcpAo()
 		require.NotNil(t, cfg)
@@ -369,7 +369,7 @@ func TestNewPeerFromConfigStruct_TcpAoConfig(t *testing.T) {
 
 	t.Run("send_id_without_keychain_is_dropped", func(t *testing.T) {
 		p := newPeerFromConfigForTCPAOTest(t, TcpAo{
-			Config: TcpAoConfig{SendId: 3},
+			Config: TcpAoConfig{SendId: new(uint8(3))},
 		})
 		assert.Nil(t, p.GetTcpAo())
 	})
@@ -378,7 +378,7 @@ func TestNewPeerFromConfigStruct_TcpAoConfig(t *testing.T) {
 func TestNewPeerGroupFromConfigStruct_TcpAoConfig(t *testing.T) {
 	t.Run("keychain_and_send_id", func(t *testing.T) {
 		pg := newPeerGroupFromConfigForTCPAOTest(t, TcpAo{
-			Config: TcpAoConfig{Keychain: "fabric", SendId: 7},
+			Config: TcpAoConfig{Keychain: new(KeychainRef("fabric")), SendId: new(uint8(7))},
 		})
 		cfg := pg.GetTcpAo()
 		require.NotNil(t, cfg)
@@ -455,22 +455,22 @@ func TestPrefixToPrefix(t *testing.T) {
 	assert.Equal("2001:db8::/32", pfx.String())
 	assert.Equal(bgp.RF_IPv6_UC, rf)
 
-	pfx, rf, err = (&Prefix{RtcPrefix: "123:65000:100/96"}).ToPrefix()
+	pfx, rf, err = (&Prefix{RtcPrefix: new("123:65000:100/96")}).ToPrefix()
 	assert.NoError(err)
 	assert.Equal(bgp.RF_RTC_UC, rf)
 	assert.Equal(96, pfx.Bits())
 
 	// /0 wildcard and /32 origin-AS-only forms.
-	pfx, rf, err = (&Prefix{RtcPrefix: "0:0:0/0"}).ToPrefix()
+	pfx, rf, err = (&Prefix{RtcPrefix: new("0:0:0/0")}).ToPrefix()
 	assert.NoError(err)
 	assert.Equal(bgp.RF_RTC_UC, rf)
 	assert.Equal(0, pfx.Bits())
-	pfx, rf, err = (&Prefix{RtcPrefix: "123:65000:0/32"}).ToPrefix()
+	pfx, rf, err = (&Prefix{RtcPrefix: new("123:65000:0/32")}).ToPrefix()
 	assert.NoError(err)
 	assert.Equal(bgp.RF_RTC_UC, rf)
 	assert.Equal(32, pfx.Bits())
 
-	_, _, err = (&Prefix{IpPrefix: netip.MustParsePrefix("10.0.0.0/24"), RtcPrefix: "123:65000:100/96"}).ToPrefix()
+	_, _, err = (&Prefix{IpPrefix: netip.MustParsePrefix("10.0.0.0/24"), RtcPrefix: new("123:65000:100/96")}).ToPrefix()
 	assert.Error(err)
 	_, _, err = (&Prefix{}).ToPrefix()
 	assert.Error(err)
@@ -479,15 +479,15 @@ func TestPrefixToPrefix(t *testing.T) {
 func TestNewAPIPrefixFromConfigStructRtc(t *testing.T) {
 	assert := assert.New(t)
 	// rtc-prefix config round-trips into the api.Prefix RtcPrefix field
-	out, err := newAPIPrefixFromConfigStruct(Prefix{RtcPrefix: "65000:65000:100/96", MasklengthRange: "96..96"})
+	out, err := newAPIPrefixFromConfigStruct(Prefix{RtcPrefix: new("65000:65000:100/96"), MasklengthRange: new("96..96")})
 	assert.NoError(err)
 	assert.Equal(&api.Prefix{RtcPrefix: "65000:65000:100/96", MaskLengthMin: 96, MaskLengthMax: 96}, out)
 	// ip-prefix config unchanged
-	out, err = newAPIPrefixFromConfigStruct(Prefix{IpPrefix: netip.MustParsePrefix("10.0.0.0/24"), MasklengthRange: "24..24"})
+	out, err = newAPIPrefixFromConfigStruct(Prefix{IpPrefix: netip.MustParsePrefix("10.0.0.0/24"), MasklengthRange: new("24..24")})
 	assert.NoError(err)
 	assert.Equal(&api.Prefix{IpPrefix: "10.0.0.0/24", MaskLengthMin: 24, MaskLengthMax: 24}, out)
 	// /0 wildcard round-trips with an open mask range.
-	out, err = newAPIPrefixFromConfigStruct(Prefix{RtcPrefix: "0:0:0/0", MasklengthRange: "0..96"})
+	out, err = newAPIPrefixFromConfigStruct(Prefix{RtcPrefix: new("0:0:0/0"), MasklengthRange: new("0..96")})
 	assert.NoError(err)
 	assert.Equal(&api.Prefix{RtcPrefix: "0:0:0/0", MaskLengthMin: 0, MaskLengthMax: 96}, out)
 }
@@ -499,7 +499,7 @@ func TestNewPeerFromConfigStruct_UnsetAddresses(t *testing.T) {
 	// An unnumbered peer that has not come up: no configured neighbor
 	// address, no learned router ID and no route reflector cluster ID.
 	n := &Neighbor{}
-	n.Config.NeighborInterface = "eth0"
+	n.Config.NeighborInterface = new("eth0")
 
 	p := NewPeerFromConfigStruct(n)
 	require.NotNil(t, p)
@@ -543,7 +543,7 @@ func TestNewGlobalFromConfigStruct_UnsetAddresses(t *testing.T) {
 
 func TestNewPeerGroupFromConfigStruct_AddPaths(t *testing.T) {
 	v4 := defaultAfiSafi(AFI_SAFI_TYPE_IPV4_UNICAST, true)
-	v4.AddPaths.Config = AddPathsConfig{Receive: true, SendMax: 8}
+	v4.AddPaths.Config = AddPathsConfig{Receive: new(true), SendMax: new(uint8(8))}
 	v6 := defaultAfiSafi(AFI_SAFI_TYPE_IPV6_UNICAST, true)
 
 	pg := NewPeerGroupFromConfigStruct(&PeerGroup{AfiSafis: []AfiSafi{v4, v6}})
@@ -552,4 +552,45 @@ func TestNewPeerGroupFromConfigStruct_AddPaths(t *testing.T) {
 	assert.Equal(t, uint32(8), pg.AfiSafis[0].AddPaths.Config.SendMax)
 	assert.False(t, pg.AfiSafis[1].AddPaths.Config.Receive)
 	assert.Zero(t, pg.AfiSafis[1].AddPaths.Config.SendMax)
+}
+
+func TestEqualValue(t *testing.T) {
+	unset := func() *Neighbor {
+		return &Neighbor{
+			Config:      NeighborConfig{NeighborAddress: netip.MustParseAddr("192.0.2.1")},
+			ApplyPolicy: ApplyPolicy{Config: ApplyPolicyConfig{ImportPolicyList: []string{"p"}}},
+			AfiSafis:    []AfiSafi{{Config: AfiSafiConfig{AfiSafiName: new(AFI_SAFI_TYPE_IPV4_UNICAST)}}},
+		}
+	}
+	tests := []struct {
+		name   string
+		change func(*Neighbor)
+		want   bool
+	}{
+		{"same", func(*Neighbor) {}, true},
+		{"zero number", func(n *Neighbor) { n.Timers.Config.HoldTime = new(float64(0)) }, true},
+		{"false", func(n *Neighbor) { n.Config.AdminDown = new(false) }, true},
+		{"empty string", func(n *Neighbor) { n.Config.AuthPassword = new("") }, true},
+		{"zero in a list", func(n *Neighbor) { n.AfiSafis[0].AddPaths.Config.SendMax = new(uint8(0)) }, true},
+		{"state", func(n *Neighbor) { n.State.PeerAs = 65000 }, true},
+		{"number", func(n *Neighbor) { n.Timers.Config.HoldTime = new(float64(90)) }, false},
+		{"true", func(n *Neighbor) { n.Config.AdminDown = new(true) }, false},
+		{"string", func(n *Neighbor) { n.Config.AuthPassword = new("a") }, false},
+		{"address", func(n *Neighbor) { n.Config.NeighborAddress = netip.MustParseAddr("192.0.2.2") }, false},
+		{"list", func(n *Neighbor) { n.ApplyPolicy.Config.ImportPolicyList = []string{"q"} }, false},
+		{"longer list", func(n *Neighbor) { n.ApplyPolicy.Config.ImportPolicyList = []string{"p", "q"} }, false},
+		{"value in a list", func(n *Neighbor) { n.AfiSafis[0].AddPaths.Config.SendMax = new(uint8(1)) }, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			a, b := unset(), unset()
+			tt.change(b)
+			assert.Equal(t, tt.want, EqualValue(a, b))
+			assert.Equal(t, tt.want, EqualValue(b, a))
+		})
+	}
+
+	// Equal tells an unset field from zero.
+	assert.False(t, unset().Timers.Config.Equal(&TimersConfig{HoldTime: new(float64(0))}))
+	assert.True(t, unset().Timers.Config.Equal(&TimersConfig{}))
 }

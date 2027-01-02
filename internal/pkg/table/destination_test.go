@@ -253,7 +253,7 @@ func TestTimeTieBreaker(t *testing.T) {
 	assert.Equal(t, true, d.GetBestPath("", 0).GetSource().ID == netip.MustParseAddr("2.2.2.2")) // path from peer2 win
 
 	// this option disables tie breaking by age
-	selectionOptions := oc.RouteSelectionOptionsConfig{ExternalCompareRouterId: true}
+	selectionOptions := oc.RouteSelectionOptionsConfig{ExternalCompareRouterId: new(true)}
 	d = newDestination(nlri, 0)
 	d.Calculate(logger, path1, selectionOptions)
 	d.Calculate(logger, path2, selectionOptions)
@@ -761,12 +761,12 @@ func TestCompareByASPath_IgnoreLength(t *testing.T) {
 	attrs2 := []bgp.PathAttributeInterface{aspath2}
 	p2 := NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs2, time.Now())
 
-	result := compareByASPath(p1, p2, oc.RouteSelectionOptionsConfig{IgnoreAsPathLength: false})
+	result := compareByASPath(p1, p2, oc.RouteSelectionOptionsConfig{IgnoreAsPathLength: new(false)})
 	assert.Equal(t, result, p1)
-	result = compareByASPath(p2, p1, oc.RouteSelectionOptionsConfig{IgnoreAsPathLength: false})
+	result = compareByASPath(p2, p1, oc.RouteSelectionOptionsConfig{IgnoreAsPathLength: new(false)})
 	assert.Equal(t, result, p1)
 
-	result = compareByASPath(p1, p2, oc.RouteSelectionOptionsConfig{IgnoreAsPathLength: true})
+	result = compareByASPath(p1, p2, oc.RouteSelectionOptionsConfig{IgnoreAsPathLength: new(true)})
 	assert.Nil(t, result)
 }
 
@@ -785,10 +785,10 @@ func TestCompareByMED_AlwaysCompare(t *testing.T) {
 	attrs2 := []bgp.PathAttributeInterface{aspath2, bgp.NewPathAttributeMultiExitDisc(100)}
 	p2 := NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{NLRI: nlri}, false, attrs2, time.Now())
 
-	result := compareByMED(p1, p2, oc.RouteSelectionOptionsConfig{AlwaysCompareMed: false})
+	result := compareByMED(p1, p2, oc.RouteSelectionOptionsConfig{AlwaysCompareMed: new(false)})
 	assert.Nil(t, result)
 
-	result = compareByMED(p1, p2, oc.RouteSelectionOptionsConfig{AlwaysCompareMed: true})
+	result = compareByMED(p1, p2, oc.RouteSelectionOptionsConfig{AlwaysCompareMed: new(true)})
 	assert.Equal(t, p1, result)
 }
 

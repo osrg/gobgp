@@ -31,11 +31,11 @@ func TestEqual(t *testing.T) {
 	assert := assert.New(t)
 	p1 := Prefix{
 		IpPrefix:        netip.MustParsePrefix("192.168.0.0/24"),
-		MasklengthRange: "24..32",
+		MasklengthRange: new("24..32"),
 	}
 	p2 := Prefix{
 		IpPrefix:        netip.MustParsePrefix("192.168.0.0/24"),
-		MasklengthRange: "24..32",
+		MasklengthRange: new("24..32"),
 	}
 	assert.True(p1.Equal(&p2))
 	assert.False(p1.Equal(nil))
@@ -43,21 +43,21 @@ func TestEqual(t *testing.T) {
 	assert.False(p3.Equal(&p1))
 	p3 = &Prefix{
 		IpPrefix:        netip.MustParsePrefix("192.168.0.0/24"),
-		MasklengthRange: "24..32",
+		MasklengthRange: new("24..32"),
 	}
 	assert.True(p3.Equal(&p1))
 	p3.IpPrefix = netip.MustParsePrefix("10.10.0.0/24")
 	assert.False(p3.Equal(&p1))
 	ps1 := PrefixSet{
-		PrefixSetName: "ps",
+		PrefixSetName: new("ps"),
 		PrefixList:    []Prefix{p1, p2},
 	}
 	ps2 := PrefixSet{
-		PrefixSetName: "ps",
+		PrefixSetName: new("ps"),
 		PrefixList:    []Prefix{p2, p1},
 	}
 	assert.True(ps1.Equal(&ps2))
-	ps2.PrefixSetName = "ps2"
+	ps2.PrefixSetName = new("ps2")
 	assert.False(ps1.Equal(&ps2))
 }
 

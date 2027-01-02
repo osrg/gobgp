@@ -541,7 +541,7 @@ func TestNegotiateTimers(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c := &oc.TimersConfig{HoldTime: tt.holdTime, KeepaliveInterval: tt.keepalive}
+			c := &oc.TimersConfig{HoldTime: new(tt.holdTime), KeepaliveInterval: new(tt.keepalive)}
 			holdTime, keepalive := negotiateTimers(c, tt.received)
 			assert.Equal(t, tt.wantHoldTime, holdTime)
 			assert.Equal(t, tt.wantKeepalive, keepalive)
@@ -559,7 +559,7 @@ func TestFSMHandlerOpenconfirm_HoldtimeZero(t *testing.T) {
 	p.fsm.lock.Lock()
 	conf := p.fsm.pConf.ReadCopy()
 	// set up keepalive ticker
-	conf.Timers.Config.KeepaliveInterval = 1
+	conf.Timers.Config.KeepaliveInterval = new(float64(1))
 	// set holdtime
 	conf.Timers.State.NegotiatedHoldTime = 0
 	p.fsm.pConf.Update(&conf)
@@ -774,13 +774,13 @@ func TestFsmPeerConfigAccess(t *testing.T) {
 	a := oc.Neighbor{
 		Config: oc.NeighborConfig{
 			NeighborAddress: netip.MustParseAddr("10.0.0.1"),
-			PeerAs:          65001,
+			PeerAs:          new(uint32(65001)),
 		},
 		AfiSafis: []oc.AfiSafi{
 			{
 				Config: oc.AfiSafiConfig{
-					AfiSafiName: oc.AFI_SAFI_TYPE_RTC,
-					Enabled:     true,
+					AfiSafiName: new(oc.AFI_SAFI_TYPE_RTC),
+					Enabled:     new(true),
 				},
 			},
 		},
@@ -795,10 +795,10 @@ func TestFsmPeerConfigAccess(t *testing.T) {
 	a.Config.NeighborAddress = netip.MustParseAddr("10.0.0.2")
 	assert.True(t, a.Equal(&b))
 
-	a.AfiSafis[0].Config.Enabled = false
+	a.AfiSafis[0].Config.Enabled = new(false)
 	peer.fsm.pConf.Update(&a)
 	assert.False(t, a.Equal(&b))
-	b.AfiSafis[0].Config.Enabled = false
+	b.AfiSafis[0].Config.Enabled = new(false)
 	assert.True(t, a.Equal(&b))
 }
 
@@ -2529,10 +2529,10 @@ func startManagerToListener(t *testing.T, delay time.Duration) (*outgoingConnMan
 	t.Cleanup(func() { cleanPeerAndHandler(p, h) })
 	p.fsm.gConf.Config.RouterId = netip.MustParseAddr("10.0.0.9")
 	conf := p.fsm.pConf.ReadCopy()
-	conf.Config.LocalAs = 65001
-	conf.Timers.Config.HoldTime = 90
+	conf.Config.LocalAs = new(uint32(65001))
+	conf.Timers.Config.HoldTime = new(float64(90))
 	conf.State.NeighborAddress = netip.MustParseAddr("127.0.0.1")
-	conf.Transport.Config.RemotePort = uint16(l.Addr().(*net.TCPAddr).Port)
+	conf.Transport.Config.RemotePort = new(uint16(l.Addr().(*net.TCPAddr).Port))
 	conf.Transport.Config.LocalAddress = netip.MustParseAddr("127.0.0.1")
 	p.fsm.pConf.Update(&conf)
 
@@ -2745,7 +2745,7 @@ func TestFSMHandlerIdle_Reset(t *testing.T) {
 	t.Cleanup(func() { cleanPeerAndHandler(p, h) })
 
 	conf := p.fsm.pConf.ReadCopy()
-	conf.Timers.Config.IdleHoldTimeAfterReset = 1
+	conf.Timers.Config.IdleHoldTimeAfterReset = new(float64(1))
 	p.fsm.pConf.Update(&conf)
 	p.fsm.idleHoldTime = 64
 	p.fsm.idleHoldBackoff = 64
@@ -2767,7 +2767,7 @@ func TestFSMHandlerIdle_ResetWhileAdminDown(t *testing.T) {
 	t.Cleanup(func() { cleanPeerAndHandler(p, h) })
 
 	conf := p.fsm.pConf.ReadCopy()
-	conf.Timers.Config.IdleHoldTimeAfterReset = 30
+	conf.Timers.Config.IdleHoldTimeAfterReset = new(float64(30))
 	p.fsm.pConf.Update(&conf)
 	p.fsm.adminState.Store(adminStateDown)
 	p.fsm.idleHoldTime = 1
@@ -2861,7 +2861,7 @@ func TestFSMHandler_ResetBeforeEstablished(t *testing.T) {
 			t.Cleanup(func() { cleanPeerAndHandler(p, h) })
 			p.fsm.opensentHoldTime = 10
 			conf := p.fsm.pConf.ReadCopy()
-			conf.Timers.Config.KeepaliveInterval = 10
+			conf.Timers.Config.KeepaliveInterval = new(float64(10))
 			p.fsm.pConf.Update(&conf)
 
 			p.reset(nil)
@@ -2878,12 +2878,12 @@ func TestFSMHandler_ResetBeforeEstablished(t *testing.T) {
 // restart configured.
 func grAfiSafi(name oc.AfiSafiType, family bgp.Family) oc.AfiSafi {
 	var a oc.AfiSafi
-	a.Config.AfiSafiName = name
-	a.Config.Enabled = true
+	a.Config.AfiSafiName = new(name)
+	a.Config.Enabled = new(true)
 	a.State.Family = family
-	a.MpGracefulRestart.Config.Enabled = true
-	a.LongLivedGracefulRestart.Config.Enabled = true
-	a.LongLivedGracefulRestart.Config.LongLivedStaleTime = 3600
+	a.MpGracefulRestart.Config.Enabled = new(true)
+	a.LongLivedGracefulRestart.Config.Enabled = new(true)
+	a.LongLivedGracefulRestart.Config.LongLivedStaleTime = new(uint32(3600))
 	return a
 }
 
@@ -2911,12 +2911,12 @@ func grFirstSession(t *testing.T) (*peer, *fsmHandler, *MockConnection) {
 	t.Cleanup(func() { cleanPeerAndHandler(p, h) })
 
 	conf := p.fsm.pConf.ReadCopy()
-	conf.Config.PeerAs = 65001
-	conf.Config.LocalAs = 65000
-	conf.Timers.Config.HoldTime = 90
-	conf.GracefulRestart.Config.Enabled = true
-	conf.GracefulRestart.Config.NotificationEnabled = true
-	conf.GracefulRestart.Config.LongLivedEnabled = true
+	conf.Config.PeerAs = new(uint32(65001))
+	conf.Config.LocalAs = new(uint32(65000))
+	conf.Timers.Config.HoldTime = new(float64(90))
+	conf.GracefulRestart.Config.Enabled = new(true)
+	conf.GracefulRestart.Config.NotificationEnabled = new(true)
+	conf.GracefulRestart.Config.LongLivedEnabled = new(true)
 	conf.AfiSafis = []oc.AfiSafi{
 		grAfiSafi(oc.AFI_SAFI_TYPE_IPV4_UNICAST, bgp.RF_IPv4_UC),
 		grAfiSafi(oc.AFI_SAFI_TYPE_IPV6_UNICAST, bgp.RF_IPv6_UC),
@@ -2970,7 +2970,7 @@ func TestFSMStateChange_PeerTypeWithoutConfiguredPeerAs(t *testing.T) {
 
 			p.fsm.gConf.Confederation.Config.MemberAsList = tc.members
 			conf := p.fsm.pConf.ReadCopy()
-			conf.Config.LocalAs = tc.localAS
+			conf.Config.LocalAs = new(tc.localAS)
 			p.fsm.pConf.Update(&conf)
 
 			// grOpen carries AS 65001.
@@ -3268,7 +3268,7 @@ func TestConnectLoopWaitsInOpenConfirm(t *testing.T) {
 	p.fsm.lock.Lock()
 	conf := p.fsm.pConf.ReadCopy()
 	conf.State.NeighborAddress = netip.MustParseAddr("127.0.0.1")
-	conf.Transport.Config.RemotePort = uint16(l.Addr().(*net.TCPAddr).Port)
+	conf.Transport.Config.RemotePort = new(uint16(l.Addr().(*net.TCPAddr).Port))
 	conf.Transport.Config.LocalAddress = netip.MustParseAddr("127.0.0.1")
 	p.fsm.pConf.Update(&conf)
 	p.fsm.lock.Unlock()

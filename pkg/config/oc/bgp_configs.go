@@ -32,6 +32,24 @@ func mapkey(index int, name string) string {
 	return fmt.Sprintf("%v", index)
 }
 
+// equalPtr compares two fields. An unset field is not equal to a field set
+// to zero.
+func equalPtr[T comparable](lhs, rhs *T) bool {
+	if lhs == nil || rhs == nil {
+		return lhs == rhs
+	}
+	return *lhs == *rhs
+}
+
+// valueOrZero returns the value of a field, or zero if it is unset.
+func valueOrZero[T any](p *T) T {
+	if p == nil {
+		var zero T
+		return zero
+	}
+	return *p
+}
+
 // typedef for identity rpol:default-policy-type.
 // type used to specify default route disposition in
 // a policy chain.
@@ -1156,55 +1174,55 @@ type BgpSetMedType string
 type KeyConfig struct {
 	// original -> gobgp:key-id
 	// TCP-AO send key identifier associated with this key.
-	KeyId uint8 `mapstructure:"key-id" json:"key-id,omitempty"`
+	KeyId *uint8 `mapstructure:"key-id" json:"key-id,omitempty"`
 	// original -> gobgp:secret-key
 	// Base64-encoded TCP-AO master key.
-	SecretKey string `mapstructure:"secret-key" json:"secret-key,omitempty"`
+	SecretKey *string `mapstructure:"secret-key" json:"secret-key,omitempty"`
 	// original -> gobgp:crypto-algorithm
 	// Cryptographic algorithm associated with the key.  Note that not all cryptographic
 	// algorithms are available in all contexts (e.g., across different protocols).
-	CryptoAlgorithm CryptoType `mapstructure:"crypto-algorithm" json:"crypto-algorithm,omitempty"`
+	CryptoAlgorithm *CryptoType `mapstructure:"crypto-algorithm" json:"crypto-algorithm,omitempty"`
 	// original -> gobgp:receive-id
 	// TCP-AO receive key identifier associated with this key.
-	ReceiveId uint8 `mapstructure:"receive-id" json:"receive-id,omitempty"`
+	ReceiveId *uint8 `mapstructure:"receive-id" json:"receive-id,omitempty"`
 	// original -> gobgp:exclude-tcp-options
 	// gobgp:exclude-tcp-options's original type is boolean.
 	// Exclude TCP options from TCP-AO message authentication.
-	ExcludeTcpOptions bool `mapstructure:"exclude-tcp-options" json:"exclude-tcp-options,omitempty"`
+	ExcludeTcpOptions *bool `mapstructure:"exclude-tcp-options" json:"exclude-tcp-options,omitempty"`
 }
 
 func (c *KeyConfig) GetKeyId() uint8 {
-	return c.KeyId
+	return valueOrZero(c.KeyId)
 }
 func (c *KeyConfig) GetSecretKey() string {
-	return c.SecretKey
+	return valueOrZero(c.SecretKey)
 }
 func (c *KeyConfig) GetCryptoAlgorithm() CryptoType {
-	return c.CryptoAlgorithm
+	return valueOrZero(c.CryptoAlgorithm)
 }
 func (c *KeyConfig) GetReceiveId() uint8 {
-	return c.ReceiveId
+	return valueOrZero(c.ReceiveId)
 }
 func (c *KeyConfig) GetExcludeTcpOptions() bool {
-	return c.ExcludeTcpOptions
+	return valueOrZero(c.ExcludeTcpOptions)
 }
 func (lhs *KeyConfig) Equal(rhs *KeyConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.KeyId != rhs.KeyId {
+	if !equalPtr(lhs.KeyId, rhs.KeyId) {
 		return false
 	}
-	if lhs.SecretKey != rhs.SecretKey {
+	if !equalPtr(lhs.SecretKey, rhs.SecretKey) {
 		return false
 	}
-	if lhs.CryptoAlgorithm != rhs.CryptoAlgorithm {
+	if !equalPtr(lhs.CryptoAlgorithm, rhs.CryptoAlgorithm) {
 		return false
 	}
-	if lhs.ReceiveId != rhs.ReceiveId {
+	if !equalPtr(lhs.ReceiveId, rhs.ReceiveId) {
 		return false
 	}
-	if lhs.ExcludeTcpOptions != rhs.ExcludeTcpOptions {
+	if !equalPtr(lhs.ExcludeTcpOptions, rhs.ExcludeTcpOptions) {
 		return false
 	}
 	return true
@@ -1234,17 +1252,17 @@ func (lhs *Key) Equal(rhs *Key) bool {
 type KeychainConfig struct {
 	// original -> gobgp:name
 	// Keychain name.
-	Name string `mapstructure:"name" json:"name,omitempty"`
+	Name *string `mapstructure:"name" json:"name,omitempty"`
 }
 
 func (c *KeychainConfig) GetName() string {
-	return c.Name
+	return valueOrZero(c.Name)
 }
 func (lhs *KeychainConfig) Equal(rhs *KeychainConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.Name != rhs.Name {
+	if !equalPtr(lhs.Name, rhs.Name) {
 		return false
 	}
 	return true
@@ -1295,11 +1313,11 @@ type DynamicNeighborConfig struct {
 	// gobgp:prefix's original type is inet:ip-prefix.
 	Prefix netip.Prefix `mapstructure:"prefix" json:"prefix,omitempty"`
 	// original -> gobgp:peer-group
-	PeerGroup string `mapstructure:"peer-group" json:"peer-group,omitempty"`
+	PeerGroup *string `mapstructure:"peer-group" json:"peer-group,omitempty"`
 }
 
 func (c *DynamicNeighborConfig) GetPeerGroup() string {
-	return c.PeerGroup
+	return valueOrZero(c.PeerGroup)
 }
 func (lhs *DynamicNeighborConfig) Equal(rhs *DynamicNeighborConfig) bool {
 	if lhs == nil || rhs == nil {
@@ -1308,7 +1326,7 @@ func (lhs *DynamicNeighborConfig) Equal(rhs *DynamicNeighborConfig) bool {
 	if lhs.Prefix != rhs.Prefix {
 		return false
 	}
-	if lhs.PeerGroup != rhs.PeerGroup {
+	if !equalPtr(lhs.PeerGroup, rhs.PeerGroup) {
 		return false
 	}
 	return true
@@ -1368,60 +1386,60 @@ type ZebraConfig struct {
 	// original -> gobgp:enabled
 	// gobgp:enabled's original type is boolean.
 	// Configure enabling to connect to zebra.
-	Enabled bool `mapstructure:"enabled" json:"enabled,omitempty"`
+	Enabled *bool `mapstructure:"enabled" json:"enabled,omitempty"`
 	// original -> gobgp:url
 	// Configure url for zebra.
-	Url string `mapstructure:"url" json:"url,omitempty"`
+	Url *string `mapstructure:"url" json:"url,omitempty"`
 	// original -> gobgp:redistribute-route-type
 	RedistributeRouteTypeList []string `mapstructure:"redistribute-route-type-list" json:"redistribute-route-type-list,omitempty"`
 	// original -> gobgp:version
 	// Configure version of zebra protocol.  Default is 2.
 	// Supported version are 2 or 3 for Quagga and 4, 5 or 6 for FRRouting.
-	Version uint8 `mapstructure:"version" json:"version,omitempty"`
+	Version *uint8 `mapstructure:"version" json:"version,omitempty"`
 	// original -> gobgp:nexthop-trigger-enable
 	// gobgp:nexthop-trigger-enable's original type is boolean.
-	NexthopTriggerEnable bool `mapstructure:"nexthop-trigger-enable" json:"nexthop-trigger-enable,omitempty"`
+	NexthopTriggerEnable *bool `mapstructure:"nexthop-trigger-enable" json:"nexthop-trigger-enable,omitempty"`
 	// original -> gobgp:nexthop-trigger-delay
-	NexthopTriggerDelay uint8 `mapstructure:"nexthop-trigger-delay" json:"nexthop-trigger-delay,omitempty"`
+	NexthopTriggerDelay *uint8 `mapstructure:"nexthop-trigger-delay" json:"nexthop-trigger-delay,omitempty"`
 	// original -> gobgp:mpls-label-range-size
 	// Configure MPLS label range size which will be requested to
 	// FRR/Zebra.
-	MplsLabelRangeSize uint32 `mapstructure:"mpls-label-range-size" json:"mpls-label-range-size,omitempty"`
+	MplsLabelRangeSize *uint32 `mapstructure:"mpls-label-range-size" json:"mpls-label-range-size,omitempty"`
 	// original -> gobgp:software-name
 	// Configure zebra software name.
 	// frr4, cumulus, frr6, frr7, frr7.2, frr7.3, frr7.4, frr7.5, frr8, frr8.1 can be used.
-	SoftwareName string `mapstructure:"software-name" json:"software-name,omitempty"`
+	SoftwareName *string `mapstructure:"software-name" json:"software-name,omitempty"`
 }
 
 func (c *ZebraConfig) GetEnabled() bool {
-	return c.Enabled
+	return valueOrZero(c.Enabled)
 }
 func (c *ZebraConfig) GetUrl() string {
-	return c.Url
+	return valueOrZero(c.Url)
 }
 func (c *ZebraConfig) GetVersion() uint8 {
-	return c.Version
+	return valueOrZero(c.Version)
 }
 func (c *ZebraConfig) GetNexthopTriggerEnable() bool {
-	return c.NexthopTriggerEnable
+	return valueOrZero(c.NexthopTriggerEnable)
 }
 func (c *ZebraConfig) GetNexthopTriggerDelay() uint8 {
-	return c.NexthopTriggerDelay
+	return valueOrZero(c.NexthopTriggerDelay)
 }
 func (c *ZebraConfig) GetMplsLabelRangeSize() uint32 {
-	return c.MplsLabelRangeSize
+	return valueOrZero(c.MplsLabelRangeSize)
 }
 func (c *ZebraConfig) GetSoftwareName() string {
-	return c.SoftwareName
+	return valueOrZero(c.SoftwareName)
 }
 func (lhs *ZebraConfig) Equal(rhs *ZebraConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.Enabled != rhs.Enabled {
+	if !equalPtr(lhs.Enabled, rhs.Enabled) {
 		return false
 	}
-	if lhs.Url != rhs.Url {
+	if !equalPtr(lhs.Url, rhs.Url) {
 		return false
 	}
 	if len(lhs.RedistributeRouteTypeList) != len(rhs.RedistributeRouteTypeList) {
@@ -1432,19 +1450,19 @@ func (lhs *ZebraConfig) Equal(rhs *ZebraConfig) bool {
 			return false
 		}
 	}
-	if lhs.Version != rhs.Version {
+	if !equalPtr(lhs.Version, rhs.Version) {
 		return false
 	}
-	if lhs.NexthopTriggerEnable != rhs.NexthopTriggerEnable {
+	if !equalPtr(lhs.NexthopTriggerEnable, rhs.NexthopTriggerEnable) {
 		return false
 	}
-	if lhs.NexthopTriggerDelay != rhs.NexthopTriggerDelay {
+	if !equalPtr(lhs.NexthopTriggerDelay, rhs.NexthopTriggerDelay) {
 		return false
 	}
-	if lhs.MplsLabelRangeSize != rhs.MplsLabelRangeSize {
+	if !equalPtr(lhs.MplsLabelRangeSize, rhs.MplsLabelRangeSize) {
 		return false
 	}
-	if lhs.SoftwareName != rhs.SoftwareName {
+	if !equalPtr(lhs.SoftwareName, rhs.SoftwareName) {
 		return false
 	}
 	return true
@@ -1471,49 +1489,49 @@ func (lhs *Zebra) Equal(rhs *Zebra) bool {
 // struct for container gobgp:config.
 type MrtConfig struct {
 	// original -> gobgp:dump-type
-	DumpType MrtType `mapstructure:"dump-type" json:"dump-type,omitempty"`
+	DumpType *MrtType `mapstructure:"dump-type" json:"dump-type,omitempty"`
 	// original -> gobgp:file-name
 	// Configures a file name to be written.
-	FileName string `mapstructure:"file-name" json:"file-name,omitempty"`
+	FileName *string `mapstructure:"file-name" json:"file-name,omitempty"`
 	// original -> gobgp:table-name
 	// gobgp:table-name's original type is inet:ip-address.
 	// specify the table name with route server setup.
 	TableName netip.Addr `mapstructure:"table-name" json:"table-name,omitempty"`
 	// original -> gobgp:dump-interval
-	DumpInterval uint64 `mapstructure:"dump-interval" json:"dump-interval,omitempty"`
+	DumpInterval *uint64 `mapstructure:"dump-interval" json:"dump-interval,omitempty"`
 	// original -> gobgp:rotation-interval
-	RotationInterval uint64 `mapstructure:"rotation-interval" json:"rotation-interval,omitempty"`
+	RotationInterval *uint64 `mapstructure:"rotation-interval" json:"rotation-interval,omitempty"`
 }
 
 func (c *MrtConfig) GetDumpType() MrtType {
-	return c.DumpType
+	return valueOrZero(c.DumpType)
 }
 func (c *MrtConfig) GetFileName() string {
-	return c.FileName
+	return valueOrZero(c.FileName)
 }
 func (c *MrtConfig) GetDumpInterval() uint64 {
-	return c.DumpInterval
+	return valueOrZero(c.DumpInterval)
 }
 func (c *MrtConfig) GetRotationInterval() uint64 {
-	return c.RotationInterval
+	return valueOrZero(c.RotationInterval)
 }
 func (lhs *MrtConfig) Equal(rhs *MrtConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.DumpType != rhs.DumpType {
+	if !equalPtr(lhs.DumpType, rhs.DumpType) {
 		return false
 	}
-	if lhs.FileName != rhs.FileName {
+	if !equalPtr(lhs.FileName, rhs.FileName) {
 		return false
 	}
 	if lhs.TableName != rhs.TableName {
 		return false
 	}
-	if lhs.DumpInterval != rhs.DumpInterval {
+	if !equalPtr(lhs.DumpInterval, rhs.DumpInterval) {
 		return false
 	}
-	if lhs.RotationInterval != rhs.RotationInterval {
+	if !equalPtr(lhs.RotationInterval, rhs.RotationInterval) {
 		return false
 	}
 	return true
@@ -1561,13 +1579,13 @@ type VrfState struct {
 type VrfConfig struct {
 	// original -> gobgp:name
 	// Unique name among all VRF instances.
-	Name string `mapstructure:"name" json:"name,omitempty"`
+	Name *string `mapstructure:"name" json:"name,omitempty"`
 	// original -> gobgp:id
 	// Unique identifier among all VRF instances.
-	Id uint32 `mapstructure:"id" json:"id,omitempty"`
+	Id *uint32 `mapstructure:"id" json:"id,omitempty"`
 	// original -> gobgp:rd
 	// Route Distinguisher for this VRF.
-	Rd string `mapstructure:"rd" json:"rd,omitempty"`
+	Rd *string `mapstructure:"rd" json:"rd,omitempty"`
 	// original -> gobgp:import-rt
 	// List of import Route Targets for this VRF.
 	ImportRtList []string `mapstructure:"import-rt-list" json:"import-rt-list,omitempty"`
@@ -1581,25 +1599,25 @@ type VrfConfig struct {
 }
 
 func (c *VrfConfig) GetName() string {
-	return c.Name
+	return valueOrZero(c.Name)
 }
 func (c *VrfConfig) GetId() uint32 {
-	return c.Id
+	return valueOrZero(c.Id)
 }
 func (c *VrfConfig) GetRd() string {
-	return c.Rd
+	return valueOrZero(c.Rd)
 }
 func (lhs *VrfConfig) Equal(rhs *VrfConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.Name != rhs.Name {
+	if !equalPtr(lhs.Name, rhs.Name) {
 		return false
 	}
-	if lhs.Id != rhs.Id {
+	if !equalPtr(lhs.Id, rhs.Id) {
 		return false
 	}
-	if lhs.Rd != rhs.Rd {
+	if !equalPtr(lhs.Rd, rhs.Rd) {
 		return false
 	}
 	if len(lhs.ImportRtList) != len(rhs.ImportRtList) {
@@ -1690,42 +1708,42 @@ type BmpServerConfig struct {
 	Address netip.Addr `mapstructure:"address" json:"address,omitempty"`
 	// original -> gobgp:port
 	// Reference to the port of the BMP server.
-	Port uint32 `mapstructure:"port" json:"port,omitempty"`
+	Port *uint32 `mapstructure:"port" json:"port,omitempty"`
 	// original -> gobgp:route-monitoring-policy
-	RouteMonitoringPolicy BmpRouteMonitoringPolicyType `mapstructure:"route-monitoring-policy" json:"route-monitoring-policy,omitempty"`
+	RouteMonitoringPolicy *BmpRouteMonitoringPolicyType `mapstructure:"route-monitoring-policy" json:"route-monitoring-policy,omitempty"`
 	// original -> gobgp:statistics-timeout
 	// Interval seconds of statistics messages sent to BMP server.
-	StatisticsTimeout uint16 `mapstructure:"statistics-timeout" json:"statistics-timeout,omitempty"`
+	StatisticsTimeout *uint16 `mapstructure:"statistics-timeout" json:"statistics-timeout,omitempty"`
 	// original -> gobgp:route-mirroring-enabled
 	// gobgp:route-mirroring-enabled's original type is boolean.
 	// Enable feature for mirroring of received BGP messages
 	// mainly for debugging purpose.
-	RouteMirroringEnabled bool `mapstructure:"route-mirroring-enabled" json:"route-mirroring-enabled,omitempty"`
+	RouteMirroringEnabled *bool `mapstructure:"route-mirroring-enabled" json:"route-mirroring-enabled,omitempty"`
 	// original -> gobgp:sys-name
 	// Reference to the SysName of the BMP server.
-	SysName string `mapstructure:"sys-name" json:"sys-name,omitempty"`
+	SysName *string `mapstructure:"sys-name" json:"sys-name,omitempty"`
 	// original -> gobgp:sys-descr
 	// Reference to the SysDescr of the BMP server.
-	SysDescr string `mapstructure:"sys-descr" json:"sys-descr,omitempty"`
+	SysDescr *string `mapstructure:"sys-descr" json:"sys-descr,omitempty"`
 }
 
 func (c *BmpServerConfig) GetPort() uint32 {
-	return c.Port
+	return valueOrZero(c.Port)
 }
 func (c *BmpServerConfig) GetRouteMonitoringPolicy() BmpRouteMonitoringPolicyType {
-	return c.RouteMonitoringPolicy
+	return valueOrZero(c.RouteMonitoringPolicy)
 }
 func (c *BmpServerConfig) GetStatisticsTimeout() uint16 {
-	return c.StatisticsTimeout
+	return valueOrZero(c.StatisticsTimeout)
 }
 func (c *BmpServerConfig) GetRouteMirroringEnabled() bool {
-	return c.RouteMirroringEnabled
+	return valueOrZero(c.RouteMirroringEnabled)
 }
 func (c *BmpServerConfig) GetSysName() string {
-	return c.SysName
+	return valueOrZero(c.SysName)
 }
 func (c *BmpServerConfig) GetSysDescr() string {
-	return c.SysDescr
+	return valueOrZero(c.SysDescr)
 }
 func (lhs *BmpServerConfig) Equal(rhs *BmpServerConfig) bool {
 	if lhs == nil || rhs == nil {
@@ -1734,22 +1752,22 @@ func (lhs *BmpServerConfig) Equal(rhs *BmpServerConfig) bool {
 	if lhs.Address != rhs.Address {
 		return false
 	}
-	if lhs.Port != rhs.Port {
+	if !equalPtr(lhs.Port, rhs.Port) {
 		return false
 	}
-	if lhs.RouteMonitoringPolicy != rhs.RouteMonitoringPolicy {
+	if !equalPtr(lhs.RouteMonitoringPolicy, rhs.RouteMonitoringPolicy) {
 		return false
 	}
-	if lhs.StatisticsTimeout != rhs.StatisticsTimeout {
+	if !equalPtr(lhs.StatisticsTimeout, rhs.StatisticsTimeout) {
 		return false
 	}
-	if lhs.RouteMirroringEnabled != rhs.RouteMirroringEnabled {
+	if !equalPtr(lhs.RouteMirroringEnabled, rhs.RouteMirroringEnabled) {
 		return false
 	}
-	if lhs.SysName != rhs.SysName {
+	if !equalPtr(lhs.SysName, rhs.SysName) {
 		return false
 	}
-	if lhs.SysDescr != rhs.SysDescr {
+	if !equalPtr(lhs.SysDescr, rhs.SysDescr) {
 		return false
 	}
 	return true
@@ -1927,39 +1945,39 @@ type RpkiServerConfig struct {
 	Address netip.Addr `mapstructure:"address" json:"address,omitempty"`
 	// original -> gobgp:port
 	// Reference to the port of the RPKI server.
-	Port uint32 `mapstructure:"port" json:"port,omitempty"`
+	Port *uint32 `mapstructure:"port" json:"port,omitempty"`
 	// original -> gobgp:refresh-time
 	// Check interval for a configured RPKI server.
-	RefreshTime int64 `mapstructure:"refresh-time" json:"refresh-time,omitempty"`
+	RefreshTime *int64 `mapstructure:"refresh-time" json:"refresh-time,omitempty"`
 	// original -> gobgp:hold-time
 	// Specify the length of time in seconds that the session between
 	// the router and RPKI server is to be considered operational
 	// without any activity.
-	HoldTime int64 `mapstructure:"hold-time" json:"hold-time,omitempty"`
+	HoldTime *int64 `mapstructure:"hold-time" json:"hold-time,omitempty"`
 	// original -> gobgp:record-lifetime
 	// Indicate the expiration date of the route validation recode
 	// received from RPKI server.
-	RecordLifetime int64 `mapstructure:"record-lifetime" json:"record-lifetime,omitempty"`
+	RecordLifetime *int64 `mapstructure:"record-lifetime" json:"record-lifetime,omitempty"`
 	// original -> gobgp:preference
 	// RPKI server has a static preference.
 	// Higher the preference values indicates a higher priority RPKI server.
-	Preference uint8 `mapstructure:"preference" json:"preference,omitempty"`
+	Preference *uint8 `mapstructure:"preference" json:"preference,omitempty"`
 }
 
 func (c *RpkiServerConfig) GetPort() uint32 {
-	return c.Port
+	return valueOrZero(c.Port)
 }
 func (c *RpkiServerConfig) GetRefreshTime() int64 {
-	return c.RefreshTime
+	return valueOrZero(c.RefreshTime)
 }
 func (c *RpkiServerConfig) GetHoldTime() int64 {
-	return c.HoldTime
+	return valueOrZero(c.HoldTime)
 }
 func (c *RpkiServerConfig) GetRecordLifetime() int64 {
-	return c.RecordLifetime
+	return valueOrZero(c.RecordLifetime)
 }
 func (c *RpkiServerConfig) GetPreference() uint8 {
-	return c.Preference
+	return valueOrZero(c.Preference)
 }
 func (lhs *RpkiServerConfig) Equal(rhs *RpkiServerConfig) bool {
 	if lhs == nil || rhs == nil {
@@ -1968,19 +1986,19 @@ func (lhs *RpkiServerConfig) Equal(rhs *RpkiServerConfig) bool {
 	if lhs.Address != rhs.Address {
 		return false
 	}
-	if lhs.Port != rhs.Port {
+	if !equalPtr(lhs.Port, rhs.Port) {
 		return false
 	}
-	if lhs.RefreshTime != rhs.RefreshTime {
+	if !equalPtr(lhs.RefreshTime, rhs.RefreshTime) {
 		return false
 	}
-	if lhs.HoldTime != rhs.HoldTime {
+	if !equalPtr(lhs.HoldTime, rhs.HoldTime) {
 		return false
 	}
-	if lhs.RecordLifetime != rhs.RecordLifetime {
+	if !equalPtr(lhs.RecordLifetime, rhs.RecordLifetime) {
 		return false
 	}
-	if lhs.Preference != rhs.Preference {
+	if !equalPtr(lhs.Preference, rhs.Preference) {
 		return false
 	}
 	return true
@@ -2064,108 +2082,108 @@ type PeerGroupConfig struct {
 	// original -> bgp:peer-as
 	// bgp:peer-as's original type is inet:as-number.
 	// AS number of the peer.
-	PeerAs uint32 `mapstructure:"peer-as" json:"peer-as,omitempty"`
+	PeerAs *uint32 `mapstructure:"peer-as" json:"peer-as,omitempty"`
 	// original -> bgp:local-as
 	// bgp:local-as's original type is inet:as-number.
 	// The local autonomous system number that is to be used
 	// when establishing sessions with the remote peer or peer
 	// group, if this differs from the global BGP router
 	// autonomous system number.
-	LocalAs uint32 `mapstructure:"local-as" json:"local-as,omitempty"`
+	LocalAs *uint32 `mapstructure:"local-as" json:"local-as,omitempty"`
 	// original -> bgp:peer-type
 	// Explicitly designate the peer or peer group as internal
 	// (iBGP) or external (eBGP).
-	PeerType PeerType `mapstructure:"peer-type" json:"peer-type,omitempty"`
+	PeerType *PeerType `mapstructure:"peer-type" json:"peer-type,omitempty"`
 	// original -> bgp:auth-password
 	// Configures an MD5 authentication password for use with
 	// neighboring devices.
-	AuthPassword string `mapstructure:"auth-password" json:"auth-password,omitempty"`
+	AuthPassword *string `mapstructure:"auth-password" json:"auth-password,omitempty"`
 	// original -> bgp:remove-private-as
 	// Remove private AS numbers from updates sent to peers.
-	RemovePrivateAs RemovePrivateAsOption `mapstructure:"remove-private-as" json:"remove-private-as,omitempty"`
+	RemovePrivateAs *RemovePrivateAsOption `mapstructure:"remove-private-as" json:"remove-private-as,omitempty"`
 	// original -> bgp:route-flap-damping
 	// bgp:route-flap-damping's original type is boolean.
 	// Enable route flap damping.
-	RouteFlapDamping bool `mapstructure:"route-flap-damping" json:"route-flap-damping,omitempty"`
+	RouteFlapDamping *bool `mapstructure:"route-flap-damping" json:"route-flap-damping,omitempty"`
 	// original -> bgp:send-community
 	// Specify which types of community should be sent to the
 	// neighbor or group. The default is to not send the
 	// community attribute.
-	SendCommunity CommunityType `mapstructure:"send-community" json:"send-community,omitempty"`
+	SendCommunity *CommunityType `mapstructure:"send-community" json:"send-community,omitempty"`
 	// original -> bgp:description
 	// An optional textual description (intended primarily for use
 	// with a peer or group.
-	Description string `mapstructure:"description" json:"description,omitempty"`
+	Description *string `mapstructure:"description" json:"description,omitempty"`
 	// original -> bgp:peer-group-name
 	// Name of the BGP peer-group.
-	PeerGroupName string `mapstructure:"peer-group-name" json:"peer-group-name,omitempty"`
+	PeerGroupName *string `mapstructure:"peer-group-name" json:"peer-group-name,omitempty"`
 	// original -> gobgp:send-software-version
 	// gobgp:send-software-version's original type is boolean.
-	SendSoftwareVersion bool `mapstructure:"send-software-version" json:"send-software-version,omitempty"`
+	SendSoftwareVersion *bool `mapstructure:"send-software-version" json:"send-software-version,omitempty"`
 }
 
 func (c *PeerGroupConfig) GetPeerAs() uint32 {
-	return c.PeerAs
+	return valueOrZero(c.PeerAs)
 }
 func (c *PeerGroupConfig) GetLocalAs() uint32 {
-	return c.LocalAs
+	return valueOrZero(c.LocalAs)
 }
 func (c *PeerGroupConfig) GetPeerType() PeerType {
-	return c.PeerType
+	return valueOrZero(c.PeerType)
 }
 func (c *PeerGroupConfig) GetAuthPassword() string {
-	return c.AuthPassword
+	return valueOrZero(c.AuthPassword)
 }
 func (c *PeerGroupConfig) GetRemovePrivateAs() RemovePrivateAsOption {
-	return c.RemovePrivateAs
+	return valueOrZero(c.RemovePrivateAs)
 }
 func (c *PeerGroupConfig) GetRouteFlapDamping() bool {
-	return c.RouteFlapDamping
+	return valueOrZero(c.RouteFlapDamping)
 }
 func (c *PeerGroupConfig) GetSendCommunity() CommunityType {
-	return c.SendCommunity
+	return valueOrZero(c.SendCommunity)
 }
 func (c *PeerGroupConfig) GetDescription() string {
-	return c.Description
+	return valueOrZero(c.Description)
 }
 func (c *PeerGroupConfig) GetPeerGroupName() string {
-	return c.PeerGroupName
+	return valueOrZero(c.PeerGroupName)
 }
 func (c *PeerGroupConfig) GetSendSoftwareVersion() bool {
-	return c.SendSoftwareVersion
+	return valueOrZero(c.SendSoftwareVersion)
 }
 func (lhs *PeerGroupConfig) Equal(rhs *PeerGroupConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.PeerAs != rhs.PeerAs {
+	if !equalPtr(lhs.PeerAs, rhs.PeerAs) {
 		return false
 	}
-	if lhs.LocalAs != rhs.LocalAs {
+	if !equalPtr(lhs.LocalAs, rhs.LocalAs) {
 		return false
 	}
-	if lhs.PeerType != rhs.PeerType {
+	if !equalPtr(lhs.PeerType, rhs.PeerType) {
 		return false
 	}
-	if lhs.AuthPassword != rhs.AuthPassword {
+	if !equalPtr(lhs.AuthPassword, rhs.AuthPassword) {
 		return false
 	}
-	if lhs.RemovePrivateAs != rhs.RemovePrivateAs {
+	if !equalPtr(lhs.RemovePrivateAs, rhs.RemovePrivateAs) {
 		return false
 	}
-	if lhs.RouteFlapDamping != rhs.RouteFlapDamping {
+	if !equalPtr(lhs.RouteFlapDamping, rhs.RouteFlapDamping) {
 		return false
 	}
-	if lhs.SendCommunity != rhs.SendCommunity {
+	if !equalPtr(lhs.SendCommunity, rhs.SendCommunity) {
 		return false
 	}
-	if lhs.Description != rhs.Description {
+	if !equalPtr(lhs.Description, rhs.Description) {
 		return false
 	}
-	if lhs.PeerGroupName != rhs.PeerGroupName {
+	if !equalPtr(lhs.PeerGroupName, rhs.PeerGroupName) {
 		return false
 	}
-	if lhs.SendSoftwareVersion != rhs.SendSoftwareVersion {
+	if !equalPtr(lhs.SendSoftwareVersion, rhs.SendSoftwareVersion) {
 		return false
 	}
 	return true
@@ -2303,26 +2321,26 @@ func (lhs *PeerGroup) Equal(rhs *PeerGroup) bool {
 type TcpAoConfig struct {
 	// original -> gobgp:keychain
 	// Reference to the TCP-AO keychain used by the peer.
-	Keychain KeychainRef `mapstructure:"keychain" json:"keychain,omitempty"`
+	Keychain *KeychainRef `mapstructure:"keychain" json:"keychain,omitempty"`
 	// original -> gobgp:send-id
 	// TCP-AO send key identifier.
-	SendId uint8 `mapstructure:"send-id" json:"send-id,omitempty"`
+	SendId *uint8 `mapstructure:"send-id" json:"send-id,omitempty"`
 }
 
 func (c *TcpAoConfig) GetKeychain() KeychainRef {
-	return c.Keychain
+	return valueOrZero(c.Keychain)
 }
 func (c *TcpAoConfig) GetSendId() uint8 {
-	return c.SendId
+	return valueOrZero(c.SendId)
 }
 func (lhs *TcpAoConfig) Equal(rhs *TcpAoConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.Keychain != rhs.Keychain {
+	if !equalPtr(lhs.Keychain, rhs.Keychain) {
 		return false
 	}
-	if lhs.SendId != rhs.SendId {
+	if !equalPtr(lhs.SendId, rhs.SendId) {
 		return false
 	}
 	return true
@@ -2447,67 +2465,67 @@ type BfdConfig struct {
 	// original -> gobgp:enabled
 	// gobgp:enabled's original type is boolean.
 	// Enable BFD liveness detection for this BGP neighbor.
-	Enabled bool `mapstructure:"enabled" json:"enabled,omitempty"`
+	Enabled *bool `mapstructure:"enabled" json:"enabled,omitempty"`
 	// original -> gobgp:port
 	// Destination UDP port for BFD control packets.
 	// Using a non-default port deviates from RFC 5881,
 	// which explicitly mandates destination UDP port 3784.
 	// When multihop is true, the default is 4784 (RFC 5883).
-	Port uint16 `mapstructure:"port" json:"port,omitempty"`
+	Port *uint16 `mapstructure:"port" json:"port,omitempty"`
 	// original -> gobgp:multihop
 	// gobgp:multihop's original type is boolean.
 	// Run a multihop BFD session (RFC 5883) instead of a single-hop
 	// one (RFC 5881).
-	Multihop bool `mapstructure:"multihop" json:"multihop,omitempty"`
+	Multihop *bool `mapstructure:"multihop" json:"multihop,omitempty"`
 	// original -> gobgp:desired-minimum-tx-interval
 	// Desired minimum transmission interval for BFD control packets.
-	DesiredMinimumTxInterval uint32 `mapstructure:"desired-minimum-tx-interval" json:"desired-minimum-tx-interval,omitempty"`
+	DesiredMinimumTxInterval *uint32 `mapstructure:"desired-minimum-tx-interval" json:"desired-minimum-tx-interval,omitempty"`
 	// original -> gobgp:required-minimum-receive
 	// Required minimum receive interval for BFD control packets.
-	RequiredMinimumReceive uint32 `mapstructure:"required-minimum-receive" json:"required-minimum-receive,omitempty"`
+	RequiredMinimumReceive *uint32 `mapstructure:"required-minimum-receive" json:"required-minimum-receive,omitempty"`
 	// original -> gobgp:detection-multiplier
 	// Detection time multiplier.
-	DetectionMultiplier uint8 `mapstructure:"detection-multiplier" json:"detection-multiplier,omitempty"`
+	DetectionMultiplier *uint8 `mapstructure:"detection-multiplier" json:"detection-multiplier,omitempty"`
 }
 
 func (c *BfdConfig) GetEnabled() bool {
-	return c.Enabled
+	return valueOrZero(c.Enabled)
 }
 func (c *BfdConfig) GetPort() uint16 {
-	return c.Port
+	return valueOrZero(c.Port)
 }
 func (c *BfdConfig) GetMultihop() bool {
-	return c.Multihop
+	return valueOrZero(c.Multihop)
 }
 func (c *BfdConfig) GetDesiredMinimumTxInterval() uint32 {
-	return c.DesiredMinimumTxInterval
+	return valueOrZero(c.DesiredMinimumTxInterval)
 }
 func (c *BfdConfig) GetRequiredMinimumReceive() uint32 {
-	return c.RequiredMinimumReceive
+	return valueOrZero(c.RequiredMinimumReceive)
 }
 func (c *BfdConfig) GetDetectionMultiplier() uint8 {
-	return c.DetectionMultiplier
+	return valueOrZero(c.DetectionMultiplier)
 }
 func (lhs *BfdConfig) Equal(rhs *BfdConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.Enabled != rhs.Enabled {
+	if !equalPtr(lhs.Enabled, rhs.Enabled) {
 		return false
 	}
-	if lhs.Port != rhs.Port {
+	if !equalPtr(lhs.Port, rhs.Port) {
 		return false
 	}
-	if lhs.Multihop != rhs.Multihop {
+	if !equalPtr(lhs.Multihop, rhs.Multihop) {
 		return false
 	}
-	if lhs.DesiredMinimumTxInterval != rhs.DesiredMinimumTxInterval {
+	if !equalPtr(lhs.DesiredMinimumTxInterval, rhs.DesiredMinimumTxInterval) {
 		return false
 	}
-	if lhs.RequiredMinimumReceive != rhs.RequiredMinimumReceive {
+	if !equalPtr(lhs.RequiredMinimumReceive, rhs.RequiredMinimumReceive) {
 		return false
 	}
-	if lhs.DetectionMultiplier != rhs.DetectionMultiplier {
+	if !equalPtr(lhs.DetectionMultiplier, rhs.DetectionMultiplier) {
 		return false
 	}
 	return true
@@ -2552,26 +2570,26 @@ type TtlSecurityConfig struct {
 	// original -> gobgp:enabled
 	// gobgp:enabled's original type is boolean.
 	// Enable features for TTL Security.
-	Enabled bool `mapstructure:"enabled" json:"enabled,omitempty"`
+	Enabled *bool `mapstructure:"enabled" json:"enabled,omitempty"`
 	// original -> gobgp:ttl-min
 	// Reference to the port of the BMP server.
-	TtlMin uint8 `mapstructure:"ttl-min" json:"ttl-min,omitempty"`
+	TtlMin *uint8 `mapstructure:"ttl-min" json:"ttl-min,omitempty"`
 }
 
 func (c *TtlSecurityConfig) GetEnabled() bool {
-	return c.Enabled
+	return valueOrZero(c.Enabled)
 }
 func (c *TtlSecurityConfig) GetTtlMin() uint8 {
-	return c.TtlMin
+	return valueOrZero(c.TtlMin)
 }
 func (lhs *TtlSecurityConfig) Equal(rhs *TtlSecurityConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.Enabled != rhs.Enabled {
+	if !equalPtr(lhs.Enabled, rhs.Enabled) {
 		return false
 	}
-	if lhs.TtlMin != rhs.TtlMin {
+	if !equalPtr(lhs.TtlMin, rhs.TtlMin) {
 		return false
 	}
 	return true
@@ -2621,29 +2639,29 @@ type RouteServerConfig struct {
 	// original -> gobgp:route-server-client
 	// gobgp:route-server-client's original type is boolean.
 	// Configure the neighbor as a route server client.
-	RouteServerClient bool `mapstructure:"route-server-client" json:"route-server-client,omitempty"`
+	RouteServerClient *bool `mapstructure:"route-server-client" json:"route-server-client,omitempty"`
 	// original -> gobgp:secondary-route
 	// gobgp:secondary-route's original type is boolean.
 	// if an export policy rejects a selected route, try the next route in
 	// order until one that is accepted is found or all routes for the peer
 	// are rejected.
-	SecondaryRoute bool `mapstructure:"secondary-route" json:"secondary-route,omitempty"`
+	SecondaryRoute *bool `mapstructure:"secondary-route" json:"secondary-route,omitempty"`
 }
 
 func (c *RouteServerConfig) GetRouteServerClient() bool {
-	return c.RouteServerClient
+	return valueOrZero(c.RouteServerClient)
 }
 func (c *RouteServerConfig) GetSecondaryRoute() bool {
-	return c.SecondaryRoute
+	return valueOrZero(c.SecondaryRoute)
 }
 func (lhs *RouteServerConfig) Equal(rhs *RouteServerConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.RouteServerClient != rhs.RouteServerClient {
+	if !equalPtr(lhs.RouteServerClient, rhs.RouteServerClient) {
 		return false
 	}
-	if lhs.SecondaryRoute != rhs.SecondaryRoute {
+	if !equalPtr(lhs.SecondaryRoute, rhs.SecondaryRoute) {
 		return false
 	}
 	return true
@@ -2732,41 +2750,41 @@ type AsPathOptionsConfig struct {
 	// original -> bgp:allow-own-as
 	// Specify the number of occurrences of the local BGP speaker's
 	// AS that can occur within the AS_PATH before it is rejected.
-	AllowOwnAs uint8 `mapstructure:"allow-own-as" json:"allow-own-as,omitempty"`
+	AllowOwnAs *uint8 `mapstructure:"allow-own-as" json:"allow-own-as,omitempty"`
 	// original -> bgp:replace-peer-as
 	// bgp:replace-peer-as's original type is boolean.
 	// Replace occurrences of the peer's AS in the AS_PATH
 	// with the local autonomous system number.
-	ReplacePeerAs bool `mapstructure:"replace-peer-as" json:"replace-peer-as,omitempty"`
+	ReplacePeerAs *bool `mapstructure:"replace-peer-as" json:"replace-peer-as,omitempty"`
 	// original -> gobgp:allow-as-path-loop-local
 	// gobgp:allow-as-path-loop-local's original type is boolean.
 	// Bypasses as-path loop detection on locally sourced (static) routes
 	// when exporting towards iBGP neighbors. This is needed in some environments
 	// where gobgp is functioning as a route injector. Non-local routes
 	// are still checked for as-path loops.
-	AllowAsPathLoopLocal bool `mapstructure:"allow-as-path-loop-local" json:"allow-as-path-loop-local,omitempty"`
+	AllowAsPathLoopLocal *bool `mapstructure:"allow-as-path-loop-local" json:"allow-as-path-loop-local,omitempty"`
 }
 
 func (c *AsPathOptionsConfig) GetAllowOwnAs() uint8 {
-	return c.AllowOwnAs
+	return valueOrZero(c.AllowOwnAs)
 }
 func (c *AsPathOptionsConfig) GetReplacePeerAs() bool {
-	return c.ReplacePeerAs
+	return valueOrZero(c.ReplacePeerAs)
 }
 func (c *AsPathOptionsConfig) GetAllowAsPathLoopLocal() bool {
-	return c.AllowAsPathLoopLocal
+	return valueOrZero(c.AllowAsPathLoopLocal)
 }
 func (lhs *AsPathOptionsConfig) Equal(rhs *AsPathOptionsConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.AllowOwnAs != rhs.AllowOwnAs {
+	if !equalPtr(lhs.AllowOwnAs, rhs.AllowOwnAs) {
 		return false
 	}
-	if lhs.ReplacePeerAs != rhs.ReplacePeerAs {
+	if !equalPtr(lhs.ReplacePeerAs, rhs.ReplacePeerAs) {
 		return false
 	}
-	if lhs.AllowAsPathLoopLocal != rhs.AllowAsPathLoopLocal {
+	if !equalPtr(lhs.AllowAsPathLoopLocal, rhs.AllowAsPathLoopLocal) {
 		return false
 	}
 	return true
@@ -2827,11 +2845,11 @@ type RouteReflectorConfig struct {
 	// original -> bgp:route-reflector-client
 	// bgp:route-reflector-client's original type is boolean.
 	// Configure the neighbor as a route reflector client.
-	RouteReflectorClient bool `mapstructure:"route-reflector-client" json:"route-reflector-client,omitempty"`
+	RouteReflectorClient *bool `mapstructure:"route-reflector-client" json:"route-reflector-client,omitempty"`
 }
 
 func (c *RouteReflectorConfig) GetRouteReflectorClient() bool {
-	return c.RouteReflectorClient
+	return valueOrZero(c.RouteReflectorClient)
 }
 func (lhs *RouteReflectorConfig) Equal(rhs *RouteReflectorConfig) bool {
 	if lhs == nil || rhs == nil {
@@ -2840,7 +2858,7 @@ func (lhs *RouteReflectorConfig) Equal(rhs *RouteReflectorConfig) bool {
 	if lhs.RouteReflectorClusterId != rhs.RouteReflectorClusterId {
 		return false
 	}
-	if lhs.RouteReflectorClient != rhs.RouteReflectorClient {
+	if !equalPtr(lhs.RouteReflectorClient, rhs.RouteReflectorClient) {
 		return false
 	}
 	return true
@@ -2894,27 +2912,27 @@ type EbgpMultihopConfig struct {
 	// When enabled the referenced group or neighbors are permitted
 	// to be indirectly connected - including cases where the TTL
 	// can be decremented between the BGP peers.
-	Enabled bool `mapstructure:"enabled" json:"enabled,omitempty"`
+	Enabled *bool `mapstructure:"enabled" json:"enabled,omitempty"`
 	// original -> bgp:multihop-ttl
 	// Time-to-live value to use when packets are sent to the
 	// referenced group or neighbors and ebgp-multihop is enabled.
-	MultihopTtl uint8 `mapstructure:"multihop-ttl" json:"multihop-ttl,omitempty"`
+	MultihopTtl *uint8 `mapstructure:"multihop-ttl" json:"multihop-ttl,omitempty"`
 }
 
 func (c *EbgpMultihopConfig) GetEnabled() bool {
-	return c.Enabled
+	return valueOrZero(c.Enabled)
 }
 func (c *EbgpMultihopConfig) GetMultihopTtl() uint8 {
-	return c.MultihopTtl
+	return valueOrZero(c.MultihopTtl)
 }
 func (lhs *EbgpMultihopConfig) Equal(rhs *EbgpMultihopConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.Enabled != rhs.Enabled {
+	if !equalPtr(lhs.Enabled, rhs.Enabled) {
 		return false
 	}
-	if lhs.MultihopTtl != rhs.MultihopTtl {
+	if !equalPtr(lhs.MultihopTtl, rhs.MultihopTtl) {
 		return false
 	}
 	return true
@@ -2962,17 +2980,17 @@ type LoggingOptionsConfig struct {
 	// bgp:log-neighbor-state-changes's original type is boolean.
 	// Configure logging of peer state changes.  Default is
 	// to enable logging of peer state changes.
-	LogNeighborStateChanges bool `mapstructure:"log-neighbor-state-changes" json:"log-neighbor-state-changes,omitempty"`
+	LogNeighborStateChanges *bool `mapstructure:"log-neighbor-state-changes" json:"log-neighbor-state-changes,omitempty"`
 }
 
 func (c *LoggingOptionsConfig) GetLogNeighborStateChanges() bool {
-	return c.LogNeighborStateChanges
+	return valueOrZero(c.LogNeighborStateChanges)
 }
 func (lhs *LoggingOptionsConfig) Equal(rhs *LoggingOptionsConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.LogNeighborStateChanges != rhs.LogNeighborStateChanges {
+	if !equalPtr(lhs.LogNeighborStateChanges, rhs.LogNeighborStateChanges) {
 		return false
 	}
 	return true
@@ -3029,17 +3047,17 @@ type ErrorHandlingConfig struct {
 	// Specify whether erroneous UPDATE messages for which the
 	// NLRI can be extracted are reated as though the NLRI is
 	// withdrawn - avoiding session reset.
-	TreatAsWithdraw bool `mapstructure:"treat-as-withdraw" json:"treat-as-withdraw,omitempty"`
+	TreatAsWithdraw *bool `mapstructure:"treat-as-withdraw" json:"treat-as-withdraw,omitempty"`
 }
 
 func (c *ErrorHandlingConfig) GetTreatAsWithdraw() bool {
-	return c.TreatAsWithdraw
+	return valueOrZero(c.TreatAsWithdraw)
 }
 func (lhs *ErrorHandlingConfig) Equal(rhs *ErrorHandlingConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.TreatAsWithdraw != rhs.TreatAsWithdraw {
+	if !equalPtr(lhs.TreatAsWithdraw, rhs.TreatAsWithdraw) {
 		return false
 	}
 	return true
@@ -3117,17 +3135,17 @@ type TransportState struct {
 type TransportConfig struct {
 	// original -> bgp:tcp-mss
 	// Sets the max segment size for BGP TCP sessions.
-	TcpMss uint16 `mapstructure:"tcp-mss" json:"tcp-mss,omitempty"`
+	TcpMss *uint16 `mapstructure:"tcp-mss" json:"tcp-mss,omitempty"`
 	// original -> bgp:mtu-discovery
 	// bgp:mtu-discovery's original type is boolean.
 	// Turns path mtu discovery for BGP TCP sessions on (true)
 	// or off (false).
-	MtuDiscovery bool `mapstructure:"mtu-discovery" json:"mtu-discovery,omitempty"`
+	MtuDiscovery *bool `mapstructure:"mtu-discovery" json:"mtu-discovery,omitempty"`
 	// original -> bgp:passive-mode
 	// bgp:passive-mode's original type is boolean.
 	// Wait for peers to issue requests to open a BGP session,
 	// rather than initiating sessions from the local router.
-	PassiveMode bool `mapstructure:"passive-mode" json:"passive-mode,omitempty"`
+	PassiveMode *bool `mapstructure:"passive-mode" json:"passive-mode,omitempty"`
 	// original -> bgp:local-address
 	// bgp:local-address's original type is union.
 	// Set the local IP (either IPv4 or IPv6) address to use
@@ -3138,65 +3156,65 @@ type TransportConfig struct {
 	// original -> gobgp:local-port
 	// gobgp:local-port's original type is inet:port-number.
 	// Set the local port (if available) to use for the session.
-	LocalPort uint16 `mapstructure:"local-port" json:"local-port,omitempty"`
+	LocalPort *uint16 `mapstructure:"local-port" json:"local-port,omitempty"`
 	// original -> gobgp:remote-port
 	// gobgp:remote-port's original type is inet:port-number.
-	RemotePort uint16 `mapstructure:"remote-port" json:"remote-port,omitempty"`
+	RemotePort *uint16 `mapstructure:"remote-port" json:"remote-port,omitempty"`
 	// original -> gobgp:bind-interface
 	// Interface name for binding.
-	BindInterface string `mapstructure:"bind-interface" json:"bind-interface,omitempty"`
+	BindInterface *string `mapstructure:"bind-interface" json:"bind-interface,omitempty"`
 	// original -> gobgp:ip-tos
 	// IPv4 Type of Service/IPv6 Traffic Class value set on BGP TCP socket.
-	IpTos uint8 `mapstructure:"ip-tos" json:"ip-tos,omitempty"`
+	IpTos *uint8 `mapstructure:"ip-tos" json:"ip-tos,omitempty"`
 }
 
 func (c *TransportConfig) GetTcpMss() uint16 {
-	return c.TcpMss
+	return valueOrZero(c.TcpMss)
 }
 func (c *TransportConfig) GetMtuDiscovery() bool {
-	return c.MtuDiscovery
+	return valueOrZero(c.MtuDiscovery)
 }
 func (c *TransportConfig) GetPassiveMode() bool {
-	return c.PassiveMode
+	return valueOrZero(c.PassiveMode)
 }
 func (c *TransportConfig) GetLocalPort() uint16 {
-	return c.LocalPort
+	return valueOrZero(c.LocalPort)
 }
 func (c *TransportConfig) GetRemotePort() uint16 {
-	return c.RemotePort
+	return valueOrZero(c.RemotePort)
 }
 func (c *TransportConfig) GetBindInterface() string {
-	return c.BindInterface
+	return valueOrZero(c.BindInterface)
 }
 func (c *TransportConfig) GetIpTos() uint8 {
-	return c.IpTos
+	return valueOrZero(c.IpTos)
 }
 func (lhs *TransportConfig) Equal(rhs *TransportConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.TcpMss != rhs.TcpMss {
+	if !equalPtr(lhs.TcpMss, rhs.TcpMss) {
 		return false
 	}
-	if lhs.MtuDiscovery != rhs.MtuDiscovery {
+	if !equalPtr(lhs.MtuDiscovery, rhs.MtuDiscovery) {
 		return false
 	}
-	if lhs.PassiveMode != rhs.PassiveMode {
+	if !equalPtr(lhs.PassiveMode, rhs.PassiveMode) {
 		return false
 	}
 	if lhs.LocalAddress != rhs.LocalAddress {
 		return false
 	}
-	if lhs.LocalPort != rhs.LocalPort {
+	if !equalPtr(lhs.LocalPort, rhs.LocalPort) {
 		return false
 	}
-	if lhs.RemotePort != rhs.RemotePort {
+	if !equalPtr(lhs.RemotePort, rhs.RemotePort) {
 		return false
 	}
-	if lhs.BindInterface != rhs.BindInterface {
+	if !equalPtr(lhs.BindInterface, rhs.BindInterface) {
 		return false
 	}
-	if lhs.IpTos != rhs.IpTos {
+	if !equalPtr(lhs.IpTos, rhs.IpTos) {
 		return false
 	}
 	return true
@@ -3290,20 +3308,20 @@ type TimersConfig struct {
 	// bgp:connect-retry's original type is decimal64.
 	// Time interval in seconds between attempts to establish a
 	// session with the peer.
-	ConnectRetry float64 `mapstructure:"connect-retry" json:"connect-retry,omitempty"`
+	ConnectRetry *float64 `mapstructure:"connect-retry" json:"connect-retry,omitempty"`
 	// original -> bgp:hold-time
 	// bgp:hold-time's original type is decimal64.
 	// Time interval in seconds that a BGP session will be
 	// considered active in the absence of keepalive or other
 	// messages from the peer.  The hold-time is typically
 	// set to 3x the keepalive-interval.
-	HoldTime float64 `mapstructure:"hold-time" json:"hold-time,omitempty"`
+	HoldTime *float64 `mapstructure:"hold-time" json:"hold-time,omitempty"`
 	// original -> bgp:keepalive-interval
 	// bgp:keepalive-interval's original type is decimal64.
 	// Time interval in seconds between transmission of keepalive
 	// messages to the neighbor.  Typically set to 1/3 the
 	// hold-time.
-	KeepaliveInterval float64 `mapstructure:"keepalive-interval" json:"keepalive-interval,omitempty"`
+	KeepaliveInterval *float64 `mapstructure:"keepalive-interval" json:"keepalive-interval,omitempty"`
 	// original -> bgp:minimum-advertisement-interval
 	// bgp:minimum-advertisement-interval's original type is decimal64.
 	// Minimum time which must elapse between subsequent UPDATE
@@ -3312,46 +3330,46 @@ type TimersConfig struct {
 	// MinRouteAdvertisementIntervalTimer by RFC 4721 and serves to
 	// reduce the number of UPDATE messages transmitted when a
 	// particular set of NLRI exhibit instability.
-	MinimumAdvertisementInterval float64 `mapstructure:"minimum-advertisement-interval" json:"minimum-advertisement-interval,omitempty"`
+	MinimumAdvertisementInterval *float64 `mapstructure:"minimum-advertisement-interval" json:"minimum-advertisement-interval,omitempty"`
 	// original -> gobgp:idle-hold-time-after-reset
 	// gobgp:idle-hold-time-after-reset's original type is decimal64.
 	// Time interval in seconds that a BGP session will be
 	// in idle state after neighbor reset operation.
-	IdleHoldTimeAfterReset float64 `mapstructure:"idle-hold-time-after-reset" json:"idle-hold-time-after-reset,omitempty"`
+	IdleHoldTimeAfterReset *float64 `mapstructure:"idle-hold-time-after-reset" json:"idle-hold-time-after-reset,omitempty"`
 }
 
 func (c *TimersConfig) GetConnectRetry() float64 {
-	return c.ConnectRetry
+	return valueOrZero(c.ConnectRetry)
 }
 func (c *TimersConfig) GetHoldTime() float64 {
-	return c.HoldTime
+	return valueOrZero(c.HoldTime)
 }
 func (c *TimersConfig) GetKeepaliveInterval() float64 {
-	return c.KeepaliveInterval
+	return valueOrZero(c.KeepaliveInterval)
 }
 func (c *TimersConfig) GetMinimumAdvertisementInterval() float64 {
-	return c.MinimumAdvertisementInterval
+	return valueOrZero(c.MinimumAdvertisementInterval)
 }
 func (c *TimersConfig) GetIdleHoldTimeAfterReset() float64 {
-	return c.IdleHoldTimeAfterReset
+	return valueOrZero(c.IdleHoldTimeAfterReset)
 }
 func (lhs *TimersConfig) Equal(rhs *TimersConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.ConnectRetry != rhs.ConnectRetry {
+	if !equalPtr(lhs.ConnectRetry, rhs.ConnectRetry) {
 		return false
 	}
-	if lhs.HoldTime != rhs.HoldTime {
+	if !equalPtr(lhs.HoldTime, rhs.HoldTime) {
 		return false
 	}
-	if lhs.KeepaliveInterval != rhs.KeepaliveInterval {
+	if !equalPtr(lhs.KeepaliveInterval, rhs.KeepaliveInterval) {
 		return false
 	}
-	if lhs.MinimumAdvertisementInterval != rhs.MinimumAdvertisementInterval {
+	if !equalPtr(lhs.MinimumAdvertisementInterval, rhs.MinimumAdvertisementInterval) {
 		return false
 	}
-	if lhs.IdleHoldTimeAfterReset != rhs.IdleHoldTimeAfterReset {
+	if !equalPtr(lhs.IdleHoldTimeAfterReset, rhs.IdleHoldTimeAfterReset) {
 		return false
 	}
 	return true
@@ -3720,41 +3738,41 @@ type NeighborConfig struct {
 	// original -> bgp:peer-as
 	// bgp:peer-as's original type is inet:as-number.
 	// AS number of the peer.
-	PeerAs uint32 `mapstructure:"peer-as" json:"peer-as,omitempty"`
+	PeerAs *uint32 `mapstructure:"peer-as" json:"peer-as,omitempty"`
 	// original -> bgp:local-as
 	// bgp:local-as's original type is inet:as-number.
 	// The local autonomous system number that is to be used
 	// when establishing sessions with the remote peer or peer
 	// group, if this differs from the global BGP router
 	// autonomous system number.
-	LocalAs uint32 `mapstructure:"local-as" json:"local-as,omitempty"`
+	LocalAs *uint32 `mapstructure:"local-as" json:"local-as,omitempty"`
 	// original -> bgp:peer-type
 	// Explicitly designate the peer or peer group as internal
 	// (iBGP) or external (eBGP).
-	PeerType PeerType `mapstructure:"peer-type" json:"peer-type,omitempty"`
+	PeerType *PeerType `mapstructure:"peer-type" json:"peer-type,omitempty"`
 	// original -> bgp:auth-password
 	// Configures an MD5 authentication password for use with
 	// neighboring devices.
-	AuthPassword string `mapstructure:"auth-password" json:"auth-password,omitempty"`
+	AuthPassword *string `mapstructure:"auth-password" json:"auth-password,omitempty"`
 	// original -> bgp:remove-private-as
 	// Remove private AS numbers from updates sent to peers.
-	RemovePrivateAs RemovePrivateAsOption `mapstructure:"remove-private-as" json:"remove-private-as,omitempty"`
+	RemovePrivateAs *RemovePrivateAsOption `mapstructure:"remove-private-as" json:"remove-private-as,omitempty"`
 	// original -> bgp:route-flap-damping
 	// bgp:route-flap-damping's original type is boolean.
 	// Enable route flap damping.
-	RouteFlapDamping bool `mapstructure:"route-flap-damping" json:"route-flap-damping,omitempty"`
+	RouteFlapDamping *bool `mapstructure:"route-flap-damping" json:"route-flap-damping,omitempty"`
 	// original -> bgp:send-community
 	// Specify which types of community should be sent to the
 	// neighbor or group. The default is to not send the
 	// community attribute.
-	SendCommunity CommunityType `mapstructure:"send-community" json:"send-community,omitempty"`
+	SendCommunity *CommunityType `mapstructure:"send-community" json:"send-community,omitempty"`
 	// original -> bgp:description
 	// An optional textual description (intended primarily for use
 	// with a peer or group.
-	Description string `mapstructure:"description" json:"description,omitempty"`
+	Description *string `mapstructure:"description" json:"description,omitempty"`
 	// original -> bgp:peer-group
 	// The peer-group with which this neighbor is associated.
-	PeerGroup string `mapstructure:"peer-group" json:"peer-group,omitempty"`
+	PeerGroup *string `mapstructure:"peer-group" json:"peer-group,omitempty"`
 	// original -> bgp:neighbor-address
 	// bgp:neighbor-address's original type is inet:ip-address.
 	// Address of the BGP peer, either in IPv4 or IPv6.
@@ -3762,99 +3780,99 @@ type NeighborConfig struct {
 	// original -> gobgp:admin-down
 	// gobgp:admin-down's original type is boolean.
 	// The config of administrative operation. If state, indicates the neighbor is disabled by the administrator.
-	AdminDown bool `mapstructure:"admin-down" json:"admin-down,omitempty"`
+	AdminDown *bool `mapstructure:"admin-down" json:"admin-down,omitempty"`
 	// original -> gobgp:neighbor-interface
-	NeighborInterface string `mapstructure:"neighbor-interface" json:"neighbor-interface,omitempty"`
+	NeighborInterface *string `mapstructure:"neighbor-interface" json:"neighbor-interface,omitempty"`
 	// original -> gobgp:vrf
-	Vrf string `mapstructure:"vrf" json:"vrf,omitempty"`
+	Vrf *string `mapstructure:"vrf" json:"vrf,omitempty"`
 	// original -> gobgp:send-software-version
 	// gobgp:send-software-version's original type is boolean.
-	SendSoftwareVersion bool `mapstructure:"send-software-version" json:"send-software-version,omitempty"`
+	SendSoftwareVersion *bool `mapstructure:"send-software-version" json:"send-software-version,omitempty"`
 }
 
 func (c *NeighborConfig) GetPeerAs() uint32 {
-	return c.PeerAs
+	return valueOrZero(c.PeerAs)
 }
 func (c *NeighborConfig) GetLocalAs() uint32 {
-	return c.LocalAs
+	return valueOrZero(c.LocalAs)
 }
 func (c *NeighborConfig) GetPeerType() PeerType {
-	return c.PeerType
+	return valueOrZero(c.PeerType)
 }
 func (c *NeighborConfig) GetAuthPassword() string {
-	return c.AuthPassword
+	return valueOrZero(c.AuthPassword)
 }
 func (c *NeighborConfig) GetRemovePrivateAs() RemovePrivateAsOption {
-	return c.RemovePrivateAs
+	return valueOrZero(c.RemovePrivateAs)
 }
 func (c *NeighborConfig) GetRouteFlapDamping() bool {
-	return c.RouteFlapDamping
+	return valueOrZero(c.RouteFlapDamping)
 }
 func (c *NeighborConfig) GetSendCommunity() CommunityType {
-	return c.SendCommunity
+	return valueOrZero(c.SendCommunity)
 }
 func (c *NeighborConfig) GetDescription() string {
-	return c.Description
+	return valueOrZero(c.Description)
 }
 func (c *NeighborConfig) GetPeerGroup() string {
-	return c.PeerGroup
+	return valueOrZero(c.PeerGroup)
 }
 func (c *NeighborConfig) GetAdminDown() bool {
-	return c.AdminDown
+	return valueOrZero(c.AdminDown)
 }
 func (c *NeighborConfig) GetNeighborInterface() string {
-	return c.NeighborInterface
+	return valueOrZero(c.NeighborInterface)
 }
 func (c *NeighborConfig) GetVrf() string {
-	return c.Vrf
+	return valueOrZero(c.Vrf)
 }
 func (c *NeighborConfig) GetSendSoftwareVersion() bool {
-	return c.SendSoftwareVersion
+	return valueOrZero(c.SendSoftwareVersion)
 }
 func (lhs *NeighborConfig) Equal(rhs *NeighborConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.PeerAs != rhs.PeerAs {
+	if !equalPtr(lhs.PeerAs, rhs.PeerAs) {
 		return false
 	}
-	if lhs.LocalAs != rhs.LocalAs {
+	if !equalPtr(lhs.LocalAs, rhs.LocalAs) {
 		return false
 	}
-	if lhs.PeerType != rhs.PeerType {
+	if !equalPtr(lhs.PeerType, rhs.PeerType) {
 		return false
 	}
-	if lhs.AuthPassword != rhs.AuthPassword {
+	if !equalPtr(lhs.AuthPassword, rhs.AuthPassword) {
 		return false
 	}
-	if lhs.RemovePrivateAs != rhs.RemovePrivateAs {
+	if !equalPtr(lhs.RemovePrivateAs, rhs.RemovePrivateAs) {
 		return false
 	}
-	if lhs.RouteFlapDamping != rhs.RouteFlapDamping {
+	if !equalPtr(lhs.RouteFlapDamping, rhs.RouteFlapDamping) {
 		return false
 	}
-	if lhs.SendCommunity != rhs.SendCommunity {
+	if !equalPtr(lhs.SendCommunity, rhs.SendCommunity) {
 		return false
 	}
-	if lhs.Description != rhs.Description {
+	if !equalPtr(lhs.Description, rhs.Description) {
 		return false
 	}
-	if lhs.PeerGroup != rhs.PeerGroup {
+	if !equalPtr(lhs.PeerGroup, rhs.PeerGroup) {
 		return false
 	}
 	if lhs.NeighborAddress != rhs.NeighborAddress {
 		return false
 	}
-	if lhs.AdminDown != rhs.AdminDown {
+	if !equalPtr(lhs.AdminDown, rhs.AdminDown) {
 		return false
 	}
-	if lhs.NeighborInterface != rhs.NeighborInterface {
+	if !equalPtr(lhs.NeighborInterface, rhs.NeighborInterface) {
 		return false
 	}
-	if lhs.Vrf != rhs.Vrf {
+	if !equalPtr(lhs.Vrf, rhs.Vrf) {
 		return false
 	}
-	if lhs.SendSoftwareVersion != rhs.SendSoftwareVersion {
+	if !equalPtr(lhs.SendSoftwareVersion, rhs.SendSoftwareVersion) {
 		return false
 	}
 	return true
@@ -4006,27 +4024,27 @@ type AddPathsConfig struct {
 	// bgp:receive's original type is boolean.
 	// Enable ability to receive multiple path advertisements
 	// for an NLRI from the neighbor or group.
-	Receive bool `mapstructure:"receive" json:"receive,omitempty"`
+	Receive *bool `mapstructure:"receive" json:"receive,omitempty"`
 	// original -> bgp:send-max
 	// The maximum number of paths to advertise to neighbors
 	// for a single NLRI.
-	SendMax uint8 `mapstructure:"send-max" json:"send-max,omitempty"`
+	SendMax *uint8 `mapstructure:"send-max" json:"send-max,omitempty"`
 }
 
 func (c *AddPathsConfig) GetReceive() bool {
-	return c.Receive
+	return valueOrZero(c.Receive)
 }
 func (c *AddPathsConfig) GetSendMax() uint8 {
-	return c.SendMax
+	return valueOrZero(c.SendMax)
 }
 func (lhs *AddPathsConfig) Equal(rhs *AddPathsConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.Receive != rhs.Receive {
+	if !equalPtr(lhs.Receive, rhs.Receive) {
 		return false
 	}
-	if lhs.SendMax != rhs.SendMax {
+	if !equalPtr(lhs.SendMax, rhs.SendMax) {
 		return false
 	}
 	return true
@@ -4073,25 +4091,25 @@ type LongLivedGracefulRestartState struct {
 type LongLivedGracefulRestartConfig struct {
 	// original -> gobgp:enabled
 	// gobgp:enabled's original type is boolean.
-	Enabled bool `mapstructure:"enabled" json:"enabled,omitempty"`
+	Enabled *bool `mapstructure:"enabled" json:"enabled,omitempty"`
 	// original -> gobgp:long-lived-stale-time
-	LongLivedStaleTime uint32 `mapstructure:"long-lived-stale-time" json:"long-lived-stale-time,omitempty"`
+	LongLivedStaleTime *uint32 `mapstructure:"long-lived-stale-time" json:"long-lived-stale-time,omitempty"`
 }
 
 func (c *LongLivedGracefulRestartConfig) GetEnabled() bool {
-	return c.Enabled
+	return valueOrZero(c.Enabled)
 }
 func (c *LongLivedGracefulRestartConfig) GetLongLivedStaleTime() uint32 {
-	return c.LongLivedStaleTime
+	return valueOrZero(c.LongLivedStaleTime)
 }
 func (lhs *LongLivedGracefulRestartConfig) Equal(rhs *LongLivedGracefulRestartConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.Enabled != rhs.Enabled {
+	if !equalPtr(lhs.Enabled, rhs.Enabled) {
 		return false
 	}
-	if lhs.LongLivedStaleTime != rhs.LongLivedStaleTime {
+	if !equalPtr(lhs.LongLivedStaleTime, rhs.LongLivedStaleTime) {
 		return false
 	}
 	return true
@@ -4124,17 +4142,17 @@ type RouteTargetMembershipState struct {
 // struct for container gobgp:config.
 type RouteTargetMembershipConfig struct {
 	// original -> gobgp:deferral-time
-	DeferralTime uint16 `mapstructure:"deferral-time" json:"deferral-time,omitempty"`
+	DeferralTime *uint16 `mapstructure:"deferral-time" json:"deferral-time,omitempty"`
 }
 
 func (c *RouteTargetMembershipConfig) GetDeferralTime() uint16 {
-	return c.DeferralTime
+	return valueOrZero(c.DeferralTime)
 }
 func (lhs *RouteTargetMembershipConfig) Equal(rhs *RouteTargetMembershipConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.DeferralTime != rhs.DeferralTime {
+	if !equalPtr(lhs.DeferralTime, rhs.DeferralTime) {
 		return false
 	}
 	return true
@@ -4327,17 +4345,17 @@ type Ipv6UnicastConfig struct {
 	// original -> bgp-mp:send-default-route
 	// bgp-mp:send-default-route's original type is boolean.
 	// If set to true, send the default-route to the neighbour(s).
-	SendDefaultRoute bool `mapstructure:"send-default-route" json:"send-default-route,omitempty"`
+	SendDefaultRoute *bool `mapstructure:"send-default-route" json:"send-default-route,omitempty"`
 }
 
 func (c *Ipv6UnicastConfig) GetSendDefaultRoute() bool {
-	return c.SendDefaultRoute
+	return valueOrZero(c.SendDefaultRoute)
 }
 func (lhs *Ipv6UnicastConfig) Equal(rhs *Ipv6UnicastConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.SendDefaultRoute != rhs.SendDefaultRoute {
+	if !equalPtr(lhs.SendDefaultRoute, rhs.SendDefaultRoute) {
 		return false
 	}
 	return true
@@ -4390,17 +4408,17 @@ type Ipv4UnicastConfig struct {
 	// original -> bgp-mp:send-default-route
 	// bgp-mp:send-default-route's original type is boolean.
 	// If set to true, send the default-route to the neighbour(s).
-	SendDefaultRoute bool `mapstructure:"send-default-route" json:"send-default-route,omitempty"`
+	SendDefaultRoute *bool `mapstructure:"send-default-route" json:"send-default-route,omitempty"`
 }
 
 func (c *Ipv4UnicastConfig) GetSendDefaultRoute() bool {
-	return c.SendDefaultRoute
+	return valueOrZero(c.SendDefaultRoute)
 }
 func (lhs *Ipv4UnicastConfig) Equal(rhs *Ipv4UnicastConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.SendDefaultRoute != rhs.SendDefaultRoute {
+	if !equalPtr(lhs.SendDefaultRoute, rhs.SendDefaultRoute) {
 		return false
 	}
 	return true
@@ -4435,41 +4453,41 @@ type PrefixLimitConfig struct {
 	// original -> bgp-mp:max-prefixes
 	// Maximum number of prefixes that will be accepted
 	// from the neighbour.
-	MaxPrefixes uint32 `mapstructure:"max-prefixes" json:"max-prefixes,omitempty"`
+	MaxPrefixes *uint32 `mapstructure:"max-prefixes" json:"max-prefixes,omitempty"`
 	// original -> bgp-mp:shutdown-threshold-pct
 	// Threshold on number of prefixes that can be received
 	// from a neighbour before generation of warning messages
 	// or log entries. Expressed as a percentage of
 	// max-prefixes.
-	ShutdownThresholdPct Percentage `mapstructure:"shutdown-threshold-pct" json:"shutdown-threshold-pct,omitempty"`
+	ShutdownThresholdPct *Percentage `mapstructure:"shutdown-threshold-pct" json:"shutdown-threshold-pct,omitempty"`
 	// original -> bgp-mp:restart-timer
 	// bgp-mp:restart-timer's original type is decimal64.
 	// Time interval in seconds after which the BGP session
 	// is re-established after being torn down due to exceeding
 	// the max-prefix limit.
-	RestartTimer float64 `mapstructure:"restart-timer" json:"restart-timer,omitempty"`
+	RestartTimer *float64 `mapstructure:"restart-timer" json:"restart-timer,omitempty"`
 }
 
 func (c *PrefixLimitConfig) GetMaxPrefixes() uint32 {
-	return c.MaxPrefixes
+	return valueOrZero(c.MaxPrefixes)
 }
 func (c *PrefixLimitConfig) GetShutdownThresholdPct() Percentage {
-	return c.ShutdownThresholdPct
+	return valueOrZero(c.ShutdownThresholdPct)
 }
 func (c *PrefixLimitConfig) GetRestartTimer() float64 {
-	return c.RestartTimer
+	return valueOrZero(c.RestartTimer)
 }
 func (lhs *PrefixLimitConfig) Equal(rhs *PrefixLimitConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.MaxPrefixes != rhs.MaxPrefixes {
+	if !equalPtr(lhs.MaxPrefixes, rhs.MaxPrefixes) {
 		return false
 	}
-	if lhs.ShutdownThresholdPct != rhs.ShutdownThresholdPct {
+	if !equalPtr(lhs.ShutdownThresholdPct, rhs.ShutdownThresholdPct) {
 		return false
 	}
-	if lhs.RestartTimer != rhs.RestartTimer {
+	if !equalPtr(lhs.RestartTimer, rhs.RestartTimer) {
 		return false
 	}
 	return true
@@ -4566,7 +4584,7 @@ type ApplyPolicyConfig struct {
 	// original -> rpol:default-import-policy
 	// explicitly set a default policy if no policy definition
 	// in the import policy chain is satisfied.
-	DefaultImportPolicy DefaultPolicyType `mapstructure:"default-import-policy" json:"default-import-policy,omitempty"`
+	DefaultImportPolicy *DefaultPolicyType `mapstructure:"default-import-policy" json:"default-import-policy,omitempty"`
 	// original -> rpol:export-policy
 	// list of policy names in sequence to be applied on
 	// sending a routing update in the current context, e.g.,
@@ -4576,14 +4594,14 @@ type ApplyPolicyConfig struct {
 	// original -> rpol:default-export-policy
 	// explicitly set a default policy if no policy definition
 	// in the export policy chain is satisfied.
-	DefaultExportPolicy DefaultPolicyType `mapstructure:"default-export-policy" json:"default-export-policy,omitempty"`
+	DefaultExportPolicy *DefaultPolicyType `mapstructure:"default-export-policy" json:"default-export-policy,omitempty"`
 }
 
 func (c *ApplyPolicyConfig) GetDefaultImportPolicy() DefaultPolicyType {
-	return c.DefaultImportPolicy
+	return valueOrZero(c.DefaultImportPolicy)
 }
 func (c *ApplyPolicyConfig) GetDefaultExportPolicy() DefaultPolicyType {
-	return c.DefaultExportPolicy
+	return valueOrZero(c.DefaultExportPolicy)
 }
 func (lhs *ApplyPolicyConfig) Equal(rhs *ApplyPolicyConfig) bool {
 	if lhs == nil || rhs == nil {
@@ -4597,7 +4615,7 @@ func (lhs *ApplyPolicyConfig) Equal(rhs *ApplyPolicyConfig) bool {
 			return false
 		}
 	}
-	if lhs.DefaultImportPolicy != rhs.DefaultImportPolicy {
+	if !equalPtr(lhs.DefaultImportPolicy, rhs.DefaultImportPolicy) {
 		return false
 	}
 	if len(lhs.ExportPolicyList) != len(rhs.ExportPolicyList) {
@@ -4608,7 +4626,7 @@ func (lhs *ApplyPolicyConfig) Equal(rhs *ApplyPolicyConfig) bool {
 			return false
 		}
 	}
-	if lhs.DefaultExportPolicy != rhs.DefaultExportPolicy {
+	if !equalPtr(lhs.DefaultExportPolicy, rhs.DefaultExportPolicy) {
 		return false
 	}
 	return true
@@ -4666,28 +4684,28 @@ type AfiSafiState struct {
 type AfiSafiConfig struct {
 	// original -> bgp-mp:afi-safi-name
 	// AFI,SAFI.
-	AfiSafiName AfiSafiType `mapstructure:"afi-safi-name" json:"afi-safi-name,omitempty"`
+	AfiSafiName *AfiSafiType `mapstructure:"afi-safi-name" json:"afi-safi-name,omitempty"`
 	// original -> bgp-mp:enabled
 	// bgp-mp:enabled's original type is boolean.
 	// This leaf indicates whether the IPv4 Unicast AFI,SAFI is
 	// enabled for the neighbour or group.
-	Enabled bool `mapstructure:"enabled" json:"enabled,omitempty"`
+	Enabled *bool `mapstructure:"enabled" json:"enabled,omitempty"`
 }
 
 func (c *AfiSafiConfig) GetAfiSafiName() AfiSafiType {
-	return c.AfiSafiName
+	return valueOrZero(c.AfiSafiName)
 }
 func (c *AfiSafiConfig) GetEnabled() bool {
-	return c.Enabled
+	return valueOrZero(c.Enabled)
 }
 func (lhs *AfiSafiConfig) Equal(rhs *AfiSafiConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.AfiSafiName != rhs.AfiSafiName {
+	if !equalPtr(lhs.AfiSafiName, rhs.AfiSafiName) {
 		return false
 	}
-	if lhs.Enabled != rhs.Enabled {
+	if !equalPtr(lhs.Enabled, rhs.Enabled) {
 		return false
 	}
 	return true
@@ -4729,17 +4747,17 @@ type MpGracefulRestartConfig struct {
 	// bgp-mp:enabled's original type is boolean.
 	// This leaf indicates whether graceful-restart is enabled for
 	// this AFI-SAFI.
-	Enabled bool `mapstructure:"enabled" json:"enabled,omitempty"`
+	Enabled *bool `mapstructure:"enabled" json:"enabled,omitempty"`
 }
 
 func (c *MpGracefulRestartConfig) GetEnabled() bool {
-	return c.Enabled
+	return valueOrZero(c.Enabled)
 }
 func (lhs *MpGracefulRestartConfig) Equal(rhs *MpGracefulRestartConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.Enabled != rhs.Enabled {
+	if !equalPtr(lhs.Enabled, rhs.Enabled) {
 		return false
 	}
 	return true
@@ -4969,14 +4987,14 @@ type GracefulRestartConfig struct {
 	// original -> bgp:enabled
 	// bgp:enabled's original type is boolean.
 	// Enable or disable the graceful-restart capability.
-	Enabled bool `mapstructure:"enabled" json:"enabled,omitempty"`
+	Enabled *bool `mapstructure:"enabled" json:"enabled,omitempty"`
 	// original -> bgp:restart-time
 	// Estimated time (in seconds) for the local BGP speaker to
 	// restart a session. This value is advertise in the graceful
 	// restart BGP capability.  This is a 12-bit value, referred to
 	// as Restart Time in RFC4724.  Per RFC4724, the suggested
 	// default value is <= the hold-time value.
-	RestartTime uint16 `mapstructure:"restart-time" json:"restart-time,omitempty"`
+	RestartTime *uint16 `mapstructure:"restart-time" json:"restart-time,omitempty"`
 	// original -> bgp:stale-routes-time
 	// bgp:stale-routes-time's original type is decimal64.
 	// An upper-bound on the time thate stale routes will be
@@ -4986,68 +5004,68 @@ type GracefulRestartConfig struct {
 	// no EOR is received, then when this timer expires stale paths
 	// will be purged. This timer is referred to as the
 	// Selection_Deferral_Timer in RFC4724.
-	StaleRoutesTime float64 `mapstructure:"stale-routes-time" json:"stale-routes-time,omitempty"`
+	StaleRoutesTime *float64 `mapstructure:"stale-routes-time" json:"stale-routes-time,omitempty"`
 	// original -> bgp:helper-only
 	// bgp:helper-only's original type is boolean.
 	// Enable graceful-restart in helper mode only. When this
 	// leaf is set, the local system does not retain forwarding
 	// its own state during a restart, but supports procedures
 	// for the receiving speaker, as defined in RFC4724.
-	HelperOnly bool `mapstructure:"helper-only" json:"helper-only,omitempty"`
+	HelperOnly *bool `mapstructure:"helper-only" json:"helper-only,omitempty"`
 	// original -> gobgp:deferral-time
-	DeferralTime uint16 `mapstructure:"deferral-time" json:"deferral-time,omitempty"`
+	DeferralTime *uint16 `mapstructure:"deferral-time" json:"deferral-time,omitempty"`
 	// original -> gobgp:notification-enabled
 	// gobgp:notification-enabled's original type is boolean.
-	NotificationEnabled bool `mapstructure:"notification-enabled" json:"notification-enabled,omitempty"`
+	NotificationEnabled *bool `mapstructure:"notification-enabled" json:"notification-enabled,omitempty"`
 	// original -> gobgp:long-lived-enabled
 	// gobgp:long-lived-enabled's original type is boolean.
-	LongLivedEnabled bool `mapstructure:"long-lived-enabled" json:"long-lived-enabled,omitempty"`
+	LongLivedEnabled *bool `mapstructure:"long-lived-enabled" json:"long-lived-enabled,omitempty"`
 }
 
 func (c *GracefulRestartConfig) GetEnabled() bool {
-	return c.Enabled
+	return valueOrZero(c.Enabled)
 }
 func (c *GracefulRestartConfig) GetRestartTime() uint16 {
-	return c.RestartTime
+	return valueOrZero(c.RestartTime)
 }
 func (c *GracefulRestartConfig) GetStaleRoutesTime() float64 {
-	return c.StaleRoutesTime
+	return valueOrZero(c.StaleRoutesTime)
 }
 func (c *GracefulRestartConfig) GetHelperOnly() bool {
-	return c.HelperOnly
+	return valueOrZero(c.HelperOnly)
 }
 func (c *GracefulRestartConfig) GetDeferralTime() uint16 {
-	return c.DeferralTime
+	return valueOrZero(c.DeferralTime)
 }
 func (c *GracefulRestartConfig) GetNotificationEnabled() bool {
-	return c.NotificationEnabled
+	return valueOrZero(c.NotificationEnabled)
 }
 func (c *GracefulRestartConfig) GetLongLivedEnabled() bool {
-	return c.LongLivedEnabled
+	return valueOrZero(c.LongLivedEnabled)
 }
 func (lhs *GracefulRestartConfig) Equal(rhs *GracefulRestartConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.Enabled != rhs.Enabled {
+	if !equalPtr(lhs.Enabled, rhs.Enabled) {
 		return false
 	}
-	if lhs.RestartTime != rhs.RestartTime {
+	if !equalPtr(lhs.RestartTime, rhs.RestartTime) {
 		return false
 	}
-	if lhs.StaleRoutesTime != rhs.StaleRoutesTime {
+	if !equalPtr(lhs.StaleRoutesTime, rhs.StaleRoutesTime) {
 		return false
 	}
-	if lhs.HelperOnly != rhs.HelperOnly {
+	if !equalPtr(lhs.HelperOnly, rhs.HelperOnly) {
 		return false
 	}
-	if lhs.DeferralTime != rhs.DeferralTime {
+	if !equalPtr(lhs.DeferralTime, rhs.DeferralTime) {
 		return false
 	}
-	if lhs.NotificationEnabled != rhs.NotificationEnabled {
+	if !equalPtr(lhs.NotificationEnabled, rhs.NotificationEnabled) {
 		return false
 	}
-	if lhs.LongLivedEnabled != rhs.LongLivedEnabled {
+	if !equalPtr(lhs.LongLivedEnabled, rhs.LongLivedEnabled) {
 		return false
 	}
 	return true
@@ -5089,17 +5107,17 @@ type IbgpConfig struct {
 	// original -> bgp-mp:maximum-paths
 	// Maximum number of parallel paths to consider when using
 	// iBGP multipath. The default is to use a single path.
-	MaximumPaths uint32 `mapstructure:"maximum-paths" json:"maximum-paths,omitempty"`
+	MaximumPaths *uint32 `mapstructure:"maximum-paths" json:"maximum-paths,omitempty"`
 }
 
 func (c *IbgpConfig) GetMaximumPaths() uint32 {
-	return c.MaximumPaths
+	return valueOrZero(c.MaximumPaths)
 }
 func (lhs *IbgpConfig) Equal(rhs *IbgpConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.MaximumPaths != rhs.MaximumPaths {
+	if !equalPtr(lhs.MaximumPaths, rhs.MaximumPaths) {
 		return false
 	}
 	return true
@@ -5149,27 +5167,27 @@ type EbgpConfig struct {
 	// Allow multipath to use paths from different neighbouring
 	// ASes.  The default is to only consider multiple paths from
 	// the same neighbouring AS.
-	AllowMultipleAs bool `mapstructure:"allow-multiple-as" json:"allow-multiple-as,omitempty"`
+	AllowMultipleAs *bool `mapstructure:"allow-multiple-as" json:"allow-multiple-as,omitempty"`
 	// original -> bgp-mp:maximum-paths
 	// Maximum number of parallel paths to consider when using
 	// BGP multipath. The default is use a single path.
-	MaximumPaths uint32 `mapstructure:"maximum-paths" json:"maximum-paths,omitempty"`
+	MaximumPaths *uint32 `mapstructure:"maximum-paths" json:"maximum-paths,omitempty"`
 }
 
 func (c *EbgpConfig) GetAllowMultipleAs() bool {
-	return c.AllowMultipleAs
+	return valueOrZero(c.AllowMultipleAs)
 }
 func (c *EbgpConfig) GetMaximumPaths() uint32 {
-	return c.MaximumPaths
+	return valueOrZero(c.MaximumPaths)
 }
 func (lhs *EbgpConfig) Equal(rhs *EbgpConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.AllowMultipleAs != rhs.AllowMultipleAs {
+	if !equalPtr(lhs.AllowMultipleAs, rhs.AllowMultipleAs) {
 		return false
 	}
-	if lhs.MaximumPaths != rhs.MaximumPaths {
+	if !equalPtr(lhs.MaximumPaths, rhs.MaximumPaths) {
 		return false
 	}
 	return true
@@ -5215,17 +5233,17 @@ type UseMultiplePathsConfig struct {
 	// Whether the use of multiple paths for the same NLRI is
 	// enabled for the neighbor. This value is overridden by
 	// any more specific configuration value.
-	Enabled bool `mapstructure:"enabled" json:"enabled,omitempty"`
+	Enabled *bool `mapstructure:"enabled" json:"enabled,omitempty"`
 }
 
 func (c *UseMultiplePathsConfig) GetEnabled() bool {
-	return c.Enabled
+	return valueOrZero(c.Enabled)
 }
 func (lhs *UseMultiplePathsConfig) Equal(rhs *UseMultiplePathsConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.Enabled != rhs.Enabled {
+	if !equalPtr(lhs.Enabled, rhs.Enabled) {
 		return false
 	}
 	return true
@@ -5291,11 +5309,11 @@ type ConfederationConfig struct {
 	// bgp:enabled's original type is boolean.
 	// When this leaf is set to true it indicates that
 	// the local-AS is part of a BGP confederation.
-	Enabled bool `mapstructure:"enabled" json:"enabled,omitempty"`
+	Enabled *bool `mapstructure:"enabled" json:"enabled,omitempty"`
 	// original -> bgp:identifier
 	// bgp:identifier's original type is inet:as-number.
 	// Confederation identifier for the autonomous system.
-	Identifier uint32 `mapstructure:"identifier" json:"identifier,omitempty"`
+	Identifier *uint32 `mapstructure:"identifier" json:"identifier,omitempty"`
 	// original -> bgp:member-as
 	// original type is list of inet:as-number
 	// Remote autonomous systems that are to be treated
@@ -5304,19 +5322,19 @@ type ConfederationConfig struct {
 }
 
 func (c *ConfederationConfig) GetEnabled() bool {
-	return c.Enabled
+	return valueOrZero(c.Enabled)
 }
 func (c *ConfederationConfig) GetIdentifier() uint32 {
-	return c.Identifier
+	return valueOrZero(c.Identifier)
 }
 func (lhs *ConfederationConfig) Equal(rhs *ConfederationConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.Enabled != rhs.Enabled {
+	if !equalPtr(lhs.Enabled, rhs.Enabled) {
 		return false
 	}
-	if lhs.Identifier != rhs.Identifier {
+	if !equalPtr(lhs.Identifier, rhs.Identifier) {
 		return false
 	}
 	if len(lhs.MemberAsList) != len(rhs.MemberAsList) {
@@ -5372,27 +5390,27 @@ type DefaultRouteDistanceConfig struct {
 	// original -> bgp:external-route-distance
 	// Administrative distance for routes learned from external
 	// BGP (eBGP).
-	ExternalRouteDistance uint8 `mapstructure:"external-route-distance" json:"external-route-distance,omitempty"`
+	ExternalRouteDistance *uint8 `mapstructure:"external-route-distance" json:"external-route-distance,omitempty"`
 	// original -> bgp:internal-route-distance
 	// Administrative distance for routes learned from internal
 	// BGP (iBGP).
-	InternalRouteDistance uint8 `mapstructure:"internal-route-distance" json:"internal-route-distance,omitempty"`
+	InternalRouteDistance *uint8 `mapstructure:"internal-route-distance" json:"internal-route-distance,omitempty"`
 }
 
 func (c *DefaultRouteDistanceConfig) GetExternalRouteDistance() uint8 {
-	return c.ExternalRouteDistance
+	return valueOrZero(c.ExternalRouteDistance)
 }
 func (c *DefaultRouteDistanceConfig) GetInternalRouteDistance() uint8 {
-	return c.InternalRouteDistance
+	return valueOrZero(c.InternalRouteDistance)
 }
 func (lhs *DefaultRouteDistanceConfig) Equal(rhs *DefaultRouteDistanceConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.ExternalRouteDistance != rhs.ExternalRouteDistance {
+	if !equalPtr(lhs.ExternalRouteDistance, rhs.ExternalRouteDistance) {
 		return false
 	}
-	if lhs.InternalRouteDistance != rhs.InternalRouteDistance {
+	if !equalPtr(lhs.InternalRouteDistance, rhs.InternalRouteDistance) {
 		return false
 	}
 	return true
@@ -5476,85 +5494,85 @@ type RouteSelectionOptionsConfig struct {
 	// different ASes when selecting the best route.  The
 	// default behavior is to only compare MEDs for paths
 	// received from the same AS.
-	AlwaysCompareMed bool `mapstructure:"always-compare-med" json:"always-compare-med,omitempty"`
+	AlwaysCompareMed *bool `mapstructure:"always-compare-med" json:"always-compare-med,omitempty"`
 	// original -> bgp-mp:ignore-as-path-length
 	// bgp-mp:ignore-as-path-length's original type is boolean.
 	// Ignore the AS path length when selecting the best path.
 	// The default is to use the AS path length and prefer paths
 	// with shorter length.
-	IgnoreAsPathLength bool `mapstructure:"ignore-as-path-length" json:"ignore-as-path-length,omitempty"`
+	IgnoreAsPathLength *bool `mapstructure:"ignore-as-path-length" json:"ignore-as-path-length,omitempty"`
 	// original -> bgp-mp:external-compare-router-id
 	// bgp-mp:external-compare-router-id's original type is boolean.
 	// When comparing similar routes received from external
 	// BGP peers, use the router-id as a criterion to select
 	// the active path.
-	ExternalCompareRouterId bool `mapstructure:"external-compare-router-id" json:"external-compare-router-id,omitempty"`
+	ExternalCompareRouterId *bool `mapstructure:"external-compare-router-id" json:"external-compare-router-id,omitempty"`
 	// original -> bgp-mp:advertise-inactive-routes
 	// bgp-mp:advertise-inactive-routes's original type is boolean.
 	// Advertise inactive routes to external peers.  The
 	// default is to only advertise active routes.
-	AdvertiseInactiveRoutes bool `mapstructure:"advertise-inactive-routes" json:"advertise-inactive-routes,omitempty"`
+	AdvertiseInactiveRoutes *bool `mapstructure:"advertise-inactive-routes" json:"advertise-inactive-routes,omitempty"`
 	// original -> bgp-mp:enable-aigp
 	// bgp-mp:enable-aigp's original type is boolean.
 	// Flag to enable sending / receiving accumulated IGP
 	// attribute in routing updates.
-	EnableAigp bool `mapstructure:"enable-aigp" json:"enable-aigp,omitempty"`
+	EnableAigp *bool `mapstructure:"enable-aigp" json:"enable-aigp,omitempty"`
 	// original -> bgp-mp:ignore-next-hop-igp-metric
 	// bgp-mp:ignore-next-hop-igp-metric's original type is boolean.
 	// Ignore the IGP metric to the next-hop when calculating
 	// BGP best-path. The default is to select the route for
 	// which the metric to the next-hop is lowest.
-	IgnoreNextHopIgpMetric bool `mapstructure:"ignore-next-hop-igp-metric" json:"ignore-next-hop-igp-metric,omitempty"`
+	IgnoreNextHopIgpMetric *bool `mapstructure:"ignore-next-hop-igp-metric" json:"ignore-next-hop-igp-metric,omitempty"`
 	// original -> gobgp:disable-best-path-selection
 	// gobgp:disable-best-path-selection's original type is boolean.
 	// Disables best path selection process.
-	DisableBestPathSelection bool `mapstructure:"disable-best-path-selection" json:"disable-best-path-selection,omitempty"`
+	DisableBestPathSelection *bool `mapstructure:"disable-best-path-selection" json:"disable-best-path-selection,omitempty"`
 }
 
 func (c *RouteSelectionOptionsConfig) GetAlwaysCompareMed() bool {
-	return c.AlwaysCompareMed
+	return valueOrZero(c.AlwaysCompareMed)
 }
 func (c *RouteSelectionOptionsConfig) GetIgnoreAsPathLength() bool {
-	return c.IgnoreAsPathLength
+	return valueOrZero(c.IgnoreAsPathLength)
 }
 func (c *RouteSelectionOptionsConfig) GetExternalCompareRouterId() bool {
-	return c.ExternalCompareRouterId
+	return valueOrZero(c.ExternalCompareRouterId)
 }
 func (c *RouteSelectionOptionsConfig) GetAdvertiseInactiveRoutes() bool {
-	return c.AdvertiseInactiveRoutes
+	return valueOrZero(c.AdvertiseInactiveRoutes)
 }
 func (c *RouteSelectionOptionsConfig) GetEnableAigp() bool {
-	return c.EnableAigp
+	return valueOrZero(c.EnableAigp)
 }
 func (c *RouteSelectionOptionsConfig) GetIgnoreNextHopIgpMetric() bool {
-	return c.IgnoreNextHopIgpMetric
+	return valueOrZero(c.IgnoreNextHopIgpMetric)
 }
 func (c *RouteSelectionOptionsConfig) GetDisableBestPathSelection() bool {
-	return c.DisableBestPathSelection
+	return valueOrZero(c.DisableBestPathSelection)
 }
 func (lhs *RouteSelectionOptionsConfig) Equal(rhs *RouteSelectionOptionsConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.AlwaysCompareMed != rhs.AlwaysCompareMed {
+	if !equalPtr(lhs.AlwaysCompareMed, rhs.AlwaysCompareMed) {
 		return false
 	}
-	if lhs.IgnoreAsPathLength != rhs.IgnoreAsPathLength {
+	if !equalPtr(lhs.IgnoreAsPathLength, rhs.IgnoreAsPathLength) {
 		return false
 	}
-	if lhs.ExternalCompareRouterId != rhs.ExternalCompareRouterId {
+	if !equalPtr(lhs.ExternalCompareRouterId, rhs.ExternalCompareRouterId) {
 		return false
 	}
-	if lhs.AdvertiseInactiveRoutes != rhs.AdvertiseInactiveRoutes {
+	if !equalPtr(lhs.AdvertiseInactiveRoutes, rhs.AdvertiseInactiveRoutes) {
 		return false
 	}
-	if lhs.EnableAigp != rhs.EnableAigp {
+	if !equalPtr(lhs.EnableAigp, rhs.EnableAigp) {
 		return false
 	}
-	if lhs.IgnoreNextHopIgpMetric != rhs.IgnoreNextHopIgpMetric {
+	if !equalPtr(lhs.IgnoreNextHopIgpMetric, rhs.IgnoreNextHopIgpMetric) {
 		return false
 	}
-	if lhs.DisableBestPathSelection != rhs.DisableBestPathSelection {
+	if !equalPtr(lhs.DisableBestPathSelection, rhs.DisableBestPathSelection) {
 		return false
 	}
 	return true
@@ -5618,42 +5636,42 @@ type GlobalConfig struct {
 	// bgp:as's original type is inet:as-number.
 	// Local autonomous system number of the router.  Uses
 	// the 32-bit as-number type from the model in RFC 6991.
-	As uint32 `mapstructure:"as" json:"as,omitempty"`
+	As *uint32 `mapstructure:"as" json:"as,omitempty"`
 	// original -> bgp:router-id
 	// bgp:router-id's original type is inet:ipv4-address.
 	// Router id of the router, expressed as an
 	// 32-bit value, IPv4 address.
 	RouterId netip.Addr `mapstructure:"router-id" json:"router-id,omitempty"`
 	// original -> gobgp:port
-	Port int32 `mapstructure:"port" json:"port,omitempty"`
+	Port *int32 `mapstructure:"port" json:"port,omitempty"`
 	// original -> gobgp:local-address
 	// original type is list of inet:ip-address
 	LocalAddressList []netip.Addr `mapstructure:"local-address-list" json:"local-address-list,omitempty"`
 	// original -> gobgp:bind-to-device
 	// Device name for binding the BGP listener socket.
-	BindToDevice string `mapstructure:"bind-to-device" json:"bind-to-device,omitempty"`
+	BindToDevice *string `mapstructure:"bind-to-device" json:"bind-to-device,omitempty"`
 }
 
 func (c *GlobalConfig) GetAs() uint32 {
-	return c.As
+	return valueOrZero(c.As)
 }
 func (c *GlobalConfig) GetPort() int32 {
-	return c.Port
+	return valueOrZero(c.Port)
 }
 func (c *GlobalConfig) GetBindToDevice() string {
-	return c.BindToDevice
+	return valueOrZero(c.BindToDevice)
 }
 func (lhs *GlobalConfig) Equal(rhs *GlobalConfig) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.As != rhs.As {
+	if !equalPtr(lhs.As, rhs.As) {
 		return false
 	}
 	if lhs.RouterId != rhs.RouterId {
 		return false
 	}
-	if lhs.Port != rhs.Port {
+	if !equalPtr(lhs.Port, rhs.Port) {
 		return false
 	}
 	if len(lhs.LocalAddressList) != len(rhs.LocalAddressList) {
@@ -5664,7 +5682,7 @@ func (lhs *GlobalConfig) Equal(rhs *GlobalConfig) bool {
 			return false
 		}
 	}
-	if lhs.BindToDevice != rhs.BindToDevice {
+	if !equalPtr(lhs.BindToDevice, rhs.BindToDevice) {
 		return false
 	}
 	return true
@@ -5866,11 +5884,11 @@ type SetLargeCommunity struct {
 	// original -> gobgp:set-large-community-method
 	SetLargeCommunityMethod SetLargeCommunityMethod `mapstructure:"set-large-community-method" json:"set-large-community-method,omitempty"`
 	// original -> gobgp:options
-	Options BgpSetCommunityOptionType `mapstructure:"options" json:"options,omitempty"`
+	Options *BgpSetCommunityOptionType `mapstructure:"options" json:"options,omitempty"`
 }
 
 func (c *SetLargeCommunity) GetOptions() BgpSetCommunityOptionType {
-	return c.Options
+	return valueOrZero(c.Options)
 }
 func (lhs *SetLargeCommunity) Equal(rhs *SetLargeCommunity) bool {
 	if lhs == nil || rhs == nil {
@@ -5879,7 +5897,7 @@ func (lhs *SetLargeCommunity) Equal(rhs *SetLargeCommunity) bool {
 	if !lhs.SetLargeCommunityMethod.Equal(&(rhs.SetLargeCommunityMethod)) {
 		return false
 	}
-	if lhs.Options != rhs.Options {
+	if !equalPtr(lhs.Options, rhs.Options) {
 		return false
 	}
 	return true
@@ -5897,11 +5915,11 @@ type SetExtCommunityMethod struct {
 	// original -> bgp-pol:ext-community-set-ref
 	// References a defined extended community set by
 	// name.
-	ExtCommunitySetRef string `mapstructure:"ext-community-set-ref" json:"ext-community-set-ref,omitempty"`
+	ExtCommunitySetRef *string `mapstructure:"ext-community-set-ref" json:"ext-community-set-ref,omitempty"`
 }
 
 func (c *SetExtCommunityMethod) GetExtCommunitySetRef() string {
-	return c.ExtCommunitySetRef
+	return valueOrZero(c.ExtCommunitySetRef)
 }
 func (lhs *SetExtCommunityMethod) Equal(rhs *SetExtCommunityMethod) bool {
 	if lhs == nil || rhs == nil {
@@ -5915,7 +5933,7 @@ func (lhs *SetExtCommunityMethod) Equal(rhs *SetExtCommunityMethod) bool {
 			return false
 		}
 	}
-	if lhs.ExtCommunitySetRef != rhs.ExtCommunitySetRef {
+	if !equalPtr(lhs.ExtCommunitySetRef, rhs.ExtCommunitySetRef) {
 		return false
 	}
 	return true
@@ -5936,11 +5954,11 @@ type SetExtCommunity struct {
 	// attribute with the specified values. These options
 	// apply to both methods of setting the community
 	// attribute.
-	Options string `mapstructure:"options" json:"options,omitempty"`
+	Options *string `mapstructure:"options" json:"options,omitempty"`
 }
 
 func (c *SetExtCommunity) GetOptions() string {
-	return c.Options
+	return valueOrZero(c.Options)
 }
 func (lhs *SetExtCommunity) Equal(rhs *SetExtCommunity) bool {
 	if lhs == nil || rhs == nil {
@@ -5949,7 +5967,7 @@ func (lhs *SetExtCommunity) Equal(rhs *SetExtCommunity) bool {
 	if !lhs.SetExtCommunityMethod.Equal(&(rhs.SetExtCommunityMethod)) {
 		return false
 	}
-	if lhs.Options != rhs.Options {
+	if !equalPtr(lhs.Options, rhs.Options) {
 		return false
 	}
 	return true
@@ -5966,11 +5984,11 @@ type SetCommunityMethod struct {
 	CommunitiesList []string `mapstructure:"communities-list" json:"communities-list,omitempty"`
 	// original -> bgp-pol:community-set-ref
 	// References a defined community set by name.
-	CommunitySetRef string `mapstructure:"community-set-ref" json:"community-set-ref,omitempty"`
+	CommunitySetRef *string `mapstructure:"community-set-ref" json:"community-set-ref,omitempty"`
 }
 
 func (c *SetCommunityMethod) GetCommunitySetRef() string {
-	return c.CommunitySetRef
+	return valueOrZero(c.CommunitySetRef)
 }
 func (lhs *SetCommunityMethod) Equal(rhs *SetCommunityMethod) bool {
 	if lhs == nil || rhs == nil {
@@ -5984,7 +6002,7 @@ func (lhs *SetCommunityMethod) Equal(rhs *SetCommunityMethod) bool {
 			return false
 		}
 	}
-	if lhs.CommunitySetRef != rhs.CommunitySetRef {
+	if !equalPtr(lhs.CommunitySetRef, rhs.CommunitySetRef) {
 		return false
 	}
 	return true
@@ -6003,11 +6021,11 @@ type SetCommunity struct {
 	// Options for modifying the community attribute with
 	// the specified values.  These options apply to both
 	// methods of setting the community attribute.
-	Options string `mapstructure:"options" json:"options,omitempty"`
+	Options *string `mapstructure:"options" json:"options,omitempty"`
 }
 
 func (c *SetCommunity) GetOptions() string {
-	return c.Options
+	return valueOrZero(c.Options)
 }
 func (lhs *SetCommunity) Equal(rhs *SetCommunity) bool {
 	if lhs == nil || rhs == nil {
@@ -6016,7 +6034,7 @@ func (lhs *SetCommunity) Equal(rhs *SetCommunity) bool {
 	if !lhs.SetCommunityMethod.Equal(&(rhs.SetCommunityMethod)) {
 		return false
 	}
-	if lhs.Options != rhs.Options {
+	if !equalPtr(lhs.Options, rhs.Options) {
 		return false
 	}
 	return true
@@ -6029,28 +6047,28 @@ type SetAsPathPrepend struct {
 	// original -> bgp-pol:repeat-n
 	// number of times to prepend the local AS
 	// number.
-	RepeatN uint8 `mapstructure:"repeat-n" json:"repeat-n,omitempty"`
+	RepeatN *uint8 `mapstructure:"repeat-n" json:"repeat-n,omitempty"`
 	// original -> gobgp:as
 	// gobgp:as's original type is union.
 	// autonomous system number or 'last-as' which means
 	// the leftmost as number in the AS-path to be prepended.
-	As string `mapstructure:"as" json:"as,omitempty"`
+	As *string `mapstructure:"as" json:"as,omitempty"`
 }
 
 func (c *SetAsPathPrepend) GetRepeatN() uint8 {
-	return c.RepeatN
+	return valueOrZero(c.RepeatN)
 }
 func (c *SetAsPathPrepend) GetAs() string {
-	return c.As
+	return valueOrZero(c.As)
 }
 func (lhs *SetAsPathPrepend) Equal(rhs *SetAsPathPrepend) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.RepeatN != rhs.RepeatN {
+	if !equalPtr(lhs.RepeatN, rhs.RepeatN) {
 		return false
 	}
-	if lhs.As != rhs.As {
+	if !equalPtr(lhs.As, rhs.As) {
 		return false
 	}
 	return true
@@ -6076,33 +6094,33 @@ type BgpActions struct {
 	// original -> bgp-pol:set-route-origin
 	// set the origin attribute to the specified
 	// value.
-	SetRouteOrigin BgpOriginAttrType `mapstructure:"set-route-origin" json:"set-route-origin,omitempty"`
+	SetRouteOrigin *BgpOriginAttrType `mapstructure:"set-route-origin" json:"set-route-origin,omitempty"`
 	// original -> bgp-pol:set-local-pref
 	// set the local pref attribute on the route
 	// update.
-	SetLocalPref uint32 `mapstructure:"set-local-pref" json:"set-local-pref,omitempty"`
+	SetLocalPref *uint32 `mapstructure:"set-local-pref" json:"set-local-pref,omitempty"`
 	// original -> bgp-pol:set-next-hop
 	// set the next-hop attribute in the route update.
-	SetNextHop BgpNextHopType `mapstructure:"set-next-hop" json:"set-next-hop,omitempty"`
+	SetNextHop *BgpNextHopType `mapstructure:"set-next-hop" json:"set-next-hop,omitempty"`
 	// original -> bgp-pol:set-med
 	// set the med metric attribute in the route
 	// update.
-	SetMed BgpSetMedType `mapstructure:"set-med" json:"set-med,omitempty"`
+	SetMed *BgpSetMedType `mapstructure:"set-med" json:"set-med,omitempty"`
 	// original -> gobgp:set-large-community
 	SetLargeCommunity SetLargeCommunity `mapstructure:"set-large-community" json:"set-large-community,omitempty"`
 }
 
 func (c *BgpActions) GetSetRouteOrigin() BgpOriginAttrType {
-	return c.SetRouteOrigin
+	return valueOrZero(c.SetRouteOrigin)
 }
 func (c *BgpActions) GetSetLocalPref() uint32 {
-	return c.SetLocalPref
+	return valueOrZero(c.SetLocalPref)
 }
 func (c *BgpActions) GetSetNextHop() BgpNextHopType {
-	return c.SetNextHop
+	return valueOrZero(c.SetNextHop)
 }
 func (c *BgpActions) GetSetMed() BgpSetMedType {
-	return c.SetMed
+	return valueOrZero(c.SetMed)
 }
 func (lhs *BgpActions) Equal(rhs *BgpActions) bool {
 	if lhs == nil || rhs == nil {
@@ -6117,16 +6135,16 @@ func (lhs *BgpActions) Equal(rhs *BgpActions) bool {
 	if !lhs.SetExtCommunity.Equal(&(rhs.SetExtCommunity)) {
 		return false
 	}
-	if lhs.SetRouteOrigin != rhs.SetRouteOrigin {
+	if !equalPtr(lhs.SetRouteOrigin, rhs.SetRouteOrigin) {
 		return false
 	}
-	if lhs.SetLocalPref != rhs.SetLocalPref {
+	if !equalPtr(lhs.SetLocalPref, rhs.SetLocalPref) {
 		return false
 	}
-	if lhs.SetNextHop != rhs.SetNextHop {
+	if !equalPtr(lhs.SetNextHop, rhs.SetNextHop) {
 		return false
 	}
-	if lhs.SetMed != rhs.SetMed {
+	if !equalPtr(lhs.SetMed, rhs.SetMed) {
 		return false
 	}
 	if !lhs.SetLargeCommunity.Equal(&(rhs.SetLargeCommunity)) {
@@ -6141,17 +6159,17 @@ func (lhs *BgpActions) Equal(rhs *BgpActions) bool {
 type IgpActions struct {
 	// original -> rpol:set-tag
 	// Set the tag value for OSPF or IS-IS routes.
-	SetTag TagType `mapstructure:"set-tag" json:"set-tag,omitempty"`
+	SetTag *TagType `mapstructure:"set-tag" json:"set-tag,omitempty"`
 }
 
 func (c *IgpActions) GetSetTag() TagType {
-	return c.SetTag
+	return valueOrZero(c.SetTag)
 }
 func (lhs *IgpActions) Equal(rhs *IgpActions) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.SetTag != rhs.SetTag {
+	if !equalPtr(lhs.SetTag, rhs.SetTag) {
 		return false
 	}
 	return true
@@ -6164,7 +6182,7 @@ type Actions struct {
 	// original -> rpol:route-disposition
 	// Select the final disposition for the route, either
 	// accept or reject.
-	RouteDisposition RouteDisposition `mapstructure:"route-disposition" json:"route-disposition,omitempty"`
+	RouteDisposition *RouteDisposition `mapstructure:"route-disposition" json:"route-disposition,omitempty"`
 	// original -> rpol:igp-actions
 	// Actions to set IGP route attributes; these actions
 	// apply to multiple IGPs.
@@ -6176,13 +6194,13 @@ type Actions struct {
 }
 
 func (c *Actions) GetRouteDisposition() RouteDisposition {
-	return c.RouteDisposition
+	return valueOrZero(c.RouteDisposition)
 }
 func (lhs *Actions) Equal(rhs *Actions) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.RouteDisposition != rhs.RouteDisposition {
+	if !equalPtr(lhs.RouteDisposition, rhs.RouteDisposition) {
 		return false
 	}
 	if !lhs.IgpActions.Equal(&(rhs.IgpActions)) {
@@ -6197,27 +6215,27 @@ func (lhs *Actions) Equal(rhs *Actions) bool {
 // struct for container gobgp:match-large-community-set.
 type MatchLargeCommunitySet struct {
 	// original -> gobgp:large-community-set
-	LargeCommunitySet string `mapstructure:"large-community-set" json:"large-community-set,omitempty"`
+	LargeCommunitySet *string `mapstructure:"large-community-set" json:"large-community-set,omitempty"`
 	// original -> rpol:match-set-options
 	// Optional parameter that governs the behaviour of the
 	// match operation.
-	MatchSetOptions MatchSetOptionsType `mapstructure:"match-set-options" json:"match-set-options,omitempty"`
+	MatchSetOptions *MatchSetOptionsType `mapstructure:"match-set-options" json:"match-set-options,omitempty"`
 }
 
 func (c *MatchLargeCommunitySet) GetLargeCommunitySet() string {
-	return c.LargeCommunitySet
+	return valueOrZero(c.LargeCommunitySet)
 }
 func (c *MatchLargeCommunitySet) GetMatchSetOptions() MatchSetOptionsType {
-	return c.MatchSetOptions
+	return valueOrZero(c.MatchSetOptions)
 }
 func (lhs *MatchLargeCommunitySet) Equal(rhs *MatchLargeCommunitySet) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.LargeCommunitySet != rhs.LargeCommunitySet {
+	if !equalPtr(lhs.LargeCommunitySet, rhs.LargeCommunitySet) {
 		return false
 	}
-	if lhs.MatchSetOptions != rhs.MatchSetOptions {
+	if !equalPtr(lhs.MatchSetOptions, rhs.MatchSetOptions) {
 		return false
 	}
 	return true
@@ -6229,26 +6247,26 @@ func (lhs *MatchLargeCommunitySet) Equal(rhs *MatchLargeCommunitySet) bool {
 type AsPathLength struct {
 	// original -> ptypes:operator
 	// type of comparison to be performed.
-	Operator AttributeComparison `mapstructure:"operator" json:"operator,omitempty"`
+	Operator *AttributeComparison `mapstructure:"operator" json:"operator,omitempty"`
 	// original -> ptypes:value
 	// value to compare with the community count.
-	Value uint32 `mapstructure:"value" json:"value,omitempty"`
+	Value *uint32 `mapstructure:"value" json:"value,omitempty"`
 }
 
 func (c *AsPathLength) GetOperator() AttributeComparison {
-	return c.Operator
+	return valueOrZero(c.Operator)
 }
 func (c *AsPathLength) GetValue() uint32 {
-	return c.Value
+	return valueOrZero(c.Value)
 }
 func (lhs *AsPathLength) Equal(rhs *AsPathLength) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.Operator != rhs.Operator {
+	if !equalPtr(lhs.Operator, rhs.Operator) {
 		return false
 	}
-	if lhs.Value != rhs.Value {
+	if !equalPtr(lhs.Value, rhs.Value) {
 		return false
 	}
 	return true
@@ -6260,26 +6278,26 @@ func (lhs *AsPathLength) Equal(rhs *AsPathLength) bool {
 type CommunityCount struct {
 	// original -> ptypes:operator
 	// type of comparison to be performed.
-	Operator AttributeComparison `mapstructure:"operator" json:"operator,omitempty"`
+	Operator *AttributeComparison `mapstructure:"operator" json:"operator,omitempty"`
 	// original -> ptypes:value
 	// value to compare with the community count.
-	Value uint32 `mapstructure:"value" json:"value,omitempty"`
+	Value *uint32 `mapstructure:"value" json:"value,omitempty"`
 }
 
 func (c *CommunityCount) GetOperator() AttributeComparison {
-	return c.Operator
+	return valueOrZero(c.Operator)
 }
 func (c *CommunityCount) GetValue() uint32 {
-	return c.Value
+	return valueOrZero(c.Value)
 }
 func (lhs *CommunityCount) Equal(rhs *CommunityCount) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.Operator != rhs.Operator {
+	if !equalPtr(lhs.Operator, rhs.Operator) {
 		return false
 	}
-	if lhs.Value != rhs.Value {
+	if !equalPtr(lhs.Value, rhs.Value) {
 		return false
 	}
 	return true
@@ -6291,27 +6309,27 @@ func (lhs *CommunityCount) Equal(rhs *CommunityCount) bool {
 type MatchAsPathSet struct {
 	// original -> bgp-pol:as-path-set
 	// References a defined AS path set.
-	AsPathSet string `mapstructure:"as-path-set" json:"as-path-set,omitempty"`
+	AsPathSet *string `mapstructure:"as-path-set" json:"as-path-set,omitempty"`
 	// original -> rpol:match-set-options
 	// Optional parameter that governs the behaviour of the
 	// match operation.
-	MatchSetOptions MatchSetOptionsType `mapstructure:"match-set-options" json:"match-set-options,omitempty"`
+	MatchSetOptions *MatchSetOptionsType `mapstructure:"match-set-options" json:"match-set-options,omitempty"`
 }
 
 func (c *MatchAsPathSet) GetAsPathSet() string {
-	return c.AsPathSet
+	return valueOrZero(c.AsPathSet)
 }
 func (c *MatchAsPathSet) GetMatchSetOptions() MatchSetOptionsType {
-	return c.MatchSetOptions
+	return valueOrZero(c.MatchSetOptions)
 }
 func (lhs *MatchAsPathSet) Equal(rhs *MatchAsPathSet) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.AsPathSet != rhs.AsPathSet {
+	if !equalPtr(lhs.AsPathSet, rhs.AsPathSet) {
 		return false
 	}
-	if lhs.MatchSetOptions != rhs.MatchSetOptions {
+	if !equalPtr(lhs.MatchSetOptions, rhs.MatchSetOptions) {
 		return false
 	}
 	return true
@@ -6323,27 +6341,27 @@ func (lhs *MatchAsPathSet) Equal(rhs *MatchAsPathSet) bool {
 type MatchExtCommunitySet struct {
 	// original -> bgp-pol:ext-community-set
 	// References a defined extended community set.
-	ExtCommunitySet string `mapstructure:"ext-community-set" json:"ext-community-set,omitempty"`
+	ExtCommunitySet *string `mapstructure:"ext-community-set" json:"ext-community-set,omitempty"`
 	// original -> rpol:match-set-options
 	// Optional parameter that governs the behaviour of the
 	// match operation.
-	MatchSetOptions MatchSetOptionsType `mapstructure:"match-set-options" json:"match-set-options,omitempty"`
+	MatchSetOptions *MatchSetOptionsType `mapstructure:"match-set-options" json:"match-set-options,omitempty"`
 }
 
 func (c *MatchExtCommunitySet) GetExtCommunitySet() string {
-	return c.ExtCommunitySet
+	return valueOrZero(c.ExtCommunitySet)
 }
 func (c *MatchExtCommunitySet) GetMatchSetOptions() MatchSetOptionsType {
-	return c.MatchSetOptions
+	return valueOrZero(c.MatchSetOptions)
 }
 func (lhs *MatchExtCommunitySet) Equal(rhs *MatchExtCommunitySet) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.ExtCommunitySet != rhs.ExtCommunitySet {
+	if !equalPtr(lhs.ExtCommunitySet, rhs.ExtCommunitySet) {
 		return false
 	}
-	if lhs.MatchSetOptions != rhs.MatchSetOptions {
+	if !equalPtr(lhs.MatchSetOptions, rhs.MatchSetOptions) {
 		return false
 	}
 	return true
@@ -6355,27 +6373,27 @@ func (lhs *MatchExtCommunitySet) Equal(rhs *MatchExtCommunitySet) bool {
 type MatchCommunitySet struct {
 	// original -> bgp-pol:community-set
 	// References a defined community set.
-	CommunitySet string `mapstructure:"community-set" json:"community-set,omitempty"`
+	CommunitySet *string `mapstructure:"community-set" json:"community-set,omitempty"`
 	// original -> rpol:match-set-options
 	// Optional parameter that governs the behaviour of the
 	// match operation.
-	MatchSetOptions MatchSetOptionsType `mapstructure:"match-set-options" json:"match-set-options,omitempty"`
+	MatchSetOptions *MatchSetOptionsType `mapstructure:"match-set-options" json:"match-set-options,omitempty"`
 }
 
 func (c *MatchCommunitySet) GetCommunitySet() string {
-	return c.CommunitySet
+	return valueOrZero(c.CommunitySet)
 }
 func (c *MatchCommunitySet) GetMatchSetOptions() MatchSetOptionsType {
-	return c.MatchSetOptions
+	return valueOrZero(c.MatchSetOptions)
 }
 func (lhs *MatchCommunitySet) Equal(rhs *MatchCommunitySet) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.CommunitySet != rhs.CommunitySet {
+	if !equalPtr(lhs.CommunitySet, rhs.CommunitySet) {
 		return false
 	}
-	if lhs.MatchSetOptions != rhs.MatchSetOptions {
+	if !equalPtr(lhs.MatchSetOptions, rhs.MatchSetOptions) {
 		return false
 	}
 	return true
@@ -6401,11 +6419,11 @@ type BgpConditions struct {
 	// original -> bgp-pol:med-eq
 	// Condition to check if the received MED value is equal to
 	// the specified value.
-	MedEq uint32 `mapstructure:"med-eq" json:"med-eq,omitempty"`
+	MedEq *uint32 `mapstructure:"med-eq" json:"med-eq,omitempty"`
 	// original -> bgp-pol:origin-eq
 	// Condition to check if the route origin is equal to the
 	// specified value.
-	OriginEq BgpOriginAttrType `mapstructure:"origin-eq" json:"origin-eq,omitempty"`
+	OriginEq *BgpOriginAttrType `mapstructure:"origin-eq" json:"origin-eq,omitempty"`
 	// original -> bgp-pol:next-hop-in
 	// original type is list of inet:ip-address
 	// List of next hop addresses to check for in the route
@@ -6418,7 +6436,7 @@ type BgpConditions struct {
 	// original -> bgp-pol:local-pref-eq
 	// Condition to check if the local pref attribute is equal to
 	// the specified value.
-	LocalPrefEq uint32 `mapstructure:"local-pref-eq" json:"local-pref-eq,omitempty"`
+	LocalPrefEq *uint32 `mapstructure:"local-pref-eq" json:"local-pref-eq,omitempty"`
 	// original -> bgp-pol:community-count
 	// Value and comparison operations for conditions based on the
 	// number of communities in the route update.
@@ -6429,28 +6447,28 @@ type BgpConditions struct {
 	AsPathLength AsPathLength `mapstructure:"as-path-length" json:"as-path-length,omitempty"`
 	// original -> bgp-pol:route-type
 	// Condition to check the route type in the route update.
-	RouteType RouteType `mapstructure:"route-type" json:"route-type,omitempty"`
+	RouteType *RouteType `mapstructure:"route-type" json:"route-type,omitempty"`
 	// original -> gobgp:rpki-validation-result
 	// specify the validation result of RPKI based on ROA as conditions.
-	RpkiValidationResult RpkiValidationResultType `mapstructure:"rpki-validation-result" json:"rpki-validation-result,omitempty"`
+	RpkiValidationResult *RpkiValidationResultType `mapstructure:"rpki-validation-result" json:"rpki-validation-result,omitempty"`
 	// original -> gobgp:match-large-community-set
 	MatchLargeCommunitySet MatchLargeCommunitySet `mapstructure:"match-large-community-set" json:"match-large-community-set,omitempty"`
 }
 
 func (c *BgpConditions) GetMedEq() uint32 {
-	return c.MedEq
+	return valueOrZero(c.MedEq)
 }
 func (c *BgpConditions) GetOriginEq() BgpOriginAttrType {
-	return c.OriginEq
+	return valueOrZero(c.OriginEq)
 }
 func (c *BgpConditions) GetLocalPrefEq() uint32 {
-	return c.LocalPrefEq
+	return valueOrZero(c.LocalPrefEq)
 }
 func (c *BgpConditions) GetRouteType() RouteType {
-	return c.RouteType
+	return valueOrZero(c.RouteType)
 }
 func (c *BgpConditions) GetRpkiValidationResult() RpkiValidationResultType {
-	return c.RpkiValidationResult
+	return valueOrZero(c.RpkiValidationResult)
 }
 func (lhs *BgpConditions) Equal(rhs *BgpConditions) bool {
 	if lhs == nil || rhs == nil {
@@ -6465,10 +6483,10 @@ func (lhs *BgpConditions) Equal(rhs *BgpConditions) bool {
 	if !lhs.MatchAsPathSet.Equal(&(rhs.MatchAsPathSet)) {
 		return false
 	}
-	if lhs.MedEq != rhs.MedEq {
+	if !equalPtr(lhs.MedEq, rhs.MedEq) {
 		return false
 	}
-	if lhs.OriginEq != rhs.OriginEq {
+	if !equalPtr(lhs.OriginEq, rhs.OriginEq) {
 		return false
 	}
 	if len(lhs.NextHopInList) != len(rhs.NextHopInList) {
@@ -6487,7 +6505,7 @@ func (lhs *BgpConditions) Equal(rhs *BgpConditions) bool {
 			return false
 		}
 	}
-	if lhs.LocalPrefEq != rhs.LocalPrefEq {
+	if !equalPtr(lhs.LocalPrefEq, rhs.LocalPrefEq) {
 		return false
 	}
 	if !lhs.CommunityCount.Equal(&(rhs.CommunityCount)) {
@@ -6496,10 +6514,10 @@ func (lhs *BgpConditions) Equal(rhs *BgpConditions) bool {
 	if !lhs.AsPathLength.Equal(&(rhs.AsPathLength)) {
 		return false
 	}
-	if lhs.RouteType != rhs.RouteType {
+	if !equalPtr(lhs.RouteType, rhs.RouteType) {
 		return false
 	}
-	if lhs.RpkiValidationResult != rhs.RpkiValidationResult {
+	if !equalPtr(lhs.RpkiValidationResult, rhs.RpkiValidationResult) {
 		return false
 	}
 	if !lhs.MatchLargeCommunitySet.Equal(&(rhs.MatchLargeCommunitySet)) {
@@ -6526,29 +6544,29 @@ func (lhs *IgpConditions) Equal(rhs *IgpConditions) bool {
 type MatchTagSet struct {
 	// original -> rpol:tag-set
 	// References a defined tag set.
-	TagSet string `mapstructure:"tag-set" json:"tag-set,omitempty"`
+	TagSet *string `mapstructure:"tag-set" json:"tag-set,omitempty"`
 	// original -> rpol:match-set-options
 	// Optional parameter that governs the behaviour of the
 	// match operation.  This leaf only supports matching on ANY
 	// member of the set or inverting the match.  Matching on ALL is
 	// not supported).
-	MatchSetOptions MatchSetOptionsRestrictedType `mapstructure:"match-set-options" json:"match-set-options,omitempty"`
+	MatchSetOptions *MatchSetOptionsRestrictedType `mapstructure:"match-set-options" json:"match-set-options,omitempty"`
 }
 
 func (c *MatchTagSet) GetTagSet() string {
-	return c.TagSet
+	return valueOrZero(c.TagSet)
 }
 func (c *MatchTagSet) GetMatchSetOptions() MatchSetOptionsRestrictedType {
-	return c.MatchSetOptions
+	return valueOrZero(c.MatchSetOptions)
 }
 func (lhs *MatchTagSet) Equal(rhs *MatchTagSet) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.TagSet != rhs.TagSet {
+	if !equalPtr(lhs.TagSet, rhs.TagSet) {
 		return false
 	}
-	if lhs.MatchSetOptions != rhs.MatchSetOptions {
+	if !equalPtr(lhs.MatchSetOptions, rhs.MatchSetOptions) {
 		return false
 	}
 	return true
@@ -6560,29 +6578,29 @@ func (lhs *MatchTagSet) Equal(rhs *MatchTagSet) bool {
 type MatchNeighborSet struct {
 	// original -> rpol:neighbor-set
 	// References a defined neighbor set.
-	NeighborSet string `mapstructure:"neighbor-set" json:"neighbor-set,omitempty"`
+	NeighborSet *string `mapstructure:"neighbor-set" json:"neighbor-set,omitempty"`
 	// original -> rpol:match-set-options
 	// Optional parameter that governs the behaviour of the
 	// match operation.  This leaf only supports matching on ANY
 	// member of the set or inverting the match.  Matching on ALL is
 	// not supported).
-	MatchSetOptions MatchSetOptionsRestrictedType `mapstructure:"match-set-options" json:"match-set-options,omitempty"`
+	MatchSetOptions *MatchSetOptionsRestrictedType `mapstructure:"match-set-options" json:"match-set-options,omitempty"`
 }
 
 func (c *MatchNeighborSet) GetNeighborSet() string {
-	return c.NeighborSet
+	return valueOrZero(c.NeighborSet)
 }
 func (c *MatchNeighborSet) GetMatchSetOptions() MatchSetOptionsRestrictedType {
-	return c.MatchSetOptions
+	return valueOrZero(c.MatchSetOptions)
 }
 func (lhs *MatchNeighborSet) Equal(rhs *MatchNeighborSet) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.NeighborSet != rhs.NeighborSet {
+	if !equalPtr(lhs.NeighborSet, rhs.NeighborSet) {
 		return false
 	}
-	if lhs.MatchSetOptions != rhs.MatchSetOptions {
+	if !equalPtr(lhs.MatchSetOptions, rhs.MatchSetOptions) {
 		return false
 	}
 	return true
@@ -6594,29 +6612,29 @@ func (lhs *MatchNeighborSet) Equal(rhs *MatchNeighborSet) bool {
 type MatchPrefixSet struct {
 	// original -> rpol:prefix-set
 	// References a defined prefix set.
-	PrefixSet string `mapstructure:"prefix-set" json:"prefix-set,omitempty"`
+	PrefixSet *string `mapstructure:"prefix-set" json:"prefix-set,omitempty"`
 	// original -> rpol:match-set-options
 	// Optional parameter that governs the behaviour of the
 	// match operation.  This leaf only supports matching on ANY
 	// member of the set or inverting the match.  Matching on ALL is
 	// not supported).
-	MatchSetOptions MatchSetOptionsRestrictedType `mapstructure:"match-set-options" json:"match-set-options,omitempty"`
+	MatchSetOptions *MatchSetOptionsRestrictedType `mapstructure:"match-set-options" json:"match-set-options,omitempty"`
 }
 
 func (c *MatchPrefixSet) GetPrefixSet() string {
-	return c.PrefixSet
+	return valueOrZero(c.PrefixSet)
 }
 func (c *MatchPrefixSet) GetMatchSetOptions() MatchSetOptionsRestrictedType {
-	return c.MatchSetOptions
+	return valueOrZero(c.MatchSetOptions)
 }
 func (lhs *MatchPrefixSet) Equal(rhs *MatchPrefixSet) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.PrefixSet != rhs.PrefixSet {
+	if !equalPtr(lhs.PrefixSet, rhs.PrefixSet) {
 		return false
 	}
-	if lhs.MatchSetOptions != rhs.MatchSetOptions {
+	if !equalPtr(lhs.MatchSetOptions, rhs.MatchSetOptions) {
 		return false
 	}
 	return true
@@ -6638,7 +6656,7 @@ type Conditions struct {
 	// effective true (accept-route) or false
 	// (reject-route), otherwise the behavior may be
 	// ambiguous and implementation dependent.
-	CallPolicy string `mapstructure:"call-policy" json:"call-policy,omitempty"`
+	CallPolicy *string `mapstructure:"call-policy" json:"call-policy,omitempty"`
 	// original -> rpol:match-prefix-set
 	// Match a referenced prefix-set according to the logic
 	// defined in the match-set-options leaf.
@@ -6654,7 +6672,7 @@ type Conditions struct {
 	// original -> rpol:install-protocol-eq
 	// Condition to check the protocol / method used to install
 	// which installed the route into the local routing table.
-	InstallProtocolEq InstallProtocolType `mapstructure:"install-protocol-eq" json:"install-protocol-eq,omitempty"`
+	InstallProtocolEq *InstallProtocolType `mapstructure:"install-protocol-eq" json:"install-protocol-eq,omitempty"`
 	// original -> rpol:igp-conditions
 	// Policy conditions for IGP attributes.
 	IgpConditions IgpConditions `mapstructure:"igp-conditions" json:"igp-conditions,omitempty"`
@@ -6666,16 +6684,16 @@ type Conditions struct {
 }
 
 func (c *Conditions) GetCallPolicy() string {
-	return c.CallPolicy
+	return valueOrZero(c.CallPolicy)
 }
 func (c *Conditions) GetInstallProtocolEq() InstallProtocolType {
-	return c.InstallProtocolEq
+	return valueOrZero(c.InstallProtocolEq)
 }
 func (lhs *Conditions) Equal(rhs *Conditions) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.CallPolicy != rhs.CallPolicy {
+	if !equalPtr(lhs.CallPolicy, rhs.CallPolicy) {
 		return false
 	}
 	if !lhs.MatchPrefixSet.Equal(&(rhs.MatchPrefixSet)) {
@@ -6687,7 +6705,7 @@ func (lhs *Conditions) Equal(rhs *Conditions) bool {
 	if !lhs.MatchTagSet.Equal(&(rhs.MatchTagSet)) {
 		return false
 	}
-	if lhs.InstallProtocolEq != rhs.InstallProtocolEq {
+	if !equalPtr(lhs.InstallProtocolEq, rhs.InstallProtocolEq) {
 		return false
 	}
 	if !lhs.IgpConditions.Equal(&(rhs.IgpConditions)) {
@@ -6707,7 +6725,7 @@ func (lhs *Conditions) Equal(rhs *Conditions) bool {
 type Statement struct {
 	// original -> rpol:name
 	// name of the policy statement.
-	Name string `mapstructure:"name" json:"name,omitempty"`
+	Name *string `mapstructure:"name" json:"name,omitempty"`
 	// original -> rpol:conditions
 	// Condition statements for this
 	// policy statement.
@@ -6719,13 +6737,13 @@ type Statement struct {
 }
 
 func (c *Statement) GetName() string {
-	return c.Name
+	return valueOrZero(c.Name)
 }
 func (lhs *Statement) Equal(rhs *Statement) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.Name != rhs.Name {
+	if !equalPtr(lhs.Name, rhs.Name) {
 		return false
 	}
 	if !lhs.Conditions.Equal(&(rhs.Conditions)) {
@@ -6746,20 +6764,20 @@ type PolicyDefinition struct {
 	// original -> rpol:name
 	// Name of the top-level policy definition -- this name
 	//  is used in references to the current policy.
-	Name string `mapstructure:"name" json:"name,omitempty"`
+	Name *string `mapstructure:"name" json:"name,omitempty"`
 	// original -> rpol:statements
 	// Enclosing container for policy statements.
 	Statements []Statement `mapstructure:"statements" json:"statements,omitempty"`
 }
 
 func (c *PolicyDefinition) GetName() string {
-	return c.Name
+	return valueOrZero(c.Name)
 }
 func (lhs *PolicyDefinition) Equal(rhs *PolicyDefinition) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.Name != rhs.Name {
+	if !equalPtr(lhs.Name, rhs.Name) {
 		return false
 	}
 	if len(lhs.Statements) != len(rhs.Statements) {
@@ -6776,20 +6794,20 @@ func (lhs *PolicyDefinition) Equal(rhs *PolicyDefinition) bool {
 // struct for container gobgp:large-community-set.
 type LargeCommunitySet struct {
 	// original -> gobgp:large-community-set-name
-	LargeCommunitySetName string `mapstructure:"large-community-set-name" json:"large-community-set-name,omitempty"`
+	LargeCommunitySetName *string `mapstructure:"large-community-set-name" json:"large-community-set-name,omitempty"`
 	// original -> gobgp:large-community
 	// extended community set member.
 	LargeCommunityList []string `mapstructure:"large-community-list" json:"large-community-list,omitempty"`
 }
 
 func (c *LargeCommunitySet) GetLargeCommunitySetName() string {
-	return c.LargeCommunitySetName
+	return valueOrZero(c.LargeCommunitySetName)
 }
 func (lhs *LargeCommunitySet) Equal(rhs *LargeCommunitySet) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.LargeCommunitySetName != rhs.LargeCommunitySetName {
+	if !equalPtr(lhs.LargeCommunitySetName, rhs.LargeCommunitySetName) {
 		return false
 	}
 	if len(lhs.LargeCommunityList) != len(rhs.LargeCommunityList) {
@@ -6809,20 +6827,20 @@ type AsPathSet struct {
 	// original -> bgp-pol:as-path-set-name
 	// name of the AS path set -- this is used to reference
 	// the set in match conditions.
-	AsPathSetName string `mapstructure:"as-path-set-name" json:"as-path-set-name,omitempty"`
+	AsPathSetName *string `mapstructure:"as-path-set-name" json:"as-path-set-name,omitempty"`
 	// original -> gobgp:as-path
 	// AS path expression.
 	AsPathList []string `mapstructure:"as-path-list" json:"as-path-list,omitempty"`
 }
 
 func (c *AsPathSet) GetAsPathSetName() string {
-	return c.AsPathSetName
+	return valueOrZero(c.AsPathSetName)
 }
 func (lhs *AsPathSet) Equal(rhs *AsPathSet) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.AsPathSetName != rhs.AsPathSetName {
+	if !equalPtr(lhs.AsPathSetName, rhs.AsPathSetName) {
 		return false
 	}
 	if len(lhs.AsPathList) != len(rhs.AsPathList) {
@@ -6842,20 +6860,20 @@ type ExtCommunitySet struct {
 	// original -> bgp-pol:ext-community-set-name
 	// name / label of the extended community set -- this is
 	// used to reference the set in match conditions.
-	ExtCommunitySetName string `mapstructure:"ext-community-set-name" json:"ext-community-set-name,omitempty"`
+	ExtCommunitySetName *string `mapstructure:"ext-community-set-name" json:"ext-community-set-name,omitempty"`
 	// original -> gobgp:ext-community
 	// extended community set member.
 	ExtCommunityList []string `mapstructure:"ext-community-list" json:"ext-community-list,omitempty"`
 }
 
 func (c *ExtCommunitySet) GetExtCommunitySetName() string {
-	return c.ExtCommunitySetName
+	return valueOrZero(c.ExtCommunitySetName)
 }
 func (lhs *ExtCommunitySet) Equal(rhs *ExtCommunitySet) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.ExtCommunitySetName != rhs.ExtCommunitySetName {
+	if !equalPtr(lhs.ExtCommunitySetName, rhs.ExtCommunitySetName) {
 		return false
 	}
 	if len(lhs.ExtCommunityList) != len(rhs.ExtCommunityList) {
@@ -6875,20 +6893,20 @@ type CommunitySet struct {
 	// original -> bgp-pol:community-set-name
 	// name / label of the community set -- this is used to
 	// reference the set in match conditions.
-	CommunitySetName string `mapstructure:"community-set-name" json:"community-set-name,omitempty"`
+	CommunitySetName *string `mapstructure:"community-set-name" json:"community-set-name,omitempty"`
 	// original -> gobgp:community
 	// community set member.
 	CommunityList []string `mapstructure:"community-list" json:"community-list,omitempty"`
 }
 
 func (c *CommunitySet) GetCommunitySetName() string {
-	return c.CommunitySetName
+	return valueOrZero(c.CommunitySetName)
 }
 func (lhs *CommunitySet) Equal(rhs *CommunitySet) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.CommunitySetName != rhs.CommunitySetName {
+	if !equalPtr(lhs.CommunitySetName, rhs.CommunitySetName) {
 		return false
 	}
 	if len(lhs.CommunityList) != len(rhs.CommunityList) {
@@ -6962,17 +6980,17 @@ func (lhs *BgpDefinedSets) Equal(rhs *BgpDefinedSets) bool {
 type Tag struct {
 	// original -> rpol:value
 	// Value of the tag set member.
-	Value TagType `mapstructure:"value" json:"value,omitempty"`
+	Value *TagType `mapstructure:"value" json:"value,omitempty"`
 }
 
 func (c *Tag) GetValue() TagType {
-	return c.Value
+	return valueOrZero(c.Value)
 }
 func (lhs *Tag) Equal(rhs *Tag) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.Value != rhs.Value {
+	if !equalPtr(lhs.Value, rhs.Value) {
 		return false
 	}
 	return true
@@ -6984,20 +7002,20 @@ type TagSet struct {
 	// original -> rpol:tag-set-name
 	// name / label of the tag set -- this is used to reference
 	// the set in match conditions.
-	TagSetName string `mapstructure:"tag-set-name" json:"tag-set-name,omitempty"`
+	TagSetName *string `mapstructure:"tag-set-name" json:"tag-set-name,omitempty"`
 	// original -> rpol:tag
 	// list of tags that are part of the tag set.
 	TagList []Tag `mapstructure:"tag-list" json:"tag-list,omitempty"`
 }
 
 func (c *TagSet) GetTagSetName() string {
-	return c.TagSetName
+	return valueOrZero(c.TagSetName)
 }
 func (lhs *TagSet) Equal(rhs *TagSet) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.TagSetName != rhs.TagSetName {
+	if !equalPtr(lhs.TagSetName, rhs.TagSetName) {
 		return false
 	}
 	if len(lhs.TagList) != len(rhs.TagList) {
@@ -7017,20 +7035,20 @@ type NeighborSet struct {
 	// original -> rpol:neighbor-set-name
 	// name / label of the neighbor set -- this is used to
 	// reference the set in match conditions.
-	NeighborSetName string `mapstructure:"neighbor-set-name" json:"neighbor-set-name,omitempty"`
+	NeighborSetName *string `mapstructure:"neighbor-set-name" json:"neighbor-set-name,omitempty"`
 	// original -> gobgp:neighbor-info
 	// neighbor ip address or prefix.
 	NeighborInfoList []string `mapstructure:"neighbor-info-list" json:"neighbor-info-list,omitempty"`
 }
 
 func (c *NeighborSet) GetNeighborSetName() string {
-	return c.NeighborSetName
+	return valueOrZero(c.NeighborSetName)
 }
 func (lhs *NeighborSet) Equal(rhs *NeighborSet) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.NeighborSetName != rhs.NeighborSetName {
+	if !equalPtr(lhs.NeighborSetName, rhs.NeighborSetName) {
 		return false
 	}
 	if len(lhs.NeighborInfoList) != len(rhs.NeighborInfoList) {
@@ -7066,20 +7084,20 @@ type Prefix struct {
 	// Example: 10.3.192.0/21 would be expressed as
 	// prefix: 10.3.192.0/21,
 	// masklength-range: exact.
-	MasklengthRange string `mapstructure:"masklength-range" json:"masklength-range,omitempty"`
+	MasklengthRange *string `mapstructure:"masklength-range" json:"masklength-range,omitempty"`
 	// original -> gobgp:rtc-prefix
 	// Route Target in RFC 4684 NLRI key form:
 	// <origin-as>:<route-target>[/<masklen>], where <route-target> follows
 	// the extended community Route Target notation. Mutually exclusive with
 	// ip-prefix.
-	RtcPrefix string `mapstructure:"rtc-prefix" json:"rtc-prefix,omitempty"`
+	RtcPrefix *string `mapstructure:"rtc-prefix" json:"rtc-prefix,omitempty"`
 }
 
 func (c *Prefix) GetMasklengthRange() string {
-	return c.MasklengthRange
+	return valueOrZero(c.MasklengthRange)
 }
 func (c *Prefix) GetRtcPrefix() string {
-	return c.RtcPrefix
+	return valueOrZero(c.RtcPrefix)
 }
 func (lhs *Prefix) Equal(rhs *Prefix) bool {
 	if lhs == nil || rhs == nil {
@@ -7088,10 +7106,10 @@ func (lhs *Prefix) Equal(rhs *Prefix) bool {
 	if lhs.IpPrefix != rhs.IpPrefix {
 		return false
 	}
-	if lhs.MasklengthRange != rhs.MasklengthRange {
+	if !equalPtr(lhs.MasklengthRange, rhs.MasklengthRange) {
 		return false
 	}
-	if lhs.RtcPrefix != rhs.RtcPrefix {
+	if !equalPtr(lhs.RtcPrefix, rhs.RtcPrefix) {
 		return false
 	}
 	return true
@@ -7103,20 +7121,20 @@ type PrefixSet struct {
 	// original -> rpol:prefix-set-name
 	// name / label of the prefix set -- this is used to
 	// reference the set in match conditions.
-	PrefixSetName string `mapstructure:"prefix-set-name" json:"prefix-set-name,omitempty"`
+	PrefixSetName *string `mapstructure:"prefix-set-name" json:"prefix-set-name,omitempty"`
 	// original -> rpol:prefix
 	// List of prefix expressions that are part of the set.
 	PrefixList []Prefix `mapstructure:"prefix-list" json:"prefix-list,omitempty"`
 }
 
 func (c *PrefixSet) GetPrefixSetName() string {
-	return c.PrefixSetName
+	return valueOrZero(c.PrefixSetName)
 }
 func (lhs *PrefixSet) Equal(rhs *PrefixSet) bool {
 	if lhs == nil || rhs == nil {
 		return false
 	}
-	if lhs.PrefixSetName != rhs.PrefixSetName {
+	if !equalPtr(lhs.PrefixSetName, rhs.PrefixSetName) {
 		return false
 	}
 	if len(lhs.PrefixList) != len(rhs.PrefixList) {

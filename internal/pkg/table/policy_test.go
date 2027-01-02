@@ -42,8 +42,8 @@ func TestSetPeerPolicyAtomic(t *testing.T) {
 			r.policyMap["new"] = &Policy{Name: "new"}
 			initial := oc.ApplyPolicy{Config: oc.ApplyPolicyConfig{
 				ImportPolicyList: []string{"old"}, ExportPolicyList: []string{"old"},
-				DefaultImportPolicy: oc.DEFAULT_POLICY_TYPE_REJECT_ROUTE,
-				DefaultExportPolicy: oc.DEFAULT_POLICY_TYPE_REJECT_ROUTE,
+				DefaultImportPolicy: new(oc.DEFAULT_POLICY_TYPE_REJECT_ROUTE),
+				DefaultExportPolicy: new(oc.DEFAULT_POLICY_TYPE_REJECT_ROUTE),
 			}}
 			require.NoError(t, r.SetPeerPolicy("peer", initial))
 			before := *r.assignmentMap["peer"]
@@ -178,21 +178,21 @@ func TestDeletePolicyPreserve(t *testing.T) {
 
 func TestStatementRemoveSeveral(t *testing.T) {
 	newStatement := func(conds oc.Conditions, actions oc.Actions) *Statement {
-		s, err := NewStatement(oc.Statement{Name: "st", Conditions: conds, Actions: actions})
+		s, err := NewStatement(oc.Statement{Name: new("st"), Conditions: conds, Actions: actions})
 		require.NoError(t, err)
 		return s
 	}
-	length := oc.AsPathLength{Operator: oc.ATTRIBUTE_COMPARISON_EQ, Value: 1}
-	count := oc.CommunityCount{Operator: oc.ATTRIBUTE_COMPARISON_EQ, Value: 1}
+	length := oc.AsPathLength{Operator: new(oc.ATTRIBUTE_COMPARISON_EQ), Value: new(uint32(1))}
+	count := oc.CommunityCount{Operator: new(oc.ATTRIBUTE_COMPARISON_EQ), Value: new(uint32(1))}
 	conds := oc.Conditions{BgpConditions: oc.BgpConditions{
 		AsPathLength:         length,
 		CommunityCount:       count,
-		RpkiValidationResult: oc.RPKI_VALIDATION_RESULT_TYPE_INVALID,
+		RpkiValidationResult: new(oc.RPKI_VALIDATION_RESULT_TYPE_INVALID),
 	}}
 	actions := oc.Actions{BgpActions: oc.BgpActions{
-		SetMed:       "100",
-		SetLocalPref: 200,
-		SetNextHop:   "self",
+		SetMed:       new(oc.BgpSetMedType("100")),
+		SetLocalPref: new(uint32(200)),
+		SetNextHop:   new(oc.BgpNextHopType("self")),
 	}}
 
 	// The first two of three go, and the last one stays.
@@ -201,11 +201,11 @@ func TestStatementRemoveSeveral(t *testing.T) {
 	require.Len(t, s.ModActions, 3)
 	require.NoError(t, s.Remove(newStatement(
 		oc.Conditions{BgpConditions: oc.BgpConditions{AsPathLength: length, CommunityCount: count}},
-		oc.Actions{BgpActions: oc.BgpActions{SetMed: "100", SetLocalPref: 200}},
+		oc.Actions{BgpActions: oc.BgpActions{SetMed: new(oc.BgpSetMedType("100")), SetLocalPref: new(uint32(200))}},
 	)))
 	assert.Equal(t, newStatement(
-		oc.Conditions{BgpConditions: oc.BgpConditions{RpkiValidationResult: oc.RPKI_VALIDATION_RESULT_TYPE_INVALID}},
-		oc.Actions{BgpActions: oc.BgpActions{SetNextHop: "self"}},
+		oc.Conditions{BgpConditions: oc.BgpConditions{RpkiValidationResult: new(oc.RPKI_VALIDATION_RESULT_TYPE_INVALID)}},
+		oc.Actions{BgpActions: oc.BgpActions{SetNextHop: new(oc.BgpNextHopType("self"))}},
 	).ToConfig(), s.ToConfig())
 
 	// All of them go.
@@ -256,7 +256,7 @@ func TestDeletePolicyUnknownStatement(t *testing.T) {
 func TestRegularPeerPolicyDirections(t *testing.T) {
 	r := NewRoutingPolicy(logger)
 	require.NoError(t, r.Initialize())
-	c := oc.ApplyPolicy{Config: oc.ApplyPolicyConfig{DefaultImportPolicy: oc.DEFAULT_POLICY_TYPE_REJECT_ROUTE}}
+	c := oc.ApplyPolicy{Config: oc.ApplyPolicyConfig{DefaultImportPolicy: new(oc.DEFAULT_POLICY_TYPE_REJECT_ROUTE)}}
 	require.NoError(t, r.SetPeerPolicy("192.0.2.1", c))
 	rt, _, err := r.GetPolicyAssignment("192.0.2.1", POLICY_DIRECTION_IMPORT)
 	require.NoError(t, err)
@@ -265,7 +265,7 @@ func TestRegularPeerPolicyDirections(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, ROUTE_TYPE_NONE, rt)
 	require.Empty(t, policies)
-	c.Config.DefaultImportPolicy = oc.DEFAULT_POLICY_TYPE_ACCEPT_ROUTE
+	c.Config.DefaultImportPolicy = new(oc.DEFAULT_POLICY_TYPE_ACCEPT_ROUTE)
 	c.Config.ExportPolicyList = []string{"missing"}
 	require.ErrorContains(t, r.SetPeerPolicy("192.0.2.1", c), "not found policy missing")
 	rt, _, err = r.GetPolicyAssignment("192.0.2.1", POLICY_DIRECTION_IMPORT)
@@ -301,7 +301,7 @@ func TestPolicyAssignmentConfigDefaults(t *testing.T) {
 	check()
 	require.NoError(t, r.AddPolicy(&Policy{Name: "continue"}, false))
 	require.NoError(t, r.SetPeerPolicy("192.0.2.1", oc.ApplyPolicy{Config: oc.ApplyPolicyConfig{
-		ImportPolicyList: []string{"continue"}, DefaultExportPolicy: oc.DEFAULT_POLICY_TYPE_REJECT_ROUTE,
+		ImportPolicyList: []string{"continue"}, DefaultExportPolicy: new(oc.DEFAULT_POLICY_TYPE_REJECT_ROUTE),
 	}}))
 	rt, policies, err := r.GetPolicyAssignment("192.0.2.1", POLICY_DIRECTION_IMPORT)
 	require.NoError(t, err)
@@ -318,15 +318,15 @@ func TestResetUnresolvedPeerPolicy(t *testing.T) {
 			r := NewRoutingPolicy(logger)
 			c := oc.ApplyPolicy{Config: oc.ApplyPolicyConfig{
 				ImportPolicyList: []string{"missing"}, ExportPolicyList: []string{"valid"},
-				DefaultImportPolicy: oc.DEFAULT_POLICY_TYPE_ACCEPT_ROUTE,
-				DefaultExportPolicy: oc.DEFAULT_POLICY_TYPE_ACCEPT_ROUTE,
+				DefaultImportPolicy: new(oc.DEFAULT_POLICY_TYPE_ACCEPT_ROUTE),
+				DefaultExportPolicy: new(oc.DEFAULT_POLICY_TYPE_ACCEPT_ROUTE),
 			}}
 			other := POLICY_DIRECTION_EXPORT
 			if dir == POLICY_DIRECTION_EXPORT {
 				c.Config.ImportPolicyList, c.Config.ExportPolicyList = c.Config.ExportPolicyList, c.Config.ImportPolicyList
 				other = POLICY_DIRECTION_IMPORT
 			}
-			require.NoError(t, r.Reset(&oc.RoutingPolicy{PolicyDefinitions: []oc.PolicyDefinition{{Name: "valid"}}}, map[string]oc.ApplyPolicy{
+			require.NoError(t, r.Reset(&oc.RoutingPolicy{PolicyDefinitions: []oc.PolicyDefinition{{Name: new("valid")}}}, map[string]oc.ApplyPolicy{
 				"peer": c, GLOBAL_RIB_NAME: c,
 			}))
 			def, policies, err := r.GetPolicyAssignment("peer", dir)
@@ -355,7 +355,7 @@ func TestDeletePeerPolicy(t *testing.T) {
 	require.NoError(t, err)
 
 	id := "10.0.0.1"
-	err = r.AddPolicyAssignment(id, POLICY_DIRECTION_IMPORT, []*oc.PolicyDefinition{{Name: "p1"}}, ROUTE_TYPE_ACCEPT)
+	err = r.AddPolicyAssignment(id, POLICY_DIRECTION_IMPORT, []*oc.PolicyDefinition{{Name: new("p1")}}, ROUTE_TYPE_ACCEPT)
 	require.NoError(t, err)
 
 	_, ps, err := r.GetPolicyAssignment(id, POLICY_DIRECTION_IMPORT)
@@ -369,7 +369,7 @@ func TestDeletePeerPolicy(t *testing.T) {
 	assert.Len(t, ps, 0, "the assignment must be gone")
 
 	// The global assignment is not touched.
-	err = r.AddPolicyAssignment(GLOBAL_RIB_NAME, POLICY_DIRECTION_IMPORT, []*oc.PolicyDefinition{{Name: "p1"}}, ROUTE_TYPE_ACCEPT)
+	err = r.AddPolicyAssignment(GLOBAL_RIB_NAME, POLICY_DIRECTION_IMPORT, []*oc.PolicyDefinition{{Name: new("p1")}}, ROUTE_TYPE_ACCEPT)
 	require.NoError(t, err)
 	r.DeletePeerPolicy(id)
 	_, ps, err = r.GetPolicyAssignment(GLOBAL_RIB_NAME, POLICY_DIRECTION_IMPORT)
@@ -398,7 +398,7 @@ func TestDeletePolicyInUse(t *testing.T) {
 			t.Run(id+"/"+dir.String(), func(t *testing.T) {
 				r := newPolicy(t)
 
-				err := r.AddPolicyAssignment(id, dir, []*oc.PolicyDefinition{{Name: "p1"}}, ROUTE_TYPE_ACCEPT)
+				err := r.AddPolicyAssignment(id, dir, []*oc.PolicyDefinition{{Name: new("p1")}}, ROUTE_TYPE_ACCEPT)
 				require.NoError(t, err)
 
 				err = r.DeletePolicy(&Policy{Name: "p1"}, true, true)
@@ -433,13 +433,13 @@ func TestPrefixCalcurateNoRange(t *testing.T) {
 	updateMsg := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
 	path := ProcessMessage(updateMsg, peer, time.Now(), false)[0]
 	// test
-	pl1, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("10.10.0.0/24"), MasklengthRange: ""})
+	pl1, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("10.10.0.0/24"), MasklengthRange: new("")})
 	match1 := pl1.Match(path)
 	assert.Equal(t, true, match1)
-	pl2, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("10.10.0.0/23"), MasklengthRange: ""})
+	pl2, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("10.10.0.0/23"), MasklengthRange: new("")})
 	match2 := pl2.Match(path)
 	assert.Equal(t, false, match2)
-	pl3, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("10.10.0.0/16"), MasklengthRange: "21..24"})
+	pl3, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("10.10.0.0/16"), MasklengthRange: new("21..24")})
 	match3 := pl3.Match(path)
 	assert.Equal(t, true, match3)
 }
@@ -457,10 +457,10 @@ func TestPrefixCalcurateAddress(t *testing.T) {
 	updateMsg := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
 	path := ProcessMessage(updateMsg, peer, time.Now(), false)[0]
 	// test
-	pl1, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("10.11.0.0/16"), MasklengthRange: "21..24"})
+	pl1, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("10.11.0.0/16"), MasklengthRange: new("21..24")})
 	match1 := pl1.Match(path)
 	assert.Equal(t, false, match1)
-	pl2, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("10.10.0.0/16"), MasklengthRange: "21..24"})
+	pl2, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("10.10.0.0/16"), MasklengthRange: new("21..24")})
 	match2 := pl2.Match(path)
 	assert.Equal(t, true, match2)
 }
@@ -478,10 +478,10 @@ func TestPrefixCalcurateLength(t *testing.T) {
 	updateMsg := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
 	path := ProcessMessage(updateMsg, peer, time.Now(), false)[0]
 	// test
-	pl1, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("10.10.64.0/24"), MasklengthRange: "21..24"})
+	pl1, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("10.10.64.0/24"), MasklengthRange: new("21..24")})
 	match1 := pl1.Match(path)
 	assert.Equal(t, false, match1)
-	pl2, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("10.10.64.0/16"), MasklengthRange: "21..24"})
+	pl2, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("10.10.64.0/16"), MasklengthRange: new("21..24")})
 	match2 := pl2.Match(path)
 	assert.Equal(t, true, match2)
 }
@@ -499,13 +499,13 @@ func TestPrefixCalcurateLengthRange(t *testing.T) {
 	updateMsg := bgp.NewBGPUpdateMessage(nil, pathAttributes, []bgp.PathNLRI{{NLRI: nlri}})
 	path := ProcessMessage(updateMsg, peer, time.Now(), false)[0]
 	// test
-	pl1, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("10.10.0.0/16"), MasklengthRange: "21..23"})
+	pl1, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("10.10.0.0/16"), MasklengthRange: new("21..23")})
 	match1 := pl1.Match(path)
 	assert.Equal(t, false, match1)
-	pl2, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("10.10.0.0/16"), MasklengthRange: "25..26"})
+	pl2, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("10.10.0.0/16"), MasklengthRange: new("25..26")})
 	match2 := pl2.Match(path)
 	assert.Equal(t, false, match2)
-	pl3, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("10.10.0.0/16"), MasklengthRange: "21..24"})
+	pl3, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("10.10.0.0/16"), MasklengthRange: new("21..24")})
 	match3 := pl3.Match(path)
 	assert.Equal(t, true, match3)
 }
@@ -523,13 +523,13 @@ func TestPrefixCalcurateNoRangeIPv6(t *testing.T) {
 	updateMsg := bgp.NewBGPUpdateMessage(nil, pathAttributes, nil)
 	path := ProcessMessage(updateMsg, peer, time.Now(), false)[0]
 	// test
-	pl1, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("2001:123:123::/48"), MasklengthRange: ""})
+	pl1, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("2001:123:123::/48"), MasklengthRange: new("")})
 	match1 := pl1.Match(path)
 	assert.Equal(t, false, match1)
-	pl2, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("2001:123:123:1::/64"), MasklengthRange: ""})
+	pl2, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("2001:123:123:1::/64"), MasklengthRange: new("")})
 	match2 := pl2.Match(path)
 	assert.Equal(t, true, match2)
-	pl3, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("2001:123:123::/48"), MasklengthRange: "64..80"})
+	pl3, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("2001:123:123::/48"), MasklengthRange: new("64..80")})
 	match3 := pl3.Match(path)
 	assert.Equal(t, true, match3)
 }
@@ -547,10 +547,10 @@ func TestPrefixCalcurateAddressIPv6(t *testing.T) {
 	updateMsg := bgp.NewBGPUpdateMessage(nil, pathAttributes, nil)
 	path := ProcessMessage(updateMsg, peer, time.Now(), false)[0]
 	// test
-	pl1, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("2001:123:128::/48"), MasklengthRange: "64..80"})
+	pl1, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("2001:123:128::/48"), MasklengthRange: new("64..80")})
 	match1 := pl1.Match(path)
 	assert.Equal(t, false, match1)
-	pl2, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("2001:123:123::/48"), MasklengthRange: "64..80"})
+	pl2, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("2001:123:123::/48"), MasklengthRange: new("64..80")})
 	match2 := pl2.Match(path)
 	assert.Equal(t, true, match2)
 }
@@ -568,10 +568,10 @@ func TestPrefixCalcurateLengthIPv6(t *testing.T) {
 	updateMsg := bgp.NewBGPUpdateMessage(nil, pathAttributes, nil)
 	path := ProcessMessage(updateMsg, peer, time.Now(), false)[0]
 	// test
-	pl1, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("2001:123:123:64::/64"), MasklengthRange: "64..80"})
+	pl1, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("2001:123:123:64::/64"), MasklengthRange: new("64..80")})
 	match1 := pl1.Match(path)
 	assert.Equal(t, false, match1)
-	pl2, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("2001:123:123:64::/48"), MasklengthRange: "64..80"})
+	pl2, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("2001:123:123:64::/48"), MasklengthRange: new("64..80")})
 	match2 := pl2.Match(path)
 	assert.Equal(t, true, match2)
 }
@@ -589,13 +589,13 @@ func TestPrefixCalcurateLengthRangeIPv6(t *testing.T) {
 	updateMsg := bgp.NewBGPUpdateMessage(nil, pathAttributes, nil)
 	path := ProcessMessage(updateMsg, peer, time.Now(), false)[0]
 	// test
-	pl1, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("2001:123:123::/48"), MasklengthRange: "62..63"})
+	pl1, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("2001:123:123::/48"), MasklengthRange: new("62..63")})
 	match1 := pl1.Match(path)
 	assert.Equal(t, false, match1)
-	pl2, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("2001:123:123::/48"), MasklengthRange: "65..66"})
+	pl2, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("2001:123:123::/48"), MasklengthRange: new("65..66")})
 	match2 := pl2.Match(path)
 	assert.Equal(t, false, match2)
-	pl3, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("2001:123:123::/48"), MasklengthRange: "63..65"})
+	pl3, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("2001:123:123::/48"), MasklengthRange: new("63..65")})
 	match3 := pl3.Match(path)
 	assert.Equal(t, true, match3)
 }
@@ -742,10 +742,10 @@ func TestPolicyRejectOnlyPrefixSet(t *testing.T) {
 
 	// rtc-prefix-set: reject the matching RTC NLRI, pass the non-matching one.
 	rtcPs := oc.PrefixSet{
-		PrefixSetName: "ps2",
+		PrefixSetName: new("ps2"),
 		PrefixList: []oc.Prefix{{
-			RtcPrefix:       "65001:65000:100/96",
-			MasklengthRange: "96..96",
+			RtcPrefix:       new("65001:65000:100/96"),
+			MasklengthRange: new("96..96"),
 		}},
 	}
 	ds2 := oc.DefinedSets{PrefixSets: []oc.PrefixSet{rtcPs}}
@@ -907,8 +907,8 @@ func TestAsPathLengthConditionEvaluate(t *testing.T) {
 
 	// create match condition
 	asPathLength := oc.AsPathLength{
-		Operator: "eq",
-		Value:    5,
+		Operator: new(oc.AttributeComparison("eq")),
+		Value:    new(uint32(5)),
 	}
 	c, _ := NewAsPathLengthCondition(asPathLength)
 
@@ -917,8 +917,8 @@ func TestAsPathLengthConditionEvaluate(t *testing.T) {
 
 	// create match condition
 	asPathLength = oc.AsPathLength{
-		Operator: "ge",
-		Value:    3,
+		Operator: new(oc.AttributeComparison("ge")),
+		Value:    new(uint32(3)),
 	}
 	c, _ = NewAsPathLengthCondition(asPathLength)
 
@@ -927,8 +927,8 @@ func TestAsPathLengthConditionEvaluate(t *testing.T) {
 
 	// create match condition
 	asPathLength = oc.AsPathLength{
-		Operator: "le",
-		Value:    3,
+		Operator: new(oc.AttributeComparison("le")),
+		Value:    new(uint32(3)),
 	}
 	c, _ = NewAsPathLengthCondition(asPathLength)
 
@@ -990,7 +990,7 @@ func TestPolicyMatchAndAcceptLocalPrefEqCondition(t *testing.T) {
 	localPrefEq := uint32(100)
 
 	s := createStatement("statement1", "ps1", "ns1", true)
-	s.Conditions.BgpConditions.LocalPrefEq = localPrefEq
+	s.Conditions.BgpConditions.LocalPrefEq = new(localPrefEq)
 	pd := createPolicyDefinition("pd1", s)
 	pl := createRoutingPolicy(ds, pd)
 
@@ -1028,7 +1028,7 @@ func TestPolicyMatchAndRejectLocalPrefEqCondition(t *testing.T) {
 	localPrefEq := uint32(200)
 
 	s := createStatement("statement1", "ps1", "ns1", false)
-	s.Conditions.BgpConditions.LocalPrefEq = localPrefEq
+	s.Conditions.BgpConditions.LocalPrefEq = new(localPrefEq)
 	pd := createPolicyDefinition("pd1", s)
 	pl := createRoutingPolicy(ds, pd)
 
@@ -1101,7 +1101,7 @@ func TestPolicyMatchAndAcceptMedEqCondition(t *testing.T) {
 	medEq := uint32(100)
 
 	s := createStatement("statement1", "ps1", "ns1", true)
-	s.Conditions.BgpConditions.MedEq = medEq
+	s.Conditions.BgpConditions.MedEq = new(medEq)
 	pd := createPolicyDefinition("pd1", s)
 	pl := createRoutingPolicy(ds, pd)
 
@@ -1141,7 +1141,7 @@ func TestPolicyMatchAndRejectMedEqCondition(t *testing.T) {
 	medEq := uint32(200)
 
 	s := createStatement("statement1", "ps1", "ns1", false)
-	s.Conditions.BgpConditions.MedEq = medEq
+	s.Conditions.BgpConditions.MedEq = new(medEq)
 	pd := createPolicyDefinition("pd1", s)
 	pl := createRoutingPolicy(ds, pd)
 
@@ -1311,8 +1311,8 @@ func TestSetNextHop(t *testing.T) {
 
 	t.Run("custom", func(t *testing.T) {
 		s1 := createStatement("statement1", "ps", "ns", true)
-		s1.Actions.BgpActions.SetNextHop = oc.BgpNextHopType("10.2.2.2")
-		s1.Actions.RouteDisposition = oc.ROUTE_DISPOSITION_NONE
+		s1.Actions.BgpActions.SetNextHop = new(oc.BgpNextHopType("10.2.2.2"))
+		s1.Actions.RouteDisposition = new(oc.ROUTE_DISPOSITION_NONE)
 		s2 := createStatement("statement2", "ps", "ns", true)
 		s2.Conditions.BgpConditions.NextHopInList = []netip.Addr{netip.MustParseAddr("10.2.2.2")}
 		pd := createPolicyDefinition("pd1", s1, s2)
@@ -1331,8 +1331,8 @@ func TestSetNextHop(t *testing.T) {
 
 	t.Run("self", func(t *testing.T) {
 		s1 := createStatement("statement1", "ps", "ns", true)
-		s1.Actions.BgpActions.SetNextHop = oc.BgpNextHopType("self")
-		s1.Actions.RouteDisposition = oc.ROUTE_DISPOSITION_NONE
+		s1.Actions.BgpActions.SetNextHop = new(oc.BgpNextHopType("self"))
+		s1.Actions.RouteDisposition = new(oc.ROUTE_DISPOSITION_NONE)
 		s2 := createStatement("statement2", "ps", "ns", true)
 		s2.Conditions.BgpConditions.NextHopInList = []netip.Addr{netip.MustParseAddr("20.0.0.1")}
 		pd := createPolicyDefinition("pd1", s1, s2)
@@ -1351,8 +1351,8 @@ func TestSetNextHop(t *testing.T) {
 
 	t.Run("peer-address", func(t *testing.T) {
 		s1 := createStatement("statement1", "ps", "ns", true)
-		s1.Actions.BgpActions.SetNextHop = oc.BgpNextHopType("peer-address")
-		s1.Actions.RouteDisposition = oc.ROUTE_DISPOSITION_NONE
+		s1.Actions.BgpActions.SetNextHop = new(oc.BgpNextHopType("peer-address"))
+		s1.Actions.RouteDisposition = new(oc.ROUTE_DISPOSITION_NONE)
 		s2 := createStatement("statement2", "ps", "ns", true)
 		s2.Conditions.BgpConditions.NextHopInList = []netip.Addr{netip.MustParseAddr("10.0.0.2")}
 		pd := createPolicyDefinition("pd1", s1, s2)
@@ -1397,8 +1397,8 @@ func TestAsPathLengthConditionWithOtherCondition(t *testing.T) {
 
 	// create match condition
 	asPathLength := oc.AsPathLength{
-		Operator: "le",
-		Value:    10,
+		Operator: new(oc.AttributeComparison("le")),
+		Value:    new(uint32(10)),
 	}
 
 	s := createStatement("statement1", "ps1", "ns1", false)
@@ -1445,8 +1445,8 @@ func TestAs4PathLengthConditionEvaluate(t *testing.T) {
 
 	// create match condition
 	asPathLength := oc.AsPathLength{
-		Operator: "eq",
-		Value:    5,
+		Operator: new(oc.AttributeComparison("eq")),
+		Value:    new(uint32(5)),
 	}
 	c, _ := NewAsPathLengthCondition(asPathLength)
 
@@ -1455,8 +1455,8 @@ func TestAs4PathLengthConditionEvaluate(t *testing.T) {
 
 	// create match condition
 	asPathLength = oc.AsPathLength{
-		Operator: "ge",
-		Value:    3,
+		Operator: new(oc.AttributeComparison("ge")),
+		Value:    new(uint32(3)),
 	}
 	c, _ = NewAsPathLengthCondition(asPathLength)
 
@@ -1465,8 +1465,8 @@ func TestAs4PathLengthConditionEvaluate(t *testing.T) {
 
 	// create match condition
 	asPathLength = oc.AsPathLength{
-		Operator: "le",
-		Value:    3,
+		Operator: new(oc.AttributeComparison("le")),
+		Value:    new(uint32(3)),
 	}
 	c, _ = NewAsPathLengthCondition(asPathLength)
 
@@ -1521,8 +1521,8 @@ func TestAs4PathLengthConditionWithOtherCondition(t *testing.T) {
 
 	// create match condition
 	asPathLength := oc.AsPathLength{
-		Operator: "le",
-		Value:    10,
+		Operator: new(oc.AttributeComparison("le")),
+		Value:    new(uint32(10)),
 	}
 
 	s := createStatement("statement1", "ps1", "ns1", false)
@@ -1567,32 +1567,32 @@ func TestAsPathConditionEvaluate(t *testing.T) {
 
 	// create match condition
 	asPathSet1 := oc.AsPathSet{
-		AsPathSetName: "asset1",
+		AsPathSetName: new("asset1"),
 		AsPathList:    []string{"^65001"},
 	}
 
 	asPathSet2 := oc.AsPathSet{
-		AsPathSetName: "asset2",
+		AsPathSetName: new("asset2"),
 		AsPathList:    []string{"65005$"},
 	}
 
 	asPathSet3 := oc.AsPathSet{
-		AsPathSetName: "asset3",
+		AsPathSetName: new("asset3"),
 		AsPathList:    []string{"65004", "65005$"},
 	}
 
 	asPathSet4 := oc.AsPathSet{
-		AsPathSetName: "asset4",
+		AsPathSetName: new("asset4"),
 		AsPathList:    []string{"65000$"},
 	}
 
 	asPathSet5 := oc.AsPathSet{
-		AsPathSetName: "asset5",
+		AsPathSetName: new("asset5"),
 		AsPathList:    []string{"65010"},
 	}
 
 	asPathSet6 := oc.AsPathSet{
-		AsPathSetName: "asset6",
+		AsPathSetName: new("asset6"),
 		AsPathList:    []string{"^65010$"},
 	}
 
@@ -1607,8 +1607,8 @@ func TestAsPathConditionEvaluate(t *testing.T) {
 
 	createAspathC := func(name string, option oc.MatchSetOptionsType) *AsPathCondition {
 		matchSet := oc.MatchAsPathSet{}
-		matchSet.AsPathSet = name
-		matchSet.MatchSetOptions = option
+		matchSet.AsPathSet = new(name)
+		matchSet.MatchSetOptions = new(option)
 		p, _ := NewAsPathCondition(matchSet)
 		if v, ok := m[name]; ok {
 			p.set = v.(*AsPathSet)
@@ -1655,47 +1655,47 @@ func TestMultipleAsPathConditionEvaluate(t *testing.T) {
 
 	// create match condition
 	asPathSet1 := oc.AsPathSet{
-		AsPathSetName: "asset1",
+		AsPathSetName: new("asset1"),
 		AsPathList:    []string{"^65001_65000"},
 	}
 
 	asPathSet2 := oc.AsPathSet{
-		AsPathSetName: "asset2",
+		AsPathSetName: new("asset2"),
 		AsPathList:    []string{"65004_65005$"},
 	}
 
 	asPathSet3 := oc.AsPathSet{
-		AsPathSetName: "asset3",
+		AsPathSetName: new("asset3"),
 		AsPathList:    []string{"65001_65000_54000"},
 	}
 
 	asPathSet4 := oc.AsPathSet{
-		AsPathSetName: "asset4",
+		AsPathSetName: new("asset4"),
 		AsPathList:    []string{"54000_65004_65005"},
 	}
 
 	asPathSet5 := oc.AsPathSet{
-		AsPathSetName: "asset5",
+		AsPathSetName: new("asset5"),
 		AsPathList:    []string{"^65001 65000 54000 65004 65005$"},
 	}
 
 	asPathSet6 := oc.AsPathSet{
-		AsPathSetName: "asset6",
+		AsPathSetName: new("asset6"),
 		AsPathList:    []string{".*_[0-9]+_65005"},
 	}
 
 	asPathSet7 := oc.AsPathSet{
-		AsPathSetName: "asset7",
+		AsPathSetName: new("asset7"),
 		AsPathList:    []string{".*_5[0-9]+_[0-9]+"},
 	}
 
 	asPathSet8 := oc.AsPathSet{
-		AsPathSetName: "asset8",
+		AsPathSetName: new("asset8"),
 		AsPathList:    []string{"6[0-9]+_6[0-9]+_5[0-9]+"},
 	}
 
 	asPathSet9 := oc.AsPathSet{
-		AsPathSetName: "asset9",
+		AsPathSetName: new("asset9"),
 		AsPathList:    []string{"6[0-9]+__6[0-9]+"},
 	}
 
@@ -1710,8 +1710,8 @@ func TestMultipleAsPathConditionEvaluate(t *testing.T) {
 
 	createAspathC := func(name string, option oc.MatchSetOptionsType) *AsPathCondition {
 		matchSet := oc.MatchAsPathSet{}
-		matchSet.AsPathSet = name
-		matchSet.MatchSetOptions = option
+		matchSet.AsPathSet = new(name)
+		matchSet.MatchSetOptions = new(option)
 		p, _ := NewAsPathCondition(matchSet)
 		if v, ok := m[name]; ok {
 			p.set = v.(*AsPathSet)
@@ -1801,12 +1801,12 @@ func TestAsPathCondition(t *testing.T) {
 
 	for k, v := range tests {
 		s, _ := NewAsPathSet(oc.AsPathSet{
-			AsPathSetName: k,
+			AsPathSetName: new(k),
 			AsPathList:    []string{k},
 		})
 		c, _ := NewAsPathCondition(oc.MatchAsPathSet{
-			AsPathSet:       k,
-			MatchSetOptions: oc.MATCH_SET_OPTIONS_TYPE_ANY,
+			AsPathSet:       new(k),
+			MatchSetOptions: new(oc.MATCH_SET_OPTIONS_TYPE_ANY),
 		})
 		c.set = s
 		for _, a := range v {
@@ -1841,7 +1841,7 @@ func TestAsPathConditionWithOtherCondition(t *testing.T) {
 
 	// create policy
 	asPathSet := oc.AsPathSet{
-		AsPathSetName: "asset1",
+		AsPathSetName: new("asset1"),
 		AsPathList:    []string{"65005$"},
 	}
 
@@ -1854,7 +1854,7 @@ func TestAsPathConditionWithOtherCondition(t *testing.T) {
 	ds.BgpDefinedSets.AsPathSets = []oc.AsPathSet{asPathSet}
 
 	s := createStatement("statement1", "ps1", "ns1", false)
-	s.Conditions.BgpConditions.MatchAsPathSet.AsPathSet = "asset1"
+	s.Conditions.BgpConditions.MatchAsPathSet.AsPathSet = new("asset1")
 
 	pd := createPolicyDefinition("pd1", s)
 	pl := createRoutingPolicy(ds, pd)
@@ -1904,17 +1904,17 @@ func TestAs4PathConditionEvaluate(t *testing.T) {
 
 	// create match condition
 	asPathSet1 := oc.AsPathSet{
-		AsPathSetName: "asset1",
+		AsPathSetName: new("asset1"),
 		AsPathList:    []string{fmt.Sprintf("^%d", createAs4Value("65001.1"))},
 	}
 
 	asPathSet2 := oc.AsPathSet{
-		AsPathSetName: "asset2",
+		AsPathSetName: new("asset2"),
 		AsPathList:    []string{fmt.Sprintf("%d$", createAs4Value("65005.1"))},
 	}
 
 	asPathSet3 := oc.AsPathSet{
-		AsPathSetName: "asset3",
+		AsPathSetName: new("asset3"),
 		AsPathList: []string{
 			fmt.Sprintf("%d", createAs4Value("65004.1")),
 			fmt.Sprintf("%d$", createAs4Value("65005.1")),
@@ -1922,21 +1922,21 @@ func TestAs4PathConditionEvaluate(t *testing.T) {
 	}
 
 	asPathSet4 := oc.AsPathSet{
-		AsPathSetName: "asset4",
+		AsPathSetName: new("asset4"),
 		AsPathList: []string{
 			fmt.Sprintf("%d$", createAs4Value("65000.1")),
 		},
 	}
 
 	asPathSet5 := oc.AsPathSet{
-		AsPathSetName: "asset5",
+		AsPathSetName: new("asset5"),
 		AsPathList: []string{
 			fmt.Sprintf("%d", createAs4Value("65010.1")),
 		},
 	}
 
 	asPathSet6 := oc.AsPathSet{
-		AsPathSetName: "asset6",
+		AsPathSetName: new("asset6"),
 		AsPathList: []string{
 			fmt.Sprintf("%d$", createAs4Value("65010.1")),
 		},
@@ -1953,8 +1953,8 @@ func TestAs4PathConditionEvaluate(t *testing.T) {
 
 	createAspathC := func(name string, option oc.MatchSetOptionsType) *AsPathCondition {
 		matchSet := oc.MatchAsPathSet{}
-		matchSet.AsPathSet = name
-		matchSet.MatchSetOptions = option
+		matchSet.AsPathSet = new(name)
+		matchSet.MatchSetOptions = new(option)
 		p, _ := NewAsPathCondition(matchSet)
 		if v, ok := m[name]; ok {
 			p.set = v.(*AsPathSet)
@@ -2010,59 +2010,59 @@ func TestMultipleAs4PathConditionEvaluate(t *testing.T) {
 
 	// create match condition
 	asPathSet1 := oc.AsPathSet{
-		AsPathSetName: "asset1",
+		AsPathSetName: new("asset1"),
 		AsPathList: []string{
 			fmt.Sprintf("^%d_%d", createAs4Value("65001.1"), createAs4Value("65000.1")),
 		},
 	}
 
 	asPathSet2 := oc.AsPathSet{
-		AsPathSetName: "asset2",
+		AsPathSetName: new("asset2"),
 		AsPathList: []string{
 			fmt.Sprintf("%d_%d$", createAs4Value("65004.1"), createAs4Value("65005.1")),
 		},
 	}
 
 	asPathSet3 := oc.AsPathSet{
-		AsPathSetName: "asset3",
+		AsPathSetName: new("asset3"),
 		AsPathList: []string{
 			fmt.Sprintf("%d_%d_%d", createAs4Value("65001.1"), createAs4Value("65000.1"), createAs4Value("54000.1")),
 		},
 	}
 
 	asPathSet4 := oc.AsPathSet{
-		AsPathSetName: "asset4",
+		AsPathSetName: new("asset4"),
 		AsPathList: []string{
 			fmt.Sprintf("%d_%d_%d", createAs4Value("54000.1"), createAs4Value("65004.1"), createAs4Value("65005.1")),
 		},
 	}
 
 	asPathSet5 := oc.AsPathSet{
-		AsPathSetName: "asset5",
+		AsPathSetName: new("asset5"),
 		AsPathList: []string{
 			fmt.Sprintf("^%d %d %d %d %d$", createAs4Value("65001.1"), createAs4Value("65000.1"), createAs4Value("54000.1"), createAs4Value("65004.1"), createAs4Value("65005.1")),
 		},
 	}
 
 	asPathSet6 := oc.AsPathSet{
-		AsPathSetName: "asset6",
+		AsPathSetName: new("asset6"),
 		AsPathList: []string{
 			fmt.Sprintf(".*_[0-9]+_%d", createAs4Value("65005.1")),
 		},
 	}
 
 	asPathSet7 := oc.AsPathSet{
-		AsPathSetName: "asset7",
+		AsPathSetName: new("asset7"),
 		AsPathList:    []string{".*_3[0-9]+_[0-9]+"},
 	}
 
 	asPathSet8 := oc.AsPathSet{
-		AsPathSetName: "asset8",
+		AsPathSetName: new("asset8"),
 		AsPathList:    []string{"4[0-9]+_4[0-9]+_3[0-9]+"},
 	}
 
 	asPathSet9 := oc.AsPathSet{
-		AsPathSetName: "asset9",
+		AsPathSetName: new("asset9"),
 		AsPathList:    []string{"4[0-9]+__4[0-9]+"},
 	}
 
@@ -2077,8 +2077,8 @@ func TestMultipleAs4PathConditionEvaluate(t *testing.T) {
 
 	createAspathC := func(name string, option oc.MatchSetOptionsType) *AsPathCondition {
 		matchSet := oc.MatchAsPathSet{}
-		matchSet.AsPathSet = name
-		matchSet.MatchSetOptions = option
+		matchSet.AsPathSet = new(name)
+		matchSet.MatchSetOptions = new(option)
 		p, _ := NewAsPathCondition(matchSet)
 		if v, ok := m[name]; ok {
 			p.set = v.(*AsPathSet)
@@ -2138,7 +2138,7 @@ func TestAs4PathConditionWithOtherCondition(t *testing.T) {
 
 	// create policy
 	asPathSet := oc.AsPathSet{
-		AsPathSetName: "asset1",
+		AsPathSetName: new("asset1"),
 		AsPathList:    []string{fmt.Sprintf("%d$", createAs4Value("65005.1"))},
 	}
 
@@ -2151,7 +2151,7 @@ func TestAs4PathConditionWithOtherCondition(t *testing.T) {
 	ds.BgpDefinedSets.AsPathSets = []oc.AsPathSet{asPathSet}
 
 	s := createStatement("statement1", "ps1", "ns1", false)
-	s.Conditions.BgpConditions.MatchAsPathSet.AsPathSet = "asset1"
+	s.Conditions.BgpConditions.MatchAsPathSet.AsPathSet = new("asset1")
 
 	pd := createPolicyDefinition("pd1", s)
 	pl := createRoutingPolicy(ds, pd)
@@ -2195,37 +2195,37 @@ func TestAs4PathConditionEvaluateMixedWith2byteAS(t *testing.T) {
 
 	// create match condition
 	asPathSet1 := oc.AsPathSet{
-		AsPathSetName: "asset1",
+		AsPathSetName: new("asset1"),
 		AsPathList:    []string{fmt.Sprintf("^%d", createAs4Value("65001.1"))},
 	}
 
 	asPathSet2 := oc.AsPathSet{
-		AsPathSetName: "asset2",
+		AsPathSetName: new("asset2"),
 		AsPathList:    []string{"4000$"},
 	}
 
 	asPathSet3 := oc.AsPathSet{
-		AsPathSetName: "asset3",
+		AsPathSetName: new("asset3"),
 		AsPathList:    []string{fmt.Sprintf("%d", createAs4Value("65004.1")), "4000$"},
 	}
 
 	asPathSet4 := oc.AsPathSet{
-		AsPathSetName: "asset4",
+		AsPathSetName: new("asset4"),
 		AsPathList:    []string{fmt.Sprintf("%d_%d_%d", createAs4Value("54000.1"), 100, 5000)},
 	}
 
 	asPathSet5 := oc.AsPathSet{
-		AsPathSetName: "asset5",
+		AsPathSetName: new("asset5"),
 		AsPathList:    []string{".*_[0-9]+_100"},
 	}
 
 	asPathSet6 := oc.AsPathSet{
-		AsPathSetName: "asset6",
+		AsPathSetName: new("asset6"),
 		AsPathList:    []string{".*_3[0-9]+_[0]+"},
 	}
 
 	asPathSet7 := oc.AsPathSet{
-		AsPathSetName: "asset7",
+		AsPathSetName: new("asset7"),
 		AsPathList:    []string{".*_3[0-9]+_[1]+"},
 	}
 
@@ -2240,8 +2240,8 @@ func TestAs4PathConditionEvaluateMixedWith2byteAS(t *testing.T) {
 
 	createAspathC := func(name string, option oc.MatchSetOptionsType) *AsPathCondition {
 		matchSet := oc.MatchAsPathSet{}
-		matchSet.AsPathSet = name
-		matchSet.MatchSetOptions = option
+		matchSet.AsPathSet = new(name)
+		matchSet.MatchSetOptions = new(option)
 		p, _ := NewAsPathCondition(matchSet)
 		if v, ok := m[name]; ok {
 			p.set = v.(*AsPathSet)
@@ -2308,47 +2308,47 @@ func TestCommunityConditionEvaluate(t *testing.T) {
 
 	// create match condition
 	comSet1 := oc.CommunitySet{
-		CommunitySetName: "comset1",
+		CommunitySetName: new("comset1"),
 		CommunityList:    []string{"65001:10", "65001:50", "65001:100"},
 	}
 
 	comSet2 := oc.CommunitySet{
-		CommunitySetName: "comset2",
+		CommunitySetName: new("comset2"),
 		CommunityList:    []string{"65001:200"},
 	}
 
 	comSet3 := oc.CommunitySet{
-		CommunitySetName: "comset3",
+		CommunitySetName: new("comset3"),
 		CommunityList:    []string{"4259905936"},
 	}
 
 	comSet4 := oc.CommunitySet{
-		CommunitySetName: "comset4",
+		CommunitySetName: new("comset4"),
 		CommunityList:    []string{"^[0-9]*:300$"},
 	}
 
 	comSet5 := oc.CommunitySet{
-		CommunitySetName: "comset5",
+		CommunitySetName: new("comset5"),
 		CommunityList:    []string{"INTERNET"},
 	}
 
 	comSet6 := oc.CommunitySet{
-		CommunitySetName: "comset6",
+		CommunitySetName: new("comset6"),
 		CommunityList:    []string{"NO_EXPORT"},
 	}
 
 	comSet7 := oc.CommunitySet{
-		CommunitySetName: "comset7",
+		CommunitySetName: new("comset7"),
 		CommunityList:    []string{"NO_ADVERTISE"},
 	}
 
 	comSet8 := oc.CommunitySet{
-		CommunitySetName: "comset8",
+		CommunitySetName: new("comset8"),
 		CommunityList:    []string{"NO_EXPORT_SUBCONFED"},
 	}
 
 	comSet9 := oc.CommunitySet{
-		CommunitySetName: "comset9",
+		CommunitySetName: new("comset9"),
 		CommunityList: []string{
 			"65001:\\d+",
 			"\\d+:\\d00",
@@ -2356,7 +2356,7 @@ func TestCommunityConditionEvaluate(t *testing.T) {
 	}
 
 	comSet10 := oc.CommunitySet{
-		CommunitySetName: "comset10",
+		CommunitySetName: new("comset10"),
 		CommunityList: []string{
 			"65001:1",
 			"65001:2",
@@ -2376,8 +2376,8 @@ func TestCommunityConditionEvaluate(t *testing.T) {
 
 	createCommunityC := func(name string, option oc.MatchSetOptionsType) *CommunityCondition {
 		matchSet := oc.MatchCommunitySet{}
-		matchSet.CommunitySet = name
-		matchSet.MatchSetOptions = option
+		matchSet.CommunitySet = new(name)
+		matchSet.MatchSetOptions = new(option)
 		c, _ := NewCommunityCondition(matchSet)
 		if v, ok := m[name]; ok {
 			c.set = v.(*CommunitySet)
@@ -2564,22 +2564,22 @@ func TestCommunityCountConditionEvaluate(t *testing.T) {
 					}{{
 						desc: "equal",
 						inCondition: oc.CommunityCount{
-							Operator: oc.ATTRIBUTE_COMPARISON_ATTRIBUTE_EQ,
-							Value:    tt.inCommunityCount,
+							Operator: new(oc.ATTRIBUTE_COMPARISON_ATTRIBUTE_EQ),
+							Value:    new(tt.inCommunityCount),
 						},
 						inWant: tt.inCommunityCount == ttt.inComparisonCount,
 					}, {
 						desc: "greater-or-equal",
 						inCondition: oc.CommunityCount{
-							Operator: oc.ATTRIBUTE_COMPARISON_ATTRIBUTE_GE,
-							Value:    tt.inCommunityCount,
+							Operator: new(oc.ATTRIBUTE_COMPARISON_ATTRIBUTE_GE),
+							Value:    new(tt.inCommunityCount),
 						},
 						inWant: tt.inCommunityCount >= ttt.inComparisonCount,
 					}, {
 						desc: "less-or-equal",
 						inCondition: oc.CommunityCount{
-							Operator: oc.ATTRIBUTE_COMPARISON_ATTRIBUTE_LE,
-							Value:    tt.inCommunityCount,
+							Operator: new(oc.ATTRIBUTE_COMPARISON_ATTRIBUTE_LE),
+							Value:    new(tt.inCommunityCount),
 						},
 						inWant: tt.inCommunityCount <= ttt.inComparisonCount,
 					}}
@@ -2630,17 +2630,17 @@ func TestCommunityConditionEvaluateWithOtherCondition(t *testing.T) {
 
 	// create policy
 	asPathSet := oc.AsPathSet{
-		AsPathSetName: "asset1",
+		AsPathSetName: new("asset1"),
 		AsPathList:    []string{"65005$"},
 	}
 
 	comSet1 := oc.CommunitySet{
-		CommunitySetName: "comset1",
+		CommunitySetName: new("comset1"),
 		CommunityList:    []string{"65001:100", "65001:200", "65001:300"},
 	}
 
 	comSet2 := oc.CommunitySet{
-		CommunitySetName: "comset2",
+		CommunitySetName: new("comset2"),
 		CommunityList:    []string{"65050:\\d+"},
 	}
 
@@ -2654,20 +2654,20 @@ func TestCommunityConditionEvaluateWithOtherCondition(t *testing.T) {
 	ds.BgpDefinedSets.CommunitySets = []oc.CommunitySet{comSet1, comSet2}
 
 	s1 := createStatement("statement1", "ps1", "ns1", false)
-	s1.Conditions.BgpConditions.MatchAsPathSet.AsPathSet = "asset1"
-	s1.Conditions.BgpConditions.MatchCommunitySet.CommunitySet = "comset1"
-	s1.Conditions.BgpConditions.CommunityCount.Operator = oc.ATTRIBUTE_COMPARISON_EQ
-	s1.Conditions.BgpConditions.CommunityCount.Value = 8
+	s1.Conditions.BgpConditions.MatchAsPathSet.AsPathSet = new("asset1")
+	s1.Conditions.BgpConditions.MatchCommunitySet.CommunitySet = new("comset1")
+	s1.Conditions.BgpConditions.CommunityCount.Operator = new(oc.ATTRIBUTE_COMPARISON_EQ)
+	s1.Conditions.BgpConditions.CommunityCount.Value = new(uint32(8))
 
 	s2 := createStatement("statement2", "ps1", "ns1", false)
-	s2.Conditions.BgpConditions.MatchAsPathSet.AsPathSet = "asset1"
-	s2.Conditions.BgpConditions.MatchCommunitySet.CommunitySet = "comset1"
-	s2.Conditions.BgpConditions.CommunityCount.Operator = oc.ATTRIBUTE_COMPARISON_ATTRIBUTE_GE
-	s2.Conditions.BgpConditions.CommunityCount.Value = 9
+	s2.Conditions.BgpConditions.MatchAsPathSet.AsPathSet = new("asset1")
+	s2.Conditions.BgpConditions.MatchCommunitySet.CommunitySet = new("comset1")
+	s2.Conditions.BgpConditions.CommunityCount.Operator = new(oc.ATTRIBUTE_COMPARISON_ATTRIBUTE_GE)
+	s2.Conditions.BgpConditions.CommunityCount.Value = new(uint32(9))
 
 	s3 := createStatement("statement3", "ps1", "ns1", false)
-	s3.Conditions.BgpConditions.MatchAsPathSet.AsPathSet = "asset1"
-	s3.Conditions.BgpConditions.MatchCommunitySet.CommunitySet = "comset2"
+	s3.Conditions.BgpConditions.MatchAsPathSet.AsPathSet = new("asset1")
+	s3.Conditions.BgpConditions.MatchCommunitySet.CommunitySet = new("comset2")
 
 	pd1 := createPolicyDefinition("pd1", s1)
 	pd2 := createPolicyDefinition("pd2", s2)
@@ -2938,7 +2938,7 @@ func TestPolicyMatchAndClearCommunities(t *testing.T) {
 
 	s := createStatement("statement1", "ps1", "ns1", true)
 	// action NULL is obsolate
-	s.Actions.BgpActions.SetCommunity.Options = "REPLACE"
+	s.Actions.BgpActions.SetCommunity.Options = new("REPLACE")
 	s.Actions.BgpActions.SetCommunity.SetCommunityMethod.CommunitiesList = nil
 
 	pd := createPolicyDefinition("pd1", s)
@@ -2964,7 +2964,7 @@ func TestExtCommunityActionSplitsByAttribute(t *testing.T) {
 	// its length stop being a multiple of 8.
 	newAction := func(option string, comms ...string) (*ExtCommunityAction, error) {
 		return NewExtCommunityAction(oc.SetExtCommunity{
-			Options: option,
+			Options: new(option),
 			SetExtCommunityMethod: oc.SetExtCommunityMethod{
 				CommunitiesList: comms,
 			},
@@ -3047,7 +3047,7 @@ func TestExtCommunityActionRemoveIgnoresTransitivity(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			a, err := NewExtCommunityAction(oc.SetExtCommunity{
-				Options: "remove",
+				Options: new("remove"),
 				SetExtCommunityMethod: oc.SetExtCommunityMethod{
 					CommunitiesList: []string{tt.remove},
 				},
@@ -3181,14 +3181,14 @@ func TestExtCommunityConditionAndRemoveMatchSame(t *testing.T) {
 	} {
 		t.Run(strings.Join(patterns, ","), func(t *testing.T) {
 			set, err := NewExtCommunitySet(oc.ExtCommunitySet{
-				ExtCommunitySetName: "ec",
+				ExtCommunitySetName: new("ec"),
 				ExtCommunityList:    patterns,
 			})
 			require.NoError(t, err)
 			cond := &ExtCommunityCondition{set: set, option: MATCH_OPTION_ANY}
 			invert := &ExtCommunityCondition{set: set, option: MATCH_OPTION_INVERT}
 			action, err := NewExtCommunityAction(oc.SetExtCommunity{
-				Options: "remove",
+				Options: new("remove"),
 				SetExtCommunityMethod: oc.SetExtCommunityMethod{
 					CommunitiesList: patterns,
 				},
@@ -3224,7 +3224,7 @@ func TestExtCommunityActionReplaceKeepsAttributesSeparate(t *testing.T) {
 		nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.0.0/24"))
 		path := NewPath(bgp.RF_IPv4_UC, &PeerInfo{AS: 65001}, bgp.PathNLRI{NLRI: nlri}, false, []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0)}, time.Now())
 		a, err := NewExtCommunityAction(oc.SetExtCommunity{
-			Options: "add",
+			Options: new("add"),
 			SetExtCommunityMethod: oc.SetExtCommunityMethod{
 				CommunitiesList: []string{"rt:65001:200", "rt:2001:db8::1:100"},
 			},
@@ -3237,7 +3237,7 @@ func TestExtCommunityActionReplaceKeepsAttributesSeparate(t *testing.T) {
 
 	replace := func(path *Path, comms ...string) *Path {
 		a, err := NewExtCommunityAction(oc.SetExtCommunity{
-			Options: "replace",
+			Options: new("replace"),
 			SetExtCommunityMethod: oc.SetExtCommunityMethod{
 				CommunitiesList: comms,
 			},
@@ -3290,7 +3290,7 @@ func TestExtCommunityActionPmsiExtensionFlag(t *testing.T) {
 			}, time.Now())
 
 			a, err := NewExtCommunityAction(oc.SetExtCommunity{
-				Options:               tc.option,
+				Options:               new(tc.option),
 				SetExtCommunityMethod: oc.SetExtCommunityMethod{CommunitiesList: tc.list},
 			})
 			require.NoError(t, err)
@@ -3316,7 +3316,7 @@ func TestExtCommunityActionConfigRoundTrip(t *testing.T) {
 	in := []string{"rt:65001:200", "rt:2001:db8::1:100", "soo:10.0.0.1:300", "valid"}
 	newAction := func(comms []string) (*ExtCommunityAction, error) {
 		return NewExtCommunityAction(oc.SetExtCommunity{
-			Options: "add",
+			Options: new("add"),
 			SetExtCommunityMethod: oc.SetExtCommunityMethod{
 				CommunitiesList: comms,
 			},
@@ -3342,7 +3342,7 @@ func TestExtCommunityActionConfigRoundTrip(t *testing.T) {
 func TestExtCommunitySetRemoveKeepsOtherSubtypes(t *testing.T) {
 	newSet := func(comms ...string) *ExtCommunitySet {
 		s, err := NewExtCommunitySet(oc.ExtCommunitySet{
-			ExtCommunitySetName: "ec",
+			ExtCommunitySetName: new("ec"),
 			ExtCommunityList:    comms,
 		})
 		require.NoError(t, err)
@@ -3461,63 +3461,63 @@ func TestExtCommunityConditionEvaluate(t *testing.T) {
 
 	// create match condition
 	ecomSet1 := oc.ExtCommunitySet{
-		ExtCommunitySetName: "ecomSet1",
+		ExtCommunitySetName: new("ecomSet1"),
 		ExtCommunityList:    []string{"RT:65001:200"},
 	}
 	ecomSet2 := oc.ExtCommunitySet{
-		ExtCommunitySetName: "ecomSet2",
+		ExtCommunitySetName: new("ecomSet2"),
 		ExtCommunityList:    []string{"RT:10.0.0.1:300"},
 	}
 	ecomSet3 := oc.ExtCommunitySet{
-		ExtCommunitySetName: "ecomSet3",
+		ExtCommunitySetName: new("ecomSet3"),
 		ExtCommunityList:    []string{fmt.Sprintf("RT:%s:200", convUintStr(65030000))},
 	}
 	ecomSet4 := oc.ExtCommunitySet{
-		ExtCommunitySetName: "ecomSet4",
+		ExtCommunitySetName: new("ecomSet4"),
 		ExtCommunityList:    []string{"RT:65002:200"},
 	}
 	ecomSet5 := oc.ExtCommunitySet{
-		ExtCommunitySetName: "ecomSet5",
+		ExtCommunitySetName: new("ecomSet5"),
 		ExtCommunityList:    []string{"RT:10.0.0.2:300"},
 	}
 	ecomSet6 := oc.ExtCommunitySet{
-		ExtCommunitySetName: "ecomSet6",
+		ExtCommunitySetName: new("ecomSet6"),
 		ExtCommunityList:    []string{fmt.Sprintf("RT:%s:200", convUintStr(65030001))},
 	}
 	ecomSet7 := oc.ExtCommunitySet{
-		ExtCommunitySetName: "ecomSet7",
+		ExtCommunitySetName: new("ecomSet7"),
 		ExtCommunityList:    []string{"SoO:65010:300"},
 	}
 	ecomSet8 := oc.ExtCommunitySet{
-		ExtCommunitySetName: "ecomSet8",
+		ExtCommunitySetName: new("ecomSet8"),
 		ExtCommunityList:    []string{"SoO:10.0.10.10:[0-9]+"},
 	}
 	ecomSet9 := oc.ExtCommunitySet{
-		ExtCommunitySetName: "ecomSet9",
+		ExtCommunitySetName: new("ecomSet9"),
 		ExtCommunityList:    []string{"RT:[0-9]+:[0-9]+"},
 	}
 	ecomSet10 := oc.ExtCommunitySet{
-		ExtCommunitySetName: "ecomSet10",
+		ExtCommunitySetName: new("ecomSet10"),
 		ExtCommunityList:    []string{"RT:.+:\\d00", "SoO:.+:\\d00"},
 	}
 	ecomSet11 := oc.ExtCommunitySet{
-		ExtCommunitySetName: "ecomSet11",
+		ExtCommunitySetName: new("ecomSet11"),
 		ExtCommunityList:    []string{"RT:65001:2", "SoO:11.0.10.10:[0-9]+"},
 	}
 	ecomSet12 := oc.ExtCommunitySet{
-		ExtCommunitySetName: "ecomSet12",
+		ExtCommunitySetName: new("ecomSet12"),
 		ExtCommunityList:    []string{"LB:65001:125000"},
 	}
 	ecomSet13 := oc.ExtCommunitySet{
-		ExtCommunitySetName: "ecomSet13",
+		ExtCommunitySetName: new("ecomSet13"),
 		ExtCommunityList:    []string{"RT:65001:200", "SoO:65010:300"},
 	}
 	ecomSet14 := oc.ExtCommunitySet{
-		ExtCommunitySetName: "ecomSet14",
+		ExtCommunitySetName: new("ecomSet14"),
 		ExtCommunityList:    []string{"RT:65001:200", "RT:99999:999"},
 	}
 	ecomSet15 := oc.ExtCommunitySet{
-		ExtCommunitySetName: "ecomSet15",
+		ExtCommunitySetName: new("ecomSet15"),
 		ExtCommunityList:    []string{"RT:65001:200"},
 	}
 
@@ -3533,8 +3533,8 @@ func TestExtCommunityConditionEvaluate(t *testing.T) {
 
 	createExtCommunityC := func(name string, option oc.MatchSetOptionsType) *ExtCommunityCondition {
 		matchSet := oc.MatchExtCommunitySet{}
-		matchSet.ExtCommunitySet = name
-		matchSet.MatchSetOptions = option
+		matchSet.ExtCommunitySet = new(name)
+		matchSet.MatchSetOptions = new(option)
 		c, _ := NewExtCommunityCondition(matchSet)
 		if v, ok := m[name]; ok {
 			c.set = v.(*ExtCommunitySet)
@@ -3596,13 +3596,13 @@ func TestExtCommunityDottedValueIsLiteral(t *testing.T) {
 	}
 
 	s, err := NewExtCommunitySet(oc.ExtCommunitySet{
-		ExtCommunitySetName: "asdot",
+		ExtCommunitySetName: new("asdot"),
 		ExtCommunityList:    []string{"RT:1.0:100"},
 	})
 	require.NoError(t, err)
 	c, err := NewExtCommunityCondition(oc.MatchExtCommunitySet{
-		ExtCommunitySet: "asdot",
-		MatchSetOptions: oc.MATCH_SET_OPTIONS_TYPE_ANY,
+		ExtCommunitySet: new("asdot"),
+		MatchSetOptions: new(oc.MATCH_SET_OPTIONS_TYPE_ANY),
 	})
 	require.NoError(t, err)
 	c.set = s
@@ -3610,7 +3610,7 @@ func TestExtCommunityDottedValueIsLiteral(t *testing.T) {
 	assert.False(t, c.Evaluate(newPath(as2), nil))
 
 	a, err := NewExtCommunityAction(oc.SetExtCommunity{
-		Options:               "remove",
+		Options:               new("remove"),
 		SetExtCommunityMethod: oc.SetExtCommunityMethod{CommunitiesList: []string{"RT:1.0:100"}},
 	})
 	require.NoError(t, err)
@@ -3638,20 +3638,20 @@ func TestExtCommunityAsplainLiteral(t *testing.T) {
 	}
 
 	s, err := NewExtCommunitySet(oc.ExtCommunitySet{
-		ExtCommunitySetName: "asplain",
+		ExtCommunitySetName: new("asplain"),
 		ExtCommunityList:    []string{"RT:65536:100"},
 	})
 	require.NoError(t, err)
 	c, err := NewExtCommunityCondition(oc.MatchExtCommunitySet{
-		ExtCommunitySet: "asplain",
-		MatchSetOptions: oc.MATCH_SET_OPTIONS_TYPE_ANY,
+		ExtCommunitySet: new("asplain"),
+		MatchSetOptions: new(oc.MATCH_SET_OPTIONS_TYPE_ANY),
 	})
 	require.NoError(t, err)
 	c.set = s
 	assert.True(t, c.Evaluate(newPath(as4), nil))
 
 	a, err := NewExtCommunityAction(oc.SetExtCommunity{
-		Options:               "remove",
+		Options:               new("remove"),
 		SetExtCommunityMethod: oc.SetExtCommunityMethod{CommunitiesList: []string{"RT:65536:100"}},
 	})
 	require.NoError(t, err)
@@ -3723,14 +3723,14 @@ func TestExtCommunityLinkBandwidthCondition(t *testing.T) {
 		{"lb:^65002:.*$", false},
 	} {
 		s, err := NewExtCommunitySet(oc.ExtCommunitySet{
-			ExtCommunitySetName: "lb",
+			ExtCommunitySetName: new("lb"),
 			ExtCommunityList:    []string{tt.pattern},
 		})
 		require.NoError(t, err)
 		for _, opt := range []oc.MatchSetOptionsType{oc.MATCH_SET_OPTIONS_TYPE_ANY, oc.MATCH_SET_OPTIONS_TYPE_ALL} {
 			c, err := NewExtCommunityCondition(oc.MatchExtCommunitySet{
-				ExtCommunitySet: "lb",
-				MatchSetOptions: opt,
+				ExtCommunitySet: new("lb"),
+				MatchSetOptions: new(opt),
 			})
 			require.NoError(t, err)
 			c.set = s
@@ -3797,14 +3797,14 @@ func TestExtCommunityConditionIgnoresTransitivity(t *testing.T) {
 			require.NotZero(t, ecType&0x40, "the community must have the T bit set")
 			path := newPath(tt.ec)
 			s, err := NewExtCommunitySet(oc.ExtCommunitySet{
-				ExtCommunitySetName: "ecs",
+				ExtCommunitySetName: new("ecs"),
 				ExtCommunityList:    []string{tt.pattern},
 			})
 			require.NoError(t, err)
 			for _, opt := range []oc.MatchSetOptionsType{oc.MATCH_SET_OPTIONS_TYPE_ANY, oc.MATCH_SET_OPTIONS_TYPE_ALL, oc.MATCH_SET_OPTIONS_TYPE_INVERT} {
 				c, err := NewExtCommunityCondition(oc.MatchExtCommunitySet{
-					ExtCommunitySet: "ecs",
-					MatchSetOptions: opt,
+					ExtCommunitySet: new("ecs"),
+					MatchSetOptions: new(opt),
 				})
 				require.NoError(t, err)
 				c.set = s
@@ -3904,16 +3904,16 @@ func TestExtCommunityConditionEvaluateWithOtherCondition(t *testing.T) {
 
 	// create policy
 	asPathSet := oc.AsPathSet{
-		AsPathSetName: "asset1",
+		AsPathSetName: new("asset1"),
 		AsPathList:    []string{"65005$"},
 	}
 
 	ecomSet1 := oc.ExtCommunitySet{
-		ExtCommunitySetName: "ecomSet1",
+		ExtCommunitySetName: new("ecomSet1"),
 		ExtCommunityList:    []string{"RT:65001:201"},
 	}
 	ecomSet2 := oc.ExtCommunitySet{
-		ExtCommunitySetName: "ecomSet2",
+		ExtCommunitySetName: new("ecomSet2"),
 		ExtCommunityList:    []string{"RT:[0-9]+:[0-9]+"},
 	}
 
@@ -3927,12 +3927,12 @@ func TestExtCommunityConditionEvaluateWithOtherCondition(t *testing.T) {
 	ds.BgpDefinedSets.ExtCommunitySets = []oc.ExtCommunitySet{ecomSet1, ecomSet2}
 
 	s1 := createStatement("statement1", "ps1", "ns1", false)
-	s1.Conditions.BgpConditions.MatchAsPathSet.AsPathSet = "asset1"
-	s1.Conditions.BgpConditions.MatchExtCommunitySet.ExtCommunitySet = "ecomSet1"
+	s1.Conditions.BgpConditions.MatchAsPathSet.AsPathSet = new("asset1")
+	s1.Conditions.BgpConditions.MatchExtCommunitySet.ExtCommunitySet = new("ecomSet1")
 
 	s2 := createStatement("statement2", "ps1", "ns1", false)
-	s2.Conditions.BgpConditions.MatchAsPathSet.AsPathSet = "asset1"
-	s2.Conditions.BgpConditions.MatchExtCommunitySet.ExtCommunitySet = "ecomSet2"
+	s2.Conditions.BgpConditions.MatchAsPathSet.AsPathSet = new("asset1")
+	s2.Conditions.BgpConditions.MatchExtCommunitySet.ExtCommunitySet = new("ecomSet2")
 
 	pd1 := createPolicyDefinition("pd1", s1)
 	pd2 := createPolicyDefinition("pd2", s2)
@@ -3975,7 +3975,7 @@ func TestPolicyMatchAndReplaceMed(t *testing.T) {
 
 	m := "200"
 	s := createStatement("statement1", "ps1", "ns1", true)
-	s.Actions.BgpActions.SetMed = oc.BgpSetMedType(m)
+	s.Actions.BgpActions.SetMed = new(oc.BgpSetMedType(m))
 
 	pd := createPolicyDefinition("pd1", s)
 	pl := createRoutingPolicy(ds, pd)
@@ -4019,7 +4019,7 @@ func TestPolicyMatchAndAddingMed(t *testing.T) {
 	m := "+200"
 	ma := "300"
 	s := createStatement("statement1", "ps1", "ns1", true)
-	s.Actions.BgpActions.SetMed = oc.BgpSetMedType(m)
+	s.Actions.BgpActions.SetMed = new(oc.BgpSetMedType(m))
 
 	pd := createPolicyDefinition("pd1", s)
 	pl := createRoutingPolicy(ds, pd)
@@ -4063,7 +4063,7 @@ func TestPolicyMatchAndAddingMedOverFlow(t *testing.T) {
 	ma := "1"
 
 	s := createStatement("statement1", "ps1", "ns1", true)
-	s.Actions.BgpActions.SetMed = oc.BgpSetMedType(m)
+	s.Actions.BgpActions.SetMed = new(oc.BgpSetMedType(m))
 
 	pd := createPolicyDefinition("pd1", s)
 	pl := createRoutingPolicy(ds, pd)
@@ -4108,7 +4108,7 @@ func TestPolicyMatchAndSubtractMed(t *testing.T) {
 	ma := "50"
 
 	s := createStatement("statement1", "ps1", "ns1", true)
-	s.Actions.BgpActions.SetMed = oc.BgpSetMedType(m)
+	s.Actions.BgpActions.SetMed = new(oc.BgpSetMedType(m))
 
 	pd := createPolicyDefinition("pd1", s)
 	pl := createRoutingPolicy(ds, pd)
@@ -4153,7 +4153,7 @@ func TestPolicyMatchAndSubtractMedUnderFlow(t *testing.T) {
 	ma := "100"
 
 	s := createStatement("statement1", "ps1", "ns1", true)
-	s.Actions.BgpActions.SetMed = oc.BgpSetMedType(m)
+	s.Actions.BgpActions.SetMed = new(oc.BgpSetMedType(m))
 
 	pd := createPolicyDefinition("pd1", s)
 	pl := createRoutingPolicy(ds, pd)
@@ -4195,7 +4195,7 @@ func TestPolicyMatchWhenPathHaveNotMed(t *testing.T) {
 
 	m := "-50"
 	s := createStatement("statement1", "ps1", "ns1", true)
-	s.Actions.BgpActions.SetMed = oc.BgpSetMedType(m)
+	s.Actions.BgpActions.SetMed = new(oc.BgpSetMedType(m))
 
 	pd := createPolicyDefinition("pd1", s)
 	pl := createRoutingPolicy(ds, pd)
@@ -4239,8 +4239,8 @@ func TestPolicyAsPathPrepend(t *testing.T) {
 	ds.NeighborSets = []oc.NeighborSet{ns}
 
 	s := createStatement("statement1", "ps1", "ns1", true)
-	s.Actions.BgpActions.SetAsPathPrepend.As = "65002"
-	s.Actions.BgpActions.SetAsPathPrepend.RepeatN = 10
+	s.Actions.BgpActions.SetAsPathPrepend.As = new("65002")
+	s.Actions.BgpActions.SetAsPathPrepend.RepeatN = new(uint8(10))
 
 	pd := createPolicyDefinition("pd1", s)
 	pl := createRoutingPolicy(ds, pd)
@@ -4281,8 +4281,8 @@ func TestPolicyAsPathPrependLastAs(t *testing.T) {
 	ds.NeighborSets = []oc.NeighborSet{ns}
 
 	s := createStatement("statement1", "ps1", "ns1", true)
-	s.Actions.BgpActions.SetAsPathPrepend.As = "last-as"
-	s.Actions.BgpActions.SetAsPathPrepend.RepeatN = 5
+	s.Actions.BgpActions.SetAsPathPrepend.As = new("last-as")
+	s.Actions.BgpActions.SetAsPathPrepend.RepeatN = new(uint8(5))
 
 	pd := createPolicyDefinition("pd1", s)
 	pl := createRoutingPolicy(ds, pd)
@@ -4329,8 +4329,8 @@ func TestPolicyAs4PathPrepend(t *testing.T) {
 	ds.NeighborSets = []oc.NeighborSet{ns}
 
 	s := createStatement("statement1", "ps1", "ns1", true)
-	s.Actions.BgpActions.SetAsPathPrepend.As = fmt.Sprintf("%d", createAs4Value("65002.1"))
-	s.Actions.BgpActions.SetAsPathPrepend.RepeatN = 10
+	s.Actions.BgpActions.SetAsPathPrepend.As = new(fmt.Sprintf("%d", createAs4Value("65002.1")))
+	s.Actions.BgpActions.SetAsPathPrepend.RepeatN = new(uint8(10))
 
 	pd := createPolicyDefinition("pd1", s)
 	pl := createRoutingPolicy(ds, pd)
@@ -4384,8 +4384,8 @@ func TestPolicyAs4PathPrependLastAs(t *testing.T) {
 	ds.NeighborSets = []oc.NeighborSet{ns}
 
 	s := createStatement("statement1", "ps1", "ns1", true)
-	s.Actions.BgpActions.SetAsPathPrepend.As = "last-as"
-	s.Actions.BgpActions.SetAsPathPrepend.RepeatN = 5
+	s.Actions.BgpActions.SetAsPathPrepend.As = new("last-as")
+	s.Actions.BgpActions.SetAsPathPrepend.RepeatN = new(uint8(5))
 
 	pd := createPolicyDefinition("pd1", s)
 	pl := createRoutingPolicy(ds, pd)
@@ -4529,10 +4529,10 @@ func TestOriginAction(t *testing.T) {
 func createStatement(name, psname, nsname string, accept bool) oc.Statement {
 	c := oc.Conditions{
 		MatchPrefixSet: oc.MatchPrefixSet{
-			PrefixSet: psname,
+			PrefixSet: new(psname),
 		},
 		MatchNeighborSet: oc.MatchNeighborSet{
-			NeighborSet: nsname,
+			NeighborSet: new(nsname),
 		},
 	}
 	rd := oc.ROUTE_DISPOSITION_REJECT_ROUTE
@@ -4540,10 +4540,10 @@ func createStatement(name, psname, nsname string, accept bool) oc.Statement {
 		rd = oc.ROUTE_DISPOSITION_ACCEPT_ROUTE
 	}
 	a := oc.Actions{
-		RouteDisposition: rd,
+		RouteDisposition: new(rd),
 	}
 	s := oc.Statement{
-		Name:       name,
+		Name:       new(name),
 		Conditions: c,
 		Actions:    a,
 	}
@@ -4555,7 +4555,7 @@ func createSetCommunity(operation string, community ...string) oc.SetCommunity {
 		SetCommunityMethod: oc.SetCommunityMethod{
 			CommunitiesList: community,
 		},
-		Options: operation,
+		Options: new(operation),
 	}
 	return s
 }
@@ -4569,7 +4569,7 @@ func stringToCommunityValue(comStr string) uint32 {
 
 func createPolicyDefinition(defName string, stmt ...oc.Statement) oc.PolicyDefinition {
 	pd := oc.PolicyDefinition{
-		Name:       defName,
+		Name:       new(defName),
 		Statements: stmt,
 	}
 	return pd
@@ -4585,11 +4585,11 @@ func createRoutingPolicy(ds oc.DefinedSets, pd ...oc.PolicyDefinition) oc.Routin
 
 func createPrefixSet(name string, prefix string, maskLength string) oc.PrefixSet {
 	ps := oc.PrefixSet{
-		PrefixSetName: name,
+		PrefixSetName: new(name),
 		PrefixList: []oc.Prefix{
 			{
 				IpPrefix:        netip.MustParsePrefix(prefix),
-				MasklengthRange: maskLength,
+				MasklengthRange: new(maskLength),
 			},
 		},
 	}
@@ -4598,7 +4598,7 @@ func createPrefixSet(name string, prefix string, maskLength string) oc.PrefixSet
 
 func createNeighborSet(name string, addr string) oc.NeighborSet {
 	ns := oc.NeighborSet{
-		NeighborSetName:  name,
+		NeighborSetName:  new(name),
 		NeighborInfoList: []string{addr},
 	}
 	return ns
@@ -4624,7 +4624,7 @@ func TestNeighborSetZone(t *testing.T) {
 		{"fe80::%eth0/10", "fe80::%eth0/10"},
 		{"fe80::1%eth0/64", "fe80::%eth0/64"},
 	} {
-		ns, err := NewNeighborSet(oc.NeighborSet{NeighborSetName: "ns", NeighborInfoList: []string{tt.in}})
+		ns, err := NewNeighborSet(oc.NeighborSet{NeighborSetName: new("ns"), NeighborInfoList: []string{tt.in}})
 		require.NoError(t, err, tt.in)
 		assert.Equal(t, []string{tt.want}, ns.List(), tt.in)
 
@@ -4643,16 +4643,16 @@ func TestNeighborSetZone(t *testing.T) {
 		"fe80::%eth0/8",
 		"::ffff:169.254.0.1%eth0",
 	} {
-		_, err := NewNeighborSet(oc.NeighborSet{NeighborSetName: "ns", NeighborInfoList: []string{in}})
+		_, err := NewNeighborSet(oc.NeighborSet{NeighborSetName: new("ns"), NeighborInfoList: []string{in}})
 		assert.Error(t, err, in)
 		_, err = NewNeighborSetFromApiStruct("ns", []string{in})
 		assert.Error(t, err, in)
 	}
 
 	// Removing an entry without a zone keeps the entry with a zone.
-	ns, err := NewNeighborSet(oc.NeighborSet{NeighborSetName: "ns", NeighborInfoList: []string{"fe80::1", "fe80::1%eth0"}})
+	ns, err := NewNeighborSet(oc.NeighborSet{NeighborSetName: new("ns"), NeighborInfoList: []string{"fe80::1", "fe80::1%eth0"}})
 	require.NoError(t, err)
-	del, err := NewNeighborSet(oc.NeighborSet{NeighborSetName: "ns", NeighborInfoList: []string{"fe80::1"}})
+	del, err := NewNeighborSet(oc.NeighborSet{NeighborSetName: new("ns"), NeighborInfoList: []string{"fe80::1"}})
 	require.NoError(t, err)
 	require.NoError(t, ns.Remove(del))
 	assert.Equal(t, []string{"fe80::1%eth0/128"}, ns.List())
@@ -4662,7 +4662,7 @@ func TestNeighborConditionZone(t *testing.T) {
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.0.0.0/24"))
 	attrs := []bgp.PathAttributeInterface{bgp.NewPathAttributeOrigin(0)}
 	match := func(entries []string, option MatchOption, neighbor string) bool {
-		ns, err := NewNeighborSet(oc.NeighborSet{NeighborSetName: "ns", NeighborInfoList: entries})
+		ns, err := NewNeighborSet(oc.NeighborSet{NeighborSetName: new("ns"), NeighborInfoList: entries})
 		require.NoError(t, err)
 		cond := &NeighborCondition{set: ns, option: option}
 		src := &PeerInfo{Address: netip.MustParseAddr(neighbor)}
@@ -4688,30 +4688,30 @@ func TestPrefixSetOperation(t *testing.T) {
 	// tryp to create prefixset with multiple families
 	p1 := oc.Prefix{
 		IpPrefix:        netip.MustParsePrefix("0.0.0.0/0"),
-		MasklengthRange: "0..7",
+		MasklengthRange: new("0..7"),
 	}
 	p2 := oc.Prefix{
 		IpPrefix:        netip.MustParsePrefix("0::/25"),
-		MasklengthRange: "25..128",
+		MasklengthRange: new("25..128"),
 	}
 	_, err := NewPrefixSet(oc.PrefixSet{
-		PrefixSetName: "ps1",
+		PrefixSetName: new("ps1"),
 		PrefixList:    []oc.Prefix{p1, p2},
 	})
 	assert.NotNil(t, err)
 	m1, _ := NewPrefixSet(oc.PrefixSet{
-		PrefixSetName: "ps1",
+		PrefixSetName: new("ps1"),
 		PrefixList:    []oc.Prefix{p1},
 	})
-	m2, err := NewPrefixSet(oc.PrefixSet{PrefixSetName: "ps2"})
+	m2, err := NewPrefixSet(oc.PrefixSet{PrefixSetName: new("ps2")})
 	assert.NoError(t, err)
 	err = m1.Append(m2)
 	assert.NoError(t, err)
 	err = m2.Append(m1)
 	assert.NoError(t, err)
 	assert.Equal(t, bgp.RF_IPv4_UC, m2.family)
-	p3, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("10.10.0.0/24"), MasklengthRange: ""})
-	p4, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("0::/25"), MasklengthRange: ""})
+	p3, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("10.10.0.0/24"), MasklengthRange: new("")})
+	p4, _ := NewPrefix(oc.Prefix{IpPrefix: netip.MustParsePrefix("0::/25"), MasklengthRange: new("")})
 	_, err = NewPrefixSetFromApiStruct("ps3", []*Prefix{p3, p4})
 	assert.NotNil(t, err)
 }
@@ -4719,14 +4719,14 @@ func TestPrefixSetOperation(t *testing.T) {
 func TestPrefixSetMatch(t *testing.T) {
 	p1 := oc.Prefix{
 		IpPrefix:        netip.MustParsePrefix("0.0.0.0/0"),
-		MasklengthRange: "0..7",
+		MasklengthRange: new("0..7"),
 	}
 	p2 := oc.Prefix{
 		IpPrefix:        netip.MustParsePrefix("0.0.0.0/0"),
-		MasklengthRange: "25..32",
+		MasklengthRange: new("25..32"),
 	}
 	ps, err := NewPrefixSet(oc.PrefixSet{
-		PrefixSetName: "ps1",
+		PrefixSetName: new("ps1"),
 		PrefixList:    []oc.Prefix{p1, p2},
 	})
 	assert.NoError(t, err)
@@ -4753,10 +4753,10 @@ func TestPrefixSetMatch(t *testing.T) {
 
 	p3 := oc.Prefix{
 		IpPrefix:        netip.MustParsePrefix("0.0.0.0/0"),
-		MasklengthRange: "9..10",
+		MasklengthRange: new("9..10"),
 	}
 	ps2, err := NewPrefixSet(oc.PrefixSet{
-		PrefixSetName: "ps2",
+		PrefixSetName: new("ps2"),
 		PrefixList:    []oc.Prefix{p3},
 	})
 	assert.NoError(t, err)
@@ -4768,7 +4768,7 @@ func TestPrefixSetMatch(t *testing.T) {
 	assert.True(t, m.Evaluate(path, nil))
 
 	ps3, err := NewPrefixSet(oc.PrefixSet{
-		PrefixSetName: "ps3",
+		PrefixSetName: new("ps3"),
 		PrefixList:    []oc.Prefix{p1},
 	})
 	assert.NoError(t, err)
@@ -4783,10 +4783,10 @@ func TestPrefixSetMatch(t *testing.T) {
 func TestPrefixSetMatchV4withV6Prefix(t *testing.T) {
 	p1 := oc.Prefix{
 		IpPrefix:        netip.MustParsePrefix("c000::/3"),
-		MasklengthRange: "3..128",
+		MasklengthRange: new("3..128"),
 	}
 	ps, err := NewPrefixSet(oc.PrefixSet{
-		PrefixSetName: "ps1",
+		PrefixSetName: new("ps1"),
 		PrefixList:    []oc.Prefix{p1},
 	})
 	assert.NoError(t, err)
@@ -4802,10 +4802,10 @@ func TestPrefixSetMatchV4withV6Prefix(t *testing.T) {
 func TestPrefixSetMatchV6LabeledwithV6Prefix(t *testing.T) {
 	p1 := oc.Prefix{
 		IpPrefix:        netip.MustParsePrefix("2806:106e:19::/48"),
-		MasklengthRange: "48..48",
+		MasklengthRange: new("48..48"),
 	}
 	ps, err := NewPrefixSet(oc.PrefixSet{
-		PrefixSetName: "ps1",
+		PrefixSetName: new("ps1"),
 		PrefixList:    []oc.Prefix{p1},
 	})
 	assert.NoError(t, err)
@@ -4827,10 +4827,10 @@ func TestPrefixSetMatchV6LabeledwithV6Prefix(t *testing.T) {
 func TestPrefixSetMatchVPNV4Prefix(t *testing.T) {
 	p1 := oc.Prefix{
 		IpPrefix:        netip.MustParsePrefix("10.10.10.0/24"),
-		MasklengthRange: "24..32",
+		MasklengthRange: new("24..32"),
 	}
 	ps, err := NewPrefixSet(oc.PrefixSet{
-		PrefixSetName: "ps1",
+		PrefixSetName: new("ps1"),
 		PrefixList:    []oc.Prefix{p1},
 	})
 	assert.NoError(t, err)
@@ -4857,10 +4857,10 @@ func TestPrefixSetMatchVPNV4Prefix(t *testing.T) {
 func TestPrefixSetMatchVPNV6Prefix(t *testing.T) {
 	p1 := oc.Prefix{
 		IpPrefix:        netip.MustParsePrefix("2001:123:123:1::/64"),
-		MasklengthRange: "64..128",
+		MasklengthRange: new("64..128"),
 	}
 	ps, err := NewPrefixSet(oc.PrefixSet{
-		PrefixSetName: "ps1",
+		PrefixSetName: new("ps1"),
 		PrefixList:    []oc.Prefix{p1},
 	})
 	assert.NoError(t, err)
@@ -4929,8 +4929,8 @@ func TestPrefixSetMatchRtcPrefix(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.rtcPrefix+" "+c.maskRange, func(t *testing.T) {
 			ps, err := NewPrefixSet(oc.PrefixSet{
-				PrefixSetName: "ps1",
-				PrefixList:    []oc.Prefix{{RtcPrefix: c.rtcPrefix, MasklengthRange: c.maskRange}},
+				PrefixSetName: new("ps1"),
+				PrefixList:    []oc.Prefix{{RtcPrefix: new(c.rtcPrefix), MasklengthRange: new(c.maskRange)}},
 			})
 			assert.NoError(t, err)
 			m := &PrefixCondition{set: ps}
@@ -4941,8 +4941,8 @@ func TestPrefixSetMatchRtcPrefix(t *testing.T) {
 
 	// IPv4 path must not match an RTC set despite shared AFI_IP.
 	ps, err := NewPrefixSet(oc.PrefixSet{
-		PrefixSetName: "ps1",
-		PrefixList:    []oc.Prefix{{RtcPrefix: "0:0:0/0", MasklengthRange: "0..96"}},
+		PrefixSetName: new("ps1"),
+		PrefixList:    []oc.Prefix{{RtcPrefix: new("0:0:0/0"), MasklengthRange: new("0..96")}},
 	})
 	assert.NoError(t, err)
 	nlri, _ := bgp.NewIPAddrPrefix(netip.MustParsePrefix("10.10.10.0/24"))
@@ -4952,24 +4952,24 @@ func TestPrefixSetMatchRtcPrefix(t *testing.T) {
 
 func TestPrefixSetRtcRejectMixedFamily(t *testing.T) {
 	_, err := NewPrefixSet(oc.PrefixSet{
-		PrefixSetName: "ps1",
+		PrefixSetName: new("ps1"),
 		PrefixList: []oc.Prefix{
 			{IpPrefix: netip.MustParsePrefix("10.10.10.0/24")},
-			{RtcPrefix: "123:65000:100/96"},
+			{RtcPrefix: new("123:65000:100/96")},
 		},
 	})
 	assert.NotNil(t, err)
 
-	_, _, err = (&oc.Prefix{IpPrefix: netip.MustParsePrefix("10.10.10.0/24"), RtcPrefix: "123:65000:100/96"}).ToPrefix()
+	_, _, err = (&oc.Prefix{IpPrefix: netip.MustParsePrefix("10.10.10.0/24"), RtcPrefix: new("123:65000:100/96")}).ToPrefix()
 	assert.NotNil(t, err)
 }
 
 func TestPrefixSetRtcRoundTrip(t *testing.T) {
 	ps, err := NewPrefixSet(oc.PrefixSet{
-		PrefixSetName: "ps1",
+		PrefixSetName: new("ps1"),
 		PrefixList: []oc.Prefix{
-			{RtcPrefix: "65000:65000:100/96", MasklengthRange: "96..96"},
-			{RtcPrefix: "123:65000:100/64", MasklengthRange: "64..96"},
+			{RtcPrefix: new("65000:65000:100/96"), MasklengthRange: new("96..96")},
+			{RtcPrefix: new("123:65000:100/64"), MasklengthRange: new("64..96")},
 		},
 	})
 	assert.NoError(t, err)
@@ -4991,7 +4991,7 @@ func TestLargeCommunityMatchAction(t *testing.T) {
 	p := NewPath(bgp.RF_IPv4_UC, nil, bgp.PathNLRI{}, false, []bgp.PathAttributeInterface{bgp.NewPathAttributeLargeCommunities(coms)}, time.Time{})
 
 	c := oc.LargeCommunitySet{
-		LargeCommunitySetName: "l0",
+		LargeCommunitySetName: new("l0"),
 		LargeCommunityList: []string{
 			"100:100:100",
 			"100:300:100",
@@ -5002,7 +5002,7 @@ func TestLargeCommunityMatchAction(t *testing.T) {
 	assert.Equal(t, err, nil)
 
 	m, err := NewLargeCommunityCondition(oc.MatchLargeCommunitySet{
-		LargeCommunitySet: "l0",
+		LargeCommunitySet: new("l0"),
 	})
 	assert.Equal(t, err, nil)
 	m.set = set
@@ -5013,7 +5013,7 @@ func TestLargeCommunityMatchAction(t *testing.T) {
 		SetLargeCommunityMethod: oc.SetLargeCommunityMethod{
 			CommunitiesList: []string{"100:100:100"},
 		},
-		Options: oc.BGP_SET_COMMUNITY_OPTION_TYPE_REMOVE,
+		Options: new(oc.BGP_SET_COMMUNITY_OPTION_TYPE_REMOVE),
 	})
 	assert.Equal(t, err, nil)
 	p, _ = a.Apply(p, nil)
@@ -5027,7 +5027,7 @@ func TestLargeCommunityMatchAction(t *testing.T) {
 				"200:100:100",
 			},
 		},
-		Options: oc.BGP_SET_COMMUNITY_OPTION_TYPE_ADD,
+		Options: new(oc.BGP_SET_COMMUNITY_OPTION_TYPE_ADD),
 	})
 	assert.Equal(t, err, nil)
 	p, _ = a.Apply(p, nil)
@@ -5038,7 +5038,7 @@ func TestLargeCommunityMatchAction(t *testing.T) {
 		SetLargeCommunityMethod: oc.SetLargeCommunityMethod{
 			CommunitiesList: []string{"^100:"},
 		},
-		Options: oc.BGP_SET_COMMUNITY_OPTION_TYPE_REMOVE,
+		Options: new(oc.BGP_SET_COMMUNITY_OPTION_TYPE_REMOVE),
 	})
 	assert.Equal(t, err, nil)
 	p, _ = a.Apply(p, nil)
@@ -5046,7 +5046,7 @@ func TestLargeCommunityMatchAction(t *testing.T) {
 	assert.Equal(t, m.Evaluate(p, nil), false)
 
 	c = oc.LargeCommunitySet{
-		LargeCommunitySetName: "l1",
+		LargeCommunitySetName: new("l1"),
 		LargeCommunityList: []string{
 			"200:",
 		},
@@ -5056,7 +5056,7 @@ func TestLargeCommunityMatchAction(t *testing.T) {
 	assert.Equal(t, err, nil)
 
 	m, err = NewLargeCommunityCondition(oc.MatchLargeCommunitySet{
-		LargeCommunitySet: "l1",
+		LargeCommunitySet: new("l1"),
 	})
 	assert.Equal(t, err, nil)
 	m.set = set
@@ -5078,7 +5078,7 @@ func TestLargeCommunitiesMatchClearAction(t *testing.T) {
 				"100:200:200",
 			},
 		},
-		Options: oc.BGP_SET_COMMUNITY_OPTION_TYPE_REMOVE,
+		Options: new(oc.BGP_SET_COMMUNITY_OPTION_TYPE_REMOVE),
 	})
 
 	assert.Equal(t, err, nil)
@@ -5128,19 +5128,19 @@ func TestMultipleStatementPolicy(t *testing.T) {
 	rp := oc.RoutingPolicy{
 		PolicyDefinitions: []oc.PolicyDefinition{
 			{
-				Name: "p1",
+				Name: new("p1"),
 				Statements: []oc.Statement{
 					{
 						Actions: oc.Actions{
 							BgpActions: oc.BgpActions{
-								SetMed: "+100",
+								SetMed: new(oc.BgpSetMedType("+100")),
 							},
 						},
 					},
 					{
 						Actions: oc.Actions{
 							BgpActions: oc.BgpActions{
-								SetLocalPref: 100,
+								SetLocalPref: new(uint32(100)),
 							},
 						},
 					},
@@ -5221,9 +5221,9 @@ func TestSingleAsPathMatchIncludeSegments(t *testing.T) {
 	// "_65100_" takes the singleAsPathMatch fast path and "(_65100_)" the
 	// regular expression. Both must give the same result.
 	for _, exp := range []string{"_65100_", "(_65100_)"} {
-		s, err := NewAsPathSet(oc.AsPathSet{AsPathSetName: "s", AsPathList: []string{exp}})
+		s, err := NewAsPathSet(oc.AsPathSet{AsPathSetName: new("s"), AsPathList: []string{exp}})
 		require.NoError(t, err)
-		c, err := NewAsPathCondition(oc.MatchAsPathSet{AsPathSet: "s", MatchSetOptions: oc.MATCH_SET_OPTIONS_TYPE_ANY})
+		c, err := NewAsPathCondition(oc.MatchAsPathSet{AsPathSet: new("s"), MatchSetOptions: new(oc.MATCH_SET_OPTIONS_TYPE_ANY)})
 		require.NoError(t, err)
 		c.set = s
 		for _, tt := range tests {
@@ -5243,28 +5243,28 @@ func BenchmarkPrefixConditionEvaluate(b *testing.B) {
 		{
 			name:   "IPv4",
 			family: bgp.RF_IPv4_UC,
-			set: oc.PrefixSet{PrefixSetName: "v4", PrefixList: []oc.Prefix{
-				{IpPrefix: netip.MustParsePrefix("10.0.0.0/8"), MasklengthRange: "8..32"},
-				{IpPrefix: netip.MustParsePrefix("0.0.0.0/0"), MasklengthRange: "0..32"},
+			set: oc.PrefixSet{PrefixSetName: new("v4"), PrefixList: []oc.Prefix{
+				{IpPrefix: netip.MustParsePrefix("10.0.0.0/8"), MasklengthRange: new("8..32")},
+				{IpPrefix: netip.MustParsePrefix("0.0.0.0/0"), MasklengthRange: new("0..32")},
 			}},
 			nlri: mustIPAddrPrefix(netip.MustParsePrefix("10.10.10.0/24")),
 		},
 		{
 			name:   "IPv6",
 			family: bgp.RF_IPv6_UC,
-			set: oc.PrefixSet{PrefixSetName: "v6", PrefixList: []oc.Prefix{
-				{IpPrefix: netip.MustParsePrefix("2001:db8::/32"), MasklengthRange: "32..128"},
-				{IpPrefix: netip.MustParsePrefix("::/0"), MasklengthRange: "0..128"},
+			set: oc.PrefixSet{PrefixSetName: new("v6"), PrefixList: []oc.Prefix{
+				{IpPrefix: netip.MustParsePrefix("2001:db8::/32"), MasklengthRange: new("32..128")},
+				{IpPrefix: netip.MustParsePrefix("::/0"), MasklengthRange: new("0..128")},
 			}},
 			nlri: mustIPAddrPrefix(netip.MustParsePrefix("2001:db8::/64")),
 		},
 		{
 			name:   "RTC",
 			family: bgp.RF_RTC_UC,
-			set: oc.PrefixSet{PrefixSetName: "rtc", PrefixList: []oc.Prefix{
-				{RtcPrefix: "65000:65000:100/96", MasklengthRange: "96..96"},
-				{RtcPrefix: "65000:65000:0/32", MasklengthRange: "32..96"},
-				{RtcPrefix: "0:0:0/0", MasklengthRange: "0..96"},
+			set: oc.PrefixSet{PrefixSetName: new("rtc"), PrefixList: []oc.Prefix{
+				{RtcPrefix: new("65000:65000:100/96"), MasklengthRange: new("96..96")},
+				{RtcPrefix: new("65000:65000:0/32"), MasklengthRange: new("32..96")},
+				{RtcPrefix: new("0:0:0/0"), MasklengthRange: new("0..96")},
 			}},
 			nlri: bgp.NewRouteTargetMembershipNLRI(65000, rt),
 		},
@@ -5375,19 +5375,19 @@ func TestRpkiValidationConditionEvaluate(t *testing.T) {
 // family the ROA table does not hold.
 func TestApplyPolicyRpkiConditionUnvalidatedFamily(t *testing.T) {
 	statement := oc.Statement{
-		Name: "stmt1",
+		Name: new("stmt1"),
 		Conditions: oc.Conditions{
 			BgpConditions: oc.BgpConditions{
-				RpkiValidationResult: oc.RPKI_VALIDATION_RESULT_TYPE_INVALID,
+				RpkiValidationResult: new(oc.RPKI_VALIDATION_RESULT_TYPE_INVALID),
 			},
 		},
-		Actions: oc.Actions{RouteDisposition: oc.ROUTE_DISPOSITION_REJECT_ROUTE},
+		Actions: oc.Actions{RouteDisposition: new(oc.ROUTE_DISPOSITION_REJECT_ROUTE)},
 	}
 	r := NewRoutingPolicy(logger)
 	require.NoError(t, r.reload(createRoutingPolicy(oc.DefinedSets{},
 		createPolicyDefinition("policy1", statement))))
 	require.NoError(t, r.AddPolicyAssignment(GLOBAL_RIB_NAME, POLICY_DIRECTION_IMPORT,
-		[]*oc.PolicyDefinition{{Name: "policy1"}}, ROUTE_TYPE_ACCEPT))
+		[]*oc.PolicyDefinition{{Name: new("policy1")}}, ROUTE_TYPE_ACCEPT))
 
 	rd, err := bgp.ParseRouteDistinguisher("100:100")
 	require.NoError(t, err)
@@ -5486,13 +5486,13 @@ func TestReplaceDefinedSetUpdatesPolicy(t *testing.T) {
 			name: "prefix",
 			set: func(t *testing.T, v int) DefinedSet {
 				s, err := NewPrefixSet(oc.PrefixSet{
-					PrefixSetName: name,
+					PrefixSetName: new(name),
 					PrefixList:    []oc.Prefix{{IpPrefix: netip.MustParsePrefix([]string{"10.1.0.0/24", "10.2.0.0/24"}[v])}},
 				})
 				require.NoError(t, err)
 				return s
 			},
-			cond: oc.Conditions{MatchPrefixSet: oc.MatchPrefixSet{PrefixSet: name}},
+			cond: oc.Conditions{MatchPrefixSet: oc.MatchPrefixSet{PrefixSet: new(name)}},
 			path: func(v int) *Path {
 				return mkPath("10.0.0.1", 65001, []string{"10.1.0.0/24", "10.2.0.0/24"}[v])
 			},
@@ -5501,13 +5501,13 @@ func TestReplaceDefinedSetUpdatesPolicy(t *testing.T) {
 			name: "neighbor",
 			set: func(t *testing.T, v int) DefinedSet {
 				s, err := NewNeighborSet(oc.NeighborSet{
-					NeighborSetName:  name,
+					NeighborSetName:  new(name),
 					NeighborInfoList: []string{[]string{"10.0.0.1/32", "10.0.0.2/32"}[v]},
 				})
 				require.NoError(t, err)
 				return s
 			},
-			cond: oc.Conditions{MatchNeighborSet: oc.MatchNeighborSet{NeighborSet: name}},
+			cond: oc.Conditions{MatchNeighborSet: oc.MatchNeighborSet{NeighborSet: new(name)}},
 			path: func(v int) *Path {
 				return mkPath([]string{"10.0.0.1", "10.0.0.2"}[v], 65001, "10.10.0.0/24")
 			},
@@ -5516,13 +5516,13 @@ func TestReplaceDefinedSetUpdatesPolicy(t *testing.T) {
 			name: "as-path",
 			set: func(t *testing.T, v int) DefinedSet {
 				s, err := NewAsPathSet(oc.AsPathSet{
-					AsPathSetName: name,
+					AsPathSetName: new(name),
 					AsPathList:    []string{[]string{"^65001$", "^65002$"}[v]},
 				})
 				require.NoError(t, err)
 				return s
 			},
-			cond: oc.Conditions{BgpConditions: oc.BgpConditions{MatchAsPathSet: oc.MatchAsPathSet{AsPathSet: name}}},
+			cond: oc.Conditions{BgpConditions: oc.BgpConditions{MatchAsPathSet: oc.MatchAsPathSet{AsPathSet: new(name)}}},
 			path: func(v int) *Path {
 				return mkPath("10.0.0.1", []uint32{65001, 65002}[v], "10.10.0.0/24")
 			},
@@ -5531,13 +5531,13 @@ func TestReplaceDefinedSetUpdatesPolicy(t *testing.T) {
 			name: "community",
 			set: func(t *testing.T, v int) DefinedSet {
 				s, err := NewCommunitySet(oc.CommunitySet{
-					CommunitySetName: name,
+					CommunitySetName: new(name),
 					CommunityList:    []string{[]string{"65001:100", "65001:200"}[v]},
 				})
 				require.NoError(t, err)
 				return s
 			},
-			cond: oc.Conditions{BgpConditions: oc.BgpConditions{MatchCommunitySet: oc.MatchCommunitySet{CommunitySet: name}}},
+			cond: oc.Conditions{BgpConditions: oc.BgpConditions{MatchCommunitySet: oc.MatchCommunitySet{CommunitySet: new(name)}}},
 			path: func(v int) *Path {
 				return mkPath("10.0.0.1", 65001, "10.10.0.0/24", bgp.NewPathAttributeCommunities([]uint32{
 					stringToCommunityValue([]string{"65001:100", "65001:200"}[v]),
@@ -5548,13 +5548,13 @@ func TestReplaceDefinedSetUpdatesPolicy(t *testing.T) {
 			name: "ext-community",
 			set: func(t *testing.T, v int) DefinedSet {
 				s, err := NewExtCommunitySet(oc.ExtCommunitySet{
-					ExtCommunitySetName: name,
+					ExtCommunitySetName: new(name),
 					ExtCommunityList:    []string{[]string{"RT:65001:100", "RT:65001:200"}[v]},
 				})
 				require.NoError(t, err)
 				return s
 			},
-			cond: oc.Conditions{BgpConditions: oc.BgpConditions{MatchExtCommunitySet: oc.MatchExtCommunitySet{ExtCommunitySet: name}}},
+			cond: oc.Conditions{BgpConditions: oc.BgpConditions{MatchExtCommunitySet: oc.MatchExtCommunitySet{ExtCommunitySet: new(name)}}},
 			path: func(v int) *Path {
 				return mkPath("10.0.0.1", 65001, "10.10.0.0/24", rt([]uint32{100, 200}[v]))
 			},
@@ -5563,13 +5563,13 @@ func TestReplaceDefinedSetUpdatesPolicy(t *testing.T) {
 			name: "large-community",
 			set: func(t *testing.T, v int) DefinedSet {
 				s, err := NewLargeCommunitySet(oc.LargeCommunitySet{
-					LargeCommunitySetName: name,
+					LargeCommunitySetName: new(name),
 					LargeCommunityList:    []string{[]string{"100:1:1", "100:2:2"}[v]},
 				})
 				require.NoError(t, err)
 				return s
 			},
-			cond: oc.Conditions{BgpConditions: oc.BgpConditions{MatchLargeCommunitySet: oc.MatchLargeCommunitySet{LargeCommunitySet: name}}},
+			cond: oc.Conditions{BgpConditions: oc.BgpConditions{MatchLargeCommunitySet: oc.MatchLargeCommunitySet{LargeCommunitySet: new(name)}}},
 			path: func(v int) *Path {
 				return mkPath("10.0.0.1", 65001, "10.10.0.0/24", bgp.NewPathAttributeLargeCommunities([]*bgp.LargeCommunity{
 					{ASN: 100, LocalData1: uint32(v + 1), LocalData2: uint32(v + 1)},
@@ -5585,15 +5585,15 @@ func TestReplaceDefinedSetUpdatesPolicy(t *testing.T) {
 			require.NoError(t, r.AddDefinedSet(tt.set(t, 0), false))
 
 			st, err := NewStatement(oc.Statement{
-				Name:       "st1",
+				Name:       new("st1"),
 				Conditions: tt.cond,
-				Actions:    oc.Actions{RouteDisposition: oc.ROUTE_DISPOSITION_ACCEPT_ROUTE},
+				Actions:    oc.Actions{RouteDisposition: new(oc.ROUTE_DISPOSITION_ACCEPT_ROUTE)},
 			})
 			require.NoError(t, err)
 			require.NoError(t, r.AddStatement(st))
 			require.NoError(t, r.AddPolicy(&Policy{Name: "p1", Statements: []*Statement{{Name: "st1"}}}, true))
 			require.NoError(t, r.AddPolicyAssignment(GLOBAL_RIB_NAME, POLICY_DIRECTION_IMPORT,
-				[]*oc.PolicyDefinition{{Name: "p1"}}, ROUTE_TYPE_REJECT))
+				[]*oc.PolicyDefinition{{Name: new("p1")}}, ROUTE_TYPE_REJECT))
 
 			accepted := func(v int) bool {
 				return r.ApplyPolicy(GLOBAL_RIB_NAME, POLICY_DIRECTION_IMPORT, tt.path(v), nil) != nil
@@ -5610,10 +5610,10 @@ func TestReplaceDefinedSetUpdatesPolicy(t *testing.T) {
 }
 
 func TestNewAsPathPrependActionRejectsAs0(t *testing.T) {
-	_, err := NewAsPathPrependAction(oc.SetAsPathPrepend{As: "0", RepeatN: 1})
+	_, err := NewAsPathPrependAction(oc.SetAsPathPrepend{As: new("0"), RepeatN: new(uint8(1))})
 	assert.Error(t, err)
 
-	a, err := NewAsPathPrependAction(oc.SetAsPathPrepend{As: "65002", RepeatN: 1})
+	a, err := NewAsPathPrependAction(oc.SetAsPathPrepend{As: new("65002"), RepeatN: new(uint8(1))})
 	assert.NoError(t, err)
 	assert.NotNil(t, a)
 }

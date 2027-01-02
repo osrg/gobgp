@@ -444,9 +444,9 @@ func (s *PrefixSet) ToConfig() *oc.PrefixSet {
 	list := make([]oc.Prefix, 0, s.tree.Size())
 	for _, ps := range s.tree.All() {
 		for _, p := range ps {
-			c := oc.Prefix{MasklengthRange: fmt.Sprintf("%d..%d", p.MasklengthRangeMin, p.MasklengthRangeMax)}
+			c := oc.Prefix{MasklengthRange: new(fmt.Sprintf("%d..%d", p.MasklengthRangeMin, p.MasklengthRangeMax))}
 			if p.AddressFamily == bgp.RF_RTC_UC {
-				c.RtcPrefix = p.PrefixString()
+				c.RtcPrefix = new(p.PrefixString())
 			} else {
 				c.IpPrefix = netip.MustParsePrefix(p.PrefixString())
 			}
@@ -454,7 +454,7 @@ func (s *PrefixSet) ToConfig() *oc.PrefixSet {
 		}
 	}
 	return &oc.PrefixSet{
-		PrefixSetName: s.name,
+		PrefixSetName: new(s.name),
 		PrefixList:    list,
 	}
 }
@@ -743,7 +743,7 @@ func (s *NeighborSet) List() []string {
 
 func (s *NeighborSet) ToConfig() *oc.NeighborSet {
 	return &oc.NeighborSet{
-		NeighborSetName:  s.name,
+		NeighborSetName:  new(s.name),
 		NeighborInfoList: s.List(),
 	}
 }
@@ -970,7 +970,7 @@ func (s *AsPathSet) List() []string {
 
 func (s *AsPathSet) ToConfig() *oc.AsPathSet {
 	return &oc.AsPathSet{
-		AsPathSetName: s.name,
+		AsPathSetName: new(s.name),
 		AsPathList:    s.List(),
 	}
 }
@@ -1451,7 +1451,7 @@ func (s *CommunitySet) List() []string {
 
 func (s *CommunitySet) ToConfig() *oc.CommunitySet {
 	return &oc.CommunitySet{
-		CommunitySetName: s.name,
+		CommunitySetName: new(s.name),
 		CommunityList:    s.List(),
 	}
 }
@@ -1950,7 +1950,7 @@ func (s *ExtCommunitySet) List() []string {
 
 func (s *ExtCommunitySet) ToConfig() *oc.ExtCommunitySet {
 	return &oc.ExtCommunitySet{
-		ExtCommunitySetName: s.name,
+		ExtCommunitySetName: new(s.name),
 		ExtCommunityList:    s.List(),
 	}
 }
@@ -2057,7 +2057,7 @@ func (s *LargeCommunitySet) List() []string {
 
 func (s *LargeCommunitySet) ToConfig() *oc.LargeCommunitySet {
 	return &oc.LargeCommunitySet{
-		LargeCommunitySetName: s.name,
+		LargeCommunitySetName: new(s.name),
 		LargeCommunityList:    s.List(),
 	}
 }
@@ -3082,7 +3082,7 @@ func (a *CommunityAction) ToConfig() *oc.SetCommunity {
 		cs = append(cs, exp.String())
 	}
 	return &oc.SetCommunity{
-		Options:            string(a.action),
+		Options:            new(string(a.action)),
 		SetCommunityMethod: oc.SetCommunityMethod{CommunitiesList: cs},
 	}
 }
@@ -3227,7 +3227,7 @@ func (a *ExtCommunityAction) ToConfig() *oc.SetExtCommunity {
 		cs = append(cs, f(idx, exp.String()))
 	}
 	return &oc.SetExtCommunity{
-		Options: string(a.action),
+		Options: new(string(a.action)),
 		SetExtCommunityMethod: oc.SetExtCommunityMethod{
 			CommunitiesList: cs,
 		},
@@ -3343,7 +3343,7 @@ func (a *LargeCommunityAction) ToConfig() *oc.SetLargeCommunity {
 	}
 	return &oc.SetLargeCommunity{
 		SetLargeCommunityMethod: oc.SetLargeCommunityMethod{CommunitiesList: cs},
-		Options:                 a.action,
+		Options:                 new(a.action),
 	}
 }
 
@@ -3564,13 +3564,13 @@ func (a *AsPathPrependAction) Apply(path *Path, option *PolicyOptions) (*Path, e
 
 func (a *AsPathPrependAction) ToConfig() *oc.SetAsPathPrepend {
 	return &oc.SetAsPathPrepend{
-		RepeatN: a.repeat,
-		As: func() string {
+		RepeatN: new(a.repeat),
+		As: new(func() string {
 			if a.useLeftMost {
 				return "last-as"
 			}
 			return fmt.Sprintf("%d", a.asn)
-		}(),
+		}()),
 	}
 }
 
@@ -3742,27 +3742,27 @@ func (s *Statement) Apply(logger *slog.Logger, path *Path, options *PolicyOption
 
 func (s *Statement) ToConfig() *oc.Statement {
 	return &oc.Statement{
-		Name: s.Name,
+		Name: new(s.Name),
 		Conditions: func() oc.Conditions {
 			cond := oc.Conditions{}
 			for _, c := range s.Conditions {
 				switch v := c.(type) {
 				case *PrefixCondition:
-					cond.MatchPrefixSet = oc.MatchPrefixSet{PrefixSet: v.set.Name(), MatchSetOptions: v.option.ConvertToMatchSetOptionsRestrictedType()}
+					cond.MatchPrefixSet = oc.MatchPrefixSet{PrefixSet: new(v.set.Name()), MatchSetOptions: new(v.option.ConvertToMatchSetOptionsRestrictedType())}
 				case *NeighborCondition:
-					cond.MatchNeighborSet = oc.MatchNeighborSet{NeighborSet: v.set.Name(), MatchSetOptions: v.option.ConvertToMatchSetOptionsRestrictedType()}
+					cond.MatchNeighborSet = oc.MatchNeighborSet{NeighborSet: new(v.set.Name()), MatchSetOptions: new(v.option.ConvertToMatchSetOptionsRestrictedType())}
 				case *CommunityCountCondition:
-					cond.BgpConditions.CommunityCount = oc.CommunityCount{Operator: oc.IntToAttributeComparisonMap[int(v.operator)], Value: v.count}
+					cond.BgpConditions.CommunityCount = oc.CommunityCount{Operator: new(oc.IntToAttributeComparisonMap[int(v.operator)]), Value: new(v.count)}
 				case *AsPathLengthCondition:
-					cond.BgpConditions.AsPathLength = oc.AsPathLength{Operator: oc.IntToAttributeComparisonMap[int(v.operator)], Value: v.length}
+					cond.BgpConditions.AsPathLength = oc.AsPathLength{Operator: new(oc.IntToAttributeComparisonMap[int(v.operator)]), Value: new(v.length)}
 				case *AsPathCondition:
-					cond.BgpConditions.MatchAsPathSet = oc.MatchAsPathSet{AsPathSet: v.set.Name(), MatchSetOptions: oc.IntToMatchSetOptionsTypeMap[int(v.option)]}
+					cond.BgpConditions.MatchAsPathSet = oc.MatchAsPathSet{AsPathSet: new(v.set.Name()), MatchSetOptions: new(oc.IntToMatchSetOptionsTypeMap[int(v.option)])}
 				case *CommunityCondition:
-					cond.BgpConditions.MatchCommunitySet = oc.MatchCommunitySet{CommunitySet: v.set.Name(), MatchSetOptions: oc.IntToMatchSetOptionsTypeMap[int(v.option)]}
+					cond.BgpConditions.MatchCommunitySet = oc.MatchCommunitySet{CommunitySet: new(v.set.Name()), MatchSetOptions: new(oc.IntToMatchSetOptionsTypeMap[int(v.option)])}
 				case *ExtCommunityCondition:
-					cond.BgpConditions.MatchExtCommunitySet = oc.MatchExtCommunitySet{ExtCommunitySet: v.set.Name(), MatchSetOptions: oc.IntToMatchSetOptionsTypeMap[int(v.option)]}
+					cond.BgpConditions.MatchExtCommunitySet = oc.MatchExtCommunitySet{ExtCommunitySet: new(v.set.Name()), MatchSetOptions: new(oc.IntToMatchSetOptionsTypeMap[int(v.option)])}
 				case *LargeCommunityCondition:
-					cond.BgpConditions.MatchLargeCommunitySet = oc.MatchLargeCommunitySet{LargeCommunitySet: v.set.Name(), MatchSetOptions: oc.IntToMatchSetOptionsTypeMap[int(v.option)]}
+					cond.BgpConditions.MatchLargeCommunitySet = oc.MatchLargeCommunitySet{LargeCommunitySet: new(v.set.Name()), MatchSetOptions: new(oc.IntToMatchSetOptionsTypeMap[int(v.option)])}
 				case *NextHopCondition:
 					l := make([]netip.Addr, 0, len(v.set.list))
 					for _, n := range v.set.list {
@@ -3772,11 +3772,11 @@ func (s *Statement) ToConfig() *oc.Statement {
 					}
 					cond.BgpConditions.NextHopInList = l
 				case *RpkiValidationCondition:
-					cond.BgpConditions.RpkiValidationResult = v.result
+					cond.BgpConditions.RpkiValidationResult = new(v.result)
 				case *RouteTypeCondition:
-					cond.BgpConditions.RouteType = v.typ
+					cond.BgpConditions.RouteType = new(v.typ)
 				case *OriginCondition:
-					cond.BgpConditions.OriginEq = v.origin
+					cond.BgpConditions.OriginEq = new(v.origin)
 				case *AfiSafiInCondition:
 					res := make([]oc.AfiSafiType, 0, len(v.routeFamilies))
 					for _, rf := range v.routeFamilies {
@@ -3784,9 +3784,9 @@ func (s *Statement) ToConfig() *oc.Statement {
 					}
 					cond.BgpConditions.AfiSafiInList = res
 				case *LocalPreqEqCondition:
-					cond.BgpConditions.LocalPrefEq = v.localPref
+					cond.BgpConditions.LocalPrefEq = new(v.localPref)
 				case *MedEqCondition:
-					cond.BgpConditions.MedEq = v.med
+					cond.BgpConditions.MedEq = new(v.med)
 				}
 			}
 			return cond
@@ -3796,12 +3796,12 @@ func (s *Statement) ToConfig() *oc.Statement {
 			if s.RouteAction != nil && !reflect.ValueOf(s.RouteAction).IsNil() {
 				a := s.RouteAction.(*RoutingAction)
 				if a.AcceptRoute {
-					act.RouteDisposition = oc.ROUTE_DISPOSITION_ACCEPT_ROUTE
+					act.RouteDisposition = new(oc.ROUTE_DISPOSITION_ACCEPT_ROUTE)
 				} else {
-					act.RouteDisposition = oc.ROUTE_DISPOSITION_REJECT_ROUTE
+					act.RouteDisposition = new(oc.ROUTE_DISPOSITION_REJECT_ROUTE)
 				}
 			} else {
-				act.RouteDisposition = oc.ROUTE_DISPOSITION_NONE
+				act.RouteDisposition = new(oc.ROUTE_DISPOSITION_NONE)
 			}
 			for _, a := range s.ModActions {
 				switch v := a.(type) {
@@ -3814,13 +3814,13 @@ func (s *Statement) ToConfig() *oc.Statement {
 				case *LargeCommunityAction:
 					act.BgpActions.SetLargeCommunity = *v.ToConfig()
 				case *MedAction:
-					act.BgpActions.SetMed = v.ToConfig()
+					act.BgpActions.SetMed = new(v.ToConfig())
 				case *LocalPrefAction:
-					act.BgpActions.SetLocalPref = v.ToConfig()
+					act.BgpActions.SetLocalPref = new(v.ToConfig())
 				case *NexthopAction:
-					act.BgpActions.SetNextHop = v.ToConfig()
+					act.BgpActions.SetNextHop = new(v.ToConfig())
 				case *OriginAction:
-					act.BgpActions.SetRouteOrigin = v.ToConfig()
+					act.BgpActions.SetRouteOrigin = new(v.ToConfig())
 				}
 			}
 			return act
@@ -4095,7 +4095,7 @@ func (p *Policy) ToConfig() *oc.PolicyDefinition {
 		ss = append(ss, *s.ToConfig())
 	}
 	return &oc.PolicyDefinition{
-		Name:       p.Name,
+		Name:       new(p.Name),
 		Statements: ss,
 	}
 }
@@ -4167,7 +4167,7 @@ func NewPolicy(c oc.PolicyDefinition) (*Policy, error) {
 		st = make([]*Statement, 0, len(stmts))
 		for idx, stmt := range stmts {
 			if stmt.GetName() == "" {
-				stmt.Name = fmt.Sprintf("%s_stmt%d", c.GetName(), idx)
+				stmt.Name = new(fmt.Sprintf("%s_stmt%d", c.GetName(), idx))
 			}
 			s, err := NewStatement(stmt)
 			if err != nil {

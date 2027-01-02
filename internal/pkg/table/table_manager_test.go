@@ -1193,7 +1193,7 @@ func TestProcessBGPUpdate_6_select_ebgp_path_ipv6(t *testing.T) {
 // test: compare Router ID
 func TestProcessBGPUpdate_7_select_low_routerid_path_ipv4(t *testing.T) {
 	tm := NewTableManager(logger, []bgp.Family{bgp.RF_IPv4_UC},
-		oc.RouteSelectionOptionsConfig{ExternalCompareRouterId: true}, oc.UseMultiplePathsConfig{})
+		oc.RouteSelectionOptionsConfig{ExternalCompareRouterId: new(true)}, oc.UseMultiplePathsConfig{})
 
 	// low origin message
 	origin1 := bgp.NewPathAttributeOrigin(0)
@@ -2745,7 +2745,7 @@ func TestTableManagerSelectionOptionsAreNotShared(t *testing.T) {
 	byAge := NewTableManager(logger, []bgp.Family{bgp.RF_IPv4_UC},
 		oc.RouteSelectionOptionsConfig{}, oc.UseMultiplePathsConfig{})
 	byRouterID := NewTableManager(logger, []bgp.Family{bgp.RF_IPv4_UC},
-		oc.RouteSelectionOptionsConfig{ExternalCompareRouterId: true}, oc.UseMultiplePathsConfig{})
+		oc.RouteSelectionOptionsConfig{ExternalCompareRouterId: new(true)}, oc.UseMultiplePathsConfig{})
 	fill(byAge)
 	fill(byRouterID)
 
@@ -2760,7 +2760,7 @@ func TestTableManagerSelectionOptionsAreNotShared(t *testing.T) {
 	// The multipath option is per manager too.
 	assert.False(t, byAge.UseMultiplePathsEnabled())
 	multipath := NewTableManager(logger, []bgp.Family{bgp.RF_IPv4_UC},
-		oc.RouteSelectionOptionsConfig{}, oc.UseMultiplePathsConfig{Enabled: true})
+		oc.RouteSelectionOptionsConfig{}, oc.UseMultiplePathsConfig{Enabled: new(true)})
 	assert.True(t, multipath.UseMultiplePathsEnabled())
 	assert.False(t, byAge.UseMultiplePathsEnabled())
 }

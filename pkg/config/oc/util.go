@@ -21,6 +21,7 @@ import (
 	"net"
 	"net/netip"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -204,6 +205,53 @@ func existPeerGroup(n string, b []PeerGroup) int {
 	return -1
 }
 
+// EqualValue compares two configurations like Equal, but an unset field is
+// equal to a field set to zero. Use it to decide if a running peer has to
+// change, because the peer works in the same way in both cases.
+func EqualValue[T any](a, b *T) bool {
+	return equalValue(reflect.ValueOf(a).Elem(), reflect.ValueOf(b).Elem())
+}
+
+func equalValue(a, b reflect.Value) bool {
+	switch a.Kind() {
+	case reflect.Pointer:
+		if a.IsNil() && b.IsNil() {
+			return true
+		}
+		if a.IsNil() {
+			return b.Elem().IsZero()
+		}
+		if b.IsNil() {
+			return a.Elem().IsZero()
+		}
+		return equalValue(a.Elem(), b.Elem())
+	case reflect.Slice:
+		if a.Len() != b.Len() {
+			return false
+		}
+		for i := range a.Len() {
+			if !equalValue(a.Index(i), b.Index(i)) {
+				return false
+			}
+		}
+		return true
+	case reflect.Struct:
+		t := a.Type()
+		if t.PkgPath() != reflect.TypeFor[Neighbor]().PkgPath() {
+			// netip.Addr or netip.Prefix
+			return a.Equal(b)
+		}
+		for i := range t.NumField() {
+			if t.Field(i).Name != "State" && !equalValue(a.Field(i), b.Field(i)) {
+				return false
+			}
+		}
+		return true
+	default:
+		return a.Equal(b)
+	}
+}
+
 func isAfiSafiChanged(x, y []AfiSafi) bool {
 	if len(x) != len(y) {
 		return true
@@ -213,7 +261,7 @@ func isAfiSafiChanged(x, y []AfiSafi) bool {
 		m[string(e.Config.GetAfiSafiName())] = x[i]
 	}
 	for _, e := range y {
-		if v, ok := m[string(e.Config.GetAfiSafiName())]; !ok || !v.Config.Equal(&e.Config) || !v.AddPaths.Config.Equal(&e.AddPaths.Config) || !v.MpGracefulRestart.Config.Equal(&e.MpGracefulRestart.Config) {
+		if v, ok := m[string(e.Config.GetAfiSafiName())]; !ok || !EqualValue(&v.Config, &e.Config) || !EqualValue(&v.AddPaths.Config, &e.AddPaths.Config) || !EqualValue(&v.MpGracefulRestart.Config, &e.MpGracefulRestart.Config) {
 			return true
 		}
 	}
@@ -221,12 +269,12 @@ func isAfiSafiChanged(x, y []AfiSafi) bool {
 }
 
 func (n *Neighbor) NeedsResendOpenMessage(new *Neighbor) bool {
-	return !n.Config.Equal(&new.Config) ||
-		!n.Transport.Config.Equal(&new.Transport.Config) ||
-		!n.GracefulRestart.Config.Equal(&new.GracefulRestart.Config) ||
+	return !EqualValue(&n.Config, &new.Config) ||
+		!EqualValue(&n.Transport.Config, &new.Transport.Config) ||
+		!EqualValue(&n.GracefulRestart.Config, &new.GracefulRestart.Config) ||
 		isAfiSafiChanged(n.AfiSafis, new.AfiSafis) ||
-		!n.EbgpMultihop.Config.Equal(&new.EbgpMultihop.Config) ||
-		!n.TtlSecurity.Config.Equal(&new.TtlSecurity.Config) ||
+		!EqualValue(&n.EbgpMultihop.Config, &new.EbgpMultihop.Config) ||
+		!EqualValue(&n.TtlSecurity.Config, &new.TtlSecurity.Config) ||
 		n.TcpAo.Config.GetKeychain() != new.TcpAo.Config.GetKeychain()
 }
 

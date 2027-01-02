@@ -62,8 +62,8 @@ func neighborConfiguredFields(c *Neighbor) (any, bool) {
 func defaultAfiSafi(typ AfiSafiType, enable bool) AfiSafi {
 	return AfiSafi{
 		Config: AfiSafiConfig{
-			AfiSafiName: typ,
-			Enabled:     enable,
+			AfiSafiName: new(typ),
+			Enabled:     new(enable),
 		},
 		State: AfiSafiState{
 			AfiSafiName: typ,
@@ -162,11 +162,11 @@ func setDefaultNeighborConfigValuesWithViper(v *viper.Viper, n *Neighbor, g *Glo
 	}
 
 	if n.Config.GetLocalAs() == 0 {
-		n.Config.LocalAs = getLocalAsForPeer(g, n.Config.GetPeerAs())
+		n.Config.LocalAs = new(getLocalAsForPeer(g, n.Config.GetPeerAs()))
 	}
 	n.State.LocalAs = n.Config.GetLocalAs()
 
-	n.Config.PeerType = getConfigPeerType(n.Config.GetPeerAs(), n.Config.GetLocalAs())
+	n.Config.PeerType = new(getConfigPeerType(n.Config.GetPeerAs(), n.Config.GetLocalAs()))
 	n.State.PeerType = n.Config.GetPeerType()
 	if n.Config.GetPeerType() == PEER_TYPE_EXTERNAL {
 		n.State.RemovePrivateAs = n.Config.GetRemovePrivateAs()
@@ -194,20 +194,20 @@ func setDefaultNeighborConfigValuesWithViper(v *viper.Viper, n *Neighbor, g *Glo
 	n.AsPathOptions.State.AllowAsPathLoopLocal = n.AsPathOptions.Config.GetAllowAsPathLoopLocal()
 
 	if !v.IsSet("neighbor.error-handling.config.treat-as-withdraw") {
-		n.ErrorHandling.Config.TreatAsWithdraw = true
+		n.ErrorHandling.Config.TreatAsWithdraw = new(true)
 	}
 
 	if !v.IsSet("neighbor.timers.config.connect-retry") && n.Timers.Config.GetConnectRetry() == 0 {
-		n.Timers.Config.ConnectRetry = float64(DEFAULT_CONNECT_RETRY)
+		n.Timers.Config.ConnectRetry = new(float64(DEFAULT_CONNECT_RETRY))
 	}
 	if !v.IsSet("neighbor.timers.config.hold-time") && n.Timers.Config.GetHoldTime() == 0 {
-		n.Timers.Config.HoldTime = float64(DEFAULT_HOLDTIME)
+		n.Timers.Config.HoldTime = new(float64(DEFAULT_HOLDTIME))
 	}
 	if !v.IsSet("neighbor.timers.config.keepalive-interval") && n.Timers.Config.GetKeepaliveInterval() == 0 {
-		n.Timers.Config.KeepaliveInterval = n.Timers.Config.GetHoldTime() / 3
+		n.Timers.Config.KeepaliveInterval = new(n.Timers.Config.GetHoldTime() / 3)
 	}
 	if !v.IsSet("neighbor.timers.config.idle-hold-time-after-reset") && n.Timers.Config.GetIdleHoldTimeAfterReset() == 0 {
-		n.Timers.Config.IdleHoldTimeAfterReset = float64(DEFAULT_IDLE_HOLDTIME_AFTER_RESET)
+		n.Timers.Config.IdleHoldTimeAfterReset = new(float64(DEFAULT_IDLE_HOLDTIME_AFTER_RESET))
 	}
 
 	if n.Config.GetNeighborInterface() != "" {
@@ -272,7 +272,7 @@ func setDefaultNeighborConfigValuesWithViper(v *viper.Viper, n *Neighbor, g *Glo
 			n.AfiSafis[i].State.Family = rf
 			n.AfiSafis[i].State.AfiSafiName = n.AfiSafis[i].Config.GetAfiSafiName()
 			if !vv.IsSet("afi-safi.config.enabled") {
-				n.AfiSafis[i].Config.Enabled = true
+				n.AfiSafis[i].Config.Enabled = new(true)
 			}
 			n.AfiSafis[i].MpGracefulRestart.State.Enabled = n.AfiSafis[i].MpGracefulRestart.Config.GetEnabled()
 			n.AfiSafis[i].AddPaths.State.Receive = n.AfiSafis[i].AddPaths.Config.GetReceive()
@@ -289,14 +289,14 @@ func setDefaultNeighborConfigValuesWithViper(v *viper.Viper, n *Neighbor, g *Glo
 			// RFC 4724 4. Operation
 			// A suggested default for the Restart Time is a value less than or
 			// equal to the HOLDTIME carried in the OPEN.
-			n.GracefulRestart.Config.RestartTime = uint16(min(n.Timers.Config.GetHoldTime(), maxRestartTime))
+			n.GracefulRestart.Config.RestartTime = new(uint16(min(n.Timers.Config.GetHoldTime(), maxRestartTime)))
 		}
 		if !v.IsSet("neighbor.graceful-restart.config.deferral-time") && n.GracefulRestart.Config.GetDeferralTime() == 0 {
 			// RFC 4724 4.1. Procedures for the Restarting Speaker
 			// The value of this timer should be large
 			// enough, so as to provide all the peers of the Restarting Speaker with
 			// enough time to send all the routes to the Restarting Speaker
-			n.GracefulRestart.Config.DeferralTime = uint16(360)
+			n.GracefulRestart.Config.DeferralTime = new(uint16(360))
 		}
 	}
 
@@ -305,11 +305,11 @@ func setDefaultNeighborConfigValuesWithViper(v *viper.Viper, n *Neighbor, g *Glo
 			return fmt.Errorf("ebgp-multihop and ttl-security are mutually exclusive")
 		}
 		if n.EbgpMultihop.Config.GetMultihopTtl() == 0 {
-			n.EbgpMultihop.Config.MultihopTtl = 255
+			n.EbgpMultihop.Config.MultihopTtl = new(uint8(255))
 		}
 	} else if n.TtlSecurity.Config.GetEnabled() {
 		if n.TtlSecurity.Config.GetTtlMin() == 0 {
-			n.TtlSecurity.Config.TtlMin = 255
+			n.TtlSecurity.Config.TtlMin = new(uint8(255))
 		}
 	}
 
@@ -323,20 +323,20 @@ func setDefaultNeighborConfigValuesWithViper(v *viper.Viper, n *Neighbor, g *Glo
 	if n.Bfd.Config.GetPort() == 0 {
 		if n.Bfd.Config.GetMultihop() {
 			// RFC 5883: multihop BFD control packets port
-			n.Bfd.Config.Port = 4784
+			n.Bfd.Config.Port = new(uint16(4784))
 		} else {
 			// RFC 5881: BFD control packets port
-			n.Bfd.Config.Port = 3784
+			n.Bfd.Config.Port = new(uint16(3784))
 		}
 	}
 	if n.Bfd.Config.GetDetectionMultiplier() == 0 {
-		n.Bfd.Config.DetectionMultiplier = 3
+		n.Bfd.Config.DetectionMultiplier = new(uint8(3))
 	}
 	if n.Bfd.Config.GetDesiredMinimumTxInterval() == 0 {
-		n.Bfd.Config.DesiredMinimumTxInterval = 1000000 // 1s in microseconds
+		n.Bfd.Config.DesiredMinimumTxInterval = new(uint32(1000000)) // 1s in microseconds
 	}
 	if n.Bfd.Config.GetRequiredMinimumReceive() == 0 {
-		n.Bfd.Config.RequiredMinimumReceive = 1000000 // 1s in microseconds
+		n.Bfd.Config.RequiredMinimumReceive = new(uint32(1000000)) // 1s in microseconds
 	}
 	return nil
 }
@@ -374,7 +374,7 @@ func SetDefaultGlobalConfigValues(g *Global) error {
 		return err
 	}
 	if g.Config.GetPort() == 0 {
-		g.Config.Port = bgp.BGP_PORT
+		g.Config.Port = new(int32(bgp.BGP_PORT))
 	}
 
 	if len(g.Config.LocalAddressList) == 0 {
@@ -435,7 +435,7 @@ func setDefaultPolicyConfigValuesWithViper(v *viper.Viper, p *PolicyDefinition) 
 			vv.Set("statement", stmts[i])
 		}
 		if !vv.IsSet("statement.actions.route-disposition") {
-			p.Statements[i].Actions.RouteDisposition = ROUTE_DISPOSITION_NONE
+			p.Statements[i].Actions.RouteDisposition = new(ROUTE_DISPOSITION_NONE)
 		}
 	}
 	return nil
@@ -452,16 +452,16 @@ func setDefaultConfigValuesWithViper(v *viper.Viper, b *BgpConfigSet) error {
 
 	for idx, server := range b.BmpServers {
 		if server.Config.GetSysName() == "" {
-			server.Config.SysName = "GoBGP"
+			server.Config.SysName = new("GoBGP")
 		}
 		if server.Config.GetSysDescr() == "" {
-			server.Config.SysDescr = version.Version()
+			server.Config.SysDescr = new(version.Version())
 		}
 		if server.Config.GetPort() == 0 {
-			server.Config.Port = bmp.BMP_DEFAULT_PORT
+			server.Config.Port = new(uint32(bmp.BMP_DEFAULT_PORT))
 		}
 		if server.Config.GetRouteMonitoringPolicy() == "" {
-			server.Config.RouteMonitoringPolicy = BMP_ROUTE_MONITORING_POLICY_TYPE_PRE_POLICY
+			server.Config.RouteMonitoringPolicy = new(BMP_ROUTE_MONITORING_POLICY_TYPE_PRE_POLICY)
 		}
 		// statistics-timeout is uint16 value and implicitly less than 65536
 		if server.Config.GetStatisticsTimeout() != 0 && server.Config.GetStatisticsTimeout() < 15 {
@@ -496,7 +496,7 @@ func setDefaultConfigValuesWithViper(v *viper.Viper, b *BgpConfigSet) error {
 		if vrf.Config.GetId() == 0 {
 			for id := uint32(1); id < math.MaxUint32; id++ {
 				if _, ok := vrfIDs[id]; !ok {
-					vrf.Config.Id = id
+					vrf.Config.Id = new(id)
 					vrfIDs[id] = struct{}{}
 					break
 				}
@@ -506,19 +506,19 @@ func setDefaultConfigValuesWithViper(v *viper.Viper, b *BgpConfigSet) error {
 	}
 
 	if b.Zebra.Config.GetUrl() == "" {
-		b.Zebra.Config.Url = "unix:/var/run/quagga/zserv.api"
+		b.Zebra.Config.Url = new("unix:/var/run/quagga/zserv.api")
 	}
 	if b.Zebra.Config.GetVersion() < zebra.MinZapiVer {
-		b.Zebra.Config.Version = zebra.MinZapiVer
+		b.Zebra.Config.Version = new(zebra.MinZapiVer)
 	} else if b.Zebra.Config.GetVersion() > zebra.MaxZapiVer {
-		b.Zebra.Config.Version = zebra.MaxZapiVer
+		b.Zebra.Config.Version = new(zebra.MaxZapiVer)
 	}
 
 	if !v.IsSet("zebra.config.nexthop-trigger-enable") && !b.Zebra.Config.GetNexthopTriggerEnable() && b.Zebra.Config.GetVersion() > 2 {
-		b.Zebra.Config.NexthopTriggerEnable = true
+		b.Zebra.Config.NexthopTriggerEnable = new(true)
 	}
 	if b.Zebra.Config.GetNexthopTriggerDelay() == 0 {
-		b.Zebra.Config.NexthopTriggerDelay = 5
+		b.Zebra.Config.NexthopTriggerDelay = new(uint8(5))
 	}
 
 	for i := range b.PeerGroups {
@@ -570,7 +570,7 @@ func setDefaultConfigValuesWithViper(v *viper.Viper, b *BgpConfigSet) error {
 
 	for idx, r := range b.RpkiServers {
 		if r.Config.GetPort() == 0 {
-			b.RpkiServers[idx].Config.Port = rtr.RPKI_DEFAULT_PORT
+			b.RpkiServers[idx].Config.Port = new(uint32(rtr.RPKI_DEFAULT_PORT))
 		}
 	}
 
@@ -633,6 +633,13 @@ func OverwriteNeighborConfigWithPeerGroup(c *Neighbor, pg *PeerGroup) error {
 	return nil
 }
 
+func isUnsetOrZero(v reflect.Value) bool {
+	if v.Kind() == reflect.Pointer && !v.IsNil() {
+		v = v.Elem()
+	}
+	return v.IsZero()
+}
+
 // overwriteConfig copies peer-group values into the neighbor config for every
 // field the neighbor did not set itself. configured selects how "set" is
 // decided: viper's view of the config file, or a non-zero value for API peers.
@@ -652,7 +659,7 @@ func overwriteConfig(c, pg any, tagPrefix string, v *viper.Viper, configured boo
 			if v.IsSet(tag) {
 				continue
 			}
-		} else if !nField.IsZero() {
+		} else if !isUnsetOrZero(nField) {
 			continue
 		}
 		nField.Set(pgValue.FieldByName(field))

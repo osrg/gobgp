@@ -428,7 +428,7 @@ func (m *roaManager) GetServers() []*oc.RpkiServer {
 				Address: netip.MustParseAddr(addr),
 				// Note: RpkiServerConfig.Port is uint32 type, but the TCP/UDP
 				// port is 16-bit length.
-				Port: func() uint32 { p, _ := strconv.ParseUint(port, 10, 16); return uint32(p) }(),
+				Port: new(func() uint32 { p, _ := strconv.ParseUint(port, 10, 16); return uint32(p) }()),
 			},
 			State: client.state,
 		})

@@ -20,9 +20,9 @@ func TestBFDQueuedDownRetirement(t *testing.T) {
 		t.Run(action, func(t *testing.T) {
 			s := NewBgpServer()
 			t.Cleanup(s.bfdServer.Stop)
-			s.bgpConfig.Global.Config.As = 65001
+			s.bgpConfig.Global.Config.As = new(uint32(65001))
 			address := netip.MustParseAddr("127.0.0.1")
-			config := oc.BfdConfig{Enabled: true, Port: 13785}
+			config := oc.BfdConfig{Enabled: new(true), Port: new(uint16(13785))}
 			require.NoError(t, s.bfdServer.addPeer(context.Background(), address, config, address, "", 1))
 			s.bfdServer.peersMutex.RLock()
 			p := s.bfdServer.peers[address]
@@ -100,9 +100,9 @@ func TestBfdDownCanceledBeforeQueue(t *testing.T) {
 func TestBFDAddAcknowledgesRetirement(t *testing.T) {
 	s := NewBgpServer()
 	t.Cleanup(s.bfdServer.Stop)
-	s.bgpConfig.Global.Config.As = 65001
+	s.bgpConfig.Global.Config.As = new(uint32(65001))
 	address := netip.MustParseAddr("127.0.0.1")
-	config := oc.BfdConfig{Enabled: true, Port: 13785}
+	config := oc.BfdConfig{Enabled: new(true), Port: new(uint16(13785))}
 	// Install directly so the setup does not itself depend on add acknowledgement.
 	s.bfdServer.addBfdPeer(address, config, address, "", 1)
 	s.bfdServer.peersMutex.RLock()

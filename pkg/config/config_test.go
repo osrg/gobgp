@@ -117,9 +117,9 @@ func TestTcpAoKeychainConfigLifecycle(t *testing.T) {
 	replacement := *current
 	replacement.Keychains = append([]oc.Keychain(nil), current.Keychains...)
 	replacement.Keychains[0].Keys = append([]oc.Key(nil), current.Keychains[0].Keys...)
-	replacement.Keychains[0].Keys[0].Config.SecretKey = "dXBkYXRlZA=="
-	replacement.Keychains[0].Keys[0].Config.CryptoAlgorithm = oc.CRYPTO_TYPE_AES_128_CMAC_96
-	replacement.Keychains[0].Keys[0].Config.ExcludeTcpOptions = true
+	replacement.Keychains[0].Keys[0].Config.SecretKey = new("dXBkYXRlZA==")
+	replacement.Keychains[0].Keys[0].Config.CryptoAlgorithm = new(oc.CRYPTO_TYPE_AES_128_CMAC_96)
+	replacement.Keychains[0].Keys[0].Config.ExcludeTcpOptions = new(true)
 	current, err = UpdateConfig(context.Background(), bgpServer, current, &replacement)
 	require.NoError(t, err)
 

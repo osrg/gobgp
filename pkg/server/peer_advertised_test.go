@@ -56,7 +56,7 @@ func TestPeerAdvertisedRoutesMatchesSentPaths(t *testing.T) {
 func TestPeerAdvertisedRoutesVrf(t *testing.T) {
 	rib := table.NewTableManager(logger, []bgp.Family{bgp.RF_IPv4_UC}, oc.RouteSelectionOptionsConfig{}, oc.UseMultiplePathsConfig{})
 	p := newPeerandInfo(t, 65001, 65002, "192.0.2.1", rib)
-	p.fsm.pConf.ReadOnly().Config.Vrf = "vrf1"
+	p.fsm.pConf.ReadOnly().Config.Vrf = new("vrf1")
 
 	// updateRoutes sees paths already converted by ToLocal(), so the
 	// counter is keyed by the local family.

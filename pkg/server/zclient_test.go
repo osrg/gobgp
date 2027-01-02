@@ -439,10 +439,10 @@ func TestZebraClientGlobalRibOptions(t *testing.T) {
 	assert.Equal(t, oc.RouteSelectionOptionsConfig{}, selection)
 	assert.False(t, multiPaths.GetEnabled())
 
-	want := oc.RouteSelectionOptionsConfig{AlwaysCompareMed: true}
+	want := oc.RouteSelectionOptionsConfig{AlwaysCompareMed: new(true)}
 	s.shared.mu.Lock()
 	s.globalRib = table.NewTableManager(logger, []bgp.Family{bgp.RF_IPv4_UC},
-		want, oc.UseMultiplePathsConfig{Enabled: true})
+		want, oc.UseMultiplePathsConfig{Enabled: new(true)})
 	s.shared.mu.Unlock()
 
 	selection, multiPaths = z.globalRibOptions()

@@ -93,7 +93,7 @@ func Test_StartStop(t *testing.T) {
 	assert.NotNil(s1)
 
 	s1.Start(context.Background(), oc.BfdConfig{ //nolint:errcheck
-		Port: 13784,
+		Port: new(uint16(13784)),
 	})
 	defer s1.Stop()
 }
@@ -106,10 +106,10 @@ func Test_BfdServerStopIdempotentAndPublicMethodsAfterStop(t *testing.T) {
 	s.Stop()
 	s.Stop()
 
-	assert.Error(s.Start(context.Background(), oc.BfdConfig{Port: 13784}))
+	assert.Error(s.Start(context.Background(), oc.BfdConfig{Port: new(uint16(13784))}))
 	assert.Error(s.AddPeer(context.Background(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:    23784,
-		Enabled: true,
+		Port:    new(uint16(23784)),
+		Enabled: new(true),
 	}, ""))
 	assert.Error(s.DeletePeer(context.Background(), netip.MustParseAddr("127.0.0.1")))
 }
@@ -160,18 +160,18 @@ func newServerWithMock(port uint16) (*bfdServer, *mockPeerState) {
 	s := NewBfdServer(ps, slog.Default())
 	s.multihopPort = port + 1000
 	s.Start(context.Background(), oc.BfdConfig{ //nolint:errcheck
-		Port: port,
+		Port: new(port),
 	})
 	return s, ps
 }
 
 func addPeer(s *bfdServer, port uint16) error {
 	return s.AddPeer(context.Background(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     port,
-		Enabled:                  true,
-		DetectionMultiplier:      5,
-		RequiredMinimumReceive:   200000,
-		DesiredMinimumTxInterval: 200000,
+		Port:                     new(port),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(5)),
+		RequiredMinimumReceive:   new(uint32(200000)),
+		DesiredMinimumTxInterval: new(uint32(200000)),
 	}, "")
 }
 
@@ -181,7 +181,7 @@ func Test_AddPeerLocalAddressAndBindInterface(t *testing.T) {
 
 	peerAddress := netip.MustParseAddr("127.0.0.1")
 	localAddress := netip.MustParseAddr("127.0.0.2")
-	err := s.addPeer(context.Background(), peerAddress, oc.BfdConfig{Enabled: true}, localAddress, "lo", 1)
+	err := s.addPeer(context.Background(), peerAddress, oc.BfdConfig{Enabled: new(true)}, localAddress, "lo", 1)
 	assert.NoError(t, err)
 
 	err = eventually(time.Second, func() error {
@@ -217,13 +217,13 @@ func Test_AddPeerTimerChangeKeepsSession(t *testing.T) {
 		return s.peers[peerAddress]
 	}
 
-	config := oc.BfdConfig{Enabled: true, Port: 13786}
+	config := oc.BfdConfig{Enabled: new(true), Port: new(uint16(13786))}
 	require.NoError(t, s.addPeer(context.Background(), peerAddress, config, localAddress, "", 1))
 	first := peer()
 	require.NotNil(t, first)
 
-	config.DetectionMultiplier = 5
-	config.DesiredMinimumTxInterval = 300000
+	config.DetectionMultiplier = new(uint8(5))
+	config.DesiredMinimumTxInterval = new(uint32(300000))
 	require.NoError(t, s.addPeer(context.Background(), peerAddress, config, localAddress, "", 1))
 	require.Same(t, first, peer())
 	waitConfigApplied(t, first)
@@ -231,7 +231,7 @@ func Test_AddPeerTimerChangeKeepsSession(t *testing.T) {
 	assert.Equal(t, 300*time.Millisecond, first.txInterval)
 	assert.False(t, first.stopped.Load())
 
-	config.Port = 13787
+	config.Port = new(uint16(13787))
 	require.NoError(t, s.addPeer(context.Background(), peerAddress, config, localAddress, "", 1))
 	assert.NotSame(t, first, peer())
 	assert.True(t, first.stopped.Load())
@@ -494,11 +494,11 @@ func Test_StateUpDownIPv6(t *testing.T) {
 	peerAddress := netip.MustParseAddr("::1")
 	config := func(port uint16) oc.BfdConfig {
 		return oc.BfdConfig{
-			Port:                     port,
-			Enabled:                  true,
-			DetectionMultiplier:      5,
-			RequiredMinimumReceive:   200000,
-			DesiredMinimumTxInterval: 200000,
+			Port:                     new(port),
+			Enabled:                  new(true),
+			DetectionMultiplier:      new(uint8(5)),
+			RequiredMinimumReceive:   new(uint32(200000)),
+			DesiredMinimumTxInterval: new(uint32(200000)),
 		}
 	}
 
@@ -593,7 +593,7 @@ func Test_BfdServerListenerFailureIsIndependent(t *testing.T) {
 		logger:    slog.Default(),
 		peers:     make(map[netip.Addr]*bfdPeer),
 		listeners: newBfdListeners(""),
-		config:    &oc.BfdConfig{Port: uint16(port)},
+		config:    &oc.BfdConfig{Port: new(uint16(port))},
 	}
 	udp4, udp6 := s.listeners[0], s.listeners[1]
 
@@ -642,7 +642,7 @@ func Test_BfdServerInterfaceListeners(t *testing.T) {
 		}
 		return ls
 	}
-	config := oc.BfdConfig{Enabled: true}
+	config := oc.BfdConfig{Enabled: new(true)}
 	local := netip.MustParseAddr("127.0.0.1")
 	peer1 := netip.MustParseAddr("127.0.0.2")
 	peer2 := netip.MustParseAddr("127.0.0.3")
@@ -900,11 +900,11 @@ func Test_BfdServerDiscardsWrongTTL(t *testing.T) {
 			s := newServer(tt.port)
 			defer s.Stop()
 			require.NoError(t, s.AddPeer(context.Background(), peerAddress, oc.BfdConfig{
-				Port:                     tt.port + 10000,
-				Enabled:                  true,
-				DetectionMultiplier:      5,
-				RequiredMinimumReceive:   200000,
-				DesiredMinimumTxInterval: 200000,
+				Port:                     new(tt.port + 10000),
+				Enabled:                  new(true),
+				DetectionMultiplier:      new(uint8(5)),
+				RequiredMinimumReceive:   new(uint32(200000)),
+				DesiredMinimumTxInterval: new(uint32(200000)),
 			}, ""))
 			s.peersMutex.RLock()
 			peer := s.peers[peerAddress]
@@ -958,21 +958,21 @@ func Test_BfdMinTTL(t *testing.T) {
 		conf oc.Neighbor
 		want int
 	}{
-		{"eBGP", oc.Neighbor{Config: oc.NeighborConfig{PeerAs: 65001, PeerType: oc.PEER_TYPE_EXTERNAL}}, 255},
+		{"eBGP", oc.Neighbor{Config: oc.NeighborConfig{PeerAs: new(uint32(65001)), PeerType: new(oc.PEER_TYPE_EXTERNAL)}}, 255},
 		{"eBGP multihop 2", oc.Neighbor{
-			Config:       oc.NeighborConfig{PeerAs: 65001, PeerType: oc.PEER_TYPE_EXTERNAL},
-			EbgpMultihop: oc.EbgpMultihop{Config: oc.EbgpMultihopConfig{Enabled: true, MultihopTtl: 2}},
+			Config:       oc.NeighborConfig{PeerAs: new(uint32(65001)), PeerType: new(oc.PEER_TYPE_EXTERNAL)},
+			EbgpMultihop: oc.EbgpMultihop{Config: oc.EbgpMultihopConfig{Enabled: new(true), MultihopTtl: new(uint8(2))}},
 		}, 254},
 		{"eBGP multihop 255", oc.Neighbor{
-			Config:       oc.NeighborConfig{PeerAs: 65001, PeerType: oc.PEER_TYPE_EXTERNAL},
-			EbgpMultihop: oc.EbgpMultihop{Config: oc.EbgpMultihopConfig{Enabled: true, MultihopTtl: 255}},
+			Config:       oc.NeighborConfig{PeerAs: new(uint32(65001)), PeerType: new(oc.PEER_TYPE_EXTERNAL)},
+			EbgpMultihop: oc.EbgpMultihop{Config: oc.EbgpMultihopConfig{Enabled: new(true), MultihopTtl: new(uint8(255))}},
 		}, 1},
-		{"iBGP", oc.Neighbor{Config: oc.NeighborConfig{PeerAs: 65000, PeerType: oc.PEER_TYPE_INTERNAL}}, 1},
+		{"iBGP", oc.Neighbor{Config: oc.NeighborConfig{PeerAs: new(uint32(65000)), PeerType: new(oc.PEER_TYPE_INTERNAL)}}, 1},
 		{"TTL security", oc.Neighbor{
-			Config:      oc.NeighborConfig{PeerAs: 65001, PeerType: oc.PEER_TYPE_EXTERNAL},
-			TtlSecurity: oc.TtlSecurity{Config: oc.TtlSecurityConfig{Enabled: true, TtlMin: 254}},
+			Config:      oc.NeighborConfig{PeerAs: new(uint32(65001)), PeerType: new(oc.PEER_TYPE_EXTERNAL)},
+			TtlSecurity: oc.TtlSecurity{Config: oc.TtlSecurityConfig{Enabled: new(true), TtlMin: new(uint8(254))}},
 		}, 1},
-		{"peer AS unknown", oc.Neighbor{Config: oc.NeighborConfig{PeerType: oc.PEER_TYPE_EXTERNAL}}, 1},
+		{"peer AS unknown", oc.Neighbor{Config: oc.NeighborConfig{PeerType: new(oc.PEER_TYPE_EXTERNAL)}}, 1},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			assert.Equal(t, tt.want, bfdMinTTL(&tt.conf))
@@ -1059,12 +1059,12 @@ func Test_StateUpDownMultihop(t *testing.T) {
 	peerAddress := netip.MustParseAddr("127.0.0.1")
 	config := func(port uint16) oc.BfdConfig {
 		return oc.BfdConfig{
-			Port:                     port,
-			Multihop:                 true,
-			Enabled:                  true,
-			DetectionMultiplier:      5,
-			RequiredMinimumReceive:   200000,
-			DesiredMinimumTxInterval: 200000,
+			Port:                     new(port),
+			Multihop:                 new(true),
+			Enabled:                  new(true),
+			DetectionMultiplier:      new(uint8(5)),
+			RequiredMinimumReceive:   new(uint32(200000)),
+			DesiredMinimumTxInterval: new(uint32(200000)),
 		}
 	}
 
@@ -1167,18 +1167,18 @@ func Test_BgpAddDeletePeer(t *testing.T) {
 	nConf1 := &oc.Neighbor{
 		Config: oc.NeighborConfig{
 			NeighborAddress: netip.MustParseAddr("127.0.0.1"),
-			PeerGroup:       "group_on",
+			PeerGroup:       new("group_on"),
 		},
 	}
 	nConf2 := &oc.Neighbor{
 		Config: oc.NeighborConfig{
 			NeighborAddress: netip.MustParseAddr("127.0.0.2"),
-			PeerGroup:       "group_on",
+			PeerGroup:       new("group_on"),
 		},
 	}
 	pgConf := &oc.PeerGroup{
 		Config: oc.PeerGroupConfig{
-			PeerGroupName: "group_on",
+			PeerGroupName: new("group_on"),
 		},
 		Transport: oc.Transport{
 			Config: oc.TransportConfig{
@@ -1187,10 +1187,10 @@ func Test_BgpAddDeletePeer(t *testing.T) {
 		},
 		Bfd: oc.Bfd{
 			Config: oc.BfdConfig{
-				Enabled:                  true,
-				DetectionMultiplier:      7,
-				RequiredMinimumReceive:   123000,
-				DesiredMinimumTxInterval: 456000,
+				Enabled:                  new(true),
+				DetectionMultiplier:      new(uint8(7)),
+				RequiredMinimumReceive:   new(uint32(123000)),
+				DesiredMinimumTxInterval: new(uint32(456000)),
 			},
 		},
 	}
@@ -1301,32 +1301,32 @@ func Test_BgpAddDeletePeerWithDisabledBfd(t *testing.T) {
 	nConf1 := &oc.Neighbor{
 		Config: oc.NeighborConfig{
 			NeighborAddress: netip.MustParseAddr("127.0.0.1"),
-			PeerGroup:       "group_off",
+			PeerGroup:       new("group_off"),
 		},
 	}
 	nConf2 := &oc.Neighbor{
 		Config: oc.NeighborConfig{
 			NeighborAddress: netip.MustParseAddr("127.0.0.2"),
-			PeerGroup:       "group_on",
+			PeerGroup:       new("group_on"),
 		},
 	}
 	pgConf1 := &oc.PeerGroup{
 		Config: oc.PeerGroupConfig{
-			PeerGroupName: "group_off",
+			PeerGroupName: new("group_off"),
 		},
 	}
 	pgConf2 := &oc.PeerGroup{
 		Config: oc.PeerGroupConfig{
-			PeerGroupName: "group_on",
+			PeerGroupName: new("group_on"),
 		},
 		// Explicit sources can start BFD before TCP establishes.
 		Transport: oc.Transport{Config: oc.TransportConfig{LocalAddress: netip.MustParseAddr("127.0.0.1")}},
 		Bfd: oc.Bfd{
 			Config: oc.BfdConfig{
-				Enabled:                  true,
-				DetectionMultiplier:      7,
-				RequiredMinimumReceive:   123000,
-				DesiredMinimumTxInterval: 456000,
+				Enabled:                  new(true),
+				DetectionMultiplier:      new(uint8(7)),
+				RequiredMinimumReceive:   new(uint32(123000)),
+				DesiredMinimumTxInterval: new(uint32(456000)),
 			},
 		},
 	}
@@ -1480,16 +1480,16 @@ func Test_BfdServer_NoGoroutineLeakAfterStop(t *testing.T) {
 	ps := &mockPeerState{}
 	s := NewBfdServer(ps, slog.Default())
 	err := s.Start(context.Background(), oc.BfdConfig{
-		Port: 33884,
+		Port: new(uint16(33884)),
 	})
 	assert.NoError(err)
 
 	err = s.AddPeer(context.Background(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-		Port:                     44884,
-		Enabled:                  true,
-		DetectionMultiplier:      5,
-		RequiredMinimumReceive:   200000,
-		DesiredMinimumTxInterval: 200000,
+		Port:                     new(uint16(44884)),
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(5)),
+		RequiredMinimumReceive:   new(uint32(200000)),
+		DesiredMinimumTxInterval: new(uint32(200000)),
 	}, "")
 	assert.NoError(err)
 
@@ -1506,14 +1506,14 @@ func Test_BfdServer_RepeatedLifecycleNoGoroutineLeak(t *testing.T) {
 		ps := &mockPeerState{}
 		s := NewBfdServer(ps, slog.Default())
 		port := uint16(35000 + i)
-		err := s.Start(context.Background(), oc.BfdConfig{Port: port})
+		err := s.Start(context.Background(), oc.BfdConfig{Port: new(port)})
 		assert.NoError(err)
 		err = s.AddPeer(context.Background(), netip.MustParseAddr("127.0.0.1"), oc.BfdConfig{
-			Port:                     port + 2000,
-			Enabled:                  true,
-			DetectionMultiplier:      5,
-			RequiredMinimumReceive:   200000,
-			DesiredMinimumTxInterval: 200000,
+			Port:                     new(port + 2000),
+			Enabled:                  new(true),
+			DetectionMultiplier:      new(uint8(5)),
+			RequiredMinimumReceive:   new(uint32(200000)),
+			DesiredMinimumTxInterval: new(uint32(200000)),
 		}, "")
 		assert.NoError(err)
 		time.Sleep(80 * time.Millisecond)
@@ -1531,15 +1531,15 @@ func Test_BfdServer_ConcurrentPublicMethods(t *testing.T) {
 	ps := &mockPeerState{}
 	s := NewBfdServer(ps, slog.Default())
 	err := s.Start(context.Background(), oc.BfdConfig{
-		Port: 35884,
+		Port: new(uint16(35884)),
 	})
 	assert.NoError(err)
 
 	cfg := oc.BfdConfig{
-		Enabled:                  true,
-		DetectionMultiplier:      3,
-		RequiredMinimumReceive:   100000,
-		DesiredMinimumTxInterval: 100000,
+		Enabled:                  new(true),
+		DetectionMultiplier:      new(uint8(3)),
+		RequiredMinimumReceive:   new(uint32(100000)),
+		DesiredMinimumTxInterval: new(uint32(100000)),
 	}
 
 	const workers = 48
@@ -1562,13 +1562,13 @@ func Test_BfdServer_ConcurrentPublicMethods(t *testing.T) {
 			peerAddr := netip.MustParseAddr(fmt.Sprintf("127.0.0.%d", id%254+1))
 			remotePort := uint16(46000 + id)
 			for range rounds {
-				addErr(s.Start(context.Background(), oc.BfdConfig{Port: 35884}))
+				addErr(s.Start(context.Background(), oc.BfdConfig{Port: new(uint16(35884))}))
 				addErr(s.AddPeer(context.Background(), peerAddr, oc.BfdConfig{
-					Port:                     remotePort,
-					Enabled:                  cfg.GetEnabled(),
-					DetectionMultiplier:      cfg.GetDetectionMultiplier(),
-					RequiredMinimumReceive:   cfg.GetRequiredMinimumReceive(),
-					DesiredMinimumTxInterval: cfg.GetDesiredMinimumTxInterval(),
+					Port:                     new(remotePort),
+					Enabled:                  cfg.Enabled,
+					DetectionMultiplier:      cfg.DetectionMultiplier,
+					RequiredMinimumReceive:   cfg.RequiredMinimumReceive,
+					DesiredMinimumTxInterval: cfg.DesiredMinimumTxInterval,
 				}, ""))
 				_, _ = s.GetPeerState(peerAddr)
 				list := s.GetPeerStateList()

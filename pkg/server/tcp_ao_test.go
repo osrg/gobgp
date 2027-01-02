@@ -378,7 +378,7 @@ func TestTcpAoAddPeerPolicyFailureCleanup(t *testing.T) {
 	listener.Close()
 	require.NoError(t, s.mgmtOperation(func() error {
 		s.listeners = append(s.listeners, listener)
-		s.bgpConfig.Global.Config.Port = 1
+		s.bgpConfig.Global.Config.Port = new(int32(1))
 		return nil
 	}, true))
 

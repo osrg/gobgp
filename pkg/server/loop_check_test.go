@@ -367,7 +367,7 @@ func TestExternalPeerReflectionAttrsDiscarded(t *testing.T) {
 			external := newPeerandInfo(t, localAS, 65001, externalAddr, s.globalRib)
 			client := newPeerandInfo(t, localAS, localAS, clientAddr, s.globalRib)
 			conf := client.fsm.pConf.ReadCopy()
-			conf.RouteReflector.Config.RouteReflectorClient = true
+			conf.RouteReflector.Config.RouteReflectorClient = new(true)
 			conf.RouteReflector.State.RouteReflectorClusterId = netip.MustParseAddr(routerID)
 			client.fsm.pConf.Update(&conf)
 			info := *client.peerInfo.Load()
