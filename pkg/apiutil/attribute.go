@@ -132,6 +132,9 @@ func UnmarshalAttribute(attr *api.Attribute) (bgp.PathAttributeInterface, error)
 		if a.PmsiTunnel.Flags > 0xff {
 			return nil, fmt.Errorf("invalid pmsi tunnel flags: %d", a.PmsiTunnel.Flags)
 		}
+		if a.PmsiTunnel.Type > 0xff {
+			return nil, fmt.Errorf("invalid pmsi tunnel type: %d", a.PmsiTunnel.Type)
+		}
 		typ := bgp.PmsiTunnelType(a.PmsiTunnel.Type)
 		var id bgp.PmsiTunnelIDInterface
 		switch typ {

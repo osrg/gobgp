@@ -1602,6 +1602,7 @@ func Test_PmsiTunnelAttributeOutOfRange(t *testing.T) {
 		attr *api.PmsiTunnelAttribute
 	}{
 		{"flags", &api.PmsiTunnelAttribute{Flags: 0x100, Type: 6, Id: []byte{1, 1, 1, 1}}},
+		{"type", &api.PmsiTunnelAttribute{Type: 0x106, Id: []byte{1, 1, 1, 1}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := UnmarshalAttribute(&api.Attribute{Attr: &api.Attribute_PmsiTunnel{PmsiTunnel: tc.attr}})
