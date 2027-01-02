@@ -449,8 +449,8 @@ func TestGRPCWatchEvent(t *testing.T) {
 		Prefixes: []*api.Prefix{
 			{
 				IpPrefix:      "10.1.0.0/24",
-				MaskLengthMax: 24,
-				MaskLengthMin: 24,
+				MaskLengthMax: new(uint32(24)),
+				MaskLengthMin: new(uint32(24)),
 			},
 		},
 	}
@@ -914,30 +914,30 @@ func TestNewCommunityCountConditionFromApiStruct(t *testing.T) {
 }
 
 func TestNewConfigPrefixFromAPIStruct(t *testing.T) {
-	c, err := newConfigPrefixFromAPIStruct(&api.Prefix{IpPrefix: "10.1.2.3/24", MaskLengthMin: 24, MaskLengthMax: 24})
+	c, err := newConfigPrefixFromAPIStruct(&api.Prefix{IpPrefix: "10.1.2.3/24", MaskLengthMin: new(uint32(24)), MaskLengthMax: new(uint32(24))})
 	assert.NoError(t, err)
 	assert.Equal(t, "10.1.2.3/24", c.IpPrefix.String())
 	assert.Equal(t, "", c.GetRtcPrefix())
 	assert.Equal(t, "24..24", c.GetMasklengthRange())
 
 	// rtc-prefix is canonicalized (dotted AS -> asplain, /0 -> 0:0:0/0).
-	c, err = newConfigPrefixFromAPIStruct(&api.Prefix{RtcPrefix: "100.1000:65000:100/80", MaskLengthMin: 80, MaskLengthMax: 80})
+	c, err = newConfigPrefixFromAPIStruct(&api.Prefix{RtcPrefix: "100.1000:65000:100/80", MaskLengthMin: new(uint32(80)), MaskLengthMax: new(uint32(80))})
 	assert.NoError(t, err)
 	assert.Equal(t, "6554600:65000:100/80", c.GetRtcPrefix())
 	assert.False(t, c.IpPrefix.IsValid())
 
 	// A length-less rtc-prefix is accepted on input and canonicalized to /96.
-	c, err = newConfigPrefixFromAPIStruct(&api.Prefix{RtcPrefix: "65000:65000:100", MaskLengthMin: 96, MaskLengthMax: 96})
+	c, err = newConfigPrefixFromAPIStruct(&api.Prefix{RtcPrefix: "65000:65000:100", MaskLengthMin: new(uint32(96)), MaskLengthMax: new(uint32(96))})
 	assert.NoError(t, err)
 	assert.Equal(t, "65000:65000:100/96", c.GetRtcPrefix())
 
 	// /0 wildcard (RTC default-route) keeps the caller's mask range.
-	c, err = newConfigPrefixFromAPIStruct(&api.Prefix{RtcPrefix: "0:0:0/0", MaskLengthMin: 0, MaskLengthMax: 96})
+	c, err = newConfigPrefixFromAPIStruct(&api.Prefix{RtcPrefix: "0:0:0/0", MaskLengthMin: new(uint32(0)), MaskLengthMax: new(uint32(96))})
 	assert.NoError(t, err)
 	assert.Equal(t, "0:0:0/0", c.GetRtcPrefix())
 	assert.False(t, c.IpPrefix.IsValid())
 	assert.Equal(t, "0..96", c.GetMasklengthRange())
-	c, err = newConfigPrefixFromAPIStruct(&api.Prefix{RtcPrefix: "0:0/0", MaskLengthMin: 0, MaskLengthMax: 0})
+	c, err = newConfigPrefixFromAPIStruct(&api.Prefix{RtcPrefix: "0:0/0", MaskLengthMin: new(uint32(0)), MaskLengthMax: new(uint32(0))})
 	assert.NoError(t, err)
 	assert.Equal(t, "0:0:0/0", c.GetRtcPrefix())
 
@@ -949,8 +949,53 @@ func TestNewConfigPrefixFromAPIStruct(t *testing.T) {
 	assert.NotNil(t, err)
 }
 
+func TestPrefixFromAPIStructMaskLength(t *testing.T) {
+	ip := func(prefix string, lower, upper *uint32) *api.Prefix {
+		return &api.Prefix{IpPrefix: prefix, MaskLengthMin: lower, MaskLengthMax: upper}
+	}
+	rtc := func(prefix string, lower, upper *uint32) *api.Prefix {
+		return &api.Prefix{RtcPrefix: prefix, MaskLengthMin: lower, MaskLengthMax: upper}
+	}
+	n := func(v uint32) *uint32 { return &v }
+	tests := []struct {
+		name string
+		in   *api.Prefix
+		want string
+	}{
+		{"unset", ip("10.0.0.0/8", nil, nil), "8..8"},
+		{"only max", ip("10.0.0.0/8", nil, n(24)), "8..24"},
+		{"only min", ip("10.0.0.0/8", n(0), nil), "0..8"},
+		{"both", ip("10.0.0.0/8", n(16), n(24)), "16..24"},
+		{"zero", ip("0.0.0.0/0", n(0), n(0)), "0..0"},
+		{"ipv6", ip("2001:db8::/32", nil, n(128)), "32..128"},
+		{"rtc unset", rtc("65000:65000:100/96", nil, nil), "96..96"},
+		{"rtc only max", rtc("0:0:0/0", nil, n(96)), "0..96"},
+		{"min larger than the prefix length", ip("10.0.0.0/8", n(16), nil), ""},
+		{"min larger than max", ip("10.0.0.0/8", n(24), n(16)), ""},
+		{"large ipv4", ip("10.0.0.0/8", nil, n(33)), ""},
+		{"large ipv6", ip("2001:db8::/32", nil, n(129)), ""},
+		{"large rtc", rtc("65000:65000:100/96", nil, n(97)), ""},
+		{"more than 8 bits", ip("10.0.0.0/8", nil, n(256+24)), ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p, err := newPrefixFromApiStruct(tt.in)
+			c, cerr := newConfigPrefixFromAPIStruct(tt.in)
+			if tt.want == "" {
+				assert.ErrorContains(t, err, "invalid mask length range")
+				assert.ErrorContains(t, cerr, "invalid mask length range")
+				return
+			}
+			require.NoError(t, err)
+			require.NoError(t, cerr)
+			assert.Equal(t, tt.want, fmt.Sprintf("%d..%d", p.MasklengthRangeMin, p.MasklengthRangeMax))
+			assert.Equal(t, tt.want, c.GetMasklengthRange())
+		})
+	}
+}
+
 func TestNewPrefixFromApiStructRTC(t *testing.T) {
-	p, err := newPrefixFromApiStruct(&api.Prefix{RtcPrefix: "65000:65000:100/96", MaskLengthMin: 96, MaskLengthMax: 96})
+	p, err := newPrefixFromApiStruct(&api.Prefix{RtcPrefix: "65000:65000:100/96", MaskLengthMin: new(uint32(96)), MaskLengthMax: new(uint32(96))})
 	assert.NoError(t, err)
 	assert.Equal(t, bgp.RF_RTC_UC, p.AddressFamily)
 	assert.Equal(t, uint8(96), p.MasklengthRangeMin)
@@ -958,14 +1003,14 @@ func TestNewPrefixFromApiStructRTC(t *testing.T) {
 	assert.Equal(t, "65000:65000:100/96", p.PrefixString())
 
 	// /0 wildcard maps to ::/0 and matches any RTC NLRI.
-	p, err = newPrefixFromApiStruct(&api.Prefix{RtcPrefix: "0:0:0/0", MaskLengthMin: 0, MaskLengthMax: 96})
+	p, err = newPrefixFromApiStruct(&api.Prefix{RtcPrefix: "0:0:0/0", MaskLengthMin: new(uint32(0)), MaskLengthMax: new(uint32(96))})
 	assert.NoError(t, err)
 	assert.Equal(t, bgp.RF_RTC_UC, p.AddressFamily)
 	assert.Equal(t, uint8(0), p.MasklengthRangeMin)
 	assert.Equal(t, uint8(96), p.MasklengthRangeMax)
 	assert.Equal(t, "::/0", p.Prefix.String())
 	assert.Equal(t, "0:0:0/0", p.PrefixString())
-	full, err := newPrefixFromApiStruct(&api.Prefix{RtcPrefix: "65000:65000:100/96", MaskLengthMin: 96, MaskLengthMax: 96})
+	full, err := newPrefixFromApiStruct(&api.Prefix{RtcPrefix: "65000:65000:100/96", MaskLengthMin: new(uint32(96)), MaskLengthMax: new(uint32(96))})
 	assert.NoError(t, err)
 	assert.True(t, p.Prefix.Contains(full.Prefix.Addr()))
 }
@@ -1178,7 +1223,7 @@ func TestGRPCListPolicyAndListStatementAgree(t *testing.T) {
 	defer s.StopBgp(ctx, &api.StopBgpRequest{})
 
 	sets := []*api.DefinedSet{
-		{DefinedType: api.DefinedType_DEFINED_TYPE_PREFIX, Name: "ps1", Prefixes: []*api.Prefix{{IpPrefix: "10.0.0.0/8", MaskLengthMin: 8, MaskLengthMax: 32}}},
+		{DefinedType: api.DefinedType_DEFINED_TYPE_PREFIX, Name: "ps1", Prefixes: []*api.Prefix{{IpPrefix: "10.0.0.0/8", MaskLengthMin: new(uint32(8)), MaskLengthMax: new(uint32(32))}}},
 		{DefinedType: api.DefinedType_DEFINED_TYPE_NEIGHBOR, Name: "ns1", List: []string{"10.0.0.1/32"}},
 		{DefinedType: api.DefinedType_DEFINED_TYPE_AS_PATH, Name: "as1", List: []string{"^65100"}},
 		{DefinedType: api.DefinedType_DEFINED_TYPE_COMMUNITY, Name: "cs1", List: []string{"65100:10"}},

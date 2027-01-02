@@ -1112,8 +1112,11 @@ message AddPaths {
 message Prefix {
   string ip_prefix = 1;
   string rtc_prefix = 4;
-  uint32 mask_length_min = 2;
-  uint32 mask_length_max = 3;
+  // The prefix matches a route if the length of the route is from
+  // mask_length_min to mask_length_max. If one of them is not set, the length
+  // of ip_prefix or rtc_prefix is used for it.
+  optional uint32 mask_length_min = 2;
+  optional uint32 mask_length_max = 3;
 }
 
 enum DefinedType {

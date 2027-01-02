@@ -1267,6 +1267,23 @@ func (s *server) DeleteDynamicNeighbor(ctx context.Context, r *api.DeleteDynamic
 	return &api.DeleteDynamicNeighborResponse{}, s.bgpServer.DeleteDynamicNeighbor(ctx, r)
 }
 
+// maskLengthRange returns the range of the prefix lengths that a matches.
+// length is the length of the prefix, and limit is the largest length of its
+// address family.
+func maskLengthRange(a *api.Prefix, length, limit int) (lower, upper uint8, err error) {
+	lo, hi := uint32(length), uint32(length)
+	if a.MaskLengthMin != nil {
+		lo = *a.MaskLengthMin
+	}
+	if a.MaskLengthMax != nil {
+		hi = *a.MaskLengthMax
+	}
+	if lo > hi || hi > uint32(limit) {
+		return 0, 0, status.Errorf(codes.InvalidArgument, "invalid mask length range for a prefix of length %d: %d..%d", length, lo, hi)
+	}
+	return uint8(lo), uint8(hi), nil
+}
+
 func newPrefixFromApiStruct(a *api.Prefix) (*table.Prefix, error) {
 	if a.IpPrefix != "" && a.RtcPrefix != "" {
 		return nil, fmt.Errorf("ip-prefix and rtc-prefix are mutually exclusive")
@@ -1274,6 +1291,7 @@ func newPrefixFromApiStruct(a *api.Prefix) (*table.Prefix, error) {
 	var (
 		prefix netip.Prefix
 		rf     bgp.Family
+		limit  int
 		err    error
 	)
 	switch {
@@ -1286,51 +1304,47 @@ func newPrefixFromApiStruct(a *api.Prefix) (*table.Prefix, error) {
 		if prefix.Addr().Is6() {
 			rf = bgp.RF_IPv6_UC
 		}
+		limit = prefix.Addr().BitLen()
 	case a.RtcPrefix != "":
 		prefix, err = bgp.ParseRTCPrefix(a.RtcPrefix)
 		if err != nil {
 			return nil, err
 		}
 		rf = bgp.RF_RTC_UC
+		limit = bgp.RouteTargetMembershipPrefixLen
 	default:
 		return nil, fmt.Errorf("prefix requires ip-prefix or rtc-prefix")
+	}
+	lower, upper, err := maskLengthRange(a, prefix.Bits(), limit)
+	if err != nil {
+		return nil, err
 	}
 	return &table.Prefix{
 		Prefix:             prefix,
 		AddressFamily:      rf,
-		MasklengthRangeMin: uint8(a.MaskLengthMin),
-		MasklengthRangeMax: uint8(a.MaskLengthMax),
+		MasklengthRangeMin: lower,
+		MasklengthRangeMax: upper,
 	}, nil
 }
 
 func newConfigPrefixFromAPIStruct(a *api.Prefix) (*oc.Prefix, error) {
-	if a.IpPrefix != "" && a.RtcPrefix != "" {
-		return nil, fmt.Errorf("ip-prefix and rtc-prefix are mutually exclusive")
+	p, err := newPrefixFromApiStruct(a)
+	if err != nil {
+		return nil, err
 	}
 	var (
 		ipPrefix  netip.Prefix
 		rtcPrefix string
 	)
-	switch {
-	case a.IpPrefix != "":
-		prefix, err := netip.ParsePrefix(a.IpPrefix)
-		if err != nil {
-			return nil, err
-		}
-		ipPrefix = prefix
-	case a.RtcPrefix != "":
-		nlri, err := bgp.ParseRouteTargetMembershipNLRI(a.RtcPrefix)
-		if err != nil {
-			return nil, err
-		}
-		rtcPrefix = nlri.String()
-	default:
-		return nil, fmt.Errorf("prefix requires ip-prefix or rtc-prefix")
+	if p.AddressFamily == bgp.RF_RTC_UC {
+		rtcPrefix = p.PrefixString()
+	} else {
+		ipPrefix = p.Prefix
 	}
 	return &oc.Prefix{
 		IpPrefix:        ipPrefix,
 		RtcPrefix:       new(rtcPrefix),
-		MasklengthRange: new(fmt.Sprintf("%d..%d", a.MaskLengthMin, a.MaskLengthMax)),
+		MasklengthRange: new(fmt.Sprintf("%d..%d", p.MasklengthRangeMin, p.MasklengthRangeMax)),
 	}, nil
 }
 

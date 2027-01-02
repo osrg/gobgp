@@ -265,8 +265,8 @@ func parsePrefixSet(args []string) (*api.DefinedSet, error) {
 			return nil, err
 		}
 		prefix := &api.Prefix{
-			MaskLengthMax: uint32(max),
-			MaskLengthMin: uint32(min),
+			MaskLengthMax: new(uint32(max)),
+			MaskLengthMin: new(uint32(min)),
 		}
 		// CIDR and rtc-prefix forms are unambiguous; pick by which parses.
 		if _, perr := netip.ParsePrefix(args[0]); perr == nil {

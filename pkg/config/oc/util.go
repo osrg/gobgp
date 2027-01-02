@@ -940,8 +940,8 @@ func newAPIPrefixFromConfigStruct(c Prefix) (*api.Prefix, error) {
 	return &api.Prefix{
 		IpPrefix:      ipPrefix,
 		RtcPrefix:     c.GetRtcPrefix(),
-		MaskLengthMin: uint32(min),
-		MaskLengthMax: uint32(max),
+		MaskLengthMin: new(uint32(min)),
+		MaskLengthMax: new(uint32(max)),
 	}, nil
 }
 

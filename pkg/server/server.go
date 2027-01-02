@@ -5228,8 +5228,8 @@ func (s *BgpServer) ListDefinedSet(ctx context.Context, r *api.ListDefinedSetReq
 					l = append(l, &api.Prefix{
 						IpPrefix:      ipPrefix,
 						RtcPrefix:     p.GetRtcPrefix(),
-						MaskLengthMin: uint32(min),
-						MaskLengthMax: uint32(max),
+						MaskLengthMin: new(uint32(min)),
+						MaskLengthMax: new(uint32(max)),
 					})
 				}
 				return l

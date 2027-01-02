@@ -9915,11 +9915,14 @@ func (x *AddPaths) GetState() *AddPathsState {
 }
 
 type Prefix struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	IpPrefix      string                 `protobuf:"bytes,1,opt,name=ip_prefix,json=ipPrefix,proto3" json:"ip_prefix,omitempty"`
-	RtcPrefix     string                 `protobuf:"bytes,4,opt,name=rtc_prefix,json=rtcPrefix,proto3" json:"rtc_prefix,omitempty"`
-	MaskLengthMin uint32                 `protobuf:"varint,2,opt,name=mask_length_min,json=maskLengthMin,proto3" json:"mask_length_min,omitempty"`
-	MaskLengthMax uint32                 `protobuf:"varint,3,opt,name=mask_length_max,json=maskLengthMax,proto3" json:"mask_length_max,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	IpPrefix  string                 `protobuf:"bytes,1,opt,name=ip_prefix,json=ipPrefix,proto3" json:"ip_prefix,omitempty"`
+	RtcPrefix string                 `protobuf:"bytes,4,opt,name=rtc_prefix,json=rtcPrefix,proto3" json:"rtc_prefix,omitempty"`
+	// The prefix matches a route if the length of the route is from
+	// mask_length_min to mask_length_max. If one of them is not set, the length
+	// of ip_prefix or rtc_prefix is used for it.
+	MaskLengthMin *uint32 `protobuf:"varint,2,opt,name=mask_length_min,json=maskLengthMin,proto3,oneof" json:"mask_length_min,omitempty"`
+	MaskLengthMax *uint32 `protobuf:"varint,3,opt,name=mask_length_max,json=maskLengthMax,proto3,oneof" json:"mask_length_max,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -9969,15 +9972,15 @@ func (x *Prefix) GetRtcPrefix() string {
 }
 
 func (x *Prefix) GetMaskLengthMin() uint32 {
-	if x != nil {
-		return x.MaskLengthMin
+	if x != nil && x.MaskLengthMin != nil {
+		return *x.MaskLengthMin
 	}
 	return 0
 }
 
 func (x *Prefix) GetMaskLengthMax() uint32 {
-	if x != nil {
-		return x.MaskLengthMax
+	if x != nil && x.MaskLengthMax != nil {
+		return *x.MaskLengthMax
 	}
 	return 0
 }
@@ -14048,13 +14051,15 @@ const file_api_gobgp_proto_rawDesc = "" +
 	"\bsend_max\x18\x02 \x01(\rR\asendMax\"a\n" +
 	"\bAddPaths\x12+\n" +
 	"\x06config\x18\x01 \x01(\v2\x13.api.AddPathsConfigR\x06config\x12(\n" +
-	"\x05state\x18\x02 \x01(\v2\x12.api.AddPathsStateR\x05state\"\x94\x01\n" +
+	"\x05state\x18\x02 \x01(\v2\x12.api.AddPathsStateR\x05state\"\xc6\x01\n" +
 	"\x06Prefix\x12\x1b\n" +
 	"\tip_prefix\x18\x01 \x01(\tR\bipPrefix\x12\x1d\n" +
 	"\n" +
-	"rtc_prefix\x18\x04 \x01(\tR\trtcPrefix\x12&\n" +
-	"\x0fmask_length_min\x18\x02 \x01(\rR\rmaskLengthMin\x12&\n" +
-	"\x0fmask_length_max\x18\x03 \x01(\rR\rmaskLengthMax\"\x92\x01\n" +
+	"rtc_prefix\x18\x04 \x01(\tR\trtcPrefix\x12+\n" +
+	"\x0fmask_length_min\x18\x02 \x01(\rH\x00R\rmaskLengthMin\x88\x01\x01\x12+\n" +
+	"\x0fmask_length_max\x18\x03 \x01(\rH\x01R\rmaskLengthMax\x88\x01\x01B\x12\n" +
+	"\x10_mask_length_minB\x12\n" +
+	"\x10_mask_length_max\"\x92\x01\n" +
 	"\n" +
 	"DefinedSet\x123\n" +
 	"\fdefined_type\x18\x01 \x01(\x0e2\x10.api.DefinedTypeR\vdefinedType\x12\x12\n" +
@@ -15076,6 +15081,7 @@ func file_api_gobgp_proto_init() {
 		(*HardResetPeerRequest_AdministrativeReset_)(nil),
 		(*HardResetPeerRequest_BfdDown_)(nil),
 	}
+	file_api_gobgp_proto_msgTypes[149].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

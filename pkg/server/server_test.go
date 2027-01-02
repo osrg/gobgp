@@ -995,8 +995,8 @@ func TestListPathEnableFiltered(test *testing.T) {
 		Prefixes: []*api.Prefix{
 			{
 				IpPrefix:      "10.1.0.0/24",
-				MaskLengthMax: 24,
-				MaskLengthMin: 24,
+				MaskLengthMax: new(uint32(24)),
+				MaskLengthMin: new(uint32(24)),
 			},
 		},
 	}
@@ -1305,8 +1305,8 @@ func TestListPathEnableFiltered(test *testing.T) {
 		Prefixes: []*api.Prefix{
 			{
 				IpPrefix:      "10.3.0.0/24",
-				MaskLengthMax: 24,
-				MaskLengthMin: 24,
+				MaskLengthMax: new(uint32(24)),
+				MaskLengthMin: new(uint32(24)),
 			},
 		},
 	}
@@ -4619,8 +4619,8 @@ func TestWatchEvent(test *testing.T) {
 		Prefixes: []*api.Prefix{
 			{
 				IpPrefix:      "10.1.0.0/24",
-				MaskLengthMax: 24,
-				MaskLengthMin: 24,
+				MaskLengthMax: new(uint32(24)),
+				MaskLengthMin: new(uint32(24)),
 			},
 		},
 	}

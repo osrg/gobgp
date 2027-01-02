@@ -481,15 +481,15 @@ func TestNewAPIPrefixFromConfigStructRtc(t *testing.T) {
 	// rtc-prefix config round-trips into the api.Prefix RtcPrefix field
 	out, err := newAPIPrefixFromConfigStruct(Prefix{RtcPrefix: new("65000:65000:100/96"), MasklengthRange: new("96..96")})
 	assert.NoError(err)
-	assert.Equal(&api.Prefix{RtcPrefix: "65000:65000:100/96", MaskLengthMin: 96, MaskLengthMax: 96}, out)
+	assert.Equal(&api.Prefix{RtcPrefix: "65000:65000:100/96", MaskLengthMin: new(uint32(96)), MaskLengthMax: new(uint32(96))}, out)
 	// ip-prefix config unchanged
 	out, err = newAPIPrefixFromConfigStruct(Prefix{IpPrefix: netip.MustParsePrefix("10.0.0.0/24"), MasklengthRange: new("24..24")})
 	assert.NoError(err)
-	assert.Equal(&api.Prefix{IpPrefix: "10.0.0.0/24", MaskLengthMin: 24, MaskLengthMax: 24}, out)
+	assert.Equal(&api.Prefix{IpPrefix: "10.0.0.0/24", MaskLengthMin: new(uint32(24)), MaskLengthMax: new(uint32(24))}, out)
 	// /0 wildcard round-trips with an open mask range.
 	out, err = newAPIPrefixFromConfigStruct(Prefix{RtcPrefix: new("0:0:0/0"), MasklengthRange: new("0..96")})
 	assert.NoError(err)
-	assert.Equal(&api.Prefix{RtcPrefix: "0:0:0/0", MaskLengthMin: 0, MaskLengthMax: 96}, out)
+	assert.Equal(&api.Prefix{RtcPrefix: "0:0:0/0", MaskLengthMin: new(uint32(0)), MaskLengthMax: new(uint32(96))}, out)
 }
 
 // An address that is not configured must reach the API as an empty string. The
